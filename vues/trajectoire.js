@@ -4,10 +4,11 @@
 import { $, etat, memo, echapper, keur, cleProfilCourant, GEOM, ORDRE, COULEUR, TYPES_EV } from "../ui/commun.js";
 import { eurArrondi, eurEnviron, arrondiLisible } from "../utilitaires.js";
 import { eur, pct, diagnosticAchat, carriereDe, tauxGains, profilRisque } from "../moteur.js";
-import { libertePatrimoine, moisPrecaution, CRISES, projeter, projeterCentral, simulerCrise, backtesterHistorique, scenarioInflation, SCENARIO_INFLATION } from "../projection.js";
+import { libertePatrimoine, moisPrecaution, CRISES, simulerCrise, backtesterHistorique, scenarioInflation, SCENARIO_INFLATION } from "../projection.js";
 import { HISTORIQUE } from "../historique.js";
 import { NEUTRE, SCENARIOS_FISCAUX, optionFiscale, comparerTaux } from "../evolution-fiscale.js";
-import { projectionCourante, graphiqueEventail, cleProjectionEnCache, blocObjectifs } from "./projection-commune.js";
+import { projectionCourante, projectionEnCache, obtenirProjection, marquerCalculEnCours, finCalcul, graphiqueEventail, cleProjectionActuelle, blocObjectifs } from "./projection-commune.js";
+import { calculer } from "../ui/calcul.js";
 import { rendreRetraite } from "./retraite.js";
 import { echelle, cadre, colonnesSurvol, niveauCourant, profilPourMoteur, siNiveau, blocAchat, normaliserProfil, texteLie, rendreResultats, planifierSauvegardeProfil, A_MAX } from "../app.js";
 
@@ -122,6 +123,17 @@ function avenirEnTroisChiffres(r, defl, iR) {
   </section>`;
 }
 
+function attendreProjectionTrajectoire() {
+  const el = $("#trajectoire");
+  marquerCalculEnCours(el, "Calcul des scénarios de marché en cours…");
+  obtenirProjection(achatInclus())
+    .then(() => { if (!$("#vue-trajectoire").hidden && niveauCourant() !== "debutant") rendreTrajectoire(); })
+    .catch((e) => {
+      if (e.message === "annulé") return;
+      console.error(e); finCalcul(el);
+      el.innerHTML = `<div class="erreur">La projection ne peut pas être calculée : ${echapper(e.message)}.</div>`;
+    });
+}
 export function rendreTrajectoire() {
   const t0 = performance.now();
   const plan = etat.brouillon, H = plan.hypotheses;
@@ -130,8 +142,14 @@ export function rendreTrajectoire() {
   $("#achat-trajectoire").innerHTML = siNiveau("intermediaire", () => (etat.resultat ? blocAchat(etat.resultat) : "")
     || `<section class="panneau"><h2>Résidence principale</h2><p class="small muted" style="margin:6px 0 0">Pas de projet d'achat pour ce profil. Pour savoir à quel âge acheter et quel apport viser, coche « Projet d'achat » dans <a class="lien-fiche" href="#mon-profil">Mon profil</a>.</p></section>`);
   let r;
-  try { r = projectionCourante(achatInclus(), { central: deb }); }
+  try {
+    // Débutant : scénario central seul (rapide). Sinon, tirages Monte-Carlo dans le Worker : en attendant, le contenu
+    // précédent reste affiché, atténué, et l'onglet se redessine dès que le résultat arrive.
+    r = deb ? projectionCourante(achatInclus(), { central: true }) : projectionEnCache(achatInclus());
+    if (!r) { attendreProjectionTrajectoire(); return; }
+  }
   catch (e) { console.error(e); $("#trajectoire").innerHTML = `<div class="erreur">La projection ne peut pas être calculée : ${echapper(e.message)}.</div>`; return; }
+  finCalcul($("#trajectoire"));
   const reel = montantsReels();
   const defl = (i) => (reel ? Math.pow(1 + (H.inflation ?? 0) / 100, -i) : 1);
   const C = r.central, E = r.eventail;
@@ -257,7 +275,7 @@ let cacheFiscal = { cle: null, r: null, sens: null }, minuteurFiscal = null;
 const reglesFiscales = () => (simFiscale.scenario === "perso" ? simFiscale.perso : SCENARIOS_FISCAUX.find((s) => s.id === simFiscale.scenario)?.h ?? {});
 function rendreFiscal() {
   const el = $("#bloc-fiscal"); if (!el) return;
-  const plan = etat.brouillon, base = projectionCourante(true), R = base.retraite;
+  const plan = etat.brouillon, base = projectionCourante(true, { central: true }), R = base.retraite; // âges seulement : le central suffit
   const iR = R?.iR ?? null, ageAuj = base.central[0]?.age ?? 0;
   const S = SCENARIOS_FISCAUX.find((s) => s.id === simFiscale.scenario);
   const P = simFiscale.perso;
@@ -283,32 +301,44 @@ function rendreFiscal() {
         <div class="champ"><label for="fs-perSortie">PER : tranche appliquée à la sortie</label><select id="fs-perSortie" data-fs="perSortie">${[["", `Celle du plan (${plan.per?.tmiRetraite ?? 11} %)`], ["0", "0 %"], ["11", "11 %"], ["30", "30 %"], ["41", "41 %"]].map(([v, l]) => `<option value="${v}" ${String(P.perSortie ?? "") === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
       </div>
     </details>
-    <div id="fs-resultat" style="margin-top:12px"><p class="muted small">Calcul en cours…</p></div>`;
+    <div id="fs-resultat" style="margin-top:12px" aria-busy="true"><p class="muted small" role="status">Calcul en cours…</p></div>`;
   clearTimeout(minuteurFiscal);
   minuteurFiscal = setTimeout(calculerFiscal, 60);
 }
+// Calcul dans le Worker (canal « fiscal ») : la projection avec les nouvelles règles, puis la sensibilité (chaque changement
+// seul, scénario central) ; la projection de référence (règles actuelles) vient du cache commun ou de son propre canal.
+const cleFiscale = () => JSON.stringify([cleProjectionActuelle(true), reglesFiscales(), simFiscale.annee]);
 function calculerFiscal() {
-  const out = $("#fs-resultat"); if (!out) return;
+  if (!$("#fs-resultat")) return;
+  const plan = etat.brouillon, profil = profilPourMoteur();
+  const h = reglesFiscales(), annee = simFiscale.annee, cle = cleFiscale();
+  const sensibles = SCENARIOS_FISCAUX.filter((s) => !["noir", "baisse"].includes(s.id));
+  const fiscal = cacheFiscal.cle === cle ? Promise.resolve(cacheFiscal) : calculer("fiscal", cle, { fn: "lot", args: [[
+    { fn: "projeter", args: [plan, profil, { inclureAchat: true, fiscF: optionFiscale(plan, h, annee) }] },
+    { fn: "projeterCentral", args: [plan, profil, { inclureAchat: true }] },
+    ...sensibles.map((s) => ({ fn: "projeterCentral", args: [plan, profil, { inclureAchat: true, fiscF: optionFiscale(plan, s.h, annee) }] })),
+  ]] }).then(([r, ref, ...centraux]) => {
+    const ecart = (pts, i) => pts.central[i] ? pts.central[i].financier - pts.central[i].impotPlacements - pts.central[i].impotPER : 0;
+    const sens = sensibles.map((s, k) => {
+      const c = centraux[k];
+      return { s, retraite: ecart(c, ref.iR) - ecart(ref, ref.iR), fin: ecart(c, ref.dernier) - ecart(ref, ref.dernier), iR: ref.iR, dernier: ref.dernier };
+    }).sort((a, b) => a.retraite - b.retraite);
+    return { cle, r, sens };
+  });
+  Promise.all([obtenirProjection(true), fiscal]).then(([base, res]) => {
+    if (cleFiscale() !== cle) return; // règles ou profil changés entre-temps : un nouveau calcul est déjà lancé
+    cacheFiscal = res;
+    const out = $("#fs-resultat"); if (!out) return;
+    out.removeAttribute("aria-busy");
+    afficherFiscal(out, base, res.r, h);
+  }).catch((e) => {
+    if (e.message === "annulé") return;
+    console.error(e);
+    const out = $("#fs-resultat"); if (out) { out.removeAttribute("aria-busy"); out.innerHTML = `<p class="erreur">Calcul impossible : ${echapper(e.message)}</p>`; }
+  });
+}
+function afficherFiscal(out, base, r, h) {
   const plan = etat.brouillon, H = plan.hypotheses, infl = (H.inflation ?? 0) / 100;
-  const profil = profilPourMoteur();
-  const h = reglesFiscales(), annee = simFiscale.annee;
-  const cle = JSON.stringify([cleProjectionEnCache(), h, annee]);
-  let base, r;
-  try {
-    base = projectionCourante(true);
-    if (cacheFiscal.cle !== cle) {
-      r = projeter(plan, profil, { inclureAchat: true, fiscF: optionFiscale(plan, h, annee) });
-      // Sensibilité : chaque changement seul, scénario central (rapide)
-      const ref = projeterCentral(plan, profil, { inclureAchat: true });
-      const ecart = (pts, i) => pts.central[i] ? pts.central[i].financier - pts.central[i].impotPlacements - pts.central[i].impotPER : 0;
-      const sens = SCENARIOS_FISCAUX.filter((s) => !["noir", "baisse"].includes(s.id)).map((s) => {
-        const c = projeterCentral(plan, profil, { inclureAchat: true, fiscF: optionFiscale(plan, s.h, annee) });
-        return { s, retraite: ecart(c, ref.iR) - ecart(ref, ref.iR), fin: ecart(c, ref.dernier) - ecart(ref, ref.dernier), iR: ref.iR, dernier: ref.dernier };
-      }).sort((a, b) => a.retraite - b.retraite);
-      cacheFiscal = { cle, r, sens };
-    }
-    r = cacheFiscal.r;
-  } catch (e) { console.error(e); out.innerHTML = `<p class="erreur">Calcul impossible : ${echapper(e.message)}</p>`; return; }
   const R0 = base.retraite, R1 = r.retraite;
   if (!R0 || !R1) { out.innerHTML = '<p class="muted small">La retraite est hors de la période projetée : pas de comparaison possible.</p>'; return; }
   const iR = R0.iR, iF = R0.dernier;
@@ -407,7 +437,7 @@ function rendreCrise() {
   const out = $("#crise-resultat"); if (!out) return;
   const plan = etat.brouillon, H = plan.hypotheses;
   const p = profilPourMoteur(), age0 = Math.round(normaliserProfil(p).age ?? 30);
-  const PRage = projectionCourante(achatInclus()).retraite?.age ?? H.ageRetraite ?? 64;
+  const PRage = projectionCourante(achatInclus(), { central: true }).retraite?.age ?? H.ageRetraite ?? 64;
   const ageDebut = uiCrise.moment === "bientot" ? age0 + 1 : uiCrise.moment === "avant" ? Math.max(age0 + 1, PRage - 5) : Math.max(age0 + 1, PRage);
   let r;
   try { r = simulerCrise(plan, p, { crise: uiCrise.id, ageDebut, inclureAchat: achatInclus() }); }
@@ -457,7 +487,7 @@ function rendreHistorique() {
   const out = $("#hist-resultat"); if (!out) return;
   if (!HISTORIQUE.annees?.length) { out.innerHTML = `<p class="note">Données historiques indisponibles.</p>`; return; }
   const plan = etat.brouillon, p = profilPourMoteur();
-  const retraiteDeja = (Math.round(normaliserProfil(p).age ?? 0)) >= (projectionCourante(achatInclus()).retraite?.age ?? plan.hypotheses.ageRetraite ?? 64);
+  const retraiteDeja = (Math.round(normaliserProfil(p).age ?? 0)) >= (projectionCourante(achatInclus(), { central: true }).retraite?.age ?? plan.hypotheses.ageRetraite ?? 64);
   const depart = retraiteDeja ? "maintenant" : uiHistorique.depart;
   const sel = $("#hist-depart"); if (sel) { sel.disabled = retraiteDeja; sel.value = depart; }
   const cle = JSON.stringify([plan, etat.profil, achatInclus(), uiHistorique.longueur, depart]);
@@ -639,7 +669,7 @@ export function monterTrajectoire() {
   $("#trajectoire").addEventListener("click", (e) => {
     const t = e.target;
     if (t.id !== "ab-figer" && !t.dataset?.supprSc) return;
-    let r; try { r = projectionCourante(achatInclus()); } catch { return; }
+    let r; try { r = projectionCourante(achatInclus(), { central: true }); } catch { return; } // seul r.central est gardé
     const S = scenariosGardes();
     if (t.id === "ab-figer" && S.length < MAX_SCENARIOS) S.push({ nom: $("#ab-nom")?.value?.trim() || "", date: new Date().toISOString(), points: r.central.map((p, i) => ({ age: p.age, net: p.net, i })) });
     else if (t.dataset.supprSc) S.splice(Number(t.dataset.supprSc), 1);
