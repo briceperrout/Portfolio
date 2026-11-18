@@ -993,6 +993,39 @@ export function evaluerRetraite(ctx, { age, revenu = ctx.PR.revenu, scenarios = 
   return { partPreserve, partDure, preserve: partPreserve >= seuil, dure: partDure >= seuil, capPessimiste: q("cap"), finPessimiste: q("fin") };
 }
 
+// Recherches « pessimistes » de l'onglet Retraite (`scenarios` tirages, réussite dans 9 cas sur 10), une étape par appel
+// pour que la vue affiche chaque résultat dès qu'il est prêt :
+// - "age" : âge d'arrêt le plus tôt où le capital est transmis intact (null : pas avant l'âge légal) ;
+// - "preserve" / "dure" : revenu mensuel possible à l'âge de départ choisi, sans entamer le capital / en consommant tout.
+export function retraitePessimiste(planSaisi, profilSaisi, { etape, scenarios = 200 } = {}) {
+  const ctx = contexteRetraite(planSaisi, profilSaisi);
+  const { PR, profil } = ctx;
+  const ok = (a, revenu, critere) => !!evaluerRetraite(ctx, { age: a, revenu, scenarios })?.[critere];
+  if (etape === "age") {
+    const de = Math.ceil(profil.age), a = PR.ageLegal;
+    if (!(a >= de && ok(a, PR.revenu, "preserve"))) return null;
+    let bas = de, haut = a;
+    while (bas < haut) { const m = Math.floor((bas + haut) / 2); if (ok(m, PR.revenu, "preserve")) haut = m; else bas = m + 1; }
+    return haut;
+  }
+  if (etape !== "preserve" && etape !== "dure") throw new Error(`étape inconnue : ${etape}`);
+  let bas = 0, haut = 20000;
+  for (let k = 0; k < 13; k++) { const m = (bas + haut) / 2; if (ok(PR.age, m, etape)) bas = m; else haut = m; }
+  return bas;
+}
+
+// Calculs exécutables hors du fil principal (calcul-worker.js, via ui/calcul.js) : liste fermée, entrées et sorties
+// clonables (structuredClone), résultat strictement identique à l'appel direct. "lot" enchaîne plusieurs calculs en un message.
+const CALCULS = {
+  projeter: (plan, profil, options) => projeter(plan, profil, options),
+  projeterCentral: (plan, profil, options) => projeterCentral(plan, profil, options),
+  retraitePessimiste: (plan, profil, options) => retraitePessimiste(plan, profil, options),
+  lot: (demandes) => demandes.map((d) => executerCalcul(d)),
+};
+export function executerCalcul({ fn, args = [] } = {}) {
+  if (!Object.hasOwn(CALCULS, fn)) throw new Error(`calcul inconnu : ${fn}`);
+  return CALCULS[fn](...args);
+}
 
 // ------------------------------------------------------------- crises rejouées
 // Rendements annuels approximatifs (en euros, en %) de crises passées, pour

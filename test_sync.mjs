@@ -218,19 +218,21 @@ const hotes = new Set([...html.matchAll(/(?:href|src)="(https?:\/\/[^"/]+)/g)].m
 verifier(hotes.size === 0, `index.html : aucune ressource chargée depuis un hôte externe (${[...hotes].join(", ") || "aucun"})`);
 const sw = lireFichier("service-worker.js");
 const shell = sw.match(/const SHELL = \[([\s\S]*?)\];/)[1];
-// Parcours récursif des imports statiques à partir d'app.js (chemins relatifs ./ et ../), modules JSON compris
+// Parcours récursif des imports statiques à partir d'app.js (chemins relatifs ./ et ../), modules JSON compris, et des
+// Workers modules créés par new Worker(new URL("…", import.meta.url)) (calcul-worker.js et ses imports)
 const importes = [];
 {
   const vus = new Set(["app.js"]), file = ["app.js"];
   while (file.length) {
     const f = file.pop();
     const dossier = f.includes("/") ? f.slice(0, f.lastIndexOf("/") + 1) : "";
-    for (const m of lireFichier(f).matchAll(/(?:^|\n)\s*(?:import|export)\b[^;"']*?from\s+"(\.{1,2}\/[^"]+\.(?:js|json))"/g)) {
+    for (const m of lireFichier(f).matchAll(/(?:(?:^|\n)\s*(?:import|export)\b[^;"']*?from\s+|new URL\()"(\.{1,2}\/[^"]+\.(?:js|json))"/g)) {
       const chemin = new URL(m[1], `http://x/${dossier}`).pathname.slice(1);
       if (!vus.has(chemin)) { vus.add(chemin); if (chemin.endsWith(".js")) file.push(chemin); importes.push(chemin); }
     }
   }
 }
+verifier(importes.includes("calcul-worker.js"), "service worker : le Worker de calcul (calcul-worker.js) est trouvé par le parcours des imports");
 verifier(importes.includes("sync.js") && importes.includes("anonymisation.json") && importes.every((f) => shell.includes(`"${f}"`)), `service worker : tous les modules importés par app.js sont pré-cachés (${importes.filter((f) => !shell.includes(`"${f}"`)).join(", ") || "ok"})`);
 {
   const { empreintes, versionsDeclarees } = await import("./outils/empreinte-shell.mjs");

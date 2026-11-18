@@ -3,6 +3,7 @@
 import { etat, echapper, GEOM } from "../ui/commun.js";
 import { eur } from "../moteur.js";
 import { projeter, projeterCentral } from "../projection.js";
+import { calculer } from "../ui/calcul.js";
 import { echelle, cadre, colonnesSurvol, profilPourMoteur } from "../app.js";
 
 export function graphiqueEventail(central, eventail, defl) {
@@ -34,9 +35,11 @@ export function graphiqueEventail(central, eventail, defl) {
 const cachesProjection = { true: { cle: null, r: null }, false: { cle: null, r: null } };
 let cacheCentral = { cle: null, r: null };
 let cacheLegere = { cle: null, r: null }; // tirages au hasard mais sans éventail (verdict Débutant de l'onglet Retraite)
+const cleProjection = (inclureAchat) => JSON.stringify([etat.brouillon, { ...etat.profil, retraite: { ...(etat.profil.retraite ?? {}) } }, inclureAchat]);
+// Calcul synchrone (fil principal) : pour le scénario central, rapide, et les usages ponctuels. Les vues Trajectoire et
+// Retraite passent par obtenirProjection pour les tirages Monte-Carlo.
 export function projectionCourante(inclureAchat = true, { central = false, legere = false } = {}) {
-  const r = { ...(etat.profil.retraite ?? {}) };
-  const cle = JSON.stringify([etat.brouillon, { ...etat.profil, retraite: r }, inclureAchat]);
+  const cle = cleProjection(inclureAchat);
   const complet = cachesProjection[!!inclureAchat];
   if (complet.cle === cle) return complet.r;
   if (central) {
@@ -50,6 +53,42 @@ export function projectionCourante(inclureAchat = true, { central = false, leger
   cachesProjection[!!inclureAchat] = { cle, r: projeter(etat.brouillon, profilPourMoteur(), { inclureAchat }) };
   return cachesProjection[!!inclureAchat].r;
 }
+
+// Projection avec tirages déjà calculée pour l'état actuel (complète, ou allégée si `legere`), sans rien calculer ; null sinon
+export function projectionEnCache(inclureAchat = true, { legere = false } = {}) {
+  const cle = cleProjection(inclureAchat);
+  if (cachesProjection[!!inclureAchat].cle === cle) return cachesProjection[!!inclureAchat].r;
+  return legere && cacheLegere.cle === cle ? cacheLegere.r : null;
+}
+// Même résultat que projectionCourante, calculé dans un Worker (ui/calcul.js) sans bloquer l'interface. Le résultat est mis en
+// cache s'il correspond toujours à l'état actuel. Promesse rejetée avec Error("annulé") si une demande plus récente la remplace.
+export function obtenirProjection(inclureAchat = true, { legere = false } = {}) {
+  const deja = projectionEnCache(inclureAchat, { legere });
+  if (deja) return Promise.resolve(deja);
+  const cle = cleProjection(inclureAchat);
+  const canal = legere ? "projection-legere" : `projection-${inclureAchat ? "avec" : "sans"}-achat`;
+  const options = legere ? { inclureAchat, legere: true } : { inclureAchat };
+  return calculer(canal, cle, { fn: "projeter", args: [etat.brouillon, profilPourMoteur(), options] }).then((r) => {
+    if (cleProjection(inclureAchat) === cle) {
+      if (legere) cacheLegere = { cle, r };
+      else cachesProjection[!!inclureAchat] = { cle, r };
+    }
+    return r;
+  });
+}
+
+// État « calcul en cours » d'un conteneur de vue : le contenu précédent reste lisible mais atténué (aria-busy), avec un message
+// annoncé aux lecteurs d'écran ; sans contenu précédent, seul le message s'affiche.
+export function marquerCalculEnCours(el, texte) {
+  if (!el) return;
+  el.setAttribute("aria-busy", "true");
+  const msg = `<p class="calcul-en-cours" role="status">${echapper(texte)}</p>`;
+  const existant = el.querySelector(":scope > .calcul-en-cours");
+  if (existant) existant.outerHTML = msg;
+  else if (el.children.length) el.insertAdjacentHTML("afterbegin", msg);
+  else el.innerHTML = msg;
+}
+export function finCalcul(el) { el?.removeAttribute("aria-busy"); }
 
 // Chances de réussite de chaque objectif (parmi les scénarios tirés au hasard)
 export function blocObjectifs(r, attrs = "") {
@@ -69,5 +108,5 @@ export function blocObjectifs(r, attrs = "") {
   </section>`;
 }
 
-// Clé de la dernière projection complète avec achat en cache (lue par le calcul fiscal de la vue Trajectoire)
-export function cleProjectionEnCache() { return cachesProjection.true.cle; }
+// Clé des données de la projection pour l'état actuel (lue par le calcul fiscal de la vue Trajectoire)
+export function cleProjectionActuelle(inclureAchat = true) { return cleProjection(inclureAchat); }

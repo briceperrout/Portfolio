@@ -57,6 +57,9 @@ async function parcourir(page, niveau, ctx, mobile) {
     await page.click(`#${id}`);
     await pause(400);
     const vue = vueDe(id);
+    // Trajectoire et Retraite : les tirages Monte-Carlo tournent dans le Worker ; on attend la fin du calcul (aria-busy)
+    await page.waitForFunction((v) => !document.querySelector(`${v} [aria-busy="true"]`), vue, { timeout: 20000 })
+      .catch(() => verifier(false, ctx, `${id} : le calcul en cours (aria-busy) ne se termine pas en 20 s`));
     const visible = await page.isVisible(vue);
     verifier(visible, ctx, `${id} : la section ${vue} est visible`);
     if (visible && !mobile) {
@@ -79,6 +82,22 @@ try {
     await page.waitForSelector('a[id^="lien-"]', { state: "visible" });
     await pause(500);
     await parcourir(page, niveau, c, false);
+
+    // Worker de calcul : sur le profil d'exemple, sa sortie est strictement identique au calcul synchrone
+    if (niveau === "intermediaire") {
+      const w = await page.evaluate(async () => {
+        const url = (f) => new URL(f, document.baseURI).href;
+        const [P, C, A, K] = await Promise.all(["projection.js", "ui/commun.js", "app.js", "ui/calcul.js"].map((f) => import(url(f))));
+        const plan = C.etat.brouillon, prof = A.profilPourMoteur();
+        const viaWorker = await K.calculer("e2e", "1", { fn: "projeter", args: [plan, prof, { inclureAchat: true }] });
+        return {
+          identique: JSON.stringify(viaWorker) === JSON.stringify(P.projeter(plan, prof, { inclureAchat: true })),
+          charge: performance.getEntriesByType("resource").some((e) => e.name.endsWith("/calcul-worker.js")),
+        };
+      });
+      verifier(w.charge, c, "Worker de calcul : calcul-worker.js est bien chargé (pas de repli sur le fil principal)");
+      verifier(w.identique, c, "Worker de calcul : sortie identique au calcul synchrone (projeter, profil d'exemple)");
+    }
 
     // Fiche pédagogique
     await page.goto(`${BASE}/#fiche-pea`, { waitUntil: "load" });

@@ -1,14 +1,15 @@
 // Règle d'architecture : une vue exporte rendre<Nom>() et monter<Nom>() (écouteurs, appelée une seule fois par app.js
 // au démarrage) et n'a aucun effet de bord au niveau module. Elle importe ui/commun.js et les modules métier, et des
 // fonctions (jamais de const/let) d'app.js : import circulaire sûr car ces fonctions sont hissées.
-import { $, etat, memo, echapper, keur, ORDRE, COULEUR, pause } from "../ui/commun.js";
+import { $, etat, memo, echapper, keur, ORDRE, COULEUR } from "../ui/commun.js";
 import { eur, pct } from "../moteur.js";
 import { eurArrondi, eurEnviron } from "../utilitaires.js";
-import { libertePatrimoine, projeter, capitalNecessaire, contexteRetraite, evaluerRetraite } from "../projection.js";
+import { libertePatrimoine, capitalNecessaire, contexteRetraite, evaluerRetraite } from "../projection.js";
 import { ABATTEMENT_AV, PRELEVEMENTS, SEUIL_PRIMES_AV } from "../fiscal.js";
 import { reserveAVTransmissible } from "../succession.js";
 import { estimerPension, ageEnTexte } from "../pension.js";
-import { projectionCourante, graphiqueEventail, blocObjectifs } from "./projection-commune.js";
+import { projectionCourante, projectionEnCache, obtenirProjection, marquerCalculEnCours, finCalcul, graphiqueEventail, blocObjectifs } from "./projection-commune.js";
+import { calculer } from "../ui/calcul.js";
 import { planifierTrajectoire, programmerRendu } from "./trajectoire.js";
 import { niveauCourant, normaliserProfil, texteLie, profilPourMoteur, planifierSauvegardeProfil, syncRetraite0, choisirAgeDepart } from "../app.js";
 
@@ -89,12 +90,25 @@ function chancesSur100(p) {
   return `${n} ${n === 1 ? "chance" : "chances"} sur 100`;
 }
 
+// Tirages Monte-Carlo dans le Worker : en attendant, le contenu précédent reste affiché, atténué, puis l'onglet se redessine
+function attendreProjectionRetraite(legere) {
+  const el = $("#retraite");
+  marquerCalculEnCours(el, "Calcul des scénarios de marché en cours…");
+  obtenirProjection(true, { legere })
+    .then(() => { if (!$("#vue-retraite").hidden && (niveauCourant() === "debutant") === legere) rendreRetraite(); })
+    .catch((e) => {
+      if (e.message === "annulé") return;
+      console.error(e); finCalcul(el);
+      el.innerHTML = `<div class="erreur">Calcul impossible : ${echapper(e.message)}.</div>`;
+    });
+}
+
 export function rendreRetraite() {
   if (niveauCourant() === "debutant") { rendreRetraiteDebutant(); return; }
   const plan = etat.brouillon, H = plan.hypotheses;
-  let r;
-  try { r = projectionCourante(true); }
-  catch (e) { console.error(e); $("#retraite").innerHTML = `<div class="erreur">Calcul impossible : ${echapper(e.message)}.</div>`; return; }
+  const r = projectionEnCache(true);
+  if (!r) { attendreProjectionRetraite(false); return; }
+  finCalcul($("#retraite"));
   const R = r.retraite, C = r.central, E = r.eventail;
   const p0 = normaliserProfil(etat.profil);
   const ageAuj = Math.ceil(p0.age ?? 0), ageLegal = H.ageRetraite ?? 64;
@@ -244,11 +258,13 @@ function htmlSuggestionRetraite(s) {
 // Recherche rapide (moins de tirages), puis confirmation avec les tirages du verdict : la suggestion appliquée donne bien « Tenable ».
 async function chercherSuggestionRetraite(R, ageLegal, jeton, cle) {
   const RAPIDE = 200;
+  // Chaque essai tourne dans le Worker (canal « retraite-suggestion ») ; un nouveau rendu arrête la recherche en cours
   const proba = async (modif, tirages) => {
-    await pause();
     if (jeton !== jetonSuggestion) throw new Error("annulé");
     const p = normaliserProfil({ ...etat.profil, retraite: { ...(etat.profil.retraite ?? {}), ...modif } });
-    return projeter(etat.brouillon, p, { inclureAchat: true, legere: true, tirages })?.retraite?.probaDure ?? 0;
+    const r = await calculer("retraite-suggestion", JSON.stringify([cle, modif, tirages ?? null]), { fn: "projeter", args: [etat.brouillon, p, { inclureAchat: true, legere: true, tirages }] });
+    if (jeton !== jetonSuggestion) throw new Error("annulé");
+    return r?.retraite?.probaDure ?? 0;
   };
   try {
     const okAge = async (a, t) => (await proba({ ageDepart: a >= ageLegal ? null : a }, t)) >= SEUIL_TENABLE;
@@ -282,9 +298,9 @@ async function chercherSuggestionRetraite(R, ageLegal, jeton, cle) {
 }
 function rendreRetraiteDebutant() {
   const plan = etat.brouillon, H = plan.hypotheses;
-  let r;
-  try { r = projectionCourante(true, { legere: true }); }
-  catch (e) { console.error(e); $("#retraite").innerHTML = `<div class="erreur">Calcul impossible : ${echapper(e.message)}.</div>`; return; }
+  const r = projectionEnCache(true, { legere: true });
+  if (!r) { attendreProjectionRetraite(true); return; }
+  finCalcul($("#retraite"));
   const R = r.retraite, C = r.central;
   const p0 = normaliserProfil(etat.profil);
   const ageAuj = Math.ceil(p0.age ?? 0), ageLegal = H.ageRetraite ?? 64, ageDepart = R?.age ?? ageLegal;
@@ -354,7 +370,7 @@ function majPension() {
   const out = $("#pension-resultat"); if (!out) return;
   const plan = etat.brouillon, RP = plan.retraitePublique ?? {};
   const p0 = normaliserProfil(etat.profil), rr = p0.retraite ?? {};
-  const PR = projectionCourante(true).retraite;
+  const PR = projectionCourante(true, { central: true }).retraite; // âge d'arrêt : le central suffit
   const ageArret = PR?.age ?? plan.hypotheses.ageRetraite ?? 64;
   let est;
   try { est = estimerPension(plan, p0, { ageDebut: rr.ageDebutCarriere, trimestresDeja: rr.trimestresDeja, ageArret, ageDemande: rr.ageDemande, trimestresEnfants: rr.trimestresEnfants }); }
@@ -406,30 +422,28 @@ function boutonsAge(central, pess, actuel, legal) {
   if (actuel !== legal) b.push(`<button type="button" class="lien" data-age-depart="${legal}">Revenir à ${legal} ans</button>`);
   return b.join("");
 }
+// Les trois recherches (âge, puis les deux revenus) tournent dans le Worker (canal « retraite-pessimiste », retraitePessimiste
+// de projection.js) : chaque résultat s'affiche dès qu'il est prêt, et un nouveau rendu avec d'autres données arrête la recherche.
 async function lancerPessimiste() {
   const cle = clePessimiste();
   if (pessimiste.cle === cle) return;
   const jeton = ++jetonPessimiste;
-  const ctx = contexteRetraite(etat.brouillon, profilPourMoteur());
-  const { PR, profil } = ctx;
+  const { PR } = contexteRetraite(etat.brouillon, profilPourMoteur());
   const N = 200;
-  const ok = async (a, revenu, critere) => { await pause(); if (jeton !== jetonPessimiste) throw new Error("annulé"); return !!evaluerRetraite(ctx, { age: a, revenu, scenarios: N })?.[critere]; };
+  const etape = async (nom) => {
+    if (jeton !== jetonPessimiste) throw new Error("annulé");
+    const res = await calculer("retraite-pessimiste", `${cle}|${nom}`, { fn: "retraitePessimiste", args: [etat.brouillon, profilPourMoteur(), { etape: nom, scenarios: N }] });
+    if (jeton !== jetonPessimiste) throw new Error("annulé");
+    return res;
+  };
   try {
     // Âge le plus tôt où le capital est transmis intact dans 9 cas sur 10
-    let age = null;
-    const de = Math.ceil(profil.age), a = PR.ageLegal;
-    if (a >= de && await ok(a, PR.revenu, "preserve")) {
-      let bas = de, haut = a;
-      while (bas < haut) { const m = Math.floor((bas + haut) / 2); if (await ok(m, PR.revenu, "preserve")) haut = m; else bas = m + 1; }
-      age = haut;
-    }
-    if (jeton !== jetonPessimiste) return;
+    const age = await etape("age");
     $("#age-pessimiste") && ($("#age-pessimiste").innerHTML = age == null ? `pas avant ${PR.ageLegal} ans` : `${age} ans`);
     // Revenus possibles à l'âge de départ choisi, dans 9 cas sur 10
-    const chercher = async (critere) => { let bas = 0, haut = 20000; for (let k = 0; k < 13; k++) { const m = (bas + haut) / 2; if (await ok(PR.age, m, critere)) bas = m; else haut = m; } return bas; };
-    const revenuPreserve = await chercher("preserve");
+    const revenuPreserve = await etape("preserve");
     if ($("#pess-preserve")) $("#pess-preserve").textContent = `${eur(revenuPreserve)}/mois`;
-    const revenuConsomme = await chercher("dure");
+    const revenuConsomme = await etape("dure");
     if ($("#pess-consomme")) $("#pess-consomme").textContent = `${eur(revenuConsomme)}/mois`;
     pessimiste = { cle, age, revenuPreserve, revenuConsomme };
     if ($("#actions-age")) $("#actions-age").innerHTML = boutonsAge(agePossibleCentral(), age, PR.age, PR.ageLegal);

@@ -20,7 +20,8 @@ import { eur, capitalDe, repartirEnEnveloppes, accepteArgentNeuf, consequencesDe
 import { optionFiscale } from "./evolution-fiscale.js";
 import { encoderProfilPartage, decoderProfilPartage } from "./recap.js";
 import { validerProfil, migrerProfil, VERSION_SCHEMA_PROFIL, SCHEMA_PROFIL, BORNES_PROFIL, PROFIL_EXEMPLE, PROFIL_VIDE, fusion, decrireCorrections } from "./ui/commun.js";
-import { BITCOIN_DEBUT, comparerFrais, FRAIS_CHARGE, FRAIS_OPTIMISE, RENDEMENT_BRUT_FRAIS, projeter, projeterCentral, libertePatrimoine, moisPrecaution, capitalNecessaire, generateur, fenetresHistoriques, backtesterHistorique, MATRICES_CORRELATION, REGIMES, cholesky, etalonnerRegimes, preparerCorrelations, rendementsCorreles, SCENARIO_INFLATION, scenarioInflation } from "./projection.js";
+import { BITCOIN_DEBUT, comparerFrais, FRAIS_CHARGE, FRAIS_OPTIMISE, RENDEMENT_BRUT_FRAIS, projeter, projeterCentral, libertePatrimoine, moisPrecaution, capitalNecessaire, generateur, fenetresHistoriques, backtesterHistorique, MATRICES_CORRELATION, REGIMES, cholesky, etalonnerRegimes, preparerCorrelations, rendementsCorreles, SCENARIO_INFLATION, scenarioInflation, executerCalcul, retraitePessimiste, contexteRetraite, evaluerRetraite } from "./projection.js";
+import { calculer, definirFabriqueWorker } from "./ui/calcul.js";
 
 export const resultats = { ok: 0, echecs: [] };
 function verifier(condition, message) {
@@ -1129,6 +1130,79 @@ for (const [libelle, texte] of [["forme brute", "Les frais d'entrée sont variab
   const pts = r.central.filter((pt) => pt.impotAvant != null && pt.impotApres != null);
   verifier(pts.length > 0 && pts.every((pt) => pt.impotApres >= pt.impotAvant - 0.01) && pts.some((pt) => pt.impotApres > pt.impotAvant + 1), "projeter : taux mémorisés distincts entre règles actuelles et réforme fiscale");
   egal(JSON.stringify(projeter(PLAN, p, { inclureAchat: true, tirages: 50 })), JSON.stringify(projeter(PLAN, p, { inclureAchat: true, tirages: 50 })), "projeter : déterministe d'un appel à l'autre (mémos sans état partagé)");
+}
+
+// ---------------------------------------------------------------- calculs hors du fil principal (calcul-worker.js, ui/calcul.js)
+{
+  // Aller-retour comme un postMessage (structuredClone des deux côtés) : résultat strictement identique à l'appel direct
+  const viaClone = (demande) => structuredClone(executerCalcul(structuredClone(demande)));
+  const p = structuredClone(PROFIL_EXEMPLE), fiscF = optionFiscale(PLAN, { dPS: 1.4 }, 1);
+  for (const [lib, fn, opts] of [["complet", "projeter", { inclureAchat: true }], ["allégé", "projeter", { inclureAchat: true, legere: true }], ["sans achat", "projeter", { inclureAchat: false }],
+    ["réforme fiscale", "projeter", { inclureAchat: true, fiscF }], ["central", "projeterCentral", { inclureAchat: true }]]) {
+    const direct = fn === "projeter" ? projeter(PLAN, p, opts) : projeterCentral(PLAN, p, opts);
+    egal(JSON.stringify(viaClone({ fn, args: [PLAN, p, opts] })), JSON.stringify(direct), `executerCalcul ${lib} : identique à l'appel direct après clonage`);
+  }
+  const lot = viaClone({ fn: "lot", args: [[{ fn: "projeterCentral", args: [PLAN, p, {}] }, { fn: "projeter", args: [PLAN, p, { tirages: 50, legere: true }] }]] });
+  egal(JSON.stringify(lot), JSON.stringify([projeterCentral(PLAN, p, {}), projeter(PLAN, p, { tirages: 50, legere: true })]), "executerCalcul lot : chaque calcul identique");
+  let erreur = null; try { executerCalcul({ fn: "constructor" }); } catch (e) { erreur = e.message; }
+  verifier(/calcul inconnu/.test(erreur ?? ""), "executerCalcul : liste fermée (constructor refusé)");
+
+  // retraitePessimiste : mêmes réponses que l'ancienne recherche de la vue Retraite (un seul contexte partagé)
+  for (const prof of [PROFIL_EXEMPLE, { ...PROFIL_EXEMPLE, age: 52, retraite: { revenu: 2500 } }]) {
+    const ctx = contexteRetraite(PLAN, prof), { PR, profil } = ctx, N = 60;
+    const ok = (a, revenu, critere) => !!evaluerRetraite(ctx, { age: a, revenu, scenarios: N })?.[critere];
+    let age = null;
+    const de = Math.ceil(profil.age), a = PR.ageLegal;
+    if (a >= de && ok(a, PR.revenu, "preserve")) { let bas = de, haut = a; while (bas < haut) { const m = Math.floor((bas + haut) / 2); if (ok(m, PR.revenu, "preserve")) haut = m; else bas = m + 1; } age = haut; }
+    const chercher = (critere) => { let bas = 0, haut = 20000; for (let k = 0; k < 13; k++) { const m = (bas + haut) / 2; if (ok(PR.age, m, critere)) bas = m; else haut = m; } return bas; };
+    egal([viaClone({ fn: "retraitePessimiste", args: [PLAN, prof, { etape: "age", scenarios: N }] }), viaClone({ fn: "retraitePessimiste", args: [PLAN, prof, { etape: "preserve", scenarios: N }] }), viaClone({ fn: "retraitePessimiste", args: [PLAN, prof, { etape: "dure", scenarios: N }] })],
+      [age, chercher("preserve"), chercher("dure")], `retraitePessimiste (${prof.age} ans) : mêmes résultats que la recherche d'origine`);
+  }
+
+  // Adaptateur ui/calcul.js avec un faux Worker : messages clonés, réponse asynchrone, terminate compté
+  const journal = { crees: 0, termines: 0, messages: 0 };
+  class FauxWorker {
+    constructor() { journal.crees++; this.arrete = false; }
+    postMessage(msg) {
+      const copie = structuredClone(msg); journal.messages++;
+      setTimeout(() => {
+        if (this.arrete) return;
+        let rep; try { rep = { id: copie.id, resultat: executerCalcul(copie.demande) }; } catch (e) { rep = { id: copie.id, erreur: e.message }; }
+        this.onmessage?.({ data: structuredClone(rep) });
+      }, 5);
+    }
+    terminate() { this.arrete = true; journal.termines++; }
+  }
+  const demande = (tirages) => ({ fn: "projeter", args: [PLAN, p, { inclureAchat: true, legere: true, tirages }] });
+  const attendu = (tirages) => JSON.stringify(projeter(PLAN, p, { inclureAchat: true, legere: true, tirages }));
+  definirFabriqueWorker(() => new FauxWorker());
+  const r1 = await calculer("t", "a", demande(50));
+  egal(JSON.stringify(r1), attendu(50), "calculer : résultat du Worker identique au calcul direct");
+  const x = calculer("t", "b", demande(60)), y = calculer("t", "b", demande(60));
+  verifier(x === y, "calculer : même canal et même clé, la promesse en cours est réutilisée");
+  await x;
+  const avant = { ...journal };
+  const ancien = calculer("t", "c", demande(70)).then(() => "résolu", (e) => e.message);
+  const nouveau = calculer("t", "d", demande(80));
+  egal(await ancien, "annulé", "calculer : une demande plus récente sur le canal annule l'ancienne");
+  verifier(journal.termines === avant.termines + 1 && journal.crees === avant.crees + 1, "calculer : le Worker périmé est arrêté puis remplacé");
+  egal(JSON.stringify(await nouveau), attendu(80), "calculer : la demande récente aboutit après l'annulation");
+  const autreCanal = calculer("u", "a", demande(50));
+  const memeCanal = calculer("t", "e", demande(50));
+  egal([JSON.stringify(await autreCanal), JSON.stringify(await memeCanal)], [attendu(50), attendu(50)], "calculer : deux canaux ne s'annulent pas");
+  egal(await calculer("t", "f", { fn: "inexistant" }).then(() => "résolu", (e) => e.message), "calcul inconnu : inexistant", "calculer : l'erreur du calcul est transmise");
+  // Données non clonables (une fonction) : postMessage échoue, le même calcul est fait sur le fil principal
+  egal(JSON.stringify(await calculer("t", "g", { fn: "projeter", args: [PLAN, p, { inclureAchat: true, legere: true, tirages: 50, f: () => 0 }] })), attendu(50), "calculer : données non clonables, repli sur le fil principal, même résultat");
+  // Sans Worker du tout : repli synchrone, même résultat
+  definirFabriqueWorker(() => null);
+  egal(JSON.stringify(await calculer("t", "a", demande(50))), attendu(50), "calculer : sans Worker, repli sur le fil principal, même résultat");
+  // Worker qui échoue au chargement : repli, puis plus de Worker pour la session
+  let tentatives = 0;
+  definirFabriqueWorker(() => { tentatives++; const w = { postMessage() { setTimeout(() => w.onerror?.({ preventDefault() {} }), 1); }, terminate() {} }; return w; });
+  egal(JSON.stringify(await calculer("t", "a", demande(50))), attendu(50), "calculer : Worker en erreur, repli sur le fil principal");
+  await calculer("v", "a", demande(50));
+  egal(tentatives, 1, "calculer : après une erreur de chargement, aucun nouveau Worker n'est créé");
+  definirFabriqueWorker(null);
 }
 
 if (typeof process !== "undefined" && process.argv?.[1]?.endsWith("test_js.mjs")) {
