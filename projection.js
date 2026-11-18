@@ -156,11 +156,27 @@ function fabriqueTauxDe(plan, profil, F) {
   const tauxPays = resideEnFrance(profil) ? null : paysDe(plan, profil).impotGains;
   return (e) => tauxPays ?? (F.gains[alias[e] ?? e] === undefined ? tauxGains(plan, profil, e) : tauxGains(plan, profil, alias[e] ?? e));
 }
+// Mêmes taux, mémorisés le temps d'une simulation (un appel de simuler) : le taux des SCPI recalcule l'impôt du foyer au barème,
+// alors qu'il ne dépend que du plan (règles actuelles ou réforme) et du profil, constants pendant la simulation.
+function memoTauxDe(profil) {
+  const parPlan = new Map();
+  return (plan) => {
+    if (!plan.fiscalite) return null;
+    let f = parPlan.get(plan);
+    if (!f) {
+      const brut = fabriqueTauxDe(plan, profil, plan.fiscalite), vus = new Map();
+      f = (e) => { if (!vus.has(e)) vus.set(e, brut(e)); return vus.get(e); };
+      parPlan.set(plan, f);
+    }
+    return f;
+  };
+}
 
 // Impôt si tout était vendu : % des gains selon le compte, régime le plus favorable pour l'or
-function impotsSortie(plan, v, base, annees, profil) {
+function impotsSortie(plan, v, base, annees, profil, tauxDe = null) {
   const F = plan.fiscalite;
   if (!F) return 0;
+  const tx = tauxDe ?? fabriqueTauxDe(plan, profil, F);
   const lignes = repartirEnEnveloppes(plan, v, {}, profil);
   let total = 0;
   for (const c of Object.keys(v)) {
@@ -174,8 +190,7 @@ function impotsSortie(plan, v, base, annees, profil) {
     if (gain <= 0) continue;
     const ls = lignes.filter((l) => l.classe === c && l.enveloppe);
     const poids = ls.reduce((s, l) => s + l.montant, 0);
-    const tauxDe = fabriqueTauxDe(plan, profil, F);
-    const taux = poids > 0 ? ls.reduce((s, l) => s + l.montant * tauxDe(l.enveloppe), 0) / poids : 0;
+    const taux = poids > 0 ? ls.reduce((s, l) => s + l.montant * tx(l.enveloppe), 0) / poids : 0;
     total += (gain * taux) / 100;
   }
   return total;
@@ -211,10 +226,10 @@ function tauxPocheAutre(meta, poche, plan, profil, annees, tauxDe, tauxPays) {
   return tauxDe(meta.kind === "classe" ? "cto" : meta.e);
 }
 
-function majTauxAutres(registre, meta, plan, profil, annees) {
+function majTauxAutres(registre, meta, plan, profil, annees, tauxDeMemo = null) {
   const F = plan.fiscalite;
   if (!F) return;
-  const tauxDe = fabriqueTauxDe(plan, profil, F);
+  const tauxDe = tauxDeMemo ?? fabriqueTauxDe(plan, profil, F);
   const tauxPays = resideEnFrance(profil) ? null : paysDe(plan, profil).impotGains;
   for (const a of registre.autres) a.taux = tauxPocheAutre(meta[a.id] ?? { kind: "classe" }, a, plan, profil, annees, tauxDe, tauxPays);
 }
@@ -317,6 +332,7 @@ export { fluxLocatif } from "./locatif.js";
 function simuler(plan, profil, { achat, gauss, detail, per, retraite = null, choc = null, ansImpots = null, fiscF = null, correl = null }) {
   const apres = (y) => !!fiscF && y >= fiscF.annee;
   const planT = (y) => (apres(y) ? fiscF.plan : plan);
+  const tauxDe = memoTauxDe(profil); // tauxDe(planX)(enveloppe) : taux d'impôt des gains, calculé une fois par plan et par compte
   const an0 = new Date().getFullYear();
   const prelevementsAn = (y) => (apres(y) ? prelevementsReforme(fiscF.h) : PRELEVEMENTS);
   const strategie = STRATEGIES_DECUMULATION.includes(retraite?.strategie) ? retraite.strategie : STRATEGIES_DECUMULATION.includes(profil.retraite?.priorite) ? profil.retraite.priorite : "transmettre";
@@ -325,7 +341,7 @@ function simuler(plan, profil, { achat, gauss, detail, per, retraite = null, cho
   const H = plan.hypotheses;
   const classes = Object.keys(plan.classes);
   const C0 = capitalDe(profil);
-  const cible0 = allocationCible(plan, { ...profil, capital: C0 }).alloc;
+  const cible0 = allocationCible(plan, { ...profil, capital: C0 }, { rapide: true }).alloc;
   let v = actuelParClasse(plan, cible0, profil.placements ?? {});
   for (const c of classes) v[c] ??= 0;
   // Prix de revient : l'argent réellement versé sur chaque compte (PEA, compte-titres, assurance-vie, crypto),
@@ -442,17 +458,17 @@ function simuler(plan, profil, { achat, gauss, detail, per, retraite = null, cho
       point.epargne = actif ? profil.epargneMensuelle * (H.epargneSuitLeSalaire ? facteur : 1) + (achete ? loyer * indiceInflation(y) - (y < finPret ? mensAn(y) : 0) - chargesAn(y) / 12 : 0) : -(achete ? (y < finPret ? mensAn(y) : 0) + chargesAn(y) / 12 : 0);
       point.retraitNet = retraite && age >= retraite.age ? besoinA(retraite, age) * indiceInflation(y) : 0;
       point.cumulPER = cumulPER;
-      point.impotPlacements = impotsSortie(planT(y), v, base, y, profil);
+      point.impotPlacements = impotsSortie(planT(y), v, base, y, profil, tauxDe(planT(y)));
       point.impotPER = (cumulPER * (planT(y).per?.tmiRetraite ?? 0)) / 100;
       // Pour le taux d'impôt des retraits : avant et après le changement de fiscalité
-      point.impotAvant = fiscF ? impotsSortie(plan, v, base, y, profil) : point.impotPlacements;
-      point.impotApres = fiscF ? impotsSortie(fiscF.plan, v, base, y, profil) : point.impotPlacements;
+      point.impotAvant = fiscF ? impotsSortie(plan, v, base, y, profil, tauxDe(plan)) : point.impotPlacements;
+      point.impotApres = fiscF ? impotsSortie(fiscF.plan, v, base, y, profil, tauxDe(fiscF.plan)) : point.impotPlacements;
       point.baseTotal = somme(base);
       point.gains = Object.keys(v).reduce((t, c) => t + Math.max(0, v[c] - (base[c] ?? 0)), 0);
       point.apresImpots = financier - point.impotPlacements - point.impotPER + bien + bienEx + bienL - dette - detteEx - detteL;
     } else if (ansImpots?.has(y)) {
       // Monte Carlo : impôt de sortie de CE scénario, avec sa propre composition et ses propres gains
-      point.impot = impotsSortie(planT(y), v, base, y, profil) + (cumulPER * (planT(y).per?.tmiRetraite ?? 0)) / 100;
+      point.impot = impotsSortie(planT(y), v, base, y, profil, tauxDe(planT(y))) + (cumulPER * (planT(y).per?.tmiRetraite ?? 0)) / 100;
     }
     points.push(point);
     if (y === nb) { if (registreFinal) point.registreFinal = registreFinal; break; }
@@ -533,7 +549,7 @@ function simuler(plan, profil, { achat, gauss, detail, per, retraite = null, cho
       // Filet de sécurité : le registre doit rester égal au total des classes (événements, rééquilibrage)
       let ecart = Math.abs(totalRegistre(registre) - somme(v));
       if (ecart > 1) recalerRegistre(registre, somme(v));
-      majTauxAutres(registre, metaAutres, planT(y), profil, y);
+      majTauxAutres(registre, metaAutres, planT(y), profil, y, tauxDe(planT(y)));
       registre.av.ancien8 = an0 + y - ouvAV >= 8;
       registre.pea.ancien5 = an0 + y - ouvPEA >= 5;
       const ff = foyerFiscal(profil), indexation = indiceInflation(y);

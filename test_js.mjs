@@ -16,7 +16,8 @@ import { echapper, arrondiLisible, eurArrondi, eurEnviron } from "./utilitaires.
 import { lierTermes } from "./lexique.js";
 import { RE_MONTANT, contientMontant, masquerTexte } from "./discretion.js";
 import { DEVISES, DEVISES_COMPTES, TAUX_REFERENCE, TYPES_COMPTES_ETRANGERS, analyserTaux, tauxEffectifs, convertir, consoliderEtrangers, avecComptesEtrangers, expositionChange } from "./devises.js";
-import { eur, capitalDe, repartirEnEnveloppes, accepteArgentNeuf, consequencesDepart } from "./moteur.js";
+import { eur, capitalDe, repartirEnEnveloppes, accepteArgentNeuf, consequencesDepart, allocationCible } from "./moteur.js";
+import { optionFiscale } from "./evolution-fiscale.js";
 import { encoderProfilPartage, decoderProfilPartage } from "./recap.js";
 import { validerProfil, migrerProfil, VERSION_SCHEMA_PROFIL, SCHEMA_PROFIL, BORNES_PROFIL, PROFIL_EXEMPLE, PROFIL_VIDE, fusion, decrireCorrections } from "./ui/commun.js";
 import { BITCOIN_DEBUT, comparerFrais, FRAIS_CHARGE, FRAIS_OPTIMISE, RENDEMENT_BRUT_FRAIS, projeter, projeterCentral, libertePatrimoine, moisPrecaution, capitalNecessaire, generateur, fenetresHistoriques, backtesterHistorique, MATRICES_CORRELATION, REGIMES, cholesky, etalonnerRegimes, preparerCorrelations, rendementsCorreles, SCENARIO_INFLATION, scenarioInflation } from "./projection.js";
@@ -1109,6 +1110,25 @@ for (const [libelle, texte] of [["forme brute", "Les frais d'entrée sont variab
   egal(decrireCorrections([]), [], "decrireCorrections : aucune correction, aucune ligne");
   egal(decrireCorrections(null), [], "decrireCorrections : entrée invalide, aucune ligne");
   verifier(decrireCorrections([{ chemin: "placements.pea", avant: "x".repeat(200), apres: 0, raison: "type" }])[0].texte.length < 120, "decrireCorrections : texte long tronqué");
+}
+
+// ---------------------------------------------------------------- performance de la projection sans changement de résultat
+{
+  // allocationCible en mode rapide (tirages Monte-Carlo) : même allocation, aucune phrase construite
+  const base = { ...PROFIL_EXEMPLE, capital: capitalDe(PROFIL_EXEMPLE) };
+  const variantes = [base, { ...base, age: 58 }, { ...base, capital: 2_500_000 }, { ...base, objectifApport: { montant: 60000, horizonAnnees: 3, imperatif: true } }, { ...base, capital: 0 }];
+  for (const [i, p] of variantes.entries()) {
+    const n = allocationCible(PLAN, p), r = allocationCible(PLAN, p, { rapide: true });
+    egal(r.alloc, n.alloc, `allocationCible rapide ${i} : même allocation`);
+    egal(r.etapes, [], `allocationCible rapide ${i} : aucune phrase`);
+    verifier(n.etapes.length >= 2 && n.etapes.every((t) => typeof t === "string" && t.length > 0), `allocationCible normal ${i} : phrases toujours produites`);
+  }
+  // Taux d'impôt mémorisés par simulation : règles actuelles et réforme gardent chacune leur taux (SCPI au barème du foyer + prélèvements sociaux relevés)
+  const p = { ...PROFIL_EXEMPLE, placements: { ...PROFIL_EXEMPLE.placements, scpi: 40000 } };
+  const r = projeter(PLAN, p, { inclureAchat: true, fiscF: optionFiscale(PLAN, { dPS: 5 }, 0), tirages: 50, legere: true });
+  const pts = r.central.filter((pt) => pt.impotAvant != null && pt.impotApres != null);
+  verifier(pts.length > 0 && pts.every((pt) => pt.impotApres >= pt.impotAvant - 0.01) && pts.some((pt) => pt.impotApres > pt.impotAvant + 1), "projeter : taux mémorisés distincts entre règles actuelles et réforme fiscale");
+  egal(JSON.stringify(projeter(PLAN, p, { inclureAchat: true, tirages: 50 })), JSON.stringify(projeter(PLAN, p, { inclureAchat: true, tirages: 50 })), "projeter : déterministe d'un appel à l'autre (mémos sans état partagé)");
 }
 
 if (typeof process !== "undefined" && process.argv?.[1]?.endsWith("test_js.mjs")) {

@@ -29,13 +29,16 @@ export function graphiqueEventail(central, eventail, defl) {
 // Projection mise en cache : la même sert à « Trajectoire » et à « Retraite ».
 // Deux entrées : la projection complète (avec l'éventail Monte-Carlo) et le scénario central seul (niveau Débutant).
 // Le central est identique dans les deux ; une projection complète déjà en cache sert aussi au besoin central.
-let cacheProjection = { cle: null, r: null };
+// Une place par valeur de « Inclure l'achat » : le bloc fiscal demande toujours la projection avec achat, et ne doit pas
+// évincer celle sans achat affichée par Trajectoire (deux projections complètes par rendu sinon).
+const cachesProjection = { true: { cle: null, r: null }, false: { cle: null, r: null } };
 let cacheCentral = { cle: null, r: null };
 let cacheLegere = { cle: null, r: null }; // tirages au hasard mais sans éventail (verdict Débutant de l'onglet Retraite)
 export function projectionCourante(inclureAchat = true, { central = false, legere = false } = {}) {
   const r = { ...(etat.profil.retraite ?? {}) };
   const cle = JSON.stringify([etat.brouillon, { ...etat.profil, retraite: r }, inclureAchat]);
-  if (cacheProjection.cle === cle) return cacheProjection.r;
+  const complet = cachesProjection[!!inclureAchat];
+  if (complet.cle === cle) return complet.r;
   if (central) {
     if (cacheCentral.cle !== cle) cacheCentral = { cle, r: projeterCentral(etat.brouillon, profilPourMoteur(), { inclureAchat }) };
     return cacheCentral.r;
@@ -44,8 +47,8 @@ export function projectionCourante(inclureAchat = true, { central = false, leger
     if (cacheLegere.cle !== cle) cacheLegere = { cle, r: projeter(etat.brouillon, profilPourMoteur(), { inclureAchat, legere: true }) };
     return cacheLegere.r;
   }
-  cacheProjection = { cle, r: projeter(etat.brouillon, profilPourMoteur(), { inclureAchat }) };
-  return cacheProjection.r;
+  cachesProjection[!!inclureAchat] = { cle, r: projeter(etat.brouillon, profilPourMoteur(), { inclureAchat }) };
+  return cachesProjection[!!inclureAchat].r;
 }
 
 // Chances de réussite de chaque objectif (parmi les scénarios tirés au hasard)
@@ -66,5 +69,5 @@ export function blocObjectifs(r, attrs = "") {
   </section>`;
 }
 
-// Clé de la dernière projection complète en cache (lue par le calcul fiscal de la vue Trajectoire)
-export function cleProjectionEnCache() { return cacheProjection.cle; }
+// Clé de la dernière projection complète avec achat en cache (lue par le calcul fiscal de la vue Trajectoire)
+export function cleProjectionEnCache() { return cachesProjection.true.cle; }
