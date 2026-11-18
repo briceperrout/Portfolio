@@ -633,5 +633,69 @@ class ServiceStatique(unittest.TestCase):
                 self.assertEqual(self.statut("/index.html", h), 200)
 
 
+class CorpusAnonymisation(unittest.TestCase):
+    """Corpus partagé test_anonymisation.json, rejoué aussi côté JavaScript (test_anonymisation.mjs) : mode strict de serveur.py."""
+
+    CORPUS = json.loads((Path(serveur.__file__).resolve().parent / "test_anonymisation.json").read_text(encoding="utf-8"))
+    # Cas encore non couverts : la liste se vide à chaque étape du chantier, jusqu'à disparaître.
+    A_CORRIGER = {
+        "montant-nu",
+        "montant-espace-livret",
+        "montant-net",
+        "montant-k",
+        "montant-eur",
+        "montant-symbole-avant",
+        "montant-meur",
+        "montant-millions",
+        "montant-par-mois",
+        "montant-mensuel",
+        "montant-insecable",
+        "montant-forme-annee",
+        "montant-keur",
+        "montant-milliard",
+        "montant-dollars",
+        "montant-chf",
+        "montant-negatif",
+        "nom-femme",
+        "nom-mari",
+        "nom-civilite",
+        "nom-presentation",
+        "nom-enfant",
+        "nom-majuscules",
+        "adresse-rue",
+        "adresse-avenue",
+        "naissance-numerique",
+        "naissance-texte",
+        "date-complete-19xx",
+        "iban-minuscules",
+        "etab-bourse-direct",
+        "etab-yuh-swissquote",
+        "etab-axa-amundi",
+        "etab-lydia-qonto",
+        "etab-ramify-goodvest",
+        "etab-natixis-allianz",
+        "etab-apostrophe-courbe",
+        "etab-sans-accent",
+        "neutre-compte-boursier",
+    }
+
+    @staticmethod
+    def respecte(cas, sortie):
+        if cas.get("neutre"):
+            return sortie == cas["texte"]
+        return all(f.lower() not in sortie.lower() for f in cas["fuites"])
+
+    def test_a_corriger_existe_dans_le_corpus(self):
+        self.assertLessEqual(self.A_CORRIGER, {c["id"] for c in self.CORPUS["cas"]})
+
+    def test_corpus_mode_strict(self):
+        for cas in self.CORPUS["cas"]:
+            if cas["id"] in self.A_CORRIGER:
+                continue
+            with self.subTest(cas=cas["id"]):
+                sortie, _ = serveur.sanitiser_texte(cas["texte"], strict=True)
+                self.assertTrue(self.respecte(cas, sortie), f"{cas['texte']!r} → {sortie!r}")
+
+
 if __name__ == "__main__":
     unittest.main()

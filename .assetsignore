@@ -41,6 +41,7 @@ prix-m2.json
 test_*.mjs
 test_*.py
 e2e_*.mjs
+test_*.json
 
 # Documentation et rapports d'audit (non nécessaires à l'application, parfois sensibles : faiblesses connues)
 *.md
