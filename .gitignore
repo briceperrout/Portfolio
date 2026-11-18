@@ -49,6 +49,7 @@ package-lock.json
 !prix-m2.json
 !manifest.json
 !config-ia.json
+!test_anonymisation.json
 !dvf/*.json
 !.claude/launch.json
 plan-patrimoine-*.csv

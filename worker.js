@@ -89,7 +89,7 @@ const RE_TEL = /(?<!\d)(?:\+33|0033|0)\s?[1-9](?:[\s.-]?\d{2}){4}(?!\d)/g;
 const RE_CARTE = /(?<!\d)(?:\d[ -]?){13,19}(?!\d)/g;
 const RE_MONTANT = /(?<![\d.,])[-−+]?(?:\d{1,3}(?:[\s  .]\d{3})+|\d+)(?:[.,]\d+)?[\s  ]?(?:k[\s  ]?€|k[\s  ]?euros?|€|euros?)(?![\w])/gi;
 
-function sanitiserTexte(texte, strict = true) {
+export function sanitiserTexte(texte, strict = true) {
   let n = 0;
   const remplacer = (motif, repl) => {
     texte = texte.replace(motif, () => { n++; return repl; });
