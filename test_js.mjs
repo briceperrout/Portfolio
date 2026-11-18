@@ -18,7 +18,7 @@ import { RE_MONTANT, contientMontant, masquerTexte } from "./discretion.js";
 import { DEVISES, DEVISES_COMPTES, TAUX_REFERENCE, TYPES_COMPTES_ETRANGERS, analyserTaux, tauxEffectifs, convertir, consoliderEtrangers, avecComptesEtrangers, expositionChange } from "./devises.js";
 import { eur, capitalDe, repartirEnEnveloppes, accepteArgentNeuf, consequencesDepart } from "./moteur.js";
 import { encoderProfilPartage, decoderProfilPartage } from "./recap.js";
-import { validerProfil, migrerProfil, VERSION_SCHEMA_PROFIL, SCHEMA_PROFIL, BORNES_PROFIL, PROFIL_EXEMPLE, PROFIL_VIDE, fusion } from "./ui/commun.js";
+import { validerProfil, migrerProfil, VERSION_SCHEMA_PROFIL, SCHEMA_PROFIL, BORNES_PROFIL, PROFIL_EXEMPLE, PROFIL_VIDE, fusion, decrireCorrections } from "./ui/commun.js";
 import { BITCOIN_DEBUT, comparerFrais, FRAIS_CHARGE, FRAIS_OPTIMISE, RENDEMENT_BRUT_FRAIS, projeter, projeterCentral, libertePatrimoine, moisPrecaution, capitalNecessaire, generateur, fenetresHistoriques, backtesterHistorique, MATRICES_CORRELATION, REGIMES, cholesky, etalonnerRegimes, preparerCorrelations, rendementsCorreles, SCENARIO_INFLATION, scenarioInflation } from "./projection.js";
 
 export const resultats = { ok: 0, echecs: [] };
@@ -1069,6 +1069,22 @@ for (const [libelle, texte] of [["forme brute", "Les frais d'entrée sont variab
     }
   }
   egal(ecarts, [], "schéma du profil : concordance avec les champs data-p de index.html");
+}
+
+// ---------------------------------------------------------------- ui/commun.js : decrireCorrections (bandeau du profil corrigé)
+{
+  const { corrections } = validerProfil({ age: 35, retraite: 42, salaireNetMensuel: -5000, enfants: -3, tmi: "99", credits: [{ taux: "abc" }], conjoint: "x" });
+  const lignes = decrireCorrections(corrections);
+  const ligne = (chemin) => lignes.find((l) => l.chemin === chemin)?.texte ?? "";
+  egal(lignes.length, corrections.length, "decrireCorrections : une ligne par correction");
+  verifier(/^retraite : 42 → objet \(format invalide\)$/.test(ligne("retraite")), `decrireCorrections : retraite: 42 lisible (${ligne("retraite")})`);
+  verifier(/-5\s?000 € → 0 € \(hors des limites\)/.test(ligne("salaireNetMensuel")), `decrireCorrections : montant en euros, donc masqué en mode discrétion (${ligne("salaireNetMensuel")})`);
+  verifier(!/€/.test(ligne("enfants")) && /-3 → 0/.test(ligne("enfants")), `decrireCorrections : un nombre d'enfants n'est pas un montant (${ligne("enfants")})`);
+  verifier(/« 99 » → retirée \(option inconnue\)/.test(ligne("tmi")), `decrireCorrections : option inconnue (${ligne("tmi")})`);
+  verifier(/^credits\[0\]\.taux : « abc » → vide/.test(ligne("credits[0].taux")) && !/€/.test(ligne("credits[0].taux")), `decrireCorrections : chemin dans une liste (${ligne("credits[0].taux")})`);
+  egal(decrireCorrections([]), [], "decrireCorrections : aucune correction, aucune ligne");
+  egal(decrireCorrections(null), [], "decrireCorrections : entrée invalide, aucune ligne");
+  verifier(decrireCorrections([{ chemin: "placements.pea", avant: "x".repeat(200), apres: 0, raison: "type" }])[0].texte.length < 120, "decrireCorrections : texte long tronqué");
 }
 
 if (typeof process !== "undefined" && process.argv?.[1]?.endsWith("test_js.mjs")) {

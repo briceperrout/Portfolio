@@ -523,6 +523,14 @@ html.discret .num { letter-spacing: 0.05em; }
 .assistant-action:hover:not(:disabled) { background: var(--accent); color: var(--accent-ink); }
 .assistant-action-annuler { border-color: var(--line); background: var(--surface); font-weight: 500; }
 .bandeau-scenario { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; margin: 0 0 12px; padding: 9px 12px; border: 1px solid var(--warn); border-radius: var(--r); background: var(--warn-soft); color: var(--fg); font-size: 0.86rem; }
+#bandeau-corrections > span { flex: 1 1 260px; }
+#bandeau-corrections details { flex-basis: 100%; }
+#bandeau-corrections summary { cursor: pointer; }
+#bandeau-corrections ul { margin: 6px 0 0; padding-left: 18px; overflow-wrap: anywhere; }
+#ecran-secours { position: fixed; inset: 0; z-index: 10000; overflow: auto; padding: 32px 16px; background: var(--bg); color: var(--fg); }
+#ecran-secours > * { max-width: 640px; margin-left: auto; margin-right: auto; }
+#ecran-secours h1 { font-size: 1.4rem; margin-top: 0; }
+#ecran-secours h1:focus { outline: none; }
 .assistant-outils { display: flex; padding: 0 12px 6px; }
 .assistant-approfondi { border: 1px solid var(--line); background: var(--surface); color: var(--muted); border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 0.74rem; cursor: pointer; }
 .assistant-approfondi:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
@@ -577,6 +585,9 @@ html.discret .num { letter-spacing: 0.05em; }
     <a href="#fiches" id="lien-fiches">Fiches</a>
     <a href="#mon-plan" id="lien-plan" data-min="avance">Mon plan</a>
   </nav>
+
+  <!-- Profil mal formé (stockage, import, synchro, lien) : champs corrigés par validerProfil, détail repliable (rempli par app.js) -->
+  <div class="bandeau-scenario" id="bandeau-corrections" role="status" aria-live="polite" hidden></div>
 
   <!-- Scénario partagé (lien magique) ou simulation What-If : profil affiché ≠ profil enregistré -->
   <div class="bandeau-scenario" id="bandeau-scenario" role="status" aria-live="polite" hidden>
@@ -1092,6 +1103,8 @@ html.discret .num { letter-spacing: 0.05em; }
   </section>
 </aside>
 
+<!-- Avant app.js : écran de secours si le démarrage échoue (ui/secours.js n'importe rien) -->
+<script type="module" src="ui/secours.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>
