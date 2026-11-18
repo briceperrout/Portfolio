@@ -7,6 +7,7 @@ Aucun appel réseau vers OpenAI : un faux serveur local joue le rôle de l'API. 
 quota utilisent un fichier temporaire (jamais `.quota-tokens.json`).
 """
 
+import http.client
 import io
 import json
 import os
@@ -516,6 +517,120 @@ class TestTauxBCE(unittest.TestCase):
 
     def test_chaine_vide(self):
         self.assertIsNone(serveur.analyser_taux_bce(""))
+
+
+class CheminPublic(unittest.TestCase):
+    """Liste blanche du serveur local : seuls les fichiers publiés en production sont servis."""
+
+    def test_shell_lu_depuis_le_service_worker(self):
+        sw = (Path(serveur.__file__).parent / "service-worker.js").read_text(encoding="utf-8")
+        bloc = re.search(r"const SHELL\s*=\s*\[(.*?)\];", sw, re.S).group(1)
+        attendus = {e.removeprefix("./") for e in re.findall(r'"([^"]+)"', bloc)}
+        self.assertEqual(set(serveur.PUBLICS), attendus)
+        self.assertTrue({"index.html", "app.js", "ui/commun.js", "manifest.json"} <= serveur.PUBLICS)
+
+    def test_fichiers_du_shell_et_donnees_publics(self):
+        for c in [f"/{p}" for p in serveur.PUBLICS] + ["/", "/service-worker.js", "/dvf/meta.json", "/dvf/2A.json",
+                                                         "/icons/icon.svg", "/vendor/fonts/OFL-Inter.txt", "/index.html?v=2#x"]:
+            with self.subTest(c=c):
+                self.assertIsNotNone(serveur.chemin_public(c))
+
+    def test_chemins_encodes_ou_non_publics_refuses(self):
+        for c in ("/.env", "/%2Eenv", "/%2eenv", "/%252Eenv", "/%2Egit/config", "/serveur%2Epy", "/CLAUDE%2Emd",
+                  "/%50rompt/", "/vendor/../.env", "/vendor/%2E%2E/.env", "/dvf/..%2F.env", "/icons/..%5C.env",
+                  "/icons\\..\\.env", "//.env", "/./.env", "/../serveur.py", "/.env%00", "/config-ia.json",
+                  "/test_routage.py", "/DOCUMENTATION.md", "/audit_plan.md", "/dvf/notes.txt", "/dvf/../.env",
+                  "/vendor/", "/icons", "/_headers", "/wrangler.toml", "/prix-m2.json", "/http://evil/.env"):
+            with self.subTest(c=c):
+                self.assertIsNone(serveur.chemin_public(c))
+
+    def test_hote_local(self):
+        for h in ("localhost", "localhost:8080", "127.0.0.1", "127.0.0.1:8090", "[::1]", "[::1]:8080",
+                  "app.localhost", "app.localhost:8080", "LOCALHOST:8080"):
+            with self.subTest(h=h):
+                self.assertTrue(serveur.hote_local(h))
+        for h in ("", None, "evil.example", "evil.example:8080", "localhost.evil.example", "127.0.0.1.nip.io",
+                  "localhost:abc", "[::2]:8080", "evil.example@localhost", "localhost:8080:1", "xlocalhost"):
+            with self.subTest(h=h):
+                self.assertFalse(serveur.hote_local(h))
+
+
+class ServiceStatique(unittest.TestCase):
+    """De bout en bout, sur une arborescence temporaire (jamais le vrai .env du dépôt)."""
+
+    FICHIERS = {
+        ".env": "OPENAI_API_KEY=sk-factice-de-test", ".git/config": "[core]", "serveur.py": "#", "CLAUDE.md": "#",
+        "Prompt/v9.md": "#", "config-ia.json": "{}", "test_x.py": "#", "DOCUMENTATION.md": "#", "audit_x.md": "#",
+        "index.html": "<!doctype html>", "app.js": "//", "service-worker.js": "//", "dvf/01.json": "{}",
+        "dvf/notes.txt": "x", "icons/icon.svg": "<svg/>", "vendor/fonts/a.woff2": "x",
+    }
+
+    @classmethod
+    def setUpClass(cls):
+        cls._tmp = tempfile.TemporaryDirectory()
+        racine = Path(cls._tmp.name).resolve()
+        for nom, contenu in cls.FICHIERS.items():
+            (racine / nom).parent.mkdir(parents=True, exist_ok=True)
+            (racine / nom).write_text(contenu, encoding="utf-8")
+        cls._patch = mock.patch.object(serveur, "RACINE", racine)
+        cls._patch.start()
+        cls.app = ThreadingHTTPServer(("127.0.0.1", 0), serveur.Handler)
+        threading.Thread(target=cls.app.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.app.shutdown()
+        cls.app.server_close()
+        cls._patch.stop()
+        cls._tmp.cleanup()
+
+    def statut(self, chemin, hote="localhost", methode="GET"):
+        """Code HTTP seul (le corps n'est jamais affiché). hote=None : aucun en-tête Host."""
+        c = http.client.HTTPConnection("127.0.0.1", self.app.server_port, timeout=5)
+        try:
+            c.putrequest(methode, chemin, skip_host=True, skip_accept_encoding=True)
+            if hote is not None:
+                c.putheader("Host", hote.replace("PORT", str(self.app.server_port)))
+            c.endheaders()
+            r = c.getresponse()
+            r.read()
+            return r.status
+        finally:
+            c.close()
+
+    def test_fichiers_publics_servis(self):
+        for c in ("/", "/index.html", "/app.js?v=1", "/service-worker.js", "/dvf/01.json", "/icons/icon.svg",
+                  "/vendor/fonts/a.woff2", "/%69ndex.html"):
+            with self.subTest(c=c):
+                self.assertEqual(self.statut(c), 200)
+                self.assertEqual(self.statut(c, methode="HEAD"), 200)
+
+    def test_chemins_encodes_jamais_servis(self):
+        for c in ("/.env", "/%2Eenv", "/%2eenv", "/%252Eenv", "/%2Egit/config", "/serveur%2Epy", "/CLAUDE%2Emd",
+                  "/%50rompt/", "/%50rompt/v9.md", "/vendor/../.env", "/vendor/%2E%2E/.env", "/dvf/..%2F.env",
+                  "/icons/..%5C.env", "/icons\\..\\.env", "//.env", "/./.env", "/.env%00"):
+            with self.subTest(c=c):
+                self.assertEqual(self.statut(c), 404)
+                self.assertEqual(self.statut(c, methode="HEAD"), 404)
+
+    def test_fichiers_non_publics_jamais_servis(self):
+        for c in ("/config-ia.json", "/test_x.py", "/DOCUMENTATION.md", "/audit_x.md", "/dvf/notes.txt",
+                  "/vendor/", "/icons/", "/dvf/"):
+            with self.subTest(c=c):
+                self.assertEqual(self.statut(c), 404)
+
+    def test_hote_etranger_refuse_partout(self):
+        for c in ("/", "/index.html", "/%2Eenv", "/api/statut", "/api/taux"):
+            for h in ("evil.example:8080", "evil.example", "localhost.evil.example:PORT", None):
+                with self.subTest(c=c, h=h):
+                    self.assertEqual(self.statut(c, h), 403)
+        self.assertEqual(self.statut("/api/sync/" + "a" * 32, "evil.example", "DELETE"), 403)
+        self.assertEqual(self.statut("/api/chat", "evil.example", "POST"), 403)
+
+    def test_hotes_locaux_acceptes(self):
+        for h in ("localhost:PORT", "127.0.0.1:PORT", "[::1]:PORT", "app.localhost:PORT", "localhost"):
+            with self.subTest(h=h):
+                self.assertEqual(self.statut("/index.html", h), 200)
 
 
 if __name__ == "__main__":
