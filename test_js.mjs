@@ -18,6 +18,7 @@ import { RE_MONTANT, contientMontant, masquerTexte } from "./discretion.js";
 import { DEVISES, DEVISES_COMPTES, TAUX_REFERENCE, TYPES_COMPTES_ETRANGERS, analyserTaux, tauxEffectifs, convertir, consoliderEtrangers, avecComptesEtrangers, expositionChange } from "./devises.js";
 import { eur, capitalDe, repartirEnEnveloppes, accepteArgentNeuf, consequencesDepart } from "./moteur.js";
 import { encoderProfilPartage, decoderProfilPartage } from "./recap.js";
+import { validerProfil, migrerProfil, VERSION_SCHEMA_PROFIL, SCHEMA_PROFIL, BORNES_PROFIL, PROFIL_EXEMPLE, PROFIL_VIDE, fusion } from "./ui/commun.js";
 import { BITCOIN_DEBUT, comparerFrais, FRAIS_CHARGE, FRAIS_OPTIMISE, RENDEMENT_BRUT_FRAIS, projeter, projeterCentral, libertePatrimoine, moisPrecaution, capitalNecessaire, generateur, fenetresHistoriques, backtesterHistorique, MATRICES_CORRELATION, REGIMES, cholesky, etalonnerRegimes, preparerCorrelations, rendementsCorreles, SCENARIO_INFLATION, scenarioInflation } from "./projection.js";
 
 export const resultats = { ok: 0, echecs: [] };
@@ -926,6 +927,148 @@ egal(libelleModele(undefined), "", "libellé absent");
 egal(echapper("<a href='x'>&\\\""), "&lt;a href=&#39;x&#39;&gt;&amp;\\&quot;", "echapper : & < > \" et apostrophe");
 for (const [libelle, texte] of [["forme brute", "Les frais d'entrée sont variables."], ["forme échappée", echapper("Les frais d'entrée sont variables.")]]) {
   verifier(/<a class="terme"[^>]*>frais d(?:'|&#39;)entrée<\/a>/.test(lierTermes(texte)), `lierTermes lie « frais d'entrée » (${libelle})`);
+}
+
+// ---------------------------------------------------------------- ui/commun.js : validerProfil (schéma du profil, fonction pure)
+{
+  const copie = (x) => JSON.parse(JSON.stringify(x));
+  const vide = () => copie(PROFIL_VIDE);
+  const corr = (r, chemin) => r.corrections.find((c) => c.chemin === chemin);
+
+  // Cas relevés par l'audit du 18/11/2026
+  const r1 = validerProfil({ ...vide(), retraite: 42 });
+  egal(r1.profil.retraite, {}, "validerProfil : retraite: 42 → objet vide");
+  egal([corr(r1, "retraite")?.avant, corr(r1, "retraite")?.raison], [42, "structure"], "validerProfil : retraite: 42 signalé");
+  const r2 = validerProfil({ ...vide(), salaireNetMensuel: -5000 });
+  egal([r2.profil.salaireNetMensuel, corr(r2, "salaireNetMensuel")?.raison], [0, "borne"], "validerProfil : salaire négatif ramené à 0");
+  const r3 = validerProfil({ ...vide(), epargneMensuelle: 1e12 });
+  egal([r3.profil.epargneMensuelle, corr(r3, "epargneMensuelle")?.raison], [BORNES_PROFIL.mensuelMax, "borne"], "validerProfil : épargne de 1e12 plafonnée");
+  const r4 = validerProfil({ ...vide(), placements: { pea: -1e9, livretA: 1000 } });
+  egal(r4.profil.placements, { pea: 0, livretA: 1000 }, "validerProfil : placements.pea négatif ramené à 0");
+  egal(corr(r4, "placements.pea")?.avant, -1e9, "validerProfil : placements.pea signalé avec sa valeur d'origine");
+  const r5 = validerProfil({ ...vide(), enfants: -3 });
+  egal(r5.profil.enfants, 0, "validerProfil : enfants -3 → 0");
+  const r6 = validerProfil({ ...vide(), credits: "pas un tableau" });
+  egal([r6.profil.credits, corr(r6, "credits")?.raison], [[], "structure"], "validerProfil : credits non tableau → []");
+  const r7 = validerProfil({ ...vide(), placements: { livretA: "NaN", ldds: "1200", pea: "abc", cto: Infinity } });
+  egal(r7.profil.placements, { livretA: 0, ldds: 1200, pea: 0, cto: 0 }, "validerProfil : chaînes et infinis dans placements");
+  egal(r7.corrections.map((c) => c.raison), ["type", "type", "type", "type"], "validerProfil : 4 corrections de type dans placements");
+
+  // Clés dangereuses : ignorées à toutes les profondeurs, sans toucher aux prototypes
+  const piege = JSON.parse('{"__proto__":{"pollue":true},"constructor":{"x":1},"age":40,"placements":{"__proto__":{"pea":5},"pea":10},"retraite":{"prototype":1,"priorite":"consommer"},"inconnu":{"constructor":2,"ok":1}}');
+  const r8 = validerProfil(piege);
+  verifier(Object.getPrototypeOf(r8.profil) === Object.prototype && !("pollue" in r8.profil), "validerProfil : __proto__ ignoré à la racine");
+  verifier(!Object.hasOwn(r8.profil, "constructor") && !Object.hasOwn(r8.profil.retraite, "prototype"), "validerProfil : constructor et prototype ignorés");
+  egal(r8.profil.placements, { pea: 10 }, "validerProfil : __proto__ ignoré dans placements");
+  egal(r8.profil.inconnu, { ok: 1 }, "validerProfil : clé inconnue conservée, nettoyée");
+  egal(r8.corrections.filter((c) => c.raison === "cle-interdite").length, 5, "validerProfil : 5 clés interdites signalées");
+  verifier(({}).pollue === undefined && Object.prototype.pollue === undefined, "validerProfil : Object.prototype intact");
+
+  // fusion (ui/commun.js) ne recopie plus les clés dangereuses
+  const f = fusion(PROFIL_VIDE, JSON.parse('{"__proto__":{"pollue":true},"constructor":{"x":1},"age":41}'));
+  verifier(Object.getPrototypeOf(f) === Object.prototype && f.pollue === undefined, "fusion : __proto__ ignoré");
+  verifier(!Object.hasOwn(f, "constructor") && f.age === 41, "fusion : constructor ignoré, autres clés fusionnées");
+
+  // Autres règles : choix, booléens, textes, champs vides, listes, racine
+  const r9 = validerProfil({ ...vide(), tmi: "99", foyer: { actif: "true", statut: "marie" }, pays: 33, futur: { ...vide().futur, age: "" } });
+  egal([r9.profil.tmi, corr(r9, "tmi")?.raison], [undefined, "choix"], "validerProfil : tmi hors liste retiré (estimé par l'app)");
+  egal(r9.profil.foyer.actif, true, "validerProfil : booléen « true » converti");
+  egal(r9.profil.pays, "33", "validerProfil : nombre dans un champ texte converti");
+  egal(r9.profil.futur.age, null, "validerProfil : champ vide facultatif → null");
+  egal(validerProfil({ ...vide(), tmi: 30 }).corrections, [], "validerProfil : tmi numérique accepté tel quel");
+  egal(validerProfil({ ...vide(), projetRP: { ...vide().projetRP, ptz: { ...vide().projetRP.ptz, tranche: "3" } } }).corrections, [], "validerProfil : tranche PTZ en chaîne acceptée");
+  const r10 = validerProfil({ ...vide(), credits: [{ id: "a", type: "conso", capitalRestant: -10, taux: "x", mensualite: null }, 7, null] });
+  egal(r10.profil.credits, [{ id: "a", type: "conso", capitalRestant: 0, taux: null, mensualite: null }], "validerProfil : crédits nettoyés, éléments non objets retirés");
+  const r11 = validerProfil({ ...vide(), succession: { ...vide().succession, donationAnterieure: "x" } });
+  egal(r11.profil.succession.donationAnterieure, PROFIL_VIDE.succession.donationAnterieure, "validerProfil : sous-objet invalide → valeur de PROFIL_VIDE");
+  for (const racine of [42, "texte", [1, 2], true]) {
+    const r = validerProfil(racine);
+    egal([r.profil, r.corrections.length, r.corrections[0]?.raison], [PROFIL_VIDE, 1, "structure"], `validerProfil : racine ${JSON.stringify(racine)} → PROFIL_VIDE`);
+  }
+  egal([validerProfil(null).profil, validerProfil(null).corrections], [PROFIL_VIDE, []], "validerProfil : null → PROFIL_VIDE sans correction");
+  const brut = { ...vide(), salaireNetMensuel: -1, retraite: 42 }, avant = JSON.stringify(brut);
+  validerProfil(brut);
+  egal(JSON.stringify(brut), avant, "validerProfil : l'entrée n'est jamais modifiée");
+
+  // Invariance : les profils de référence passent sans aucune correction
+  for (const [nom, P] of [["PROFIL_EXEMPLE", PROFIL_EXEMPLE], ["PROFIL_VIDE", PROFIL_VIDE]]) {
+    const r = validerProfil(copie(P));
+    egal(r.corrections, [], `validerProfil : aucune correction sur ${nom}`);
+    egal(r.profil, P, `validerProfil : ${nom} inchangé`);
+  }
+
+  // Version du schéma et migration (vide pour l'instant)
+  egal(VERSION_SCHEMA_PROFIL, 2, "schéma du profil : version 2 (clé profil-v2, export format 2)");
+  egal(migrerProfil(copie(PROFIL_EXEMPLE)), PROFIL_EXEMPLE, "migrerProfil : identité en version 2");
+  egal(validerProfil(copie(PROFIL_EXEMPLE), { version: 1 }).corrections, [], "validerProfil : version antérieure acceptée");
+
+  // Test aléatoire : 200 profils aux types faux, jamais d'exception, toujours des nombres finis, résultat stable
+  let graine = 20261118;
+  const alea = () => { graine = (graine + 0x6d2b79f5) | 0; let t = Math.imul(graine ^ (graine >>> 15), 1 | graine); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const PIEGES = [null, undefined, NaN, Infinity, -Infinity, -1e9, 1e15, -3, 0.5, 42, "NaN", "abc", "", "1200", "-5", true, false, [], [1, "x"], {}, { a: 1 }, "true"];
+  const piegeAlea = () => copieProfonde(PIEGES[Math.floor(alea() * PIEGES.length)]);
+  function copieProfonde(x) { return x && typeof x === "object" ? (Array.isArray(x) ? x.map(copieProfonde) : Object.fromEntries(Object.entries(x).map(([k, v]) => [k, copieProfonde(v)]))) : x; }
+  function abimer(noeud, v) {
+    if (alea() < 0.15) return piegeAlea();
+    if (noeud.t === "objet" && v && typeof v === "object" && !Array.isArray(v)) {
+      const r = {};
+      for (const k of Object.keys(noeud.champs)) if (alea() < 0.5) r[k] = abimer(noeud.champs[k], v[k]);
+      for (const k of Object.keys(v)) if (!(k in r) && !(k in noeud.champs)) r[k] = v[k];
+      if (alea() < 0.1) r.constructor = piegeAlea();
+      return r;
+    }
+    if (noeud.t === "liste") return Array.from({ length: Math.floor(alea() * 3) }, () => abimer(noeud.element, alea() < 0.5 ? {} : piegeAlea()));
+    if (noeud.t === "carte") return Object.fromEntries(Array.from({ length: Math.floor(alea() * 3) }, (_, i) => [`k${i}`, piegeAlea()]));
+    return alea() < 0.5 ? piegeAlea() : v;
+  }
+  const defauts = [];
+  function controler(noeud, v, chemin) {
+    if (v === undefined) return;
+    if (noeud.t === "objet") { if (!(v && typeof v === "object" && !Array.isArray(v))) defauts.push(`${chemin} n'est pas un objet`); else for (const [k, x] of Object.entries(v)) if (noeud.champs[k]) controler(noeud.champs[k], x, `${chemin}.${k}`); }
+    else if (noeud.t === "liste") { if (!Array.isArray(v)) defauts.push(`${chemin} n'est pas un tableau`); else v.forEach((x, i) => controler(noeud.element, x, `${chemin}[${i}]`)); }
+    else if (noeud.t === "carte") { if (!(v && typeof v === "object" && !Array.isArray(v))) defauts.push(`${chemin} n'est pas un objet`); else for (const [k, x] of Object.entries(v)) controler(noeud.valeur, x, `${chemin}.${k}`); }
+    else if (noeud.t === "nombre") { if (!(v === null && noeud.nul) && !(typeof v === "number" && Number.isFinite(v) && v >= noeud.min && v <= noeud.max)) defauts.push(`${chemin} = ${String(v)}`); }
+    else if (noeud.t === "booleen") { if (typeof v !== "boolean") defauts.push(`${chemin} n'est pas un booléen`); }
+    else if (noeud.t === "texte") { if (v !== null && typeof v !== "string") defauts.push(`${chemin} n'est pas un texte`); }
+    else if (noeud.t === "choix") { if (!(v === null && noeud.nul) && !noeud.valeurs.includes(String(v))) defauts.push(`${chemin} hors liste : ${String(v)}`); }
+  }
+  let exceptions = 0, instables = 0;
+  for (let i = 0; i < 200; i++) {
+    const p = abimer(SCHEMA_PROFIL, copie(i % 2 ? PROFIL_EXEMPLE : PROFIL_VIDE));
+    try {
+      const r = validerProfil(p);
+      // Racine objet : un repli global (chemin "") ne peut venir que du filet de sécurité, donc d'une exception masquée
+      if (p && typeof p === "object" && !Array.isArray(p) && r.corrections.some((c) => c.chemin === "")) exceptions++;
+      controler(SCHEMA_PROFIL, r.profil, "profil");
+      if (validerProfil(r.profil).corrections.length) instables++;
+    } catch { exceptions++; }
+  }
+  egal(exceptions, 0, "validerProfil : aucune exception sur 200 profils aléatoires");
+  egal(defauts.slice(0, 5), [], "validerProfil : nombres finis et types respectés sur 200 profils aléatoires");
+  egal(instables, 0, "validerProfil : un profil validé ne produit plus aucune correction");
+
+  // Concordance avec index.html : chaque champ data-p du formulaire est dans le schéma, avec les mêmes bornes et listes
+  const html = readFileSync(new URL("./index.html", import.meta.url), "utf-8");
+  const noeudA = (chemin) => chemin.split(".").reduce((n, k) => (!n ? n : n.t === "objet" ? n.champs[k] : n.t === "carte" ? n.valeur : undefined), SCHEMA_PROFIL);
+  const EXCEPTIONS_BORNES = { "retraite.ageDepart:max": "l'âge légal dépend des hypothèses du plan" };
+  const ecarts = [];
+  for (const [, balise, attrs, contenu] of html.matchAll(/<(input|select)\b([^>]*\bdata-p="[^"]+"[^>]*)>(?:([\s\S]*?)<\/select>)?/g)) {
+    const chemin = attrs.match(/data-p="([^"]+)"/)[1], n = noeudA(chemin);
+    if (!n) { ecarts.push(`${chemin} absent du schéma`); continue; }
+    const type = attrs.match(/\btype="([^"]+)"/)?.[1];
+    if (balise === "input" && type === "number" && n.t === "nombre") {
+      for (const b of ["min", "max"]) {
+        const val = attrs.match(new RegExp(`\\b${b}="([^"]*)"`))?.[1];
+        if (val != null && Number(val) !== n[b] && !EXCEPTIONS_BORNES[`${chemin}:${b}`]) ecarts.push(`${chemin} : ${b} ${val} dans index.html, ${n[b]} dans le schéma`);
+      }
+      if (/\bplaceholder=/.test(attrs) && !n.nul) ecarts.push(`${chemin} : champ facultatif (placeholder) mais non nul dans le schéma`);
+    } else if (balise === "input" && type === "checkbox" && n.t !== "booleen") ecarts.push(`${chemin} : case à cocher mais ${n.t} dans le schéma`);
+    else if (balise === "select" && n.t === "choix") {
+      const options = [...(contenu ?? "").matchAll(/<option\b[^>]*\bvalue="([^"]*)"/g)].map((m) => m[1]).sort();
+      if (JSON.stringify(options) !== JSON.stringify([...n.valeurs].sort())) ecarts.push(`${chemin} : options ${options} ≠ schéma ${n.valeurs}`);
+    }
+  }
+  egal(ecarts, [], "schéma du profil : concordance avec les champs data-p de index.html");
 }
 
 if (typeof process !== "undefined" && process.argv?.[1]?.endsWith("test_js.mjs")) {
