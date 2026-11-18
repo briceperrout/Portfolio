@@ -42,12 +42,14 @@ import http.client
 import json
 import mimetypes
 import os
+import posixpath
 import re
 import sys
 import threading
 import time
 import unicodedata
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections import deque
 from datetime import datetime, timezone
@@ -560,8 +562,60 @@ def effacer_sync(id_sync: str) -> None:
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("image/svg+xml", ".svg")
 
-# Fichiers qui ne doivent jamais être servis (secrets, sources serveur, config).
-INTERDITS = {"serveur.py", "worker.js", "claude.md", "license", "wrangler.toml"}
+# Liste blanche : le serveur local ne sert que ce que la production publie et que l'application charge.
+# Le shell est lu dans service-worker.js (source unique), jamais recopié ici.
+def lire_shell(chemin: Path) -> frozenset[str]:
+    try:
+        bloc = re.search(r"const SHELL\s*=\s*\[(.*?)\];", chemin.read_text(encoding="utf-8"), re.S)
+    except OSError as erreur:
+        raise SystemExit(f"[plan-patrimoine] service-worker.js illisible ({chemin}) : {erreur}")
+    entrees = re.findall(r'"([^"]+)"', bloc.group(1)) if bloc else []
+    if "index.html" not in entrees:
+        raise SystemExit(f"[plan-patrimoine] tableau SHELL introuvable dans {chemin}")
+    return frozenset(e.removeprefix("./") for e in entrees)
+
+
+PUBLICS = lire_shell(RACINE / "service-worker.js")      # "" = racine du site (« ./ »)
+PUBLICS_EN_PLUS = frozenset({"service-worker.js"})      # enregistré par app.js, hors pré-cache
+PREFIXES_PUBLICS = ("icons/", "vendor/")
+MOTIF_DVF = re.compile(r"dvf/[A-Za-z0-9_-]+\.json")
+MOTIF_HOTE = re.compile(r"(?P<hote>\[[0-9a-f:.]+\]|[a-z0-9.-]+)(?::\d{1,5})?")
+
+
+def chemin_public(brut: str) -> str | None:
+    """Chemin relatif décodé et normalisé de la ressource demandée, ou None si elle n'est pas publique.
+
+    Le contrôle porte sur le chemin APRÈS décodage URL (« /%2Eenv » est « /.env »), comme le lira le système de fichiers.
+    """
+    chemin = brut.split("?", 1)[0].split("#", 1)[0]
+    try:
+        decode = urllib.parse.unquote(chemin, errors="strict")
+    except UnicodeDecodeError:
+        return None
+    if "\\" in decode or "\x00" in decode or "%" in decode:  # barre inverse, octet nul, double encodage
+        return None
+    relatif = posixpath.normpath(decode.lstrip("/"))
+    if relatif == ".":
+        relatif = ""
+    if relatif.startswith("../") or relatif == ".." or any(p.startswith(".") for p in relatif.split("/") if p):
+        return None
+    racine = RACINE.resolve()
+    if not (racine / relatif).resolve().is_relative_to(racine):  # lien symbolique qui sortirait du dépôt
+        return None
+    if relatif in PUBLICS or relatif in PUBLICS_EN_PLUS or MOTIF_DVF.fullmatch(relatif):
+        return relatif
+    if relatif.startswith(PREFIXES_PUBLICS) and (racine / relatif).is_file():  # jamais de listage de dossier
+        return relatif
+    return None
+
+
+def hote_local(valeur: str | None) -> bool:
+    """Vrai pour localhost, 127.0.0.1, [::1] et *.localhost, avec ou sans port (parade au DNS rebinding)."""
+    m = MOTIF_HOTE.fullmatch((valeur or "").strip().lower())
+    if not m:
+        return False
+    hote = m.group("hote")
+    return hote in ("localhost", "127.0.0.1", "[::1]") or (hote.endswith(".localhost") and hote != ".localhost")
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -573,11 +627,24 @@ class Handler(SimpleHTTPRequestHandler):
         return self.path.split("?", 1)[0]
 
     def _chemin_interdit(self) -> bool:
-        parties = [p for p in self._chemin().split("/") if p]
-        for p in parties:
-            bas = p.lower()
-            if bas.startswith(".") or bas in INTERDITS or bas == "prompt":
-                return True
+        return chemin_public(self.path) is None
+
+    def translate_path(self, path: str) -> str:
+        # Le fichier servi est exactement celui que chemin_public a validé (même décodage, même normalisation).
+        relatif = chemin_public(path)
+        return str(RACINE / relatif) if relatif is not None else str(RACINE / "__introuvable__")
+
+    def parse_request(self) -> bool:
+        """Contrôle du Host pour TOUTES les requêtes, avant tout routage (fichiers statiques compris)."""
+        if not super().parse_request():
+            return False
+        if hote_local(self.headers.get("Host")):
+            return True
+        self.close_connection = True
+        if self._chemin().startswith("/api/"):
+            self._json(403, {"erreur": "origine_refusee"})
+        else:
+            self.send_error(403, "Hôte refusé")
         return False
 
     def _json(self, statut: int, objet: dict, modele: str | None = None) -> None:
@@ -592,11 +659,13 @@ class Handler(SimpleHTTPRequestHandler):
 
     def _origine_ok(self) -> bool:
         """Refuse tout appel venant d'un autre site (la clé ne doit servir qu'à cette page)."""
-        hote = self.headers.get("Host", "").rsplit(":", 1)[0].lower()
-        if hote not in ("localhost", "127.0.0.1"):
+        if not hote_local(self.headers.get("Host")):
             return False
         origine = self.headers.get("Origin")
-        return origine is None or re.match(r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$", origine) is not None
+        if origine is None:
+            return True
+        m = re.fullmatch(r"https?://([^/]+)", origine)
+        return m is not None and hote_local(m.group(1))
 
     def _evenement(self, objet: dict) -> bool:
         try:
@@ -667,9 +736,6 @@ class Handler(SimpleHTTPRequestHandler):
 
     # -- routes
     def do_GET(self):
-        if self._chemin_interdit():
-            self.send_error(404, "Introuvable")
-            return
         if self._chemin().startswith("/api/sync/"):
             self._sync("GET")
             return
@@ -692,7 +758,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(corps)
             return
-        if self._chemin().startswith("/api/"):
+        if self._chemin().startswith("/api/") or self._chemin_interdit():
             self.send_error(404, "Introuvable")
             return
         super().do_GET()
