@@ -6,7 +6,10 @@
 
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
-import { tokeniserMontants } from "./assistant.js";
+import { anonymiserPourCloud, preparerRequeteCloud, resoudreJetons, resumerProfilPourLLM } from "./assistant.js";
+import { analyser } from "./moteur.js";
+import { PLAN } from "./plan.js";
+import { PROFIL_EXEMPLE } from "./ui/commun.js";
 import { sanitiserTexte } from "./worker.js";
 import { anonymiser } from "./anonymisation.js";
 
@@ -20,12 +23,12 @@ const CORPUS = JSON.parse(readFileSync(new URL("./test_anonymisation.json", impo
 
 // Cas encore non couverts, par ligne de défense : la liste se vide à chaque étape du chantier, jusqu'à disparaître.
 const A_CORRIGER = {
-  client: new Set(["montant-nu", "montant-espace-livret", "montant-net", "montant-k", "montant-eur", "montant-symbole-avant", "montant-meur", "montant-millions", "montant-par-mois", "montant-mensuel", "montant-insecable", "montant-forme-annee", "montant-keur", "montant-milliard", "montant-dollars", "montant-chf", "montant-negatif", "nom-femme", "nom-mari", "nom-civilite", "nom-presentation", "nom-enfant", "nom-majuscules", "adresse-rue", "adresse-avenue", "naissance-numerique", "naissance-texte", "date-complete-19xx", "email", "telephone", "telephone-international", "carte", "numero-fiscal", "iban-minuscules", "iban-colle", "etab-bourse-direct", "etab-yuh-swissquote", "etab-axa-amundi", "etab-lydia-qonto", "etab-ramify-goodvest", "etab-natixis-allianz", "etab-historiques", "etab-apostrophe-courbe", "etab-sans-accent"]),
-  worker: new Set(["montant-nu", "montant-espace-livret", "montant-net", "montant-k", "montant-eur", "montant-symbole-avant", "montant-meur", "montant-millions", "montant-par-mois", "montant-mensuel", "montant-insecable", "montant-forme-annee", "montant-keur", "montant-milliard", "montant-dollars", "montant-chf", "montant-negatif", "nom-femme", "nom-mari", "nom-civilite", "nom-presentation", "nom-enfant", "nom-majuscules", "adresse-rue", "adresse-avenue", "naissance-numerique", "naissance-texte", "date-complete-19xx", "iban-minuscules", "etab-bourse-direct", "etab-yuh-swissquote", "etab-axa-amundi", "etab-lydia-qonto", "etab-ramify-goodvest", "etab-natixis-allianz", "etab-sans-accent", "neutre-compte-boursier"]),
+  client: new Set([]),
+  worker: new Set([]),
 };
 
 const LIGNES = {
-  client: (t) => tokeniserMontants(t, {}),
+  client: (t) => anonymiserPourCloud(t, {}).texte,
   worker: (t) => sanitiserTexte(t, true)[0],
 };
 
@@ -56,6 +59,52 @@ for (const [ligne, anonymiser] of Object.entries(LIGNES)) {
     verifier(ok, `${ligne} : ${cas.neutre ? "phrase neutre modifiée" : "fuite"} [${cas.id}] « ${cas.texte} » → « ${sortie} »`);
   }
   bilan[ligne] = echecs;
+}
+
+// ---------------------------------------------------------------- navigateur : requête complète
+{
+  const egal = (a, b, message) => verifier(JSON.stringify(a) === JSON.stringify(b), `${message} — obtenu ${JSON.stringify(a)}, attendu ${JSON.stringify(b)}`);
+  const ctx = (profil) => ({ plan: PLAN, res: analyser(PLAN, profil), niveau: "intermediaire" });
+  const exemple = ctx(PROFIL_EXEMPLE);
+  const autre = ctx({ ...PROFIL_EXEMPLE, age: 52, salaireNetMensuel: 7400, epargneMensuelle: 2100, enfants: 3 });
+
+  // Le prompt système ne dépend ni du profil ni de la question au-delà des fiches citées : aucune donnée de l'utilisateur.
+  const temoin = "Ma femme Zoé Témoin, 98765 € chez Boursorama, zoe.temoin@exemple.fr, IBAN FR7630006000011234567890189";
+  const r1 = preparerRequeteCloud(`Que faire avec mon PEA ? ${temoin}`, [], exemple).requete;
+  const r2 = preparerRequeteCloud(`Que faire avec mon PEA ? ${temoin}`, [], autre).requete;
+  egal(r1.systeme, r2.systeme, "prompt système : identique quel que soit le profil (seules les fiches citées dépendent de la question)");
+  verifier(!/Témoin|98765|Boursorama|exemple\.fr|FR76/.test(r1.systeme), "prompt système : aucune donnée de la question");
+  for (const [q, opts] of [["Bonjour", {}], ["PEA ou assurance-vie ?", { estVocal: true }], ["Succession et donation", { approfondi: true }]]) {
+    const { systeme } = preparerRequeteCloud(q, [], { ...exemple, niveau: "debutant" }, opts).requete;
+    const [propre, n] = sanitiserTexte(systeme, false);
+    verifier(propre === systeme && n === 0, `prompt système (« ${q} ») : rien à masquer en mode non strict`);
+  }
+
+  // Requête complète : aucune fuite, jetons résolus en local, compte des éléments masqués.
+  const { requete, montants, masques } = preparerRequeteCloud(`Et si je plaçais 8 000 $ ? ${temoin}`, [
+    { role: "user", texte: "J'ai 45000 sur mon livret chez Fortuneo" },
+    { role: "ia", texte: "Avec 45 000 €, ta précaution est couverte." },
+  ], exemple);
+  const json = JSON.stringify({ profil: requete.profil, messages: requete.messages }); // le prompt système (fiches publiques) est vérifié à part
+  verifier(!/Zoé|Témoin|98765|Boursorama|Fortuneo|zoe\.temoin|FR76|45\s?000|8 000/.test(json), `requête : aucune fuite (${json.slice(0, 200)}…)`);
+  verifier(masques >= 8, `requête : éléments masqués comptés côté navigateur (${masques})`);
+  egal(Object.values(montants).sort(), [45000, 98765, "8 000 $"].sort(), "requête : table des jetons gardée en local (euros en nombre, autre devise en texte)");
+  const jetonDollar = Object.keys(montants).find((k) => montants[k] === "8 000 $");
+  egal(resoudreJetons(`{${jetonDollar}}`, montants), "8 000 $", "jetons : une autre devise est restituée telle quelle");
+
+  // Le profil anonymisé (pourcentages, ratios) traverse l'anonymisation sans perte.
+  for (const [nom, c] of [["exemple", exemple], ["autre", autre]]) {
+    const resume = resumerProfilPourLLM(c);
+    const r = anonymiserPourCloud(resume, {});
+    verifier(r.texte === resume && r.masques === 0, `profil ${nom} : inchangé par l'anonymisation (${r.masques} masqué(s))`);
+  }
+
+  // Chaîne navigateur → serveur : la seconde ligne n'a plus rien à masquer, et ne casse pas les jetons.
+  for (const cas of CORPUS.cas) {
+    const client = anonymiserPourCloud(cas.texte, {}).texte;
+    const [serveur, n] = sanitiserTexte(client, true);
+    verifier(serveur === client && n === 0, `chaîne : [${cas.id}] « ${client} » remasqué par le serveur (« ${serveur} »)`);
+  }
 }
 
 // ---------------------------------------------------------------- concordance JavaScript ↔ Python (serveur.py)

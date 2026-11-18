@@ -7,14 +7,16 @@
 //
 //  Vie privée : rien n'est envoyé au cloud sans accord explicite (bandeau au premier
 //  usage), et seulement un profil anonymisé (pourcentages et ratios, jamais de montants
-//  en euros, de noms ni de comptes) + la question dont les montants sont masqués.
+//  en euros, de noms ni de comptes) + la question, passés par anonymiserPourCloud (règles
+//  d'anonymisation.json : identifiants, noms, adresses, dates de naissance, établissements, montants).
 //  Aucune clé API ne transite par le navigateur : elle vit dans serveur.py / le Worker.
 //
 //  Copilote : réponse affichée mot à mot (SSE) pendant que la saisie est verrouillée, historique
 //  gardé par profil (localStorage), simulations « What-If » proposées par des balises
 //  [[ACTION:{…}]] (boutons appliqués en mémoire seulement) et questions de suivi
-//  [[SUGGESTION:…]]. Les montants en euros de l'utilisateur ne partent jamais au cloud :
-//  ils sont remplacés par des jetons {M1}… résolus en local.
+//  [[SUGGESTION:…]]. Les montants de l'utilisateur ne partent jamais au cloud : tout nombre d'au moins
+//  3 chiffres (hors pourcentage, durée, année, article de loi, indice) et tout montant avec unité sont
+//  remplacés par des jetons {M1}… résolus en local.
 //
 //  Mode vocal hybride : dictée via SpeechRecognition (fr-FR, transcription en direct puis envoi
 //  automatique) et lecture via speechSynthesis (voix française, texte nettoyé du Markdown). Une question
@@ -22,7 +24,7 @@
 //
 //  Fonctions pures (testables) : texteParle, decouperPhrases, choisirVoixFr, rechercherSections, resumerProfilPourLLM,
 //  construireRequeteCloud, repondreLocal, extraireBalises, validerPatch, detecterWhatIf,
-//  tokeniserMontants, serialiserHistorique. Le DOM n'est touché que par monterAssistant.
+//  anonymiserPourCloud, tokeniserMontants, serialiserHistorique. Le DOM n'est touché que par monterAssistant.
 // =====================================================================
 
 import { FICHES, VERIFIE_LE } from "./fiches.js";
@@ -31,6 +33,7 @@ import { eur, pct, endettementBancaire, seuilAchatBitcoin, revenuImposableDe } f
 import { echapper } from "./utilitaires.js";
 import { tauxMarginalEffectif } from "./fiscal.js";
 import { tauxEffectifs, consoliderEtrangers, expositionChange } from "./devises.js";
+import { anonymiser } from "./anonymisation.js";
 
 // ---------------------------------------------------------------- outils texte
 const sansHtml = (s) => String(s).replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/[ \t]+/g, " ").trim();
@@ -279,27 +282,44 @@ export function resumerProfilPourLLM(ctx) {
 // dans ses balises et le navigateur les résout en local. Aucun montant ne quitte le navigateur.
 const RE_MONTANT = /(?<![\d.,])(?:\d{1,3}(?:[\s  .]\d{3})+|\d+)(?:[.,]\d+)?[\s  ]?(?:k[\s  ]?€|k[\s  ]?euros?|€|euros?)(?![\p{L}\d_])/giu;
 
-/** « 1 500 € », « 1,5 k€ », « 380.000 euros » → nombre (null si illisible). */
+/** « 1 500 € », « 1,5 k€ », « 380.000 euros », « 1,2 M€ », « 2 millions », « € 30 000 » → nombre (null si illisible). */
 export function parserMontant(s) {
-  const k = /k/i.test(s);
-  let t = String(s).replace(/[^\d.,]/g, "");
+  const brut = String(s);
+  const m = /\d(?:[\d\s.,]*\d)?/u.exec(brut);
+  if (!m) return null;
+  let t = m[0].replace(/\s/gu, "");
   if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".");
   else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "");
   const n = Number(t);
-  return Number.isFinite(n) ? (k ? n * 1000 : n) : null;
+  if (!Number.isFinite(n)) return null;
+  const unite = brut.slice(m.index + m[0].length).trim().toLowerCase();
+  const facteur = /^(?:md|mds|milliard)/.test(unite) ? 1e9 : /^(?:m€|m\s?eur|million|m$)/u.test(unite) ? 1e6 : /^k/.test(unite) ? 1e3 : 1;
+  return (/^[-−]\s?\d/u.test(brut.slice(Math.max(0, m.index - 2), m.index + 1).trim()) ? -1 : 1) * n * facteur;
 }
-/** Remplace chaque montant en euros par un jeton {Mn} ; `table` (jeton → valeur) reste dans le navigateur. */
-export function tokeniserMontants(texte, table = {}) {
-  return String(texte).replace(RE_MONTANT, (m) => {
-    const v = parserMontant(m);
-    if (v == null) return m;
-    let id = Object.keys(table).find((k) => table[k] === v);
-    if (!id) { id = `M${Object.keys(table).length + 1}`; table[id] = v; }
-    return `{${id}}`;
+const AUTRE_DEVISE = /\$|usd|chf|£|gbp|cad|dollar|franc/i;
+/**
+ * Anonymise un texte avant tout envoi au cloud (règles d'anonymisation.json) : identifiants, noms, adresses, dates de
+ * naissance et établissements masqués ; chaque montant devient un jeton {Mn}. `table` (jeton → nombre en euros, ou texte
+ * d'origine pour une autre devise) reste dans le navigateur. @returns {{ texte: string, masques: number }}
+ */
+export function anonymiserPourCloud(texte, table = {}) {
+  return anonymiser(texte, {
+    strict: true,
+    montant: (m) => {
+      const v = AUTRE_DEVISE.test(m) ? m.trim() : parserMontant(m);
+      if (v == null) return null;
+      let id = Object.keys(table).find((k) => table[k] === v);
+      if (!id) { id = `M${Object.keys(table).length + 1}`; table[id] = v; }
+      return `{${id}}`;
+    },
   });
 }
+/** Texte anonymisé seul (voir anonymiserPourCloud). */
+export function tokeniserMontants(texte, table = {}) {
+  return anonymiserPourCloud(texte, table).texte;
+}
 export function resoudreJetons(texte, table = {}) {
-  return String(texte).replace(/\{(M\d+)\}/g, (m, id) => (Object.hasOwn(table, id) ? eur(table[id]) : "un montant"));
+  return String(texte).replace(/\{(M\d+)\}/g, (m, id) => (!Object.hasOwn(table, id) ? "un montant" : typeof table[id] === "number" ? eur(table[id]) : String(table[id])));
 }
 
 // Seuls ces champs du profil peuvent être modifiés par une simulation (chemins pointés, bornes strictes).
@@ -599,15 +619,16 @@ export function preparerRequeteCloud(question, historique, ctx, { approfondi = f
   const sections = rechercherSections(question, historique);
   const avant = historique.filter((m) => m.texte && m.source !== "accueil" && m.source !== "local" && m.source !== "action" && m !== historique[historique.length - 1]).slice(-6);
   const montants = {}; // jeton → valeur : reste dans le navigateur, jamais envoyé
-  const jeton = (t) => tokeniserMontants(t, montants);
+  let masques = 0;
+  const jeton = (t) => { const r = anonymiserPourCloud(t, montants); masques += r.masques; return r.texte; };
   const requete = {
-    systeme: construirePromptSysteme(ctx?.plan, sections, { estVocal: estVocal === true, niveau: ctx?.niveau }),
-    profil: resumerProfilPourLLM(ctx) || "(profil non disponible)",
+    systeme: construirePromptSysteme(ctx?.plan, sections, { estVocal: estVocal === true, niveau: ctx?.niveau }), // aucune donnée de l'utilisateur (test_anonymisation.mjs)
+    profil: jeton(resumerProfilPourLLM(ctx) || "(profil non disponible)"),
     messages: [...avant.map((m) => ({ role: m.role === "ia" ? "assistant" : "user", content: jeton(m.texte) })), { role: "user", content: jeton(question) + (estVocal === true ? RAPPEL_VOCAL : "") }],
     modeApprofondi: approfondi === true,
     stream: true,
   };
-  return { requete, montants };
+  return { requete, montants, masques };
 }
 export const construireRequeteCloud = (question, historique, ctx, options) => preparerRequeteCloud(question, historique, ctx, options).requete;
 
@@ -1159,7 +1180,7 @@ export function monterAssistant({ getContexte, getCleProfil = () => "exemple:exe
         etat.controleur = controleur;
         const delai = setTimeout(() => controleur.abort(), 45000);
         try {
-          const { requete, montants } = preparerRequeteCloud(question, [...historique, utilisateur], contexte, { approfondi: etat.approfondi, estVocal });
+          const { requete, montants, masques } = preparerRequeteCloud(question, [...historique, utilisateur], contexte, { approfondi: etat.approfondi, estVocal });
           reponse.montants = montants;
           const r = await appelerCloud(requete, (t) => { if (perime()) return; reponse.texte = t; reponse.source = "openai"; majFlux(reponse); }, controleur.signal,
             (m) => { if (!perime()) { etat.modeleActif = libelleModele(m); majBadge(); } }); // modèle réellement retenu par le serveur, affiché dès l'ouverture du flux
@@ -1169,7 +1190,7 @@ export function monterAssistant({ getContexte, getCleProfil = () => "exemple:exe
           Object.assign(reponse, {
             texte: nettoyerCitations(b.texte) || "Voici ce que je peux simuler pour toi.", source: "openai", modele: r.modele, enCours: false,
             actions: [...b.actions, ...secours], suggestions: b.suggestions,
-            note: [r.interrompu ? "réponse interrompue" : "", r.masques > 0 ? `${r.masques} donnée(s) personnelle(s) masquée(s) avant l'envoi` : ""].filter(Boolean).join(" · "),
+            note: [r.interrompu ? "réponse interrompue" : "", masques + (r.masques ?? 0) > 0 ? `${masques + (r.masques ?? 0)} donnée(s) personnelle(s) masquée(s) avant l'envoi` : ""].filter(Boolean).join(" · "),
           });
           rendreFil();
           sauverHistorique();
