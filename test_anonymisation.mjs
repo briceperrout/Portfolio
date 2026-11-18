@@ -10,7 +10,7 @@ import { anonymiserPourCloud, preparerRequeteCloud, resoudreJetons, resumerProfi
 import { analyser } from "./moteur.js";
 import { PLAN } from "./plan.js";
 import { PROFIL_EXEMPLE } from "./ui/commun.js";
-import { sanitiserTexte } from "./worker.js";
+import { sanitiserTexte, validerRequete } from "./worker.js";
 import { anonymiser } from "./anonymisation.js";
 
 export const resultats = { ok: 0, echecs: [] };
@@ -20,12 +20,6 @@ function verifier(condition, message) {
 }
 
 const CORPUS = JSON.parse(readFileSync(new URL("./test_anonymisation.json", import.meta.url), "utf8"));
-
-// Cas encore non couverts, par ligne de défense : la liste se vide à chaque étape du chantier, jusqu'à disparaître.
-const A_CORRIGER = {
-  client: new Set([]),
-  worker: new Set([]),
-};
 
 const LIGNES = {
   client: (t) => anonymiserPourCloud(t, {}).texte,
@@ -49,13 +43,11 @@ verifier(CORPUS.cas.some((c) => c.neutre) && CORPUS.cas.some((c) => !c.neutre), 
 
 const bilan = {};
 for (const [ligne, anonymiser] of Object.entries(LIGNES)) {
-  for (const id of A_CORRIGER[ligne]) verifier(ids.has(id), `${ligne} : « ${id} » listé à corriger mais absent du corpus`);
   let echecs = 0;
   for (const cas of CORPUS.cas) {
     const sortie = anonymiser(cas.texte);
     const ok = casRespecte(cas, sortie);
     if (!ok) echecs++;
-    if (A_CORRIGER[ligne].has(cas.id)) { verifier(!ok, `${ligne} : [${cas.id}] passe désormais, retire-le de A_CORRIGER`); continue; }
     verifier(ok, `${ligne} : ${cas.neutre ? "phrase neutre modifiée" : "fuite"} [${cas.id}] « ${cas.texte} » → « ${sortie} »`);
   }
   bilan[ligne] = echecs;
@@ -105,6 +97,27 @@ for (const [ligne, anonymiser] of Object.entries(LIGNES)) {
     const [serveur, n] = sanitiserTexte(client, true);
     verifier(serveur === client && n === 0, `chaîne : [${cas.id}] « ${client} » remasqué par le serveur (« ${serveur} »)`);
   }
+}
+
+// ---------------------------------------------------------------- Worker : requête reçue d'un client quelconque
+// Seconde ligne de défense : un client modifié (ou curl) qui enverrait tout en clair. Profil et messages en mode strict ;
+// le prompt système n'est pas une donnée de l'utilisateur et garde ses chiffres publics (seuls les identifiants y sont masqués).
+{
+  const brut = {
+    systeme: "Abattement de 4 600 € après 8 ans ; ETF S&P 500 chez Trade Republic. Contact : jean.dupont@exemple.fr",
+    profil: "Âge : 41 ans. Banque : Boursorama. Ma femme Julie Martin.",
+    messages: [
+      { role: "user", content: "J'ai 45 000 sur mon PEA, IBAN fr76 3000 6000 0112 3456 7890 189" },
+      { role: "assistant", content: "Avec 45 000 €, ton PEA représente 30 % du capital." },
+      { role: "user", content: "Et si je verse 500 par mois à partir de 2027 ?" },
+    ],
+  };
+  const d = validerRequete(brut);
+  const envoye = JSON.stringify({ profil: d.profil, messages: d.messages });
+  verifier(!/45 000|Boursorama|Julie|Martin|fr76|7890|\b500\b/.test(envoye), `Worker : rien en clair dans le profil et les messages (${envoye})`);
+  verifier(/30 %/.test(envoye) && /2027/.test(envoye) && /41 ans/.test(envoye), "Worker : pourcentages, années et âges conservés");
+  verifier(d.systeme.includes("4 600 €") && d.systeme.includes("S&P 500") && d.systeme.includes("Trade Republic") && !d.systeme.includes("jean.dupont"), `Worker : prompt système non strict (${d.systeme})`);
+  verifier(d.masques === 7, `Worker : éléments masqués comptés (${d.masques})`);
 }
 
 // ---------------------------------------------------------------- concordance JavaScript ↔ Python (serveur.py)

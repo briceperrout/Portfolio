@@ -84,7 +84,7 @@ class ErreurAPI extends Error {
   constructor(statut, code) { super(code); this.statut = statut; this.code = code; }
 }
 
-function validerRequete(p) {
+export function validerRequete(p) {
   if (!p || typeof p !== "object" || Array.isArray(p)) throw new ErreurAPI(400, "requete_invalide");
   let { systeme = "", profil = "", messages } = p;
   if (typeof systeme !== "string" || typeof profil !== "string" || !Array.isArray(messages)) throw new ErreurAPI(400, "requete_invalide");
