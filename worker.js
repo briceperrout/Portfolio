@@ -39,6 +39,7 @@
 // =====================================================================
 
 import CONFIG_IA from "./config-ia.json" with { type: "json" };
+import { anonymiser } from "./anonymisation.js";
 
 const URL_OPENAI = "https://api.openai.com/v1/chat/completions";
 
@@ -71,38 +72,12 @@ const MAX_TOTAL_MESSAGES = 12000;
 const MAX_REQUETES_PAR_MINUTE = 30;
 
 // ---------------------------------------------------------------- anonymisation
-const ETABLISSEMENTS = [
-  "Trade Republic", "Boursorama", "Boursobank", "Finary", "Fortuneo", "Hello bank", "Revolut", "N26",
-  "BNP Paribas", "BNP", "Société Générale", "Crédit Agricole", "Caisse d'Épargne", "Caisse d'Epargne",
-  "Crédit Mutuel", "CIC", "LCL", "La Banque Postale", "Banque Populaire", "HSBC", "ING", "Monabanq",
-  "Degiro", "Interactive Brokers", "Saxo", "Linxea", "Yomoni", "Nalo", "Bitstack", "Binance",
-  "Coinbase", "Kraken", "Ledger", "Bitpanda", "Crypto.com", "Spirica", "Generali", "Boursier",
-];
 const echapperRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const RE_ETABLISSEMENT = new RegExp(
-  "(?<![\\p{L}\\p{N}_])(?:" + [...ETABLISSEMENTS].sort((a, b) => b.length - a.length).map(echapperRegex).join("|") + ")(?![\\p{L}\\p{N}_])",
-  "giu"
-);
-const RE_EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
-const RE_IBAN = /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,3})?\b/g;
-const RE_TEL = /(?<!\d)(?:\+33|0033|0)\s?[1-9](?:[\s.-]?\d{2}){4}(?!\d)/g;
-const RE_CARTE = /(?<!\d)(?:\d[ -]?){13,19}(?!\d)/g;
-const RE_MONTANT = /(?<![\d.,])[-−+]?(?:\d{1,3}(?:[\s  .]\d{3})+|\d+)(?:[.,]\d+)?[\s  ]?(?:k[\s  ]?€|k[\s  ]?euros?|€|euros?)(?![\w])/gi;
-
+// Règles et moteur partagés avec le navigateur (anonymisation.json + anonymisation.js) ; serveur.py en porte la même logique.
+/** Seconde ligne de défense : `strict` pour le profil et les messages, non strict pour le prompt système public. */
 export function sanitiserTexte(texte, strict = true) {
-  let n = 0;
-  const remplacer = (motif, repl) => {
-    texte = texte.replace(motif, () => { n++; return repl; });
-  };
-  remplacer(RE_EMAIL, "[e-mail masqué]");
-  remplacer(RE_IBAN, "[IBAN masqué]");
-  remplacer(RE_TEL, "[téléphone masqué]");
-  remplacer(RE_CARTE, "[numéro masqué]");
-  if (strict) {
-    remplacer(RE_ETABLISSEMENT, "[établissement]");
-    remplacer(RE_MONTANT, "[montant]");
-  }
-  return [texte, n];
+  const { texte: propre, masques } = anonymiser(texte, { strict });
+  return [propre, masques];
 }
 
 class ErreurAPI extends Error {

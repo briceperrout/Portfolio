@@ -50,6 +50,7 @@ package-lock.json
 !manifest.json
 !config-ia.json
 !test_anonymisation.json
+!anonymisation.json
 !dvf/*.json
 !.claude/launch.json
 plan-patrimoine-*.csv
