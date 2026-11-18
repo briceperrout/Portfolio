@@ -4,7 +4,7 @@
 
 import { readFileSync } from "node:fs";
 import worker, { QuotaIA, MODEL_FAST, MODEL_REASONING, choisirModele, choixRepli, corpsOpenAI, questionComplexe, tokensDuJour } from "./worker.js";
-import { CONSIGNE_VOCALE, CONSIGNES_NIVEAU, DELAI_SILENCE_MS, choisirVoixFr, decouperPhrases, extraireBalises, libelleModele, preparerRequeteCloud, texteParle, resumerProfilPourLLM } from "./assistant.js";
+import { CONSIGNE_VOCALE, CONSIGNES_NIVEAU, DELAI_SILENCE_MS, choisirVoixFr, decouperPhrases, apercuRequeteCloud, extraireBalises, libelleModele, preparerRequeteCloud, texteParle, resumerProfilPourLLM } from "./assistant.js";
 
 import { PLAN } from "./plan.js";
 import { planifierRetraits, impotsAuDeces, STRATEGIES_DECUMULATION } from "./pension.js";
@@ -288,6 +288,30 @@ egal(libelleModele(undefined), "", "libellé absent");
   verifier(b.texte.includes("500") && !b.texte.includes("{M1}") && !b.texte.includes("[["), "balises : texte propre, jeton restauré");
   egal(b.actions[0]?.patch, { epargneMensuelle: 500 }, "balises : [[ACTION]] validée");
   egal(b.suggestions, ["Et après ?", "Autre piste ?"], "balises : [[SUGGESTION]]");
+}
+
+// ---------------------------------------------------------------- assistant.js : aperçu de ce qui part vers OpenAI
+{
+  const historique = [{ role: "user", texte: "J'ai 12 000 € sur le livret A" }, { role: "ia", texte: "Avec {M1}, ta précaution est faite.", source: "openai" }];
+  const question = "Je place 45 000 € sur mon PEA chez Boursorama ?";
+  const prep = preparerRequeteCloud(question, [...historique, { role: "user", texte: question }], { plan: {} }, { approfondi: true });
+  const a = apercuRequeteCloud(prep);
+  const visible = [a.profil, ...a.messages.map((m) => m.texte), a.options.join(" "), a.jetons.join(" ")].join("\n");
+  verifier(visible.includes("{M1}") && visible.includes("{M2}"), "aperçu : jetons {Mn} visibles");
+  verifier(!/45|12\s?000|Boursorama/.test(visible), `aperçu : aucun montant résolu ni établissement (${visible})`);
+  verifier(!/45\s?000|Boursorama/.test(a.json), "aperçu : JSON exact sans montant ni établissement");
+  egal(a.masques, prep.masques, "aperçu : nombre d'éléments masqués repris tel quel");
+  verifier(a.masques >= 3, `aperçu : au moins 3 éléments masqués (${a.masques})`);
+  egal(a.json, JSON.stringify(prep.requete, null, 2), "aperçu : requête JSON exacte");
+  egal(a.systeme, prep.requete.systeme, "aperçu : prompt système séparé");
+  egal(a.profil, prep.requete.profil, "aperçu : profil anonymisé exact");
+  egal(a.messages.map((m) => m.texte), prep.requete.messages.map((m) => m.content), "aperçu : messages exacts");
+  egal(a.messages.map((m) => m.libelle), ["Toi", "Assistant", "Toi (question envoyée)"], "aperçu : libellés des messages");
+  verifier(a.options.some((o) => /approfondie/i.test(o)), "aperçu : option analyse approfondie signalée");
+  egal(a.jetons, ["M1", "M2"], "aperçu : jetons listés sans valeur");
+  verifier(!JSON.stringify(a).includes("45000") && !JSON.stringify(a).includes("12000"), "aperçu : la table des montants n'est jamais lue");
+  const vide = apercuRequeteCloud(null);
+  verifier(vide.messages.length === 0 && vide.masques === 0 && vide.json === "{}", "aperçu : entrée invalide, aucune exception");
 }
 
 // ---------------------------------------------------------------- assistant.js : mode vocal
