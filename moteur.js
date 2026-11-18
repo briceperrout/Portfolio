@@ -345,11 +345,12 @@ function anneesDepuis(aaaaMm) {
 export function allocationCible(plan, profil, { rapide = false } = {}) {
   const C = profil.capital;
   const etapes = [];
-  if (rapide) etapes.push = () => 0;
+  // Mode rapide (tirages Monte-Carlo) : les phrases ne sont pas construites du tout (formater les montants coûtait ~20 % d'une projection)
+  const noter = rapide ? () => {} : (texte) => etapes.push(texte());
   const alloc = Object.fromEntries(Object.keys(plan.classes).map((c) => [c, 0]));
 
   alloc.securite = montantSecurite(plan, profil);
-  etapes.push(`Épargne de sécurité : ${eur(alloc.securite)} (le plus grand entre le minimum, ${plan.securite.pourcentCapital} % du capital et les mois de dépenses).`);
+  noter(() => `Épargne de sécurité : ${eur(alloc.securite)} (le plus grand entre le minimum, ${plan.securite.pourcentCapital} % du capital et les mois de dépenses).`);
 
   const R = profilRisque(plan, profil);
   const cibles = ciblesInterpolees(plan.paliers, C);
@@ -362,8 +363,8 @@ export function allocationCible(plan, profil, { rapide = false } = {}) {
     disponible -= m;
   }
   alloc[plan.classeReste] += disponible;
-  if (R.libelle) etapes.push(`Profil de risque : ${R.libelle}.`);
-  etapes.push(`Palier pour ${eur(C)} : ` + Object.entries(cibles).filter(([c, x]) => x > 0 && plan.classes[c]).map(([c, x]) => `${plan.classes[c].libelle} ${pct(x)}`).join(", ") + `, le reste en ${plan.classes[plan.classeReste].libelle}.`);
+  if (R.libelle) noter(() => `Profil de risque : ${R.libelle}.`);
+  noter(() => `Palier pour ${eur(C)} : ` + Object.entries(cibles).filter(([c, x]) => x > 0 && plan.classes[c]).map(([c, x]) => `${plan.classes[c].libelle} ${pct(x)}`).join(", ") + `, le reste en ${plan.classes[plan.classeReste].libelle}.`);
 
   const a = plan.age;
   const debut = a.ageDebut + (R.decalageAge ?? 0);
@@ -372,8 +373,7 @@ export function allocationCible(plan, profil, { rapide = false } = {}) {
   if (points > 0) {
     const bascule = retirerAuProrata(alloc, (points / 100) * C, a.vitesseRelative);
     alloc.prudent += bascule;
-    const detail = [R.partPrudente > 0 ? `${pct(R.partPrudente)} pour le profil ${R.libelle?.toLowerCase()}` : "", pointsAge > 0 ? `${pct(pointsAge)} pour l'âge (${profil.age} ans, à partir de ${debut} ans)` : ""].filter(Boolean).join(" + ");
-    etapes.push(`${detail} : ${eur(bascule)} basculés vers ${plan.classes.prudent.libelle}.`);
+    noter(() => `${[R.partPrudente > 0 ? `${pct(R.partPrudente)} pour le profil ${R.libelle?.toLowerCase()}` : "", pointsAge > 0 ? `${pct(pointsAge)} pour l'âge (${profil.age} ans, à partir de ${debut} ans)` : ""].filter(Boolean).join(" + ")} : ${eur(bascule)} basculés vers ${plan.classes.prudent.libelle}.`);
   }
 
   const obj = profil.objectifApport;
@@ -381,7 +381,7 @@ export function allocationCible(plan, profil, { rapide = false } = {}) {
     const part = partApportAProteger(plan, obj);
     const pris = retirerDansLOrdre(alloc, (obj.montant * part) / 100, plan.apport.prelevementSur, profil.planchers);
     alloc.projet += pris;
-    etapes.push(`Apport à protéger dès maintenant : ${eur(obj.montant)} (achat ${obj.imperatif ? "impératif " : ""}dans ${obj.horizonAnnees} an(s)), ${part} % protégé, soit ${eur(pris)} mis à l'abri.`);
+    noter(() => `Apport à protéger dès maintenant : ${eur(obj.montant)} (achat ${obj.imperatif ? "impératif " : ""}dans ${obj.horizonAnnees} an(s)), ${part} % protégé, soit ${eur(pris)} mis à l'abri.`);
   }
   return { capital: C, alloc, etapes };
 }
