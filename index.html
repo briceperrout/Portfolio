@@ -546,7 +546,7 @@ html.discret .num { letter-spacing: 0.05em; }
 @media (prefers-reduced-motion: reduce) { .assistant-micro[aria-pressed="true"] { animation: none; } }
 .assistant-form { display: flex; gap: 6px; padding: 8px 12px; border-top: 1px solid var(--line); }
 .assistant-saisie { flex: 1; resize: none; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); padding: 7px 9px; font: inherit; font-size: 0.86rem; min-width: 0; }
-.assistant-pied { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 12px 10px; font-size: 0.68rem; color: var(--faint); }
+.assistant-pied { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 8px; padding: 4px 12px 10px; font-size: 0.68rem; color: var(--faint); }
 .assistant-pied .assistant-btn { font-size: 0.72rem; padding: 4px 8px; }
 @media (max-width: 640px) {
   .assistant-panneau { right: 0; bottom: 0; width: 100vw; height: min(80vh, 600px); border-radius: 14px 14px 0 0; }
@@ -555,6 +555,25 @@ html.discret .num { letter-spacing: 0.05em; }
   .assistant-suggestions .assistant-puce, .assistant-suivi .assistant-puce, .assistant-suivi .assistant-action { flex: none; white-space: nowrap; }
   body { padding-bottom: 72px; }
 }
+/* Aperçu « ce qui part vers OpenAI » : uniquement des jetons {Mn}, jamais de montant résolu */
+dialog.assistant-apercu { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); color: var(--fg); padding: 0; width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: hidden; display: none; flex-direction: column; font-family: var(--font-body); }
+dialog.assistant-apercu[open] { display: flex; }
+dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
+.apercu-entete { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.apercu-entete h2 { margin: 0; font-family: var(--font-display); font-size: 1rem; }
+.apercu-corps { overflow-y: auto; padding: 10px 14px; font-size: 0.82rem; line-height: 1.45; }
+.apercu-corps h3 { margin: 12px 0 4px; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.apercu-intro { margin: 0 0 6px; }
+.apercu-masques { margin: 0; padding: 6px 10px; border-radius: 8px; background: var(--accent-soft); color: var(--fg); font-weight: 600; }
+.apercu-bloc { margin: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); font-size: 0.76rem; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 220px; overflow-y: auto; }
+.apercu-message { margin: 0 0 6px; }
+.apercu-message b { display: block; font-size: 0.72rem; color: var(--muted); margin-bottom: 2px; }
+.apercu-options { margin: 0; padding-left: 18px; }
+.apercu-corps details { margin-top: 10px; }
+.apercu-corps summary { cursor: pointer; color: var(--muted); }
+.apercu-corps details .apercu-bloc { margin-top: 6px; }
+.apercu-pied { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding: 10px 14px; border-top: 1px solid var(--line); }
+#assistant-apercu-btn[hidden] { display: none; }
 @media print { .assistant { display: none !important; } }
 /* Hors-ligne (PWA) : pastille discrète dans l'en-tête + bandeau dans le chat. Les simulateurs restent actifs, seule l'IA en ligne est suspendue. */
 .indicateur-horsligne { display: inline-flex; align-items: center; gap: 5px; font-size: 0.76rem; font-weight: 600; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--warn); background: var(--warn-soft); color: var(--warn); white-space: nowrap; }
@@ -1098,9 +1117,26 @@ html.discret .num { letter-spacing: 0.05em; }
     </form>
     <div class="assistant-pied">
       <button type="button" class="assistant-btn" id="assistant-copier" title="Copie la question et ton profil anonymisé pour les coller dans un autre assistant">📋 Copier question + profil</button>
+      <button type="button" class="assistant-btn" id="assistant-apercu-btn" aria-haspopup="dialog" title="Affiche la requête exacte envoyée à OpenAI : profil anonymisé, messages avec jetons, éléments masqués" hidden>👁 Voir ce qui sera envoyé</button>
       <span>Pédagogique, pas un conseil en investissement.</span>
     </div>
   </section>
+  <dialog class="assistant-apercu" id="assistant-apercu" aria-labelledby="assistant-apercu-titre" aria-describedby="assistant-apercu-intro">
+    <div class="apercu-entete"><h2 id="assistant-apercu-titre">Ce qui sera envoyé à OpenAI</h2><button type="button" class="assistant-icone" id="assistant-apercu-fermer" aria-label="Fermer l'aperçu">✕</button></div>
+    <div class="apercu-corps">
+      <p class="apercu-intro" id="assistant-apercu-intro"></p>
+      <p class="apercu-masques" id="assistant-apercu-masques"></p>
+      <h3>Ton profil anonymisé</h3>
+      <pre class="apercu-bloc" id="assistant-apercu-profil"></pre>
+      <h3>Messages</h3>
+      <div id="assistant-apercu-messages"></div>
+      <h3>Options</h3>
+      <ul class="apercu-options" id="assistant-apercu-options"></ul>
+      <details><summary>Prompt système (consignes et fiches publiques, aucune donnée te concernant)</summary><pre class="apercu-bloc" id="assistant-apercu-systeme"></pre></details>
+      <details><summary>Requête JSON exacte</summary><pre class="apercu-bloc" id="assistant-apercu-json"></pre></details>
+    </div>
+    <div class="apercu-pied"><button type="button" class="assistant-btn" id="assistant-apercu-annuler">Fermer</button><button type="button" class="assistant-btn primaire" id="assistant-apercu-envoyer" hidden>Envoyer à OpenAI</button></div>
+  </dialog>
 </aside>
 
 <!-- Avant app.js : écran de secours si le démarrage échoue (ui/secours.js n'importe rien) -->

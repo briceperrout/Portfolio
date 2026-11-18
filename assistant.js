@@ -632,6 +632,35 @@ export function preparerRequeteCloud(question, historique, ctx, { approfondi = f
 }
 export const construireRequeteCloud = (question, historique, ctx, options) => preparerRequeteCloud(question, historique, ctx, options).requete;
 
+/**
+ * Aperçu lisible de la requête exacte envoyée à /api/chat (bouton « Voir ce qui sera envoyé » et confirmation du premier envoi).
+ * Ne reçoit volontairement que `requete` et `masques` : la table jeton → montant n'y entre jamais, l'aperçu ne peut donc
+ * afficher que des jetons {Mn}, jamais un montant résolu. Pur, ne lève pas d'exception.
+ * @returns {{ profil: string, messages: {role: string, libelle: string, texte: string}[], options: string[], systeme: string, json: string, masques: number, jetons: string[] }}
+ */
+export function apercuRequeteCloud(entree) {
+  const { requete, masques = 0 } = entree && typeof entree === "object" ? entree : {};
+  const r = requete && typeof requete === "object" ? requete : {};
+  const liste = Array.isArray(r.messages) ? r.messages : [];
+  const messages = liste.map((m, i) => ({
+    role: m?.role === "assistant" ? "assistant" : "user",
+    libelle: m?.role === "assistant" ? "Assistant" : i === liste.length - 1 ? "Toi (question envoyée)" : "Toi",
+    texte: String(m?.content ?? ""),
+  }));
+  const profil = String(r.profil ?? "");
+  const jetons = [...new Set([profil, ...messages.map((m) => m.texte)].join("\n").match(/\{M\d+\}/g) ?? [])]
+    .map((j) => j.slice(1, -1)).sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
+  return {
+    profil,
+    messages,
+    options: [r.modeApprofondi === true ? "Analyse approfondie demandée (modèle de raisonnement si le quota le permet)" : "Analyse standard (modèle rapide)"],
+    systeme: String(r.systeme ?? ""),
+    json: JSON.stringify(r, null, 2),
+    masques: Number.isFinite(masques) && masques > 0 ? Math.floor(masques) : 0,
+    jetons,
+  };
+}
+
 /** Libellé affiché du modèle actif : « o3 · raisonnement » pour la famille o (o3, o4-mini…), sinon l'identifiant tel que renvoyé
  *  (y compris « gpt-5.4-mini (raisonnement élevé · quota o3 préservé) »). */
 export function libelleModele(modele) {
@@ -862,7 +891,7 @@ export function monterAssistant({ getContexte, getCleProfil = () => "exemple:exe
   const el = { bouton: $("assistant-bouton"), panneau: $("assistant-panneau"), badge: $("assistant-badge"), fil: $("assistant-fil"), suggestions: $("assistant-suggestions"),
     form: $("assistant-form"), saisie: $("assistant-saisie"), reglagesBtn: $("assistant-reglages-btn"), reglages: $("assistant-reglages"), consentement: $("assistant-consentement"),
     fermer: $("assistant-fermer"), copier: $("assistant-copier"), effacer: $("assistant-effacer"), envoyer: $("assistant-envoyer"), horsLigne: $("assistant-horsligne"), approfondi: $("assistant-approfondi"),
-    micro: $("assistant-micro"), voix: $("assistant-voix") };
+    micro: $("assistant-micro"), voix: $("assistant-voix"), apercuBtn: $("assistant-apercu-btn"), apercu: $("assistant-apercu") };
 
   // `epoque` change quand le fil est effacé ou qu'un autre profil est chargé : une réponse en retard est alors abandonnée.
   const etat = { reglages: lireReglages(), serveur: { connu: false, joignable: false, actif: false, modele: "" }, fil: [], occupe: false, controleur: null, epoque: 0, approfondi: false, modeleActif: "", voix: false };
@@ -895,6 +924,7 @@ export function monterAssistant({ getContexte, getCleProfil = () => "exemple:exe
     el.badge.textContent = detail ? `${texte} · ${detail}` : texte;
     el.badge.title = titre;
     el.badge.dataset.moteur = texte.startsWith("OpenAI") ? "openai" : "local";
+    if (el.apercuBtn) el.apercuBtn.hidden = !cloudAutorise(); // en mode local, rien ne part : rien à montrer
   }
   async function verifierServeur() {
     try {
@@ -1153,11 +1183,87 @@ export function monterAssistant({ getContexte, getCleProfil = () => "exemple:exe
   if (el.voix) el.voix.hidden = !synth;
   majVoix();
 
+  // -- aperçu de ce qui part vers OpenAI (consultation, ou confirmation du premier envoi de l'appareil)
+  const apercu = { resoudre: null, retour: null };
+  const FOCALISABLES = "button:not([hidden]):not(:disabled), summary, [href], [tabindex]:not([tabindex='-1'])";
+  /** Remplit la modale. Tout passe par textContent ; l'aperçu ne contient que des jetons {Mn}, jamais la table des montants. */
+  function remplirApercu(a, confirmation) {
+    const $a = (id) => $(`assistant-apercu-${id}`);
+    $a("intro").textContent = confirmation
+      ? "Premier envoi vers OpenAI depuis cet appareil : voici exactement ce qui partira. Rien n'est envoyé tant que tu n'as pas confirmé ; cette confirmation ne sera plus demandée ensuite (le bouton « Voir ce qui sera envoyé » reste disponible)."
+      : "Voici exactement ce qui partira si tu envoies ta question maintenant. Les montants sont remplacés par des jetons ({M1}, {M2}…) dont la valeur reste dans ton navigateur.";
+    $a("masques").textContent = `${a.masques} élément(s) personnel(s) masqué(s) avant l'envoi${a.jetons.length ? ` · ${a.jetons.length} montant(s) remplacé(s) par un jeton (${a.jetons.map((j) => `{${j}}`).join(", ")}), valeur gardée dans ton navigateur` : ""}.`;
+    $a("profil").textContent = a.profil;
+    const msgs = $a("messages");
+    msgs.replaceChildren(...a.messages.map((m) => {
+      const p = document.createElement("div");
+      p.className = "apercu-message";
+      const b = document.createElement("b"); b.textContent = m.libelle;
+      const t = document.createElement("pre"); t.className = "apercu-bloc"; t.textContent = m.texte;
+      p.append(b, t);
+      return p;
+    }));
+    $a("options").replaceChildren(...a.options.map((o) => { const li = document.createElement("li"); li.textContent = o; return li; }));
+    $a("systeme").textContent = a.systeme;
+    $a("json").textContent = a.json;
+    for (const d of el.apercu.querySelectorAll("details")) d.open = false; // prompt système et JSON repliés par défaut
+    $a("envoyer").hidden = !confirmation;
+    $a("annuler").textContent = confirmation ? "Annuler" : "Fermer";
+    el.apercu.querySelector(".apercu-corps").scrollTop = 0;
+  }
+  /** Ouvre l'aperçu de la requête exacte (mêmes arguments que l'envoi réel). Résout true si l'utilisateur confirme l'envoi. */
+  function ouvrirApercu(question, { confirmation = false, estVocal = false } = {}) {
+    if (!el.apercu || el.apercu.open) return Promise.resolve(false);
+    const q = String(question ?? "").trim() || "(ta question)";
+    const prep = preparerRequeteCloud(q, [...etat.fil, { role: "user", texte: q }], ctx(), { approfondi: etat.approfondi, estVocal });
+    remplirApercu(apercuRequeteCloud(prep), confirmation);
+    apercu.retour = document.activeElement;
+    if (typeof el.apercu.showModal === "function") el.apercu.showModal(); else el.apercu.setAttribute("open", "");
+    $(confirmation ? "assistant-apercu-envoyer" : "assistant-apercu-fermer").focus();
+    return new Promise((r) => { apercu.resoudre = r; });
+  }
+  function fermerApercu(ok) {
+    if (!el.apercu?.open) return;
+    if (typeof el.apercu.close === "function") el.apercu.close(); else el.apercu.removeAttribute("open");
+    const r = apercu.resoudre;
+    apercu.resoudre = null;
+    try { apercu.retour?.focus?.(); } catch { /* élément retiré */ }
+    r?.(ok === true);
+  }
+  if (el.apercu) {
+    $("assistant-apercu-fermer").addEventListener("click", () => fermerApercu(false));
+    $("assistant-apercu-annuler").addEventListener("click", () => fermerApercu(false));
+    $("assistant-apercu-envoyer").addEventListener("click", () => fermerApercu(true));
+    el.apercu.addEventListener("cancel", (e) => { e.preventDefault(); fermerApercu(false); });
+    el.apercu.addEventListener("close", () => { if (apercu.resoudre) fermerApercu(false); });
+    // Échap ferme l'aperçu seul (pas le panneau) ; Tab reste piégé dans la modale
+    el.apercu.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); fermerApercu(false); return; }
+      if (e.key !== "Tab") return;
+      const f = [...el.apercu.querySelectorAll(FOCALISABLES)].filter((n) => n.getClientRects().length);
+      if (!f.length) return;
+      const premier = f[0], dernier = f[f.length - 1];
+      if (e.shiftKey && (document.activeElement === premier || !el.apercu.contains(document.activeElement))) { e.preventDefault(); dernier.focus(); }
+      else if (!e.shiftKey && document.activeElement === dernier) { e.preventDefault(); premier.focus(); }
+    });
+  }
+
   // -- conversation
   /** `estVocal` : la question vient de la dictée → consigne « réponse brève et orale » ajoutée côté prompt. */
   async function poser(question, { estVocal = false } = {}) {
     question = question.trim();
     if (!question || etat.occupe) return; // ignore tout envoi tant qu'une requête est en cours
+    // Premier envoi vers le cloud de cet appareil : on montre la requête exacte et on attend une confirmation explicite.
+    const versCloud = cloudAutorise() && !horsLigne() && !(etat.serveur.connu && etat.serveur.joignable && !etat.serveur.actif);
+    if (versCloud && !etat.reglages.apercuConfirme) {
+      if (dictee.active) arreterDictee(false);
+      el.saisie.value = question;
+      const ok = await ouvrirApercu(question, { confirmation: true, estVocal });
+      if (!ok) { el.saisie.focus(); return; } // annulé : rien n'est parti, la question reste dans la saisie
+      etat.reglages.apercuConfirme = true;
+      ecrireReglages(etat.reglages);
+      if (etat.occupe) return;
+    }
     arreterVoix();
     if (dictee.active) arreterDictee(false);
     etat.occupe = true;
@@ -1263,7 +1369,7 @@ export function monterAssistant({ getContexte, getCleProfil = () => "exemple:exe
 
   el.bouton.addEventListener("click", () => ouvrir(el.panneau.hidden));
   el.fermer.addEventListener("click", () => ouvrir(false));
-  racine.addEventListener("keydown", (e) => { if (e.key === "Escape" && !el.panneau.hidden) { e.preventDefault(); ouvrir(false); } });
+  racine.addEventListener("keydown", (e) => { if (e.key === "Escape" && !el.panneau.hidden && !el.apercu?.open) { e.preventDefault(); ouvrir(false); } });
   // Un appui en dehors du widget ferme le panneau (composedPath : fiable même si le nœud cliqué est retiré du DOM entre-temps)
   document.addEventListener("pointerdown", (e) => {
     if (el.panneau.hidden || e.composedPath().includes(racine)) return;
@@ -1276,6 +1382,7 @@ export function monterAssistant({ getContexte, getCleProfil = () => "exemple:exe
   // Frappe au clavier pendant la dictée : l'écoute est abandonnée, le texte tapé est conservé.
   el.saisie.addEventListener("input", () => { if (dictee.active) arreterDictee(false); });
   el.copier.addEventListener("click", copierContexte);
+  el.apercuBtn?.addEventListener("click", () => { ouvrirApercu(el.saisie.value); });
   el.micro?.addEventListener("click", () => { if (dictee.active) arreterDictee(true); else demarrerDictee(); });
   el.voix?.addEventListener("click", () => activerVoix(!etat.voix));
   window.addEventListener("pagehide", () => { arreterVoix(); arreterDictee(false); });
