@@ -638,45 +638,7 @@ class CorpusAnonymisation(unittest.TestCase):
 
     CORPUS = json.loads((Path(serveur.__file__).resolve().parent / "test_anonymisation.json").read_text(encoding="utf-8"))
     # Cas encore non couverts : la liste se vide à chaque étape du chantier, jusqu'à disparaître.
-    A_CORRIGER = {
-        "montant-nu",
-        "montant-espace-livret",
-        "montant-net",
-        "montant-k",
-        "montant-eur",
-        "montant-symbole-avant",
-        "montant-meur",
-        "montant-millions",
-        "montant-par-mois",
-        "montant-mensuel",
-        "montant-insecable",
-        "montant-forme-annee",
-        "montant-keur",
-        "montant-milliard",
-        "montant-dollars",
-        "montant-chf",
-        "montant-negatif",
-        "nom-femme",
-        "nom-mari",
-        "nom-civilite",
-        "nom-presentation",
-        "nom-enfant",
-        "nom-majuscules",
-        "adresse-rue",
-        "adresse-avenue",
-        "naissance-numerique",
-        "naissance-texte",
-        "date-complete-19xx",
-        "iban-minuscules",
-        "etab-bourse-direct",
-        "etab-yuh-swissquote",
-        "etab-axa-amundi",
-        "etab-lydia-qonto",
-        "etab-ramify-goodvest",
-        "etab-natixis-allianz",
-        "etab-sans-accent",
-        "neutre-compte-boursier",
-    }
+    A_CORRIGER: set = set()
 
     @staticmethod
     def respecte(cas, sortie):
