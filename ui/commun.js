@@ -15,11 +15,13 @@ export function ecrire(o, chemin, v) {
   const cible = ks.reduce((a, k) => (a[k] ??= {}), o);
   cible[dernier] = v;
 }
+// Clés jamais recopiées depuis un JSON externe (import, synchro, lien) : elles changeraient le prototype de l'objet
+const CLES_INTERDITES = new Set(["__proto__", "constructor", "prototype"]);
 export function fusion(base, sur) {
   if (sur === undefined || sur === null) return clone(base);
   if (base === null || typeof base !== "object" || typeof sur !== "object" || Array.isArray(base) || Array.isArray(sur)) return clone(sur);
   const r = clone(base);
-  for (const k of Object.keys(sur)) r[k] = k in base ? fusion(base[k], sur[k]) : clone(sur[k]);
+  for (const k of Object.keys(sur)) if (!CLES_INTERDITES.has(k)) r[k] = Object.hasOwn(base, k) ? fusion(base[k], sur[k]) : clone(sur[k]);
   return r;
 }
 export const crochets = { ecriture: null }; // synchronisation multi-appareils (plus bas) : prévenue après chaque écriture locale
@@ -84,6 +86,241 @@ export const PROFIL_VIDE = {
   conjoint: { prenom: "", age: 30, salaireNetMensuel: 0, pea: { ouvert: false, versements: 0, etablissement: "" } },
   succession: clone(SUCCESSION_DEFAUT),
 };
+
+// ---------------------------------------------------------------- schéma et validation du profil
+// Pur, aucun DOM ni stockage. Le schéma est le double de PROFIL_VIDE : à mettre à jour avec lui.
+// test_js.mjs vérifie que chaque champ data-p de index.html y figure, avec les mêmes bornes et options.
+export const VERSION_SCHEMA_PROFIL = 2; // = clé localStorage « profil-v2 » et `format: 2` de l'export JSON
+// Plafonds « raisonnables » : au-delà, c'est une faute de frappe (pas une règle fiscale)
+export const BORNES_PROFIL = Object.freeze({ mensuelMax: 1_000_000, capitalMax: 100_000_000, texteMax: 2000, profondeurMax: 20 });
+
+const NUL = { nul: true }, NUL_ENTIER = { nul: true, entier: true };
+const nombre = (min, max, o = {}) => ({ t: "nombre", min, max, nul: !!o.nul, entier: !!o.entier });
+const mensuel = (o) => nombre(0, BORNES_PROFIL.mensuelMax, o);
+const capital = (o) => nombre(0, BORNES_PROFIL.capitalMax, o);
+const pourcent = (o) => nombre(0, 100, o);
+const age = (o) => nombre(18, 120, o);
+const BOOLEEN = { t: "booleen" }, TEXTE = { t: "texte" };
+const FIN = { t: "fin" }; // fin de crédit : année (nombre), « AAAA-MM » ou null
+// Liste fermée : un nombre est accepté s'il s'écrit comme l'une des valeurs (tmi 30 ↔ "30", tranche PTZ 2 ↔ "2")
+const choix = (valeurs, o = {}) => ({ t: "choix", valeurs, nul: !!o.nul });
+const objet = (champs) => ({ t: "objet", champs });
+const liste = (element) => ({ t: "liste", element });
+const carte = (valeur) => ({ t: "carte", valeur }); // clés libres, valeurs du même type (placements, frais…)
+const REGIMES_LOCATIFS = ["micro", "reel", "lmnp-micro", "lmnp-reel"];
+const geler = (o) => { for (const v of Object.values(o)) if (v && typeof v === "object") geler(v); return Object.freeze(o); };
+
+// Champs absents du schéma : conservés tels quels (nettoyés des clés interdites), pour ne perdre aucune donnée.
+export const SCHEMA_PROFIL = geler(objet({
+  age: age(), salaireNetMensuel: mensuel(), epargneMensuelle: mensuel(), depensesMensuelles: mensuel(), creditsMensuels: mensuel(), loyerMensuel: mensuel(),
+  salaireDans10Ans: mensuel(NUL), plafondPER: capital(NUL), impotGainsPays: nombre(0, 60, NUL), enfants: nombre(0, 15, NUL_ENTIER), avPartEuros: pourcent(),
+  tmi: choix(["", "0", "11", "30", "41", "45"], NUL),
+  statutPro: choix(["", "stable", "precaire", "independant", "etudiant", "retraite"]),
+  pays: TEXTE, profilRisque: TEXTE, carriere: TEXTE, rythmeReequilibrage: TEXTE,
+  eligibleLEP: BOOLEEN, proprietaire: BOOLEEN, refusPER: BOOLEEN,
+  placements: carte(capital()), lignesBourse: carte(capital()), prixETF: carte(capital()), verses: carte(capital(NUL)),
+  frais: carte(nombre(0, 5, NUL)), tauxChange: carte(nombre(0, 1_000_000)),
+  credits: liste(objet({
+    id: TEXTE, type: TEXTE, libelle: TEXTE, usage: TEXTE, capitalRestant: capital(), taux: nombre(0, 30, NUL), finCredit: FIN,
+    mensualite: mensuel(NUL), assuranceMensuelle: mensuel(), tauxVariable: BOOLEEN, regimeReel: BOOLEEN,
+  })),
+  comptesEtrangers: liste(objet({ id: TEXTE, type: TEXTE, devise: TEXTE, solde: capital(), libelle: TEXTE })),
+  scpiDetail: objet({ partEtrangere: pourcent(NUL), impotEtranger: nombre(0, 60, NUL), delaiJouissanceMois: nombre(0, 12, NUL) }),
+  futur: objet({ actif: BOOLEEN, age: age(NUL), capital: capital(NUL), salaire: mensuel(NUL), epargne: mensuel(NUL) }),
+  pea: objet({ ouvert: BOOLEEN, dateOuverture: TEXTE, versements: capital(), etablissement: TEXTE }),
+  assuranceVie: objet({ ouverte: BOOLEEN, dateOuverture: TEXTE, type: TEXTE, versementsApres70: capital(NUL) }),
+  projetRP: objet({
+    actif: BOOLEEN, prix: capital(), type: choix(["ancien", "neuf"]), imperatif: BOOLEEN, horizonAnnees: nombre(0, 30), aideFamiliale: capital(),
+    ageChoisi: age(NUL), departement: TEXTE, commune: TEXTE, typeLogement: TEXTE, surface: nombre(0, 100_000, NUL),
+    loyerEquivalent: mensuel(NUL), chargesCoproMensuelles: mensuel(NUL),
+    ptz: objet({
+      actif: BOOLEEN, zone: choix(["A", "B1", "B2", "C"]), tranche: choix(["1", "2", "3", "4"]),
+      typeOperation: choix(["collectifNeuf", "individuelNeuf", "ancienTravaux"]), personnes: nombre(1, 10, NUL_ENTIER), travauxPctCout: pourcent(),
+    }),
+  }),
+  projetLocatif: objet({
+    actif: BOOLEEN, age: nombre(18, 80, NUL), prix: capital(NUL), type: choix(["ancien", "neuf"]), travaux: capital(NUL), apport: capital(NUL),
+    duree: nombre(5, 30, NUL), loyer: mensuel(NUL), charges: capital(NUL), vacance: nombre(0, 6, NUL), regime: choix(REGIMES_LOCATIFS),
+  }),
+  logement: objet({
+    usage: choix(["rp", "secondaire", "loue", "autre"]), origine: choix(["achat", "heritage", "donation"]), part: nombre(1, 100, NUL),
+    valeur: capital(NUL), creditRestant: capital(), tauxCredit: nombre(0, 20, NUL), assuranceCredit: mensuel(NUL), finCredit: FIN,
+    mensualite: mensuel(NUL), loyerPercu: mensuel(NUL), chargesAn: capital(NUL), regime: choix(REGIMES_LOCATIFS), vendrePourAchat: BOOLEEN,
+    departement: TEXTE, commune: TEXTE, typeLogement: TEXTE, surface: nombre(0, 100_000, NUL),
+  }),
+  abondement: objet({
+    acces: choix(["?", "non", "pee", "per", "les2"]), actif: BOOLEEN, plan: choix(["pereco", "pee"]), taux: nombre(0, 300, NUL),
+    plafond: capital(NUL), interessement: capital(NUL), placer: BOOLEEN, surInteressement: BOOLEEN,
+  }),
+  independant: objet({
+    forme: choix(["", "microBnc", "microBicServices", "microBicVente", "sasu", "eurl"]), ca: capital(), resultat: capital(),
+    remunerationNette: capital(), capital: capital(), distribution: pourcent(NUL), vl: BOOLEEN,
+  }),
+  foyer: objet({ actif: BOOLEEN, statut: choix(["marie", "concubin"]), situation: choix(["seul", "marie", "concubin"]), vue: choix(["moi", "foyer"]) }),
+  conjoint: objet({
+    prenom: TEXTE, age: age(), salaireNetMensuel: mensuel(), epargneMensuelle: mensuel(), depensesMensuelles: mensuel(), partCharges: pourcent(NUL),
+    pea: objet({ ouvert: BOOLEEN, dateOuverture: TEXTE, versements: capital(), etablissement: TEXTE }),
+  }),
+  retraite: objet({
+    revenu: mensuel(NUL), ageDepart: age(NUL), ageDemande: age(NUL), modePension: choix(["auto", "manuel", "zero"]), pension: mensuel(NUL),
+    compterLoyers: BOOLEEN, vendreOr: BOOLEEN, priorite: choix(["transmettre", "consommer"]),
+  }),
+  succession: objet({
+    union: choix(["mariage", "pacs"]), regime: choix(["communaute_legale", "separation", "communaute_universelle"]),
+    optionConjoint: choix(["auto", "quart_pp", "usufruit", "quart_pp_usufruit", "quotite_disponible"]), donationDernierVivant: BOOLEEN,
+    enfantsNonCommuns: nombre(0, 15, NUL_ENTIER), testament: BOOLEEN, enfantMineurAuFoyer: BOOLEEN, biensPropres: capital(NUL),
+    patrimoineConjointPropre: capital(NUL), clauseAV: choix(["conjoint_puis_enfants", "enfants"]), quotiteAssuranceEmprunteur: pourcent(NUL),
+    donationAnterieure: objet({ annee: nombre(1990, 2100, NUL_ENTIER), montantParEnfant: capital(NUL) }),
+    projetDonation: objet({ valeur: capital(NUL), croissance: nombre(-10, 15, NUL), annees: nombre(0, 60, NUL) }),
+  }),
+  simulationDepart: objet({
+    pays: TEXTE, destination: choix(["ue", "autre"]), valeurTitres: capital(NUL), plusValuesLatentes: capital(NUL),
+    moinsValuesLatentes: capital(NUL), participation50: BOOLEEN, anneesResidence10: nombre(0, 10, NUL),
+  }),
+}));
+
+// Migrations : MIGRATIONS[n](profil) passe un profil du schéma n au schéma n + 1. Aucune pour l'instant (profil-v3 à venir).
+const MIGRATIONS = Object.freeze({});
+/** Profil migré du schéma `depuis` vers VERSION_SCHEMA_PROFIL (étapes manquantes ignorées ; version inconnue ou future : inchangé). */
+export function migrerProfil(brut, depuis = VERSION_SCHEMA_PROFIL) {
+  let p = brut;
+  if (!Number.isInteger(depuis)) return p;
+  for (let v = depuis; v < VERSION_SCHEMA_PROFIL; v++) if (MIGRATIONS[v]) p = MIGRATIONS[v](p);
+  return p;
+}
+
+const ABSENT = Symbol("absent"); // champ retiré du résultat
+const estObjet = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
+const texteChemin = (chemin) => chemin.reduce((s, k) => (typeof k === "number" ? `${s}[${k}]` : s ? `${s}.${k}` : k), "");
+// Valeur de PROFIL_VIDE au même chemin (undefined dans une liste ou si absente)
+function valeurVide(chemin) {
+  let v = PROFIL_VIDE;
+  for (const k of chemin) { if (typeof k === "number" || !estObjet(v) || !Object.hasOwn(v, k)) return undefined; v = v[k]; }
+  return v !== null && typeof v === "object" ? clone(v) : v;
+}
+// Copie JSON sûre d'une valeur libre : clés interdites retirées, nombres non finis → null, fonctions et symboles retirés.
+// corr = null : copie silencieuse (valeurs « avant » / « après » des corrections).
+function copieLibre(v, chemin, corr, profondeur = 0) {
+  const noter = (avant, apres, raison) => { if (corr) corriger(corr, chemin, avant, apres, raison); };
+  if (v === undefined) return ABSENT;
+  if (v === null || typeof v === "string" || typeof v === "boolean") return v;
+  if (typeof v === "number") { if (Number.isFinite(v)) return v; noter(v, null, "type"); return null; }
+  if (typeof v !== "object") { noter(String(v), ABSENT, "type"); return ABSENT; }
+  if (profondeur >= BORNES_PROFIL.profondeurMax) { noter("(trop profond)", ABSENT, "structure"); return ABSENT; }
+  if (Array.isArray(v)) return v.map((x, i) => copieLibre(x, [...chemin, i], corr, profondeur + 1)).map((x) => (x === ABSENT ? null : x));
+  const r = {};
+  for (const k of Object.keys(v)) {
+    if (CLES_INTERDITES.has(k)) { if (corr) corriger(corr, [...chemin, k], v[k], ABSENT, "cle-interdite"); continue; }
+    const x = copieLibre(v[k], [...chemin, k], corr, profondeur + 1);
+    if (x !== ABSENT) r[k] = x;
+  }
+  return r;
+}
+const copieSure = (v) => { const x = copieLibre(v, [], null); return x === ABSENT ? undefined : x; };
+function corriger(corr, chemin, avant, apres, raison) {
+  corr.push({ chemin: texteChemin(chemin), avant: copieSure(avant), apres: apres === ABSENT ? undefined : copieSure(apres), raison });
+}
+const borner = (n, noeud) => Math.min(noeud.max, Math.max(noeud.min, noeud.entier ? Math.round(n) : n));
+// Valeur de repli d'un nœud : celle de PROFIL_VIDE si elle est valide, sinon une valeur neutre (ou retrait pour une liste fermée)
+function repli(noeud, chemin) {
+  const d = valeurVide(chemin);
+  switch (noeud.t) {
+    case "nombre": return (d === null && noeud.nul) || (typeof d === "number" && Number.isFinite(d) && borner(d, noeud) === d) ? d : noeud.nul ? null : borner(0, noeud);
+    case "booleen": return typeof d === "boolean" ? d : false;
+    case "texte": return typeof d === "string" ? d : "";
+    case "fin": return null;
+    case "choix": return accepteChoix(noeud, d) ? d : ABSENT;
+    case "liste": return Array.isArray(d) ? d : [];
+    default: return estObjet(d) ? d : {};
+  }
+}
+const accepteChoix = (noeud, v) => (v === null && noeud.nul) || ((typeof v === "string" || (typeof v === "number" && Number.isFinite(v))) && noeud.valeurs.includes(String(v)));
+const RE_NOMBRE = /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i;
+
+function validerNoeud(noeud, v, chemin, corr, profondeur) {
+  if (v === undefined) return ABSENT; // champ absent : complété plus tard par fusion / completerProfil
+  const remplacer = (raison) => { const r = repli(noeud, chemin); corriger(corr, chemin, v, r, raison); return r; };
+  switch (noeud.t) {
+    case "nombre": {
+      let n = v;
+      if (typeof v === "string") { const s = v.replace(/[\s  ]/g, "").replace(",", "."); n = s === "" ? null : RE_NOMBRE.test(s) ? Number(s) : NaN; }
+      if (n === null) {
+        if (!noeud.nul) return remplacer("type");
+        if (v !== null) corriger(corr, chemin, v, null, "type");
+        return null;
+      }
+      if (typeof n !== "number" || !Number.isFinite(n)) return remplacer("type");
+      const b = borner(n, noeud);
+      if (b !== n) corriger(corr, chemin, v, b, "borne");
+      else if (b !== v) corriger(corr, chemin, v, b, "type");
+      return b;
+    }
+    case "booleen": {
+      if (typeof v === "boolean") return v;
+      const b = v === "true" || v === 1 || v === "1" ? true : v === "false" || v === 0 || v === "0" ? false : null;
+      if (b === null) return remplacer("type");
+      corriger(corr, chemin, v, b, "type");
+      return b;
+    }
+    case "texte": {
+      if (v === null) return null;
+      if (typeof v === "string") {
+        if (v.length <= BORNES_PROFIL.texteMax) return v;
+        const t = v.slice(0, BORNES_PROFIL.texteMax); corriger(corr, chemin, v, t, "borne"); return t;
+      }
+      if ((typeof v === "number" && Number.isFinite(v)) || typeof v === "boolean") { const t = String(v); corriger(corr, chemin, v, t, "type"); return t; }
+      return remplacer("type");
+    }
+    case "fin":
+      if (v === null || (Number.isInteger(v) && v >= 1900 && v <= 2200) || (typeof v === "string" && /^\d{4}(-(0[1-9]|1[0-2]))?$/.test(v))) return v;
+      return remplacer("type");
+    case "choix":
+      return accepteChoix(noeud, v) ? v : remplacer("choix");
+    case "liste": {
+      if (!Array.isArray(v)) return remplacer("structure");
+      const r = [];
+      v.forEach((x, i) => {
+        if (noeud.element.t === "objet" && !estObjet(x)) { corriger(corr, [...chemin, i], x, ABSENT, "structure"); return; }
+        const y = validerNoeud(noeud.element, x, [...chemin, i], corr, profondeur + 1);
+        if (y !== ABSENT) r.push(y);
+      });
+      return r;
+    }
+    default: { // objet ou carte
+      if (!estObjet(v)) return remplacer("structure");
+      const r = {};
+      for (const k of Object.keys(v)) {
+        if (CLES_INTERDITES.has(k)) { corriger(corr, [...chemin, k], v[k], ABSENT, "cle-interdite"); continue; }
+        const sous = noeud.t === "carte" ? noeud.valeur : Object.hasOwn(noeud.champs, k) ? noeud.champs[k] : null;
+        const x = sous ? validerNoeud(sous, v[k], [...chemin, k], corr, profondeur + 1) : copieLibre(v[k], [...chemin, k], corr, profondeur + 1);
+        if (x !== ABSENT) r[k] = x;
+      }
+      return r;
+    }
+  }
+}
+
+/**
+ * Profil sûr à partir de n'importe quelle valeur (localStorage, import, synchro, lien) : ne lève jamais d'exception.
+ * Chaque champ connu est forcé à son type et borné ; un sous-objet invalide prend la valeur de PROFIL_VIDE ;
+ * __proto__, constructor et prototype sont ignorés partout. Les champs absents ne sont PAS complétés (rôle de fusion).
+ * Renvoie { profil, corrections: [{ chemin, avant, apres, raison }] }, raison ∈ type | borne | choix | structure | cle-interdite.
+ */
+export function validerProfil(brut, { version = VERSION_SCHEMA_PROFIL } = {}) {
+  const corrections = [];
+  try {
+    if (brut === null || brut === undefined) return { profil: clone(PROFIL_VIDE), corrections };
+    const migre = migrerProfil(brut, version);
+    if (!estObjet(migre)) {
+      const profil = clone(PROFIL_VIDE);
+      corriger(corrections, [], migre, profil, "structure");
+      return { profil, corrections };
+    }
+    return { profil: validerNoeud(SCHEMA_PROFIL, migre, [], corrections, 0), corrections };
+  } catch {
+    return { profil: clone(PROFIL_VIDE), corrections: [...corrections, { chemin: "", avant: undefined, apres: undefined, raison: "structure" }] };
+  }
+}
 
 // Profils des proches : état partagé par app.js et les vues (Suivi, calendrier)
 export const proches = {
