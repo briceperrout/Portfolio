@@ -32,9 +32,9 @@ La clé OPENAI_API_KEY est lue dans l'environnement ou dans le fichier `.env`
 (ignoré par Git). Elle ne quitte jamais ce processus : le navigateur n'en
 voit pas la couleur, et rien n'est loggé. Voir .env.example.
 
-Vie privée (CLAUDE.md) : avant tout appel au cloud, `sanitiser_texte` masque
-e-mails, IBAN, téléphones, numéros de carte, noms d'établissements et montants
-en euros. Le navigateur envoie déjà un profil anonymisé (pourcentages, ratios) ;
+Vie privée (CLAUDE.md) : avant tout appel au cloud, `sanitiser_texte` applique
+les règles d'anonymisation.json (identifiants, noms, adresses, dates de naissance,
+établissements et montants), les mêmes que le navigateur et worker.js. Le navigateur envoie déjà un profil anonymisé (pourcentages, ratios) ;
 ce filtre est une seconde ligne de défense.
 """
 
@@ -224,46 +224,62 @@ MAX_REQUETES_PAR_MINUTE = 30
 
 
 # ---------------------------------------------------------------- anonymisation
-ETABLISSEMENTS = [
-    "Trade Republic", "Boursorama", "Boursobank", "Finary", "Fortuneo", "Hello bank", "Revolut", "N26",
-    "BNP Paribas", "BNP", "Société Générale", "Crédit Agricole", "Caisse d'Épargne", "Caisse d'Epargne",
-    "Crédit Mutuel", "CIC", "LCL", "La Banque Postale", "Banque Populaire", "HSBC", "ING", "Monabanq",
-    "Degiro", "Interactive Brokers", "Saxo", "Linxea", "Yomoni", "Nalo", "Bitstack", "Binance",
-    "Coinbase", "Kraken", "Ledger", "Bitpanda", "Crypto.com", "Spirica", "Generali", "Boursier",
-]
-RE_ETABLISSEMENT = re.compile(
-    r"(?<![\w])(?:" + "|".join(re.escape(e) for e in sorted(ETABLISSEMENTS, key=len, reverse=True)) + r")(?![\w])",
-    re.IGNORECASE,
-)
-RE_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
-RE_IBAN = re.compile(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,3})?\b")
-RE_TEL = re.compile(r"(?<!\d)(?:\+33|0033|0)\s?[1-9](?:[\s.-]?\d{2}){4}(?!\d)")
-RE_CARTE = re.compile(r"(?<!\d)(?:\d[ -]?){13,19}(?!\d)")
-RE_MONTANT = re.compile(
-    r"(?<![\d.,])[-−+]?(?:\d{1,3}(?:[\s  .]\d{3})+|\d+)(?:[.,]\d+)?[\s  ]?(?:k[\s  ]?€|k[\s  ]?euros?|€|euros?)(?![\w])",
-    re.IGNORECASE,
-)
+# Règles lues dans anonymisation.json, source unique partagée avec anonymisation.js (navigateur et worker.js).
+# Ce moteur est le portage exact de anonymiser() : test_anonymisation.mjs vérifie la concordance sur le corpus.
+CHEMIN_ANONYMISATION = RACINE / "anonymisation.json"
+try:
+    REGLES_ANONYMISATION = json.loads(CHEMIN_ANONYMISATION.read_text(encoding="utf-8"))
+except (OSError, ValueError) as erreur:
+    raise SystemExit(f"[plan-patrimoine] anonymisation.json introuvable ou invalide ({CHEMIN_ANONYMISATION}) : {erreur}")
+_PRIVE = re.compile("[\ue000-\uf8ff]")
+
+
+def _motif_liste(termes: list, bordure: str) -> str:
+    """Liste de termes → motif alterné, du plus long au plus court, apostrophes droite et courbe confondues."""
+    alternatives = [re.sub(r"[.*+?^${}()|\[\]\\]", lambda m: "\\" + m.group(0), t).replace("’", "'").replace("'", "['’]")
+                    for t in sorted(termes, key=len, reverse=True)]
+    return f"(?<![{bordure}])(?:{'|'.join(alternatives)})(?![{bordure}])"
+
+
+def compiler_regles(R: dict) -> dict:
+    def compiler(r: dict) -> dict:
+        motif = _motif_liste(R[r["liste"]], R["bordureListe"]) if r.get("liste") else r["motif"]
+        return {**r, "re": re.compile(motif, re.IGNORECASE if r.get("i") else 0)}
+    return {cle: [compiler(r) for r in R[cle]] for cle in ("avant", "exceptions", "apres")}
+
+
+REGLES_COMPILEES = compiler_regles(REGLES_ANONYMISATION)
 
 
 def sanitiser_texte(texte: str, strict: bool = True) -> tuple[str, int]:
-    """Masque les données personnelles. `strict` ajoute établissements et montants en euros
-    (contenu saisi par l'utilisateur ou profil) ; le prompt système public reste lisible."""
-    n = 0
+    """Masque les données personnelles. `strict` ajoute noms, adresses, dates, établissements et montants
+    (contenu saisi par l'utilisateur ou profil) ; le prompt système public ne perd que les identifiants."""
+    t, n = _PRIVE.sub("", str(texte)), 0
 
-    def remplacer(motif: re.Pattern, repl: str, t: str) -> str:
-        nonlocal n
-        t, k = motif.subn(repl, t)
-        n += k
-        return t
+    def appliquer(r: dict) -> None:
+        nonlocal t, n
+        if r.get("strict") and not strict:
+            return
 
-    texte = remplacer(RE_EMAIL, "[e-mail masqué]", texte)
-    texte = remplacer(RE_IBAN, "[IBAN masqué]", texte)
-    texte = remplacer(RE_TEL, "[téléphone masqué]", texte)
-    texte = remplacer(RE_CARTE, "[numéro masqué]", texte)
-    if strict:
-        texte = remplacer(RE_ETABLISSEMENT, "[établissement]", texte)
-        texte = remplacer(RE_MONTANT, "[montant]", texte)
-    return texte, n
+        def remplacer(m: re.Match) -> str:
+            nonlocal n
+            n += 1
+            return ((m.group(1) or "") if m.re.groups else "") + r["remplacement"]
+        t = r["re"].sub(remplacer, t)
+
+    for r in REGLES_COMPILEES["avant"]:
+        appliquer(r)
+    gardes: list[str] = []
+
+    def garder(m: re.Match) -> str:
+        gardes.append(m.group(0))
+        return chr(0xE000 + len(gardes) - 1)
+    for ex in REGLES_COMPILEES["exceptions"]:
+        t = ex["re"].sub(garder, t)
+    for r in REGLES_COMPILEES["apres"]:
+        appliquer(r)
+    t = _PRIVE.sub(lambda m: gardes[ord(m.group(0)) - 0xE000] if ord(m.group(0)) - 0xE000 < len(gardes) else "", t)
+    return t, n
 
 
 def corps_erreur_openai(e: urllib.error.HTTPError, limite: int = 2000) -> str:

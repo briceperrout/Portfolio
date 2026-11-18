@@ -674,7 +674,6 @@ class CorpusAnonymisation(unittest.TestCase):
         "etab-lydia-qonto",
         "etab-ramify-goodvest",
         "etab-natixis-allianz",
-        "etab-apostrophe-courbe",
         "etab-sans-accent",
         "neutre-compte-boursier",
     }
@@ -690,11 +689,17 @@ class CorpusAnonymisation(unittest.TestCase):
 
     def test_corpus_mode_strict(self):
         for cas in self.CORPUS["cas"]:
-            if cas["id"] in self.A_CORRIGER:
-                continue
             with self.subTest(cas=cas["id"]):
                 sortie, _ = serveur.sanitiser_texte(cas["texte"], strict=True)
-                self.assertTrue(self.respecte(cas, sortie), f"{cas['texte']!r} → {sortie!r}")
+                if cas["id"] in self.A_CORRIGER:
+                    self.assertFalse(self.respecte(cas, sortie), "passe désormais : retire-le de A_CORRIGER")
+                else:
+                    self.assertTrue(self.respecte(cas, sortie), f"{cas['texte']!r} → {sortie!r}")
+
+    def test_source_unique(self):
+        code = Path(serveur.__file__).read_text(encoding="utf-8")
+        self.assertNotIn("Trade Republic", code)
+        self.assertIn('"anonymisation.json"', code)
 
 
 if __name__ == "__main__":
