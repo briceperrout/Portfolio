@@ -3,7 +3,7 @@ import { PLAN } from "./plan.js";
 import { PFU, PRELEVEMENTS } from "./fiscal.js";
 import { normaliserFoyer, chargesProprietaire, pretTauxZero, lisserPTZ, financement } from "./moteur.js";
 import { acheterOuLouer, comparaisonAchatLocation } from "./projection.js";
-import { mensualitePret } from "./locatif.js";
+import { mensualitePret, impotLocatif, impotPlusValue, projetLocatifDe, analyseLocatif, fluxLocatif } from "./locatif.js";
 import { FICHES } from "./fiches.js";
 import { LEXIQUE } from "./lexique.js";
 import { readFileSync, readdirSync } from "node:fs";
@@ -239,6 +239,81 @@ const relance = "relance python3 outils/decouper-dvf.py";
   await chargerDepartement("33");
   verifier("nouvel essai après échec", departementCharge("33"), true);
   reinitialiser();
+}
+
+// ---------------------------------------------------------------------
+// Caractérisation de locatif.js : fige le comportement actuel avant le déplacement
+// des constantes vers fiscalite/2026.js. Ces valeurs ne doivent pas changer lors
+// d'un refactor ; une évolution des règles fiscales se fait dans un commit dédié.
+// Les montants dépendent des taux de PRELEVEMENTS (PS 17,2 % foncier et PV immo, IR PV immo 19 %, PS capital 18,6 %).
+{
+  // impotLocatif : un même jeu d'entrées dans les quatre régimes (TMI 30 % + PS 17,2 % = 47,2 %)
+  const E = { loyers: 12000, charges: 2000, interets: 3000, tmi: 30, amortissement: 6000 };
+  let r = impotLocatif({ regime: "micro", ...E });
+  verifier("loc micro imposable (abattement 30 %)", r.imposable, 8400, 0.01);
+  verifier("loc micro impôt", r.impot, 3964.8, 0.01);
+  r = impotLocatif({ regime: "reel", ...E });
+  verifier("loc réel imposable (loyers − charges − intérêts)", r.imposable, 7000, 0.01);
+  verifier("loc réel impôt", r.impot, 3304, 0.01);
+  r = impotLocatif({ regime: "lmnp-micro", ...E });
+  verifier("loc LMNP micro imposable (abattement 50 %)", r.imposable, 6000, 0.01);
+  verifier("loc LMNP micro impôt", r.impot, 2832, 0.01);
+  r = impotLocatif({ regime: "lmnp-reel", ...E });
+  verifier("loc LMNP réel imposable (− amortissement)", r.imposable, 1000, 0.01);
+  verifier("loc LMNP réel impôt", r.impot, 472, 0.01);
+  r = impotLocatif({ regime: "reel", loyers: 4000, charges: 3000, interets: 2000, tmi: 30 });
+  verifier("loc réel déficitaire ramené à 0", r.imposable, 0, 0);
+  verifier("loc réel déficitaire impôt nul", r.impot, 0, 0);
+  r = impotLocatif({ loyers: 10000, charges: 0, interets: 0, tmi: 11, ps: 18.6 });
+  verifier("loc régime par défaut = micro", r.imposable, 7000, 0.01);
+  verifier("loc ps personnalisé", r.impot, 2072, 0.01);
+
+  // impotPlusValue : achat 200 000 €, vente 300 000 €, selon la durée de détention
+  // Vérifications manuelles (art. 150 VB II 4° et 4° bis, 150 VC, 200 B du CGI ; PS 17,2 %) :
+  //  - 3 ans : forfait 7,5 % seul → PV 85 000 ; aucun abattement → 85 000 × (19 % + 17,2 %) = 30 770
+  //  - 10 ans : forfaits 7,5 % + 15 % → PV 55 000 ; IR −30 % (6 × 5), PS −8,25 % (1,65 × 5)
+  //    → 55 000 × 0,70 × 19 % + 55 000 × 0,9175 × 17,2 % = 7 315 + 8 679,55 = 15 994,55
+  //  - 22 ans : IR exonéré (96 % + 4 %), PS −28 % (26,4 % + 1,60 %) → 55 000 × 0,72 × 17,2 % = 6 811,20
+  const PV = { 3: 30770, 5: 19910, 6: 19126.91, 10: 15994.55, 21: 7380.56, 22: 6811.2, 23: 5959.8, 29: 851.4, 30: 0 };
+  for (const [n, attendu] of Object.entries(PV)) verifier(`PV immo ${n} ans`, impotPlusValue(200000, 300000, Number(n)), attendu, 0.01);
+  verifier("PV immo amortissements LMNP réintégrés", impotPlusValue(200000, 300000, 10, 50000), 30535.05, 0.01);
+  verifier("PV immo moins-value → 0", impotPlusValue(200000, 180000, 10), 0, 0);
+
+  // analyseLocatif sur un projet simple ; plan figé ici pour ne pas dépendre des hypothèses de plan.js
+  const PLAN_LOC = { achatRP: { tauxCredit: 3.5, fraisNotairePourcent: { ancien: 8, neuf: 3 }, tauxAssuranceEmprunteur: 0.3 }, hypotheses: { inflation: 2, valorisationImmobiliere: 2, rendements: { bourse: 8 } } };
+  // TMI saisie 30 % (sans salaire, le taux marginal calculé est 0 : la saisie l'emporte)
+  const profilProjet = (regime) => ({ age: 40, tmi: 30, tmiEstimee: false, enfants: 0, projetLocatif: { actif: true, age: 40, prix: 200000, type: "ancien", travaux: 0, apport: 20000, duree: 20, loyer: 900, charges: 1500, vacance: 1, regime } });
+  let pr = projetLocatifDe(PLAN_LOC, profilProjet("micro"));
+  verifier("projet micro taux d'impôt", pr.impot.taux, 30, 0);
+  verifier("projet micro mensualité (assurance comprise)", pr.mensualite, 1185.72, 0.01);
+  let an = analyseLocatif(PLAN_LOC, pr, 20);
+  verifier("analyse micro TRI", an.tri, 0.0407905, 1e-6);
+  verifier("analyse micro TRI PEA", an.triPEA, 0.0704269, 1e-6);
+  verifier("analyse micro valeur de revente", an.vente, 297189.48, 0.01);
+  verifier("analyse micro dette restante", an.dette, 0, 0.01);
+  verifier("analyse micro impôt PV", an.impotPV, 7746.48, 0.01);
+  verifier("analyse micro final", an.final, 289442.99, 0.01);
+  verifier("analyse micro effort total", an.effortTotal, 179950.87, 0.01);
+  verifier("analyse micro cash-flow 1re année", an.cashflow1, -9099.61, 0.01);
+  verifier("analyse micro PEA net", an.peaNet, 418442.15, 0.01);
+  pr = projetLocatifDe(PLAN_LOC, profilProjet("lmnp-reel"));
+  verifier("projet LMNP réel 1re année imposable", pr.anneeImposable, 9, 0);
+  an = analyseLocatif(PLAN_LOC, pr, 20);
+  verifier("analyse LMNP réel TRI", an.tri, 0.0679082, 1e-6);
+  verifier("analyse LMNP réel TRI PEA", an.triPEA, 0.0706215, 1e-6);
+  verifier("analyse LMNP réel impôt PV (amortissements réintégrés)", an.impotPV, 24568.55, 0.01);
+  verifier("analyse LMNP réel final", an.final, 272620.93, 0.01);
+  verifier("analyse LMNP réel effort total", an.effortTotal, 116602.81, 0.01);
+  verifier("analyse LMNP réel cash-flow 1re année", an.cashflow1, -5828.65, 0.01);
+  verifier("analyse LMNP réel PEA net", an.peaNet, 282657.6, 0.01);
+  verifier("analyse sans projet", analyseLocatif(PLAN_LOC, null), null);
+
+  // fluxLocatif : seuil du micro-foncier (15 000 € de loyers annuels)
+  const loue = (loyer) => ({ age: 40, tmi: 30, tmiEstimee: false, enfants: 0, proprietaire: true, logement: { usage: "loue", part: 100, valeur: 200000, creditRestant: 0, loyerPercu: loyer, chargesAn: 1000, regime: "micro" } });
+  verifier("flux micro 15 120 €/an dépasse le seuil", fluxLocatif(PLAN_LOC, loue(1260)).microDepasse, true);
+  verifier("flux micro 15 000 €/an pile : pas de dépassement", fluxLocatif(PLAN_LOC, loue(1250)).microDepasse, false);
+  verifier("flux micro 14 400 €/an sous le seuil", fluxLocatif(PLAN_LOC, loue(1200)).microDepasse, false);
+  verifier("flux micro impôt", fluxLocatif(PLAN_LOC, loue(1200)).impot, 4757.76, 0.01);
 }
 
 console.log(`${ok} tests réussis, ${ko} échecs`);
