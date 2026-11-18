@@ -322,6 +322,37 @@ export function validerProfil(brut, { version = VERSION_SCHEMA_PROFIL } = {}) {
   }
 }
 
+// ---------------------------------------------------------------- corrections lisibles (bandeau du profil)
+const RAISONS_CORRECTION = Object.freeze({ type: "valeur illisible", borne: "hors des limites", choix: "option inconnue", structure: "format invalide", "cle-interdite": "clé interdite retirée" });
+// Nœud du schéma pour un chemin texte (« credits[0].taux ») ; null hors schéma
+function noeudDuChemin(chemin) {
+  let n = SCHEMA_PROFIL;
+  for (const k of String(chemin).match(/[^.[\]]+/g) ?? []) {
+    if (!n) return null;
+    if (n.t === "liste") { n = /^\d+$/.test(k) ? n.element : null; continue; }
+    n = n.t === "carte" ? n.valeur : n.t === "objet" && Object.hasOwn(n.champs, k) ? n.champs[k] : null;
+  }
+  return n;
+}
+const estMontant = (n) => n?.t === "nombre" && n.min === 0 && (n.max === BORNES_PROFIL.mensuelMax || n.max === BORNES_PROFIL.capitalMax);
+// Les montants portent « € » : le mode discrétion (discretion.js) les masque comme les autres
+function texteValeur(v, montant) {
+  if (v === undefined) return "retirée";
+  if (v === null) return "vide";
+  if (typeof v === "boolean") return v ? "oui" : "non";
+  if (typeof v === "number") return montant ? `${v.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} €` : v.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+  if (typeof v === "string") return `« ${v.length > 40 ? `${v.slice(0, 40)}…` : v} »`;
+  return Array.isArray(v) ? "liste" : "objet";
+}
+/** Corrections de validerProfil → [{ chemin, texte }] en français, pour l'affichage (texte brut, à poser en textContent). */
+export function decrireCorrections(corrections) {
+  return (Array.isArray(corrections) ? corrections : []).map((c) => {
+    const m = estMontant(noeudDuChemin(c?.chemin ?? ""));
+    const chemin = c?.chemin || "profil";
+    return { chemin, texte: `${chemin} : ${texteValeur(c?.avant, m)} → ${texteValeur(c?.apres, m)} (${RAISONS_CORRECTION[c?.raison] ?? "corrigé"})` };
+  });
+}
+
 // Profils des proches : état partagé par app.js et les vues (Suivi, calendrier)
 export const proches = {
   liste: [], situations: [], auteur: false, moi: null, mode: "local", // local | partage | lecture

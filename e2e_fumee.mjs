@@ -17,9 +17,18 @@ function verifier(cond, contexte, message) {
   if (!cond) echecs.push(`[${contexte}] ${message}`);
 }
 
-async function nouvellePage(browser, niveau, contexte, viewport) {
+// `stockage` : clés localStorage injectées avant le chargement (valeurs sérialisées en JSON, comme memo.set)
+async function nouvellePage(browser, niveau, contexte, viewport, stockage = {}) {
   const ctx = await browser.newContext(viewport ? { viewport } : {});
-  await ctx.addInitScript((n) => { try { localStorage.setItem("niveau", JSON.stringify(n)); } catch {} }, niveau);
+  await ctx.addInitScript(([n, s]) => {
+    try {
+      localStorage.setItem("niveau", JSON.stringify(n));
+      if (!sessionStorage.getItem("e2e-stockage")) { // une seule fois : un rechargement garde ce que l'app a écrit
+        for (const [k, v] of Object.entries(s)) localStorage.setItem(k, JSON.stringify(v));
+        sessionStorage.setItem("e2e-stockage", "1");
+      }
+    } catch {}
+  }, [niveau, stockage]);
   const page = await ctx.newPage();
   page.on("pageerror", (e) => echecs.push(`[${contexte}] erreur de page : ${e.message}`));
   page.on("console", (m) => {
@@ -109,6 +118,13 @@ try {
       const est67 = (await page.innerText("#est-projetRP")).trim();
       verifier(/Pas de prix DVF pour ce département/.test(est67), c, `département 67 : message attendu (obtenu : « ${est67.slice(0, 120)} »)`);
     }
+    // Un profil écrit par l'app elle-même (brouillon profil-v2) ne doit déclencher aucune correction au rechargement
+    await page.reload({ waitUntil: "load" });
+    await page.waitForSelector('a[id^="lien-"]', { state: "visible" });
+    await pause(500);
+    const brouillon = await page.evaluate(() => localStorage.getItem("profil-v2") !== null);
+    const corr = (await page.isVisible("#bandeau-corrections")) ? await page.innerText("#bandeau-corrections") : "";
+    verifier(!corr, c, `aucune correction sur le profil de l'app${brouillon ? " (brouillon relu)" : ""} (obtenu : « ${corr.slice(0, 160)} »)`);
     await ctx.close();
   }
 
@@ -120,6 +136,57 @@ try {
     await page.waitForSelector('a[id^="lien-"]', { state: "attached" });
     await pause(500);
     await parcourir(page, "debutant", c, true);
+    await ctx.close();
+  }
+
+  // Stockage piégé : un profil mal formé ne doit jamais empêcher le démarrage (validerProfil, via entrerProfil de app.js)
+  const PIEGES = {
+    "brouillon profil-v2 (retraite: 42)": {
+      "profil-v2": { age: 35, salaireNetMensuel: 3200, retraite: 42 },
+      "profil-courant": { col: "exemple", id: "exemple" },
+    },
+    "profil local reçu par synchro": {
+      "local-profils": { p1: { nom: "Piège", profil: { age: 40, salaireNetMensuel: 2500, retraite: 42, conjoint: "x", credits: "pas un tableau" }, majLe: "2026-11-01T00:00:00Z" } },
+      "profil-courant": { col: "profils", id: "p1" },
+    },
+  };
+  for (const [nom, stockage] of Object.entries(PIEGES)) {
+    const c = `stockage piégé : ${nom}`;
+    const { ctx, page } = await nouvellePage(browser, "intermediaire", c, null, stockage);
+    await page.goto(`${BASE}/`, { waitUntil: "load" });
+    await page.waitForSelector('a[id^="lien-"]', { state: "visible", timeout: 10000 }).catch(() => {});
+    await pause(800);
+    verifier(!(await page.isVisible("#ecran-secours")), c, "l'app démarre sans écran de secours");
+    const bandeau = (await page.isVisible("#bandeau-corrections")) ? await page.innerText("#bandeau-corrections") : "";
+    verifier(/\d+ champs? corrigés?/.test(bandeau), c, `bandeau des corrections visible (obtenu : « ${bandeau.slice(0, 120)} »)`);
+    if (bandeau) await parcourir(page, "intermediaire", c, false);
+    await ctx.close();
+  }
+
+  // Écran de secours : app.js remplacé par un module qui lève une exception au chargement
+  {
+    const c = "écran de secours";
+    const ctx = await browser.newContext({ acceptDownloads: true });
+    await ctx.addInitScript(() => {
+      try { localStorage.setItem("profil-v2", JSON.stringify({ age: 50 })); localStorage.setItem("sync-config", JSON.stringify({ code: "SECRET-E2E", pin: "1234" })); } catch {}
+    });
+    const page = await ctx.newPage();
+    await page.route(/\/app\.js(\?.*)?$/, (r) => r.fulfill({ status: 200, contentType: "text/javascript", body: 'throw new Error("panne simulée");' }));
+    await page.goto(`${BASE}/`, { waitUntil: "load" });
+    const visible = await page.waitForSelector("#ecran-secours", { state: "visible", timeout: 5000 }).then(() => true, () => false);
+    verifier(visible, c, "l'écran de secours s'affiche");
+    if (visible) {
+      for (const libelle of ["Exporter mes données brutes", "Réinitialiser ce profil", "Recharger"]) {
+        verifier(await page.getByRole("button", { name: libelle }).isVisible(), c, `bouton « ${libelle} » visible`);
+      }
+      verifier(await page.evaluate(() => !!document.activeElement?.closest("#ecran-secours")), c, "le focus est dans l'écran de secours");
+      const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 5000 }).catch(() => null), page.getByRole("button", { name: "Exporter mes données brutes" }).click()]);
+      verifier(!!dl && /\.json$/.test(dl.suggestedFilename()), c, `export brut téléchargé (${dl?.suggestedFilename()})`);
+      if (dl) {
+        const contenu = await (await import("node:fs/promises")).readFile(await dl.path(), "utf8");
+        verifier(contenu.includes("profil-v2") && !contenu.includes("SECRET-E2E"), c, "l'export contient le brouillon mais pas la configuration de synchro");
+      }
+    }
     await ctx.close();
   }
 } finally {

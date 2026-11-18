@@ -19,7 +19,7 @@ import { TYPES_CREDIT, creditsDuProfil, creditsMensuelsDe, mensualitesConso, pri
 import { NIVEAUX, INFOS_NIVEAUX, visible, reglagesAvancesActifs, niveauLePlusBas, nomVue, libelleOnglet, suiteVue } from "./niveaux.js";
 import { genererCode, extraireCode, formaterCode, creerLien, estCleSynchronisable, synchroniser, effacerDistant, oublierCles } from "./sync.js";
 
-import { $, clone, lire, ecrire, fusion, memo, crochets, cleProfilCourant, horsSauvegarde, keur, etat, echapper, DEPART_DEFAUT, PTZ_DEFAUT, SUCCESSION_DEFAUT, PROFIL_EXEMPLE, PROFIL_VIDE, proches, cle, docCourant, GEOM, ORDRE, COULEUR, TYPES_EV } from "./ui/commun.js";
+import { $, clone, lire, ecrire, fusion, memo, crochets, cleProfilCourant, horsSauvegarde, keur, etat, echapper, DEPART_DEFAUT, PTZ_DEFAUT, SUCCESSION_DEFAUT, PROFIL_EXEMPLE, PROFIL_VIDE, proches, cle, docCourant, GEOM, ORDRE, COULEUR, TYPES_EV, validerProfil, decrireCorrections } from "./ui/commun.js";
 import { rendreTransmission, monterTransmission } from "./vues/transmission.js";
 import { rendreSuivi, monterSuivi, suiviCourant, ecrireSuivi, suivisTest, reinitialiserBrouillonReleve, ouvrirSuivi } from "./vues/suivi.js";
 import { rendreFiches, rendreEpargneIdeale, monterFiches } from "./vues/fiches.js";
@@ -43,15 +43,49 @@ export function lienFiche(id, texte) { return FICHES[id] ? `<a class="lien-fiche
 const INDEPENDANT_VIDE = { forme: "", ca: 0, resultat: 0, remunerationNette: 0, capital: 0, distribution: 100, vl: false };
 const COURANT_INITIAL = memo.get("profil-courant") ?? { col: "exemple", id: "exemple" };
 
-// Lien magique : « #mon-profil?p=<code> » (voir recap.js). Retourne { code, profil } ou null si absent ou invalide.
+// Point d'entrée unique d'un profil venu de l'extérieur (stockage local, import, synchro, lien de partage) :
+// validé (types, bornes, clés interdites : validerProfil), complété par `base`, puis par completerProfil.
+// brut absent : le profil de base tel quel. Retourne { profil, corrections }.
+function entrerProfil(brut, { base = PROFIL_VIDE, version } = {}) {
+  if (brut === undefined || brut === null) return { profil: completerProfil(clone(base)), corrections: [] };
+  const { profil, corrections } = validerProfil(brut, version === undefined ? {} : { version });
+  return { profil: completerProfil(fusion(base, profil)), corrections };
+}
+// Bandeau discret « N champ(s) corrigé(s) », détail repliable ; vide = bandeau masqué. Texte posé en textContent
+// (les valeurs viennent de données non fiables) ; les montants portent « € », donc le mode discrétion les masque.
+function signalerCorrections(corrections) {
+  const b = $("#bandeau-corrections");
+  if (!b) return;
+  const lignes = decrireCorrections(corrections);
+  b.hidden = lignes.length === 0;
+  if (!lignes.length) { b.replaceChildren(); return; }
+  const n = lignes.length, s = n > 1 ? "s" : "";
+  const texte = document.createElement("span");
+  texte.textContent = `⚠ ${n} champ${s} corrigé${s} : ce profil contenait des valeurs invalides, remplacées par des valeurs sûres. Vérifie-les dans ton profil.`;
+  const masquer = document.createElement("button");
+  masquer.type = "button"; masquer.textContent = "Masquer";
+  masquer.addEventListener("click", () => { b.hidden = true; });
+  const details = document.createElement("details");
+  const resume = document.createElement("summary"); resume.textContent = "Voir le détail";
+  const liste = document.createElement("ul");
+  for (const l of lignes) { const li = document.createElement("li"); li.textContent = l.texte; liste.append(li); }
+  details.append(resume, liste);
+  b.replaceChildren(texte, masquer, details);
+}
+
+// Lien magique : « #mon-profil?p=<code> » (voir recap.js). Retourne { code, profil, corrections } ou null si absent ou invalide.
 function lireProfilPartage(hash = location.hash) {
   const i = hash.indexOf("?");
   if (i < 0) return null;
   const code = new URLSearchParams(hash.slice(i + 1)).get("p");
   const brut = decoderProfilPartage(code);
-  return brut ? { code, profil: completerProfil(fusion(PROFIL_VIDE, brut)) } : null;
+  return brut ? { code, ...entrerProfil(brut) } : null;
 }
 const PARTAGE_INITIAL = lireProfilPartage();
+// Brouillon repris seulement s'il appartient au profil sélectionné (anciens brouillons sans étiquette : repris comme avant)
+const PROFIL_INITIAL = PARTAGE_INITIAL ?? entrerProfil(
+  (() => { const de = memo.get("profil-v2-de"); return de == null || de === `${COURANT_INITIAL.col}:${COURANT_INITIAL.id}` ? memo.get("profil-v2") : null; })(),
+  { base: COURANT_INITIAL.col === "exemple" ? PROFIL_EXEMPLE : PROFIL_VIDE });
 
 Object.assign(etat, {
   partage: PARTAGE_INITIAL?.code ?? null, // code du scénario ouvert par un lien (non enregistré), sinon null
@@ -60,9 +94,7 @@ Object.assign(etat, {
   brouillon: clone(PLAN),     // plan en cours d'édition, appliqué en direct
   source: "defaut",           // defaut | partage | local
   majLe: null,
-  // Brouillon repris seulement s'il appartient au profil sélectionné (anciens brouillons sans étiquette : repris comme avant)
-  profil: PARTAGE_INITIAL?.profil ?? completerProfil(fusion(COURANT_INITIAL.col === "exemple" ? PROFIL_EXEMPLE : PROFIL_VIDE,
-    (() => { const de = memo.get("profil-v2-de"); return de == null || de === `${COURANT_INITIAL.col}:${COURANT_INITIAL.id}` ? memo.get("profil-v2") : null; })())),
+  profil: PROFIL_INITIAL.profil,
   db: null,
   peutEnregistrer: false,
   // Seul l'auteur (droit de modifier la page) peut changer le plan. Hors de
@@ -762,6 +794,8 @@ export function comparerPERPEA(tmi, tret, n = 20, tauxEffectif = tmi) {
 }
 // ---------------------------------------------------------------- export / import des données (.json)
 let importEnAttente = null;
+// `format` de l'export = version du schéma du profil (VERSION_SCHEMA_PROFIL) ; absent ou illisible : version courante
+function versionImport(data) { return Number.isInteger(data?.format) ? { version: data.format } : {}; }
 async function exporterDonnees() {
   // Scénario partagé : on n'exporte que lui, jamais les relevés ni les scénarios du profil enregistré
   const { suivi } = etat.partage ? { suivi: null } : suiviCourant();
@@ -784,15 +818,20 @@ $("#fichier-import").addEventListener("change", async (e) => {
     const data = JSON.parse(await f.text());
     if (data?.app !== "plan-patrimoine" || !data.profil || typeof data.profil !== "object") throw new Error("ce fichier ne vient pas de Plan Patrimoine");
     importEnAttente = data;
-    $("#msg-donnees").innerHTML = `Fichier de « ${echapper(String(data.nom ?? "profil"))} », exporté le ${new Date(data.exporteLe).toLocaleDateString("fr-FR")} : ${(data.suivi?.releves ?? []).length} relevé(s). Il remplacera le profil affiché${proches.courant.col === "exemple" ? " (l'Exemple, sans rien enregistrer)" : ""} et ses relevés. <button type="button" class="principal" id="btn-import-ok">Remplacer par ce fichier</button> <button type="button" class="lien" id="btn-import-annuler">Annuler</button>`;
+    const nCorr = validerProfil(data.profil, versionImport(data)).corrections.length, sC = nCorr > 1 ? "s" : "";
+    const exporteLe = new Date(data.exporteLe), dateExport = Number.isNaN(exporteLe.getTime()) ? "à une date inconnue" : `le ${exporteLe.toLocaleDateString("fr-FR")}`;
+    const nReleves = Array.isArray(data.suivi?.releves) ? data.suivi.releves.length : 0;
+    $("#msg-donnees").innerHTML = `Fichier de « ${echapper(String(data.nom ?? "profil"))} », exporté ${dateExport} : ${nReleves} relevé(s).${nCorr ? ` ${nCorr} champ${sC} invalide${sC} y ser${nCorr > 1 ? "ont" : "a"} corrigé${sC}.` : ""} Il remplacera le profil affiché${proches.courant.col === "exemple" ? " (l'Exemple, sans rien enregistrer)" : ""} et ses relevés. <button type="button" class="principal" id="btn-import-ok">Remplacer par ce fichier</button> <button type="button" class="lien" id="btn-import-annuler">Annuler</button>`;
   } catch (err) { importEnAttente = null; $("#msg-donnees").textContent = `Import impossible : ${err.message}.`; }
 });
 $("#msg-donnees").addEventListener("click", async (e) => {
   if (e.target.id === "btn-import-annuler") { importEnAttente = null; $("#msg-donnees").textContent = "Import annulé."; return; }
   if (e.target.id !== "btn-import-ok" || !importEnAttente) return;
   const data = importEnAttente; importEnAttente = null;
-  etat.profil = completerProfil(fusion(PROFIL_VIDE, data.profil));
+  const entree = entrerProfil(data.profil, versionImport(data));
+  etat.profil = entree.profil;
   memo.set("profil-v2", etat.profil);
+  signalerCorrections(entree.corrections);
   if (Array.isArray(data.scenarios)) garderScenarios(data.scenarios);
   else if (data.scenarioA) garderScenarios([data.scenarioA]);
   if (data.suivi) {
@@ -2213,8 +2252,11 @@ function apresChangementListes() {
 function chargerDansFormulaire(p) {
   const avait = !!etat.simulation;
   etat.simulation = null; // un profil chargé remplace toute simulation en cours
-  etat.profil = completerProfil(clone(p));
+  // Profil enregistré, reçu par synchro ou brouillon : validé sans base (les appelants ont déjà complété avec la leur)
+  const { profil, corrections } = validerProfil(p);
+  etat.profil = completerProfil(profil);
   memo.set("profil-v2", etat.profil);
+  signalerCorrections(corrections);
   remplirProfil(); rendreResultats(); planifierTrajectoire();
   majBandeauScenario();
   if (avait) document.dispatchEvent(new CustomEvent("simulation:change", { detail: { active: false } }));
@@ -2961,6 +3003,7 @@ function ouvrirLienPartage() {
   etat.simulation = null;
   etat.partage = l.code;
   etat.profil = l.profil;
+  signalerCorrections(l.corrections);
   remplirProfil(); rendreResultats(); planifierTrajectoire();
   rendreProches(); majBandeauScenario();
   if (avait) finSimulationEvt();
@@ -3158,6 +3201,8 @@ function majAlertes(analyse, gele = false) {
 }
 
 // ---------------------------------------------------------------- démarrage
+// Toute exception d'ici à la fin du chargement des profils (brancherStockage) affiche l'écran de secours (ui/secours.js).
+signalerCorrections(PROFIL_INITIAL.corrections);
 rendreChampsPlacements();
 remplirProfil();
 rendreReglages();
@@ -3172,8 +3217,10 @@ monterAssistant({
   appliquerPatch: appliquerSimulation,
   annulerSimulation,
 });
-brancherStockage();
+const stockageBranche = brancherStockage();
 demarrerSynchro();
 majSelecteurNiveau();
 majLibelles();
 if (PREMIER_LANCEMENT) ouvrirChoixNiveau();
+// Démarrage réussi une fois les profils chargés ; un rejet reste non géré, donc signalé à l'écran de secours
+stockageBranche.then(() => { document.documentElement.dataset.demarre = "1"; });
