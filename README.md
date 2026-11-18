@@ -7,7 +7,7 @@
 **Simulateur patrimonial, fiscal, immobilier et retraite pour les épargnants français.**
 *Local-first · Privacy-by-design · Zéro dépendance.*
 
-![Version](https://img.shields.io/badge/version-0.1.0-1d5c48)
+![Version](https://img.shields.io/badge/version-0.4.0-1d5c48)
 ![Licence MIT](https://img.shields.io/badge/licence-MIT-blue)
 ![JavaScript ES Modules](https://img.shields.io/badge/JavaScript-ES%20Modules-f7df1e?logo=javascript&logoColor=black)
 ![Python 3](https://img.shields.io/badge/Python-3-3776ab?logo=python&logoColor=white)
