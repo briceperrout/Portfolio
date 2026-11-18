@@ -107,6 +107,30 @@ export const FISCALITE_2026 = deepFreeze({
   // puis se reporte sur les années suivantes — art. 150-0 D CGI
   plusValues: { reportMoinsValuesAns: 10, VERIFIE_LE: "2026-11-17" },
 
+  // Revenus locatifs : régimes forfaitaires (locatif.js). Taux en %, seuils en € de loyers bruts annuels.
+  locatif: {
+    // Micro-foncier — art. 32 CGI : abattement forfaitaire de 30 %, ouvert si les loyers bruts ne dépassent pas 15 000 € par an
+    microFoncier: { abattement: 30, seuil: 15000 },
+    // Micro-BIC, location meublée de longue durée (LMNP) — art. 50-0 CGI : abattement forfaitaire de 50 %
+    microBic: { longueDuree: { abattement: 50 } },
+    VERIFIE_LE: "2026-11-18",
+  },
+
+  // Plus-values immobilières des particuliers (hors résidence principale) — taux en %, durées en années de détention.
+  // Taux d'imposition : IR_PV_IMMO (art. 200 B) et PS_PATRIMOINE dans prelevements.
+  plusValuesImmobilieres: {
+    // Majoration forfaitaire du prix d'acquisition — art. 150 VB II 4° : frais d'acquisition 7,5 %
+    forfaitAcquisition: 7.5,
+    // art. 150 VB II 4° bis : dépenses de travaux 15 % pour un immeuble bâti détenu depuis plus de cinq ans
+    forfaitTravaux: 15, forfaitTravauxApresAns: 5,
+    // Abattement pour durée de détention, impôt sur le revenu — art. 150 VC I : 6 % par an de la 6e à la 21e année, 4 % la 22e
+    abattementIR: { debut: 6, fin: 21, tauxAnnuel: 6, tauxAnnee22: 4, exonerationAns: 22 },
+    // Prélèvements sociaux — art. L136-7 CSS renvoyant à l'art. 150 VC : 1,65 % par an de la 6e à la 21e année,
+    // 1,60 % la 22e, 9 % par an au-delà (exonération après 30 ans)
+    abattementPS: { debut: 6, fin: 21, tauxAnnuel: 1.65, tauxAnnee22: 1.6, tauxAuDela: 9, exonerationAns: 30 },
+    VERIFIE_LE: "2026-11-18",
+  },
+
   // Marché : calendrier de règlement-livraison et jours fermés de la Bourse de Paris en fin d'année.
   // Une moins-value ne compte pour l'année que si l'ordre est exécuté assez tôt pour être réglé avant le 31/12.
   // Le passage au règlement T+1 est prévu dans l'UE en octobre 2027 : 2027.js devra en tenir compte (reglementJoursOuvres: 1).

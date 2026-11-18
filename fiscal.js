@@ -73,6 +73,8 @@ export const SEUIL_PRIMES_AV = FISCALITE.assuranceVie.seuilPrimes; // primes net
 export const DMTG = FISCALITE.dmtg;
 export const AV_DECES = FISCALITE.avDeces;
 export const PLUS_VALUES = FISCALITE.plusValues;  // report des moins-values sur valeurs mobilières (art. 150-0 D CGI)
+export const LOCATIF = FISCALITE.locatif;          // micro-foncier (art. 32) et micro-BIC meublé (art. 50-0)
+export const PLUS_VALUES_IMMO = FISCALITE.plusValuesImmobilieres; // forfaits (art. 150 VB II) et abattements pour durée de détention (art. 150 VC)
 export const MARCHE = FISCALITE.marche;          // règlement-livraison (jours ouvrés) et jours fériés de Bourse en décembre
 // Art. 669 CGI : [âge de l'usufruitier strictement inférieur à, % de l'usufruit]
 export const BAREME_USUFRUIT = FISCALITE.baremeUsufruit;

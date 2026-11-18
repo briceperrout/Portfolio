@@ -6,9 +6,13 @@
 //  Montants annuels ; loyers et charges relevés de l'inflation.
 // =====================================================================
 
-import { tauxSurRevenuEnPlus, PRELEVEMENTS } from "./fiscal.js";
+import { tauxSurRevenuEnPlus, PRELEVEMENTS, LOCATIF, PLUS_VALUES_IMMO } from "./fiscal.js";
 
 const PS_FONCIER = PRELEVEMENTS.PS_PATRIMOINE; // prélèvements sociaux sur les revenus fonciers et le LMNP (inchangés en 2026)
+// Hypothèses de modélisation (pas des taux réglementaires) : amortissement linéaire du bâti en LMNP au réel,
+// terrain non amortissable estimé à 15 % de la valeur, bâti amorti sur 30 ans.
+const PART_BATI = 0.85, DUREE_AMORTISSEMENT = 30;
+const amortissementAnnuel = (valeur) => (valeur * PART_BATI) / DUREE_AMORTISSEMENT;
 
 // Mensualité d'un prêt amortissable (assurance comprise, sur le capital emprunté)
 export function mensualitePret(capital, tauxAnnuel, ans, assuranceAnnuelle = 0) {
@@ -37,9 +41,9 @@ export function echeancier(capital, tauxAnnuel, ans, mensualite = null) {
 // Impôt annuel sur les loyers selon le régime (tranche + prélèvements sociaux)
 export function impotLocatif({ regime = "micro", loyers, charges, interets, tmi, amortissement = 0, ps = PS_FONCIER }) {
   const taux = (Number(tmi) || 0) / 100 + ps / 100;
-  const imposable = regime === "micro" ? loyers * 0.7
+  const imposable = regime === "micro" ? loyers * (1 - LOCATIF.microFoncier.abattement / 100)
     : regime === "reel" ? Math.max(0, loyers - charges - interets)
-    : regime === "lmnp-micro" ? loyers * 0.5
+    : regime === "lmnp-micro" ? loyers * (1 - LOCATIF.microBic.longueDuree.abattement / 100)
     : Math.max(0, loyers - charges - interets - amortissement); // LMNP au réel : l'amortissement efface en général l'impôt
   return { imposable, impot: imposable * taux };
 }
@@ -68,10 +72,10 @@ export function fluxLocatif(plan, profil, y = 0) {
   const ech = echeancier(credit, plan.achatRP?.tauxCredit ?? 3.5, ans, Number(L.mensualite) > 0 ? Number(L.mensualite) : null);
   const { interets, paye } = credit > 0 ? ech.an(y) : { interets: 0, paye: 0 };
   const regime = L.regime || "micro", RL = regleLoc(plan);
-  const amort = regime === "lmnp-reel" && RL.amortir ? ((Number(L.valeur) || 0) * part * 0.85) / 30 : 0;
+  const amort = regime === "lmnp-reel" && RL.amortir ? amortissementAnnuel((Number(L.valeur) || 0) * part) : 0;
   const T = tauxLoyers(profil, `existant-${RL.amortir}`, y === 0 ? impotLocatif({ regime, loyers, charges, interets, tmi: 0, amortissement: amort }).imposable : fluxLocatif(plan, profil, 0).imposable);
   const { imposable, impot } = impotLocatif({ regime, loyers, charges, interets, tmi: T.taux, amortissement: amort, ps: RL.ps });
-  return { T, loyers, charges, interets, mensualiteAn: paye, imposable, impot, regime, net: loyers - charges - impot, cashflow: loyers - charges - impot - paye, finCredit: credit > 0 ? ans : null, microDepasse: regime === "micro" && loyers > 15000 };
+  return { T, loyers, charges, interets, mensualiteAn: paye, imposable, impot, regime, net: loyers - charges - impot, cashflow: loyers - charges - impot - paye, finCredit: credit > 0 ? ans : null, microDepasse: regime === "micro" && loyers > LOCATIF.microFoncier.seuil };
 }
 
 // Projet d'investissement locatif à crédit (profil.projetLocatif)
@@ -101,7 +105,7 @@ export function projetLocatifDe(plan, profil) {
     const charges = Math.max(0, Number(P.charges) || 0) * f;
     const { interets, paye: payeCredit } = ech.an(k);
     const paye = payeCredit + (k < duree ? assuranceAn : 0);
-    const amort = regime === "lmnp-reel" && RL.amortir && k < 30 ? (prix * 0.85) / 30 : 0;
+    const amort = regime === "lmnp-reel" && RL.amortir && k < DUREE_AMORTISSEMENT ? amortissementAnnuel(prix) : 0;
     const T = tauxImpot();
     const { impot, imposable } = impotLocatif({ regime, loyers, charges, interets, tmi: T.taux, amortissement: amort, ps: RL.ps });
     return { loyers, charges, interets, paye, impot, imposable, cashflow: loyers - charges - impot - paye };
@@ -109,7 +113,7 @@ export function projetLocatifDe(plan, profil) {
   // Taux mesuré sur la 1re année pleine (ou la 1re année où un revenu devient imposable, en LMNP au réel)
   const imposableK = (k) => {
     const f = Math.pow(1 + infl, annees + k), { interets } = ech.an(k);
-    return impotLocatif({ regime, loyers: Math.max(0, Number(P.loyer) || 0) * (12 - vacance) * f, charges: Math.max(0, Number(P.charges) || 0) * f, interets, tmi: 0, amortissement: regime === "lmnp-reel" && RL.amortir && k < 30 ? (prix * 0.85) / 30 : 0 }).imposable;
+    return impotLocatif({ regime, loyers: Math.max(0, Number(P.loyer) || 0) * (12 - vacance) * f, charges: Math.max(0, Number(P.charges) || 0) * f, interets, tmi: 0, amortissement: regime === "lmnp-reel" && RL.amortir && k < DUREE_AMORTISSEMENT ? amortissementAnnuel(prix) : 0 }).imposable;
   };
   let kT = 0;
   while (kT < 30 && imposableK(kT) <= 0) kT++;
@@ -119,10 +123,13 @@ export function projetLocatifDe(plan, profil) {
 }
 
 // Impôt sur la plus-value immobilière à la revente après n années (hors résidence principale)
+// Forfaits et abattements pour durée de détention : PLUS_VALUES_IMMO (art. 150 VB II et 150 VC du CGI)
 export function impotPlusValue(prixAchat, prixVente, n, amortissementsReintegres = 0) {
-  const pv = Math.max(0, prixVente - prixAchat * (1 + 0.075 + (n >= 5 ? 0.15 : 0)) + amortissementsReintegres);
-  const abIR = n < 6 ? 0 : n >= 22 ? 1 : Math.min(1, 0.06 * (Math.min(n, 21) - 5) + (n >= 22 ? 0.04 : 0));
-  const abPS = n < 6 ? 0 : n >= 30 ? 1 : Math.min(1, 0.0165 * (Math.min(n, 21) - 5) + (n >= 22 ? 0.016 : 0) + 0.09 * Math.max(0, n - 22));
+  const { forfaitAcquisition, forfaitTravaux, forfaitTravauxApresAns, abattementIR: AIR, abattementPS: APS } = PLUS_VALUES_IMMO;
+  const pv = Math.max(0, prixVente - prixAchat * (1 + forfaitAcquisition / 100 + (n >= forfaitTravauxApresAns ? forfaitTravaux / 100 : 0)) + amortissementsReintegres);
+  // Années ouvrant droit au taux annuel (de « debut » à « fin »), puis taux de l'année suivante et, pour les PS, taux au-delà
+  const abIR = n < AIR.debut ? 0 : n >= AIR.exonerationAns ? 1 : Math.min(1, (AIR.tauxAnnuel / 100) * (Math.min(n, AIR.fin) - (AIR.debut - 1)) + (n >= AIR.fin + 1 ? AIR.tauxAnnee22 / 100 : 0));
+  const abPS = n < APS.debut ? 0 : n >= APS.exonerationAns ? 1 : Math.min(1, (APS.tauxAnnuel / 100) * (Math.min(n, APS.fin) - (APS.debut - 1)) + (n >= APS.fin + 1 ? APS.tauxAnnee22 / 100 : 0) + (APS.tauxAuDela / 100) * Math.max(0, n - (APS.fin + 1)));
   return pv * (1 - abIR) * (PRELEVEMENTS.IR_PV_IMMO / 100) + pv * (1 - abPS) * (PRELEVEMENTS.PS_PATRIMOINE / 100);
 }
 
@@ -140,7 +147,7 @@ export function analyseLocatif(plan, projet, n = 20) {
   let effortTotal = projet.apport;
   for (let k = 0; k < n; k++) { const f = projet.flux(k); cf.push(f.cashflow); if (f.cashflow < 0) effortTotal += -f.cashflow; }
   const vente = projet.valeur(n), dette = projet.ech.restant(n - 1);
-  const amortReint = projet.regime === "lmnp-reel" && regleLoc(plan).amortir ? ((projet.prix * 0.85) / 30) * Math.min(n, 30) : 0;
+  const amortReint = projet.regime === "lmnp-reel" && regleLoc(plan).amortir ? amortissementAnnuel(projet.prix) * Math.min(n, DUREE_AMORTISSEMENT) : 0;
   const impotPV = impotPlusValue(projet.prix, vente, n, amortReint);
   const final = vente - dette - impotPV;
   cf[cf.length - 1] += final;
