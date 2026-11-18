@@ -637,8 +637,6 @@ class CorpusAnonymisation(unittest.TestCase):
     """Corpus partagé test_anonymisation.json, rejoué aussi côté JavaScript (test_anonymisation.mjs) : mode strict de serveur.py."""
 
     CORPUS = json.loads((Path(serveur.__file__).resolve().parent / "test_anonymisation.json").read_text(encoding="utf-8"))
-    # Cas encore non couverts : la liste se vide à chaque étape du chantier, jusqu'à disparaître.
-    A_CORRIGER: set = set()
 
     @staticmethod
     def respecte(cas, sortie):
@@ -646,17 +644,32 @@ class CorpusAnonymisation(unittest.TestCase):
             return sortie == cas["texte"]
         return all(f.lower() not in sortie.lower() for f in cas["fuites"])
 
-    def test_a_corriger_existe_dans_le_corpus(self):
-        self.assertLessEqual(self.A_CORRIGER, {c["id"] for c in self.CORPUS["cas"]})
-
     def test_corpus_mode_strict(self):
         for cas in self.CORPUS["cas"]:
             with self.subTest(cas=cas["id"]):
                 sortie, _ = serveur.sanitiser_texte(cas["texte"], strict=True)
-                if cas["id"] in self.A_CORRIGER:
-                    self.assertFalse(self.respecte(cas, sortie), "passe désormais : retire-le de A_CORRIGER")
-                else:
-                    self.assertTrue(self.respecte(cas, sortie), f"{cas['texte']!r} → {sortie!r}")
+                self.assertTrue(self.respecte(cas, sortie), f"{cas['texte']!r} → {sortie!r}")
+
+    def test_requete_en_clair_masquee(self):
+        """Seconde ligne de défense : un client qui enverrait tout en clair (profil et messages en mode strict)."""
+        d = serveur.valider_requete({
+            "systeme": "Abattement de 4 600 € après 8 ans ; ETF S&P 500 chez Trade Republic. Contact : jean.dupont@exemple.fr",
+            "profil": "Âge : 41 ans. Banque : Boursorama. Ma femme Julie Martin.",
+            "messages": [
+                {"role": "user", "content": "J'ai 45 000 sur mon PEA, IBAN fr76 3000 6000 0112 3456 7890 189"},
+                {"role": "assistant", "content": "Avec 45 000 €, ton PEA représente 30 % du capital."},
+                {"role": "user", "content": "Et si je verse 500 par mois à partir de 2027 ?"},
+            ],
+        })
+        envoye = json.dumps({"profil": d["profil"], "messages": d["messages"]}, ensure_ascii=False)
+        for fuite in ("45 000", "Boursorama", "Julie", "Martin", "fr76", "7890", " 500 "):
+            self.assertNotIn(fuite, envoye)
+        for garde in ("30 %", "2027", "41 ans"):
+            self.assertIn(garde, envoye)
+        self.assertIn("4 600 €", d["systeme"])
+        self.assertIn("Trade Republic", d["systeme"])
+        self.assertNotIn("jean.dupont", d["systeme"])
+        self.assertEqual(d["masques"], 7)  # e-mail ; établissement, nom ; montant, IBAN ; montant ; montant
 
     def test_source_unique(self):
         code = Path(serveur.__file__).read_text(encoding="utf-8")

@@ -25,7 +25,7 @@
 
 L'application est pensée selon trois principes :
 
-- **Local-first** : tous les calculs s'exécutent dans votre navigateur. Aucune donnée patrimoniale n'est envoyée à un serveur, sauf si vous activez explicitement l'assistant OpenAI (voir ci-dessous) : il n'envoie alors qu'un profil *anonymisé* (pourcentages et ratios, jamais de montants en euros, de noms ni de comptes).
+- **Local-first** : tous les calculs s'exécutent dans votre navigateur. Aucune donnée patrimoniale n'est envoyée à un serveur, sauf si vous activez explicitement l'assistant OpenAI (voir ci-dessous) : il n'envoie alors qu'un profil *anonymisé* (pourcentages et ratios) et votre question, dont les montants sont remplacés par des jetons résolus dans le navigateur et dont les noms, adresses, IBAN, e-mails et établissements sont masqués, puis vérifiés une seconde fois côté serveur. Les règles et leurs limites connues sont testées sur un corpus (`test_anonymisation.json`) : l'anonymisation réduit le risque, elle ne peut pas le supprimer totalement.
 - **Privacy-by-design** : un *mode discrétion* masque les montants d'un raccourci clavier, utile en partage d'écran.
 - **Transparence** : calculs déterministes et lisibles, sources et dates de vérification affichées dans les fiches.
 
@@ -89,6 +89,7 @@ Portfolio_Project/
 │
 ├── prix-m2.json          # Références DVF et loyers (~35 000 communes)
 ├── assistant.js          # Assistant : RAG léger sur les fiches, profil anonymisé, repli local, widget
+├── anonymisation.js      # Anonymisation avant envoi au cloud (règles uniques : anonymisation.json)
 ├── serveur.py            # Serveur local (stdlib Python) : fichiers statiques + relais /api/chat vers OpenAI
 ├── worker.js             # Relais équivalent pour Cloudflare Workers (production) + route /api/sync (KV)
 ├── sync.js               # Synchronisation multi-appareils chiffrée de bout en bout (WebCrypto AES-GCM + PBKDF2)
