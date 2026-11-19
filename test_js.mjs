@@ -225,7 +225,7 @@ try {
     const inst = instNeuve();
     let t = Date.UTC(2026, 5, 1, 12);
     inst.maintenant = () => t;
-    egal(await (await post(inst, "/lire")).json(), { jour: "2026-06-01", tokens: { rapide: 0, raisonnement: 0 } }, "QuotaIA : lecture initiale");
+    egal(await (await post(inst, "/lire")).json(), { jour: "2026-06-01", tokens: { rapide: 0, raisonnement: 0 }, reserves: { rapide: 0, raisonnement: 0 } }, "QuotaIA : lecture initiale");
     let b = await (await post(inst, "/ajouter", { pool: "rapide", tokens: 1000 })).json();
     egal([b.tokens, b.alerte], [{ rapide: 1000, raisonnement: 0 }, null], "QuotaIA : ajout cumulé");
     b = await (await post(inst, "/ajouter", { pool: "rapide", tokens: 2_199_000 })).json();
@@ -237,7 +237,7 @@ try {
     egal((await post(inst, "/ajouter", { pool: "autre", tokens: 1 })).status, 400, "QuotaIA : pool invalide → 400");
     egal((await post(inst, "/ajouter", { pool: "rapide", tokens: -1 })).status, 400, "QuotaIA : tokens négatifs → 400");
     t = Date.UTC(2026, 5, 2, 0, 0, 1);
-    egal(await (await post(inst, "/lire")).json(), { jour: "2026-06-02", tokens: { rapide: 0, raisonnement: 0 } }, "QuotaIA : remise à zéro à minuit UTC");
+    egal(await (await post(inst, "/lire")).json(), { jour: "2026-06-02", tokens: { rapide: 0, raisonnement: 0 }, reserves: { rapide: 0, raisonnement: 0 } }, "QuotaIA : remise à zéro à minuit UTC");
     b = await (await post(inst, "/ajouter", { pool: "rapide", tokens: 2_300_000 })).json();
     egal(b.alerte, "rapide", "QuotaIA : alerte à nouveau après la remise à zéro");
   }
@@ -264,6 +264,112 @@ try {
     r = await worker.fetch(requeteChat(), { ...ENV, QUOTA_IA: espaceDO(instB) }, { waitUntil: (p) => attentes.push(p) });
     await r.text(); await Promise.all(attentes);
     egal([attentes.length, (await (await post(instB, "/lire")).json()).tokens.rapide], [1, 7], "DO : écriture via ctx.waitUntil");
+  }
+
+  // Réservation atomique du quota : avant l'appel à OpenAI, un majorant (entrée estimée + maxCompletion) est réservé ;
+  // il est régularisé au réel après la réponse, libéré si OpenAI refuse la requête. consommé + réservé ≤ plafond, toujours.
+  {
+    const ENVL = { ...ENV, LIMITE_CHAT: { limit: async () => ({ success: true }) } }; // la limite de débit n'est pas le sujet ici
+    const RESA = JSON.parse(readFileSync(new URL("./config-ia.json", import.meta.url), "utf8")).reservation;
+    const octets = (s) => new TextEncoder().encode(s).length;
+    const majorant = (d, maxCompletion) => Math.ceil((octets(d.systeme) + octets(d.profil) + d.messages.reduce((s, m) => s + octets(m.content), 0)) / RESA.octetsParToken)
+      + RESA.tokensParMessage * (d.messages.length + 2) + maxCompletion;
+    const mRapide = majorant(demande("Bonjour"), 1500);
+    const lire = async (inst) => (await post(inst, "/lire")).json();
+    const pileLente = () => { // stockage factice aux délais aléatoires : sans file d'attente, les lectures-écritures se croiseraient
+      const m = new Map(); const pause = () => new Promise((ok) => setTimeout(ok, Math.random() * 4));
+      return { get: async (k) => { await pause(); return m.get(k); }, put: async (k, v) => { await pause(); m.set(k, JSON.parse(JSON.stringify(v))); } };
+    };
+    const fauxAmontLent = (usage, refus) => { fauxAmont(usage, refus); const f = globalThis.fetch; globalThis.fetch = async (...a) => { await new Promise((ok) => setTimeout(ok, 5)); return f(...a); }; };
+
+    // Durable Object seul : 20 réservations simultanées de 1 000 pour un plafond de 10 000.
+    const inst = new QuotaIA({ storage: pileLente() }, { OPENAI_QUOTA_RAPIDE_MAX: "10000" });
+    const reps = await Promise.all(Array.from({ length: 20 }, () => post(inst, "/reserver", { pool: "rapide", tokens: 1000 }).then((x) => x.json())));
+    const acceptees = reps.filter((x) => x.accepte === true);
+    egal([acceptees.length, reps.filter((x) => x.accepte === false).length], [10, 10], "réservation : 20 demandes simultanées, plafond 10 000 → 10 acceptées");
+    egal(new Set(acceptees.map((x) => x.id)).size, 10, "réservation : identifiants distincts");
+    let l = await lire(inst);
+    egal([l.tokens?.rapide, l.reserves?.rapide], [0, 10000], "réservation : 10 000 réservés, rien de consommé");
+    await Promise.all(acceptees.slice(0, 5).map((x) => post(inst, "/regulariser", { id: x.id, reel: 300 })));
+    await Promise.all(acceptees.slice(5).map((x) => post(inst, "/liberer", { id: x.id })));
+    l = await lire(inst);
+    egal([l.tokens?.rapide, l.reserves?.rapide], [1500, 0], "réservation : régularisée au réel (5 × 300), libérée sinon");
+    await post(inst, "/regulariser", { id: acceptees[0]?.id, reel: 300 });
+    egal((await lire(inst)).tokens?.rapide, 1500, "réservation : une réservation soldée n'est pas comptée deux fois");
+    for (const [chemin, corps, nom] of [
+      ["/reserver", { pool: "autre", tokens: 1 }, "pool invalide"], ["/reserver", { pool: "rapide", tokens: 1.5 }, "tokens non entiers"],
+      ["/reserver", { pool: "rapide", tokens: -1 }, "tokens négatifs"], ["/regulariser", { id: "x", reel: -1 }, "réel négatif"], ["/liberer", { id: 3 }, "identifiant non texte"],
+    ]) egal((await post(inst, chemin, corps)).status, 400, `réservation : ${nom} → 400`);
+
+    // Réservation orpheline (isolat arrêté en plein appel) : expirée, elle compte pour son majorant.
+    const instE = new QuotaIA({ storage: faussePile() }, {});
+    let t = Date.UTC(2026, 5, 1, 12); instE.maintenant = () => t;
+    const orpheline = await (await post(instE, "/reserver", { pool: "raisonnement", tokens: 4000 })).json();
+    t += RESA.expirationSecondes * 1000 - 1;
+    egal((await lire(instE)).reserves?.raisonnement, 4000, "expiration : réservation encore active juste avant l'échéance");
+    t += 2;
+    l = await lire(instE);
+    egal([l.tokens?.raisonnement, l.reserves?.raisonnement], [4000, 0], "expiration : réservation orpheline comptée à son majorant");
+    await post(instE, "/regulariser", { id: orpheline.id, reel: 100 });
+    egal((await lire(instE)).tokens?.raisonnement, 4000, "expiration : régularisation tardive ignorée");
+
+    // Worker + Durable Object : 10 questions simultanées alors qu'il ne reste la place que de 2 majorants.
+    const envSerre = { ...ENVL, OPENAI_QUOTA_RAPIDE_MAX: String(Math.floor(2.5 * mRapide)) };
+    const instC = new QuotaIA({ storage: pileLente() }, envSerre);
+    fauxAmontLent({ prompt_tokens: 10, completion_tokens: 5 });
+    let lot = await Promise.all(Array.from({ length: 10 }, () => worker.fetch(requeteChat(), { ...envSerre, QUOTA_IA: espaceDO(instC) }).then(async (x) => [x.status, await x.text()])));
+    egal([appels.length, lot.filter(([s]) => s === 200).length, lot.filter(([s, c]) => s === 429 && c.includes("quota_journalier")).length], [2, 2, 8], "concurrence (DO) : 2 appels à OpenAI, 8 refus 429");
+    l = await lire(instC);
+    egal([l.tokens?.rapide, l.reserves?.rapide], [30, 0], "concurrence (DO) : usage réel compté, aucune réservation restante");
+
+    // Même scénario sans Durable Object : registre mémoire de l'isolat.
+    const base = tokensDuJour("rapide");
+    const envMem = { ...ENVL, OPENAI_QUOTA_RAPIDE_MAX: String(base + Math.floor(2.5 * mRapide)) };
+    fauxAmontLent({ prompt_tokens: 10, completion_tokens: 5 });
+    lot = await Promise.all(Array.from({ length: 10 }, () => worker.fetch(requeteChat(), envMem).then(async (x) => [x.status, await x.text()])));
+    egal([appels.length, lot.filter(([s]) => s === 200).length], [2, 2], "concurrence (mémoire) : 2 appels à OpenAI");
+    egal(tokensDuJour("rapide"), base + 30, "concurrence (mémoire) : usage réel compté");
+
+    // Refus d'OpenAI : réservation libérée, rien n'est compté.
+    const instR = instNeuve(); const envR = { ...ENVL, QUOTA_IA: espaceDO(instR) };
+    fauxAmont({ prompt_tokens: 1, completion_tokens: 1 }, { "gpt-5.4-mini": 500 });
+    r = await worker.fetch(requeteChat(), envR);
+    egal([r.status, (await r.json()).erreur], [502, "openai_500"], "refus OpenAI : 502");
+    l = await lire(instR);
+    egal([l.tokens?.rapide, l.reserves?.rapide], [0, 0], "refus OpenAI : réservation libérée");
+    // o3 refusé (404) : réservation raisonnement libérée, une réservation rapide prend le relais.
+    fauxAmont({ prompt_tokens: 1000, completion_tokens: 700 }, { o3: 404 });
+    r = await worker.fetch(requeteChat(ENTETES_CHAT, { modeApprofondi: true }), envR);
+    await r.text();
+    l = await lire(instR);
+    egal([appels, l.tokens, l.reserves], [["o3", "gpt-5.4-mini"], { rapide: 1700, raisonnement: 0 }, { rapide: 0, raisonnement: 0 }], "repli o3 → rapide : seul le pool rapide est compté");
+    // Erreur réseau : la requête a pu partir chez OpenAI, le majorant reste compté.
+    const instN = instNeuve();
+    globalThis.fetch = async () => { throw new TypeError("réseau coupé"); };
+    r = await worker.fetch(requeteChat(), { ...ENVL, QUOTA_IA: espaceDO(instN) });
+    l = await lire(instN);
+    egal([r.status, l.tokens?.rapide, l.reserves?.rapide], [504, mRapide, 0], "erreur réseau : 504, majorant compté");
+
+    // Pool o3 presque plein : le majorant n'y tient plus → modèle rapide en effort « high » (quota o3 préservé).
+    const instP = instNeuve();
+    await post(instP, "/ajouter", { pool: "raisonnement", tokens: 225_000 - 100 });
+    fauxAmont({ prompt_tokens: 10, completion_tokens: 5 });
+    r = await worker.fetch(requeteChat(ENTETES_CHAT, { modeApprofondi: true }), { ...ENVL, QUOTA_IA: espaceDO(instP) });
+    const evP = (await r.text()).split("\n\n").filter((x) => x.startsWith("data:")).map((x) => JSON.parse(x.slice(5)));
+    egal([appels, evP[0]?.modele], [["gpt-5.4-mini"], "gpt-5.4-mini (raisonnement élevé · quota o3 préservé)"], "pool o3 presque plein : repli avant l'appel");
+    l = await lire(instP);
+    egal([l.tokens, l.reserves], [{ rapide: 15, raisonnement: 224_900 }, { rapide: 0, raisonnement: 0 }], "pool o3 presque plein : rien de réservé ni de compté sur o3");
+
+    // Flux annulé par le navigateur : l'usage réel est inconnu, le majorant reste compté (avant : rien n'était compté).
+    const instA = instNeuve(); const attentesA = [];
+    globalThis.fetch = async () => new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ choices: [{ delta: { content: "Début" } }] })}\n\n`)); } }), { status: 200, headers: { "Content-Type": "text/event-stream" } });
+    r = await worker.fetch(requeteChat(), { ...ENVL, QUOTA_IA: espaceDO(instA) }, { waitUntil: (p) => attentesA.push(p) });
+    const lecteurA = r.body.getReader();
+    await lecteurA.read();
+    await lecteurA.cancel();
+    await Promise.all(attentesA);
+    l = await lire(instA);
+    egal([l.tokens?.rapide, l.reserves?.rapide], [mRapide, 0], "flux annulé : majorant compté, réservation soldée");
   }
 } finally {
   globalThis.fetch = fetchReel;

@@ -5,6 +5,7 @@
   "plafonds": { "rapide": 2350000, "raisonnement": 225000 },
   "alertes": { "rapide": 2200000, "raisonnement": 200000 },
   "maxCompletion": { "rapide": 1500, "raisonnement": 2500 },
+  "reservation": { "octetsParToken": 3, "tokensParMessage": 8, "expirationSecondes": 600 },
   "statutsRepli": [400, 403, 404, 429],
   "motsComplexes": ["sasu", "eurl", "holding", "demembrement", "usufruit", "nue-propriete", "succession", "donation", "ifi", "decumulation", "audit complet"]
 }
