@@ -1125,6 +1125,8 @@ for (const [libelle, texte] of [["forme brute", "Les frais d'entrée sont variab
   const r2 = verifierChamp("salaireNetMensuel", "abc", U);
   verifier(!r2.ok && /nombre/.test(r2.message), `verifierChamp : texte illisible refusé (${r2.message})`);
   verifier(!verifierChamp("salaireNetMensuel", NaN, U).ok, "verifierChamp : saisie illisible du navigateur (badInput → NaN) refusée");
+  egal([verifierNombre(NaN).differe, verifierNombre("-").differe, verifierNombre("1e").differe, verifierNombre("abc").differe], [true, true, true, false],
+    "verifierNombre : « - » ou « 1e » en cours de frappe signalés en quittant le champ, « abc » tout de suite");
   const r3 = verifierChamp("epargneMensuelle", "5000000", U);
   verifier(!r3.ok && /zéro de trop/.test(r3.message) && !r3.differe, `verifierChamp : plafond raisonnable dépassé (${r3.message})`);
   const r4 = verifierChamp("age", "4", { unite: "ans" });

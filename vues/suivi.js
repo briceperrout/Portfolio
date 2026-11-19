@@ -560,7 +560,7 @@ export function monterSuivi() {
   for (const ev of ["dragover", "drop"]) window.addEventListener(ev, (e) => { if (!$("#vue-suivi").hidden && e.dataTransfer?.types?.includes("Files") && !zoneDepot(e)) e.preventDefault(); });
   $("#suivi").addEventListener("input", (e) => {
     const id = e.target.dataset?.releve; if (!id) return;
-    const v = lireSaisieNumerique(e.target, { vide: 0, evenement: e });
+    const v = lireSaisieNumerique(e.target, { vide: 0 });
     if (v === undefined) return; // solde refusé (négatif, illisible…) : message sous le champ, relevé inchangé
     brouillonReleve ??= {};
     brouillonReleve[id] = v;

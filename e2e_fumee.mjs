@@ -188,7 +188,7 @@ try {
   // Saisie hors bornes (audit 2.4) : message en ligne accessible, aucune valeur invalide enregistrée
   {
     const c = "saisie hors bornes";
-    const { ctx, page } = await nouvellePage(browser, "intermediaire", c);
+    const { ctx, page } = await nouvellePage(browser, "avance", c); // avancé : le simulateur de nue-propriété est affiché
     await page.goto(`${BASE}/#mon-profil`, { waitUntil: "load" });
     await page.waitForSelector("#p-salaire", { state: "visible", timeout: 10000 });
     // aria-invalid, message relié par aria-describedby et visible, valeur enregistrée dans profil-v2
@@ -209,12 +209,45 @@ try {
     // profil-v2 peut être absent : la saisie refusée n'est jamais écrite, donc rien n'a encore été enregistré
     verifier(r.memoire >= 0 && !(r.stocke < 0), c, `-800 : aucune valeur négative dans le profil (mémoire : ${r.memoire}, profil-v2 : ${r.stocke})`);
     const couleur = await page.$eval("#p-salaire", (el) => getComputedStyle(el.closest(".saisie") ?? el).borderColor);
+    // Mode discrétion : le message ne cite qu'une borne générique (« 0 € »), il reste lisible
+    await page.keyboard.press("Alt+H");
+    await pause(300);
+    r = await lireChamp("#p-salaire", "salaireNetMensuel");
+    verifier(/0 €/.test(r.message), c, `discrétion : le message d'erreur n'est pas masqué (obtenu : « ${r.message} »)`);
+    await page.keyboard.press("Alt+H");
+    await pause(300);
     await page.fill("#p-salaire", "3000");
     await pause(200);
     r = await lireChamp("#p-salaire", "salaireNetMensuel");
     verifier(r.invalide !== "true" && !r.message && r.stocke === 3000 && r.memoire === 3000, c, `valeur corrigée : message retiré et 3000 enregistré (obtenu : ${JSON.stringify(r)})`);
     const couleurOk = await page.$eval("#p-salaire", (el) => getComputedStyle(el.closest(".saisie") ?? el).borderColor);
     verifier(couleur !== couleurOk, c, `style d'erreur visible sur le champ (bordure ${couleur} contre ${couleurOk})`);
+    // « - » seul (début d'un nombre négatif) : pas de message pendant la frappe, message en quittant le champ
+    await page.focus("#p-salaire");
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.type("-"); // remplace 3000 : le navigateur signale une saisie illisible (badInput)
+    await pause(200);
+    r = await lireChamp("#p-salaire", "salaireNetMensuel");
+    verifier(!r.message && r.memoire === 3000, c, `« - » en cours de frappe : pas de message, salaire inchangé (obtenu : ${JSON.stringify(r)})`);
+    await page.locator("#p-salaire").blur();
+    await pause(200);
+    r = await lireChamp("#p-salaire", "salaireNetMensuel");
+    verifier(/nombre/.test(r.message) && r.memoire === 3000, c, `« - » en quittant le champ : message (obtenu : « ${r.message} »)`);
+    await page.fill("#p-salaire", "3000");
+    await pause(200);
+    // Simulateur qui relit le DOM (nue-propriété) : une saisie refusée ne change pas le résultat
+    const np = page.locator("#np-montant");
+    verifier(await np.isVisible(), c, "nue-propriété : simulateur affiché au niveau avancé");
+    if (await np.isVisible()) {
+      // Texte du bloc hors messages d'erreur
+      const texteNP = () => page.$eval("#bloc-nue-propriete", (b) => { const x = b.cloneNode(true); x.querySelectorAll(".erreur-champ").forEach((m) => m.remove()); return x.textContent.replace(/\s+/g, " "); });
+      const avant = await texteNP();
+      await np.fill("-5000");
+      await pause(300);
+      const message = (await lireChamp("#np-montant", "")).message;
+      verifier(/négatif/.test(message) && (await texteNP()) === avant, c, `nue-propriété : -5000 refusé (« ${message} »), résultat inchangé`);
+      await np.fill("");
+    }
     // Règle croisée : épargne supérieure au salaire
     await page.fill("#p-epargne", "4000");
     await pause(200);
