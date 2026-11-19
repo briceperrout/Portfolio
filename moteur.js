@@ -969,13 +969,13 @@ export function mouvementsDuMois(plan, profil, mois1) {
   for (const [e, v] of Object.entries(mois1?.versements ?? {})) {
     if (v <= 0.5) continue;
     const c = classeDe(e); let note = "";
-    if (seuils[c]) note = v >= seuils[c] ? `Acheter pour ${eur(v)}` : `Mettre de côté sur le livret jusqu'à ${eur(seuils[c])}, puis acheter`;
+    if (seuils[c]) note = v >= seuils[c] ? `Achat possible pour ${eur(v)}` : `Piste : mettre de côté sur le livret jusqu'à ${eur(seuils[c])}, puis acheter`;
     out.push({ sens: "versement", enveloppe: e, montant: v, note });
   }
   return out;
 }
 
-// Ce qu'il faut acheter avec un versement destiné à la bourse
+// Exemple de répartition d'un versement destiné à la bourse (pas un ordre d'achat)
 const COMPTES_BOURSE = ["pea", "cto", "assuranceVieUC", "per"];
 function noterETF(plan, mouvements) {
   const L = (plan.investissementBourse ?? []).filter((x) => x.part > 0);
@@ -983,7 +983,7 @@ function noterETF(plan, mouvements) {
   for (const m of mouvements) {
     if (m.sens !== "versement" || !COMPTES_BOURSE.includes(m.enveloppe)) continue;
     const t = L.map((x) => `${eur((m.montant * x.part) / 100)} en ${x.nom}`).join(", ");
-    m.note = m.note ? `${m.note}. Acheter ${t}` : `Acheter ${t}`;
+    m.note = m.note ? `${m.note}. Exemple de répartition : ${t}` : `Exemple de répartition : ${t}`;
   }
   return mouvements;
 }
@@ -1015,7 +1015,7 @@ function noterBitcoin(plan, mouvements, aujourdhui = new Date()) {
     if (m.sens !== "versement" || !["plateformeCrypto", "coldWallet"].includes(m.enveloppe)) continue;
     const t = perime
       ? `Record du bitcoin non vérifié depuis plus de ${b.validiteRecordMois ?? 6} mois (dernier connu : ${usd(b.recordDollars)}${dateRecordTexte(b)}) : mets-le à jour dans les réglages du plan avant d'appliquer la condition d'achat`
-      : `Acheter seulement si le bitcoin vaut moins de ${usd(s)} ; sinon, garder ce montant sur le livret en attendant`;
+      : `Selon le plan : achat seulement si le bitcoin vaut moins de ${usd(s)} ; sinon, ce montant peut attendre sur le livret`;
     m.note = m.note ? `${m.note}. ${t}` : t;
   }
   return mouvements;
@@ -1234,7 +1234,7 @@ export function consignes(plan, profil, { alloc, lignes, reeq, achat, per, abond
     if (P.equivalents) out.push({ niveau: "info", fiche: "etranger", texte: `Équivalents locaux à étudier : ${P.equivalents}.` });
   }
   if (alloc.bourse > 0.5 && (plan.investissementBourse ?? []).length) {
-    out.push({ niveau: "action", fiche: "pea", texte: `Part bourse : acheter ${plan.investissementBourse.map((x) => `${pct(x.part)} ${x.nom}`).join(" et ")}, chaque mois, sur ${France ? "le PEA en priorité" : "le compte-titres ou l'assurance-vie"}.` });
+    out.push({ niveau: "action", fiche: "pea", texte: `Part bourse, exemple du plan : ${plan.investissementBourse.map((x) => `${pct(x.part)} ${x.nom}`).join(" et ")}, chaque mois, sur ${France ? "le PEA en priorité" : "le compte-titres ou l'assurance-vie"}.` });
   }
   const lep = plan.lep;
   const LE = France && lep && (profil.salaireNetMensuel ?? 0) > 0 ? lepEstime(plan, profil) : null;
@@ -1349,7 +1349,7 @@ export function consignes(plan, profil, { alloc, lignes, reeq, achat, per, abond
   if (seuilBtc && (alloc.bitcoin ?? 0) > 0.5) {
     const b = plan.bitcoin;
     if (recordBitcoinPerime(plan, aujourdhui)) out.push({ niveau: "alerte", fiche: "bitcoin", texte: `Bitcoin : le record utilisé par le plan (${usd(b.recordDollars)}${dateRecordTexte(b)}) n'a pas été vérifié depuis plus de ${b.validiteRecordMois ?? 6} mois. La condition « acheter seulement ${b.baisseMinPourAcheter} % sous le record » est suspendue : mets à jour le record et sa date dans les réglages du plan (« Bitcoin : quand acheter »).` });
-    else out.push({ niveau: "action", fiche: "bitcoin", texte: `Bitcoin : acheter un petit montant chaque mois (DCA), mais seulement quand son cours est au moins ${b.baisseMinPourAcheter} % sous son record (${usd(b.recordDollars)}${dateRecordTexte(b)}), soit sous ${usd(seuilBtc)}. Au-dessus, l'argent prévu pour le bitcoin attend sur le livret. Vérifie le cours en dollars avant chaque achat (ton appli l'affiche souvent en euros : regarde aussi le cours BTC/USD).` });
+    else out.push({ niveau: "action", fiche: "bitcoin", texte: `Bitcoin, selon le plan : un petit montant chaque mois (DCA), seulement quand son cours est au moins ${b.baisseMinPourAcheter} % sous son record (${usd(b.recordDollars)}${dateRecordTexte(b)}), soit sous ${usd(seuilBtc)}. Au-dessus, l'argent prévu pour le bitcoin peut attendre sur le livret. Vérifie le cours en dollars avant chaque achat (ton appli l'affiche souvent en euros : regarde aussi le cours BTC/USD).` });
   }
   for (const [c, seuil] of Object.entries(plan.flux.seuilsAchat ?? {})) {
     if (alloc[c] > 0) out.push({ niveau: "info", fiche: c, texte: `${plan.classes[c].libelle} : l'épargne destinée à cette classe s'accumule sur le livret et on achète par tranche de ${eur(seuil)}.` });

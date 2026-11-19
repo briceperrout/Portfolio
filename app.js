@@ -503,11 +503,11 @@ function blocPocheBourse(res) {
   const devises = [...dev.entries()].sort((a, b) => b[1] - a[1]);
   const nomD = (d) => (d === "?" ? "Non précisé" : NOM_DEVISE[d] ?? d);
   const ouAcheter = parC.map((x) => `<b>${eur(x.budget)}</b> sur ton <b>${NOM_COMPTE[x.c]}</b>`).join(", ").replace(/, ([^,]*)$/, " et $1");
-  const enteteCompte = (x) => `À acheter sur ton ${NOM_COMPTE[x.c]}`;
+  const enteteCompte = (x) => `Exemple sur ton ${NOM_COMPTE[x.c]}`;
   const celluleAchat = (x, i) => x.parts ? `<b>${x.parts[i]} part${x.parts[i] > 1 ? "s" : ""}</b><div class="small muted">${eur(x.montants[i])}</div>` : `<b>${eur(x.montants[i])}</b>${PARTS_ENTIERES.includes(x.c) ? '<div class="small muted">indique le prix d\'une part</div>' : ""}`;
   const restes = parC.filter((x) => x.parts && x.reste > 0.5);
   const noteCompte = parC.map((x) => PARTS_ENTIERES.includes(x.c) ? `Sur le ${NOM_COMPTE[x.c]}, on n'achète que des parts entières : ${x.parts ? "le nombre de parts est calculé avec le prix que tu as indiqué" : "indique le prix d'une part de chaque ETF (affiché chez ton courtier) pour obtenir le nombre de parts"}.` : x.c === "per" ? "Sur un PER d'assurance, on investit un montant en euros (fractions de parts possibles) ; sur un PER compte-titres, ce sont des parts entières comme au PEA." : "Sur l'assurance-vie, on investit un montant en euros (fractions de parts possibles).").join(" ");
-  return `<section class="panneau" id="poche-bourse" data-min="intermediaire"><h2>Ta poche bourse : quoi acheter ce mois-ci</h2>
+  return `<section class="panneau" id="poche-bourse" data-min="intermediaire"><h2>Ta poche bourse : exemple d'achats ce mois-ci</h2>
     <p style="margin:4px 0 6px">Ce mois-ci, le plan prévoit ${ouAcheter} pour la partie bourse.</p>
     <p class="note" style="margin:0 0 8px">Indique combien tu as déjà sur chaque ETF (en euros, tous comptes confondus) : le site calcule combien en acheter avec le virement du mois pour te rapprocher des poids du plan, sans rien vendre.</p>
     <div class="ligne-actions" style="margin-bottom:8px"><label for="dca-montant" class="small">Montant à investir ce mois-ci</label><div class="saisie" style="max-width:160px"><input id="dca-montant" type="number" min="0" max="${BORNES_PROFIL.capitalMax}" step="10" value="${M}"><span>€</span></div>${montantDCA != null ? `<button type="button" class="lien" id="dca-auto">Reprendre le montant du plan (${eur(duMois)})</button>` : `<span class="small muted">versements bourse du mois prévus par le plan</span>`}</div>
@@ -616,13 +616,13 @@ export function rendreResultats() {
   etat.futur = F;
   const p = res.profil;
   const rythme = siNiveau("avance", () => blocRythme(res));
-  // Débutant : une ligne à la place du détail « quoi acheter ce mois-ci » (visible seulement si le plan investit en bourse)
-  const ligneBourseDebutant = (res.alloc.bourse ?? 0) > 0.5 ? `<section class="panneau" id="res-bourse-debutant" data-seul="debutant"><p class="note" style="margin:0">Pour la partie bourse, le plan conseille des ETF à bas frais : voir la ${lienFiche("pea", "fiche PEA")}.</p></section>` : "";
+  // Débutant : une ligne à la place du détail « exemple d'achats ce mois-ci » (visible seulement si le plan investit en bourse)
+  const ligneBourseDebutant = (res.alloc.bourse ?? 0) > 0.5 ? `<section class="panneau" id="res-bourse-debutant" data-seul="debutant"><p class="note" style="margin:0">Pour la partie bourse, le plan retient des ETF à bas frais (exemples) : voir la ${lienFiche("pea", "fiche PEA")}.</p></section>` : "";
   const colDroite = (alertes.length ? `<section class="panneau attention">${titre("Attention", alertes.length)}<ul class="infos">${alertes.map(item).join("")}</ul></section>` : "")
     + siNiveau("intermediaire", () => `<section class="panneau" id="res-infos" data-min="intermediaire">${titre("Bon à savoir", infos.length)}
           ${infos.length ? `<ul class="infos">${infos.map(item).join("")}</ul>` : '<p class="muted small" style="margin:10px 0 0">Rien de plus à signaler.</p>'}</section>`);
   $("#resultats").innerHTML = `
-    <div class="etape" style="margin:0"><p><b>Étape 2 sur 4.</b> Ce que le plan demande pour ce profil : d'abord les actions, dans l'ordre, puis les versements du mois${deb ? "" : " et le montant visé sur chaque compte"}.</p></div>
+    <div class="etape" style="margin:0"><p><b>Étape 2 sur 4.</b> Ce que le plan propose pour ce profil : d'abord les actions, dans l'ordre, puis les versements du mois${deb ? "" : " et le montant visé sur chaque compte"}.</p></div>
     ${bandeauFutur}
     <div class="panneau entete-res">
       <div class="qui-res"><b>${echapper(nomProfil || "Profil")}</b><span class="small muted">${p.agePrincipal ?? p.age} ans · ${eur(res.capital)} placés · ${eur(p.epargneMensuelle)} d'épargne par mois<span id="res-profil-risque" data-min="intermediaire"> · profil ${echapper(profilRisque(plan, p).libelle ?? "")}</span></span></div>
@@ -634,8 +634,8 @@ export function rendreResultats() {
         <section class="panneau">${titre("À faire", aFaire.length)}
           <p class="note" style="margin:4px 0 0">Les actions à mener, de la plus importante à la moins urgente. Les mots soulignés en pointillé mènent à leur fiche.</p>
           ${aFaireHTML}</section>
-        <section class="panneau"><h2>Ce mois-ci · ${eur(p.epargneMensuelle)} d'épargne à répartir</h2>
-          <p class="note" style="margin:4px 0 0">Les virements à faire ce mois-ci pour rapprocher chaque compte de sa cible.</p>
+        <section class="panneau"><h2>Ce mois-ci · exemple de répartition de ${eur(p.epargneMensuelle)} d'épargne</h2>
+          <p class="note" style="margin:4px 0 0">Une répartition possible, calculée par le plan pour rapprocher chaque compte de sa cible. À adapter à ta situation.</p>
           <div class="table-wrap" style="margin-top:8px"><table><tbody>${mvts || '<tr><td class="muted">Aucun mouvement ce mois-ci.</td></tr>'}</tbody></table></div>${bilanMvts ? `<p class="note" id="res-bilan-mvts" style="margin:8px 0 0">${bilanMvts}</p>` : ""}</section>
         ${siNiveau("intermediaire", () => `<section class="panneau" id="res-montants" data-min="intermediaire"><h2>Montant visé sur chaque compte</h2><p class="note" style="margin:4px 0 8px">${eqTexte} L'argent déjà placé reste sur son compte quand le plan l'autorise ; l'épargne du mois comble les manques et les excédents sont déplacés petit à petit.</p>
           ${rythme ? `<div id="res-rythme" data-min="avance">${rythme}</div>` : ""}
