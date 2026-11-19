@@ -3,7 +3,7 @@ import { PLAN } from "./plan.js";
 import { PFU, PRELEVEMENTS } from "./fiscal.js";
 import { normaliserFoyer, chargesProprietaire, pretTauxZero, lisserPTZ, financement } from "./moteur.js";
 import { acheterOuLouer, comparaisonAchatLocation } from "./projection.js";
-import { mensualitePret, impotLocatif, impotPlusValue, projetLocatifDe, analyseLocatif, fluxLocatif, TYPES_MEUBLE } from "./locatif.js";
+import { mensualitePret, impotLocatif, impotPlusValue, plusValueImmo, surtaxePlusValue, projetLocatifDe, analyseLocatif, fluxLocatif, TYPES_MEUBLE } from "./locatif.js";
 import { validerProfil } from "./ui/commun.js";
 import { FICHES } from "./fiches.js";
 import { LEXIQUE } from "./lexique.js";
@@ -275,9 +275,15 @@ const relance = "relance python3 outils/decouper-dvf.py";
   //  - 10 ans : forfaits 7,5 % + 15 % → PV 55 000 ; IR −30 % (6 × 5), PS −8,25 % (1,65 × 5)
   //    → 55 000 × 0,70 × 19 % + 55 000 × 0,9175 × 17,2 % = 7 315 + 8 679,55 = 15 994,55
   //  - 22 ans : IR exonéré (96 % + 4 %), PS −28 % (26,4 % + 1,60 %) → 55 000 × 0,72 × 17,2 % = 6 811,20
-  const PV = { 3: 30770, 5: 19910, 6: 19126.91, 10: 15994.55, 21: 7380.56, 22: 6811.2, 23: 5959.8, 29: 851.4, 30: 0 };
+  // Surtaxe des plus-values > 50 000 € (art. 1609 nonies G), sur la plus-value imposable à l'IR, comprise depuis son ajout :
+  //  - 3 ans : base 85 000 → 2 % = 1 700 → 30 770 + 1 700 = 32 470
+  //  - 5 ans : base 55 000 → 2 % × 55 000 − (60 000 − 55 000) / 20 = 850 → 19 910 + 850 = 20 760
+  //  - 6 ans : base 55 000 × 0,94 = 51 700 → 1 034 − 8 300 / 20 = 619 → 19 126,91 + 619 = 19 745,91
+  //  - 10 ans et plus : base ≤ 38 500, sous le seuil → inchangé
+  const PV = { 3: 32470, 5: 20760, 6: 19745.91, 10: 15994.55, 21: 7380.56, 22: 6811.2, 23: 5959.8, 29: 851.4, 30: 0 };
   for (const [n, attendu] of Object.entries(PV)) verifier(`PV immo ${n} ans`, impotPlusValue(200000, 300000, Number(n)), attendu, 0.01);
-  verifier("PV immo amortissements LMNP réintégrés", impotPlusValue(200000, 300000, 10, 50000), 30535.05, 0.01);
+  // PV 105 000 (55 000 + 50 000 réintégrés), base IR 73 500 → surtaxe 2 % = 1 470 → 30 535,05 + 1 470
+  verifier("PV immo amortissements LMNP réintégrés", impotPlusValue(200000, 300000, 10, 50000), 32005.05, 0.01);
   verifier("PV immo moins-value → 0", impotPlusValue(200000, 180000, 10), 0, 0);
 
   // analyseLocatif sur un projet simple ; plan figé ici pour ne pas dépendre des hypothèses de plan.js
@@ -388,6 +394,40 @@ const relance = "relance python3 outils/decouper-dvf.py";
   verifier("projet basculé : même TRI qu'au réel", anBascule.tri, anReel.tri, 1e-9);
   pr = projetLocatifDe(PLAN_LOC, projetMeuble("lmnp-micro", "longueDuree"));
   verifier("projet longue durée 16 500 €/an : micro", pr.flux(0).regime, "lmnp-micro");
+  // Règle : surtaxe sur les plus-values immobilières imposables > 50 000 € (art. 1609 nonies G CGI), de 2 % à 6 %,
+  // lissée sur les 10 000 premiers euros de chaque tranche ; seuil apprécié par cédant (BOI-RFPI-TPVIE-20).
+  // Le barème légal saute de 0 à environ 500 € juste au-dessus de 50 000 € (2 % × 50 001 − 9 999 / 20) ; le lissage
+  // assure la continuité aux seuils suivants seulement.
+  const ST = { 50000: 0, 50001: 500.07, 55000: 850, 60000: 1200, 100000: 2000, 105000: 2650, 110000: 3300, 155000: 5450, 160000: 6400, 205000: 9250, 210000: 10500, 255000: 14050, 260000: 15600, 300000: 18000 };
+  for (const [base, attendu] of Object.entries(ST)) verifier(`surtaxe sur ${base} €`, surtaxePlusValue(Number(base)), attendu, 0.01);
+  verifier("surtaxe : rien sur une moins-value", surtaxePlusValue(-1000), 0, 0);
+  // Continuité : pas de saut de plus d'un euro au passage de chaque seuil, sauf l'entrée dans la taxe à 50 000 €
+  for (const L of [60000, 100000, 110000, 150000, 160000, 200000, 210000, 250000, 260000])
+    verifier(`surtaxe continue à ${L} €`, Math.abs(surtaxePlusValue(L + 1) - surtaxePlusValue(L)) <= 1, true);
+  let d = plusValueImmo(200000, 300000, 3);
+  verifier("détail PV : plus-value brute", d.pv, 85000, 0.01);
+  verifier("détail PV : base IR", d.baseIR, 85000, 0.01);
+  verifier("détail PV : surtaxe", d.surtaxe, 1700, 0.01);
+  verifier("détail PV : total = IR + PS + surtaxe", d.total, d.ir + d.ps + d.surtaxe, 1e-9);
+  verifier("détail PV : impotPlusValue en est le total", impotPlusValue(200000, 300000, 3), d.total, 1e-9);
+  // Deux cédants (couple marié ou pacsé, moitié chacun) : 42 500 € chacun, sous le seuil
+  verifier("deux cédants à 85 000 € : pas de surtaxe", plusValueImmo(200000, 300000, 3, 0, 2).surtaxe, 0, 0);
+  // 130 000 € de base → 65 000 € chacun → 2 × 1 300
+  verifier("deux cédants à 130 000 € : surtaxe de chacun additionnée", plusValueImmo(100000, 237500, 3, 0, 2).surtaxe, 2600, 0.01);
+  verifier("un cédant à 130 000 € : 3 % de 130 000", plusValueImmo(100000, 237500, 3).surtaxe, 3900, 0.01);
+  // Projet : un couple marié ou pacsé est compté comme deux cédants, des concubins ou une personne seule comme un
+  verifier("projet d'une personne seule : un cédant", projetLocatifDe(PLAN_LOC, profilProjet("micro")).cedants, 1);
+  verifier("projet d'un couple marié : deux cédants", projetLocatifDe(PLAN_LOC, { ...profilProjet("micro"), couple: true, marie: true }).cedants, 2);
+  verifier("projet de concubins : un cédant", projetLocatifDe(PLAN_LOC, { ...profilProjet("micro"), couple: true, marie: false }).cedants, 1);
+  // Revente rapide d'un projet très valorisé : la surtaxe entre dans l'impôt sur la plus-value et dans le TRI
+  const PLAN_FORT = { ...PLAN_LOC, hypotheses: { ...PLAN_LOC.hypotheses, valorisationImmobiliere: 10 } };
+  pr = projetLocatifDe(PLAN_FORT, profilProjet("micro"));
+  an = analyseLocatif(PLAN_FORT, pr, 5);
+  d = plusValueImmo(pr.prix, an.vente, 5);
+  verifier("analyse : surtaxe présente sur une forte plus-value", d.surtaxe > 0, true);
+  verifier("analyse : impôt PV avec surtaxe", an.impotPV, d.total, 0.01);
+  verifier("analyse : surtaxe exposée", an.surtaxePV, d.surtaxe, 0.01);
+
   // Le schéma du profil accepte exactement les types de meublé du calcul
   for (const t of TYPES_MEUBLE) for (const base of ["logement", "projetLocatif"])
     verifier(`schéma : ${base}.typeMeuble = ${t} accepté`, validerProfil({ [base]: { typeMeuble: t } }).corrections.length, 0, 0);
