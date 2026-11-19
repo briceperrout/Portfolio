@@ -2065,6 +2065,12 @@ $("#resultat-independant")?.addEventListener("click", (e) => {
   rendreChoixProfil();
 });
 
+// Régime micro devenu impossible : quels loyers dépassent quel plafond (micro-foncier, art. 32 ; micro-BIC, art. 50-0)
+function texteBasculeMicro(regimeChoisi, seuil) {
+  const meuble = regimeChoisi === "lmnp-micro";
+  return `les loyers de location ${meuble ? "meublée" : "vide"} de ton foyer dépassent ${eur(seuil)} par an, le ${meuble ? "micro-BIC" : "micro-foncier"} n'est plus possible`;
+}
+
 function majVisibiliteProfil() {
   const p = etat.profil;
   majSituation();
@@ -2077,6 +2083,9 @@ function majVisibiliteProfil() {
   $("#bloc-logement").hidden = !p.proprietaire;
   document.querySelector('.estimateur[data-base="projetRP"]').hidden = !p.projetRP?.actif;
   const L = p.logement ?? {};
+  // Type de location meublée : seulement pour un meublé (micro-BIC ou réel LMNP)
+  $("#lg-type-meuble").closest(".champ").hidden = !String(L.regime ?? "").startsWith("lmnp");
+  $("#pl-type-meuble").closest(".champ").hidden = !String(p.projetLocatif?.regime ?? "").startsWith("lmnp");
   const valeurPart = (Number(L.valeur) || 0) * (L.part > 0 ? Math.min(100, L.part) : 100) / 100;
   $("#note-logement").textContent = p.proprietaire && valeurPart > 0
     ? `Ta part : ${eur(valeurPart)}${L.creditRestant > 0 ? `, soit ${eur(valeurPart - L.creditRestant)} une fois le crédit restant déduit` : ""}. Elle compte dans ton patrimoine (Trajectoire), pas dans les placements à répartir.${chezSoi ? "" : " Ce n'est pas ta résidence principale : indique le loyer que tu paies là où tu vis."}`
@@ -2088,7 +2097,7 @@ function majVisibiliteProfil() {
   if (loue) {
     let fl = null; try { fl = fluxLocatif(etat.brouillon, normaliserProfil(p)); } catch (e) { console.error(e); }
     $("#note-locatif").innerHTML = fl && fl.loyers > 0
-      ? `Par an (ta part) : ${eur(fl.loyers)} de loyers − ${eur(fl.charges)} de charges − ${eur(fl.impot)} d'impôt et de prélèvements sociaux${fl.regime === "lmnp-reel" ? " (l'amortissement efface en général l'impôt pendant des années ; il est réintégré dans la plus-value à la revente depuis 2025)" : ""}${fl.mensualiteAn > 0 ? ` − ${eur(fl.mensualiteAn)} de crédit` : ""} = <b>${fl.cashflow >= 0 ? "+" : "−"}${eur(Math.abs(fl.cashflow))}</b>, soit ${fl.cashflow >= 0 ? "+" : "−"}${eur(Math.abs(fl.cashflow / 12))} par mois. Ce flux s'ajoute à ton épargne dans Trajectoire et Retraite (et continue à la retraite) : ne compte donc ni ces loyers ni ce crédit dans ton budget.${fl.mensualiteAn > 0 && L.finCredit ? ` À la fin du crédit (${L.finCredit}), il augmente de ${eur(fl.mensualiteAn / 12)} par mois.` : ""}${fl.microDepasse ? ` Attention : les loyers de location vide de ton foyer (${eur(fl.loyersFoyer)} par an) dépassent ${eur(fl.seuilMicro)}, le micro-foncier n'est plus possible : l'impôt est calculé au régime réel.` : ""}${fl.imposable > 0 ? texteTauxLoyers(fl.T, " ") : ""}`
+      ? `Par an (ta part) : ${eur(fl.loyers)} de loyers − ${eur(fl.charges)} de charges − ${eur(fl.impot)} d'impôt et de prélèvements sociaux${fl.regime === "lmnp-reel" ? " (l'amortissement efface en général l'impôt pendant des années ; il est réintégré dans la plus-value à la revente depuis 2025)" : ""}${fl.mensualiteAn > 0 ? ` − ${eur(fl.mensualiteAn)} de crédit` : ""} = <b>${fl.cashflow >= 0 ? "+" : "−"}${eur(Math.abs(fl.cashflow))}</b>, soit ${fl.cashflow >= 0 ? "+" : "−"}${eur(Math.abs(fl.cashflow / 12))} par mois. Ce flux s'ajoute à ton épargne dans Trajectoire et Retraite (et continue à la retraite) : ne compte donc ni ces loyers ni ce crédit dans ton budget.${fl.mensualiteAn > 0 && L.finCredit ? ` À la fin du crédit (${L.finCredit}), il augmente de ${eur(fl.mensualiteAn / 12)} par mois.` : ""}${fl.microDepasse ? ` Attention : ${texteBasculeMicro(fl.regimeChoisi, fl.seuilMicro)}, l'impôt est calculé au régime réel${fl.regime === "lmnp-reel" ? " (amortissement compris)" : ""}.` : ""}${fl.imposable > 0 ? texteTauxLoyers(fl.T, " ") : ""}`
       : "Indique le loyer encaissé et les charges pour calculer ce que ce bien te rapporte vraiment, impôt compris.";
   }
   if (p.proprietaire && !loue && Number(L.mensualite) > 0 && L.finCredit) $("#note-logement").textContent += ` À la fin du crédit (${L.finCredit}), tes ${eur(L.mensualite)} de mensualité redeviennent de l'épargne : Trajectoire en tient compte.`;
@@ -2098,7 +2107,7 @@ function majVisibiliteProfil() {
     let pr = null, an = null;
     try { pr = projetLocatifDe(etat.brouillon, normaliserProfil(p)); an = analyseLocatif(etat.brouillon, pr, 20); } catch (e) { console.error(e); }
     $("#note-projet-locatif").innerHTML = pr && an
-      ? `Coût total ${eur(pr.cout)} (dont ${eur(pr.frais)} de frais de notaire), prêt de ${eur(pr.pret)} sur ${pr.duree} ans à ${pct(pr.taux)} : <b>${eur(pr.mensualite)}</b> par mois, assurance comprise. 1re année : cash-flow de <b>${an.cashflow1 >= 0 ? "+" : "−"}${eur(Math.abs(an.cashflow1 / 12))}</b> par mois après impôt${an.cashflow1 < 0 ? " (c'est ton effort d'épargne)" : ""}. Les intérêts baissent chaque année : au régime réel, l'impôt monte ; à la fin du crédit, le loyer devient un revenu. ${pr.anneeImposable == null ? "Au régime choisi, ces loyers ne seraient pas imposés pendant 30 ans." : `${pr.anneeImposable > 0 ? `Pas d'impôt sur les loyers les ${pr.anneeImposable} premières années (${pr.regime === "lmnp-reel" ? "l'amortissement" : "les charges et les intérêts"} l'effacent). ` : ""}${texteTauxLoyers(pr.impot)}`}${pr.anneeBasculeReel != null ? ` Attention : ${pr.anneeBasculeReel === 0 ? "dès la 1re année" : `à partir de la ${pr.anneeBasculeReel + 1}e année`}, les loyers de location vide de ton foyer dépassent ${eur(pr.seuilMicro)} par an, le micro-foncier n'est plus possible : le calcul passe au régime réel.` : ""}<br>
+      ? `Coût total ${eur(pr.cout)} (dont ${eur(pr.frais)} de frais de notaire), prêt de ${eur(pr.pret)} sur ${pr.duree} ans à ${pct(pr.taux)} : <b>${eur(pr.mensualite)}</b> par mois, assurance comprise. 1re année : cash-flow de <b>${an.cashflow1 >= 0 ? "+" : "−"}${eur(Math.abs(an.cashflow1 / 12))}</b> par mois après impôt${an.cashflow1 < 0 ? " (c'est ton effort d'épargne)" : ""}. Les intérêts baissent chaque année : au régime réel, l'impôt monte ; à la fin du crédit, le loyer devient un revenu. ${pr.anneeImposable == null ? "Au régime choisi, ces loyers ne seraient pas imposés pendant 30 ans." : `${pr.anneeImposable > 0 ? `Pas d'impôt sur les loyers les ${pr.anneeImposable} premières années (${pr.regime === "lmnp-reel" ? "l'amortissement" : "les charges et les intérêts"} l'effacent). ` : ""}${texteTauxLoyers(pr.impot)}`}${pr.anneeBasculeReel != null ? ` Attention : ${pr.anneeBasculeReel === 0 ? "dès la 1re année" : `à partir de la ${pr.anneeBasculeReel + 1}e année`}, ${texteBasculeMicro(pr.regime, pr.seuilMicro)} : le calcul passe au régime réel.` : ""}<br>
         <b>Sur 20 ans</b> : rendement net (TRI) d'environ <b>${pct(an.tri * 100)}</b> par an, revente comprise (bien ${eur(an.vente)}, crédit restant ${eur(an.dette)}, impôt sur la plus-value ${eur(an.impotPV)}). Le même argent (apport + efforts) placé sur un PEA : environ <b>${pct(an.triPEA * 100)}</b> par an, soit ${eur(an.peaNet)} après impôts contre ${eur(an.final)} pour le locatif. ${an.tri > an.triPEA + 0.005 ? "Le locatif fait mieux grâce à l'effet de levier du crédit." : an.tri < an.triPEA - 0.005 ? "Le PEA fait mieux, sans les soucis de gestion." : "Les deux se valent : le PEA est plus simple et disponible."} Le projet est compté dans Trajectoire et Retraite (et dans ta capacité d'emprunt pour ta résidence) ; compare avec et sans dans « Comparer deux scénarios ». <a class="lien-fiche" href="#fiche-residence">Hypothèses</a>`
       : "Indique au moins le prix du bien.";
   }
