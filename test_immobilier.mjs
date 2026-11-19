@@ -314,6 +314,38 @@ const relance = "relance python3 outils/decouper-dvf.py";
   verifier("flux micro 15 000 €/an pile : pas de dépassement", fluxLocatif(PLAN_LOC, loue(1250)).microDepasse, false);
   verifier("flux micro 14 400 €/an sous le seuil", fluxLocatif(PLAN_LOC, loue(1200)).microDepasse, false);
   verifier("flux micro impôt", fluxLocatif(PLAN_LOC, loue(1200)).impot, 4757.76, 0.01);
+
+  // Règle : micro-foncier réservé aux foyers dont les loyers bruts annuels ne dépassent pas 15 000 € (art. 32 CGI) ;
+  // au-delà, le régime réel s'applique d'office (charges et intérêts déduits, pas d'abattement de 30 %).
+  r = impotLocatif({ regime: "micro", loyers: 16000, charges: 2000, interets: 3000, tmi: 30 });
+  verifier("micro > 15 000 € : régime réel appliqué", r.regime, "reel");
+  verifier("micro > 15 000 € : bascule signalée", r.bascule, true);
+  verifier("micro > 15 000 € : imposable au réel (16 000 − 2 000 − 3 000)", r.imposable, 11000, 0.01);
+  verifier("micro > 15 000 € : impôt au réel (11 000 × 47,2 %)", r.impot, 5192, 0.01);
+  r = impotLocatif({ regime: "micro", loyers: 15000, charges: 2000, interets: 3000, tmi: 30 });
+  verifier("micro à 15 000 € pile : reste au micro", r.regime, "micro");
+  verifier("micro à 15 000 € pile : abattement de 30 %", r.imposable, 10500, 0.01);
+  // Le seuil porte sur tous les loyers nus du foyer (loyersFoyer), pas sur un seul bien
+  r = impotLocatif({ regime: "micro", loyers: 9000, loyersFoyer: 18000, charges: 1000, interets: 0, tmi: 30 });
+  verifier("micro, foyer > 15 000 € : réel pour ce bien", r.regime, "reel");
+  verifier("micro, foyer > 15 000 € : imposable au réel", r.imposable, 8000, 0.01);
+  // Bien loué à 1 260 €/mois (15 120 €/an), 1 000 € de charges, sans crédit : au réel → 14 120 × 47,2 % = 6 664,64
+  verifier("flux micro > seuil : impôt calculé au réel", fluxLocatif(PLAN_LOC, loue(1260)).impot, 6664.64, 0.01);
+  verifier("flux micro > seuil : régime appliqué", fluxLocatif(PLAN_LOC, loue(1260)).regime, "reel");
+  verifier("flux micro sous le seuil : régime choisi conservé", fluxLocatif(PLAN_LOC, loue(1200)).regime, "micro");
+  // Bien loué 900 €/mois (10 800 €) + projet locatif nu acheté cette année (900 × 11 = 9 900 €) : 20 700 € pour le foyer
+  const deuxBiens = { ...loue(900), projetLocatif: { ...profilProjet("micro").projetLocatif } };
+  verifier("foyer de deux biens nus > seuil : bien loué au réel", fluxLocatif(PLAN_LOC, deuxBiens).regime, "reel");
+  pr = projetLocatifDe(PLAN_LOC, deuxBiens);
+  verifier("foyer de deux biens nus > seuil : projet au réel dès la 1re année", pr.flux(0).regime, "reel");
+  verifier("foyer de deux biens nus > seuil : 1re année de bascule", pr.anneeBasculeReel, 0);
+  // Projet seul sous le seuil : 9 900 €/an la 1re année, relevés de 2 % par an → 15 000 € dépassés la 22e année (k = 21)
+  pr = projetLocatifDe(PLAN_LOC, profilProjet("micro"));
+  verifier("projet seul : micro la 1re année", pr.flux(0).regime, "micro");
+  verifier("projet seul : bascule au réel quand l'inflation fait passer le seuil", pr.anneeBasculeReel, 21);
+  // Un meublé n'entre pas dans le seuil du micro-foncier (revenus BIC, pas fonciers)
+  const nuEtMeuble = { ...loue(900), projetLocatif: { ...profilProjet("lmnp-micro").projetLocatif } };
+  verifier("meublé hors du seuil du micro-foncier", fluxLocatif(PLAN_LOC, nuEtMeuble).regime, "micro");
 }
 
 console.log(`${ok} tests réussis, ${ko} échecs`);
