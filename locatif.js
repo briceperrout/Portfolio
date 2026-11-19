@@ -213,6 +213,15 @@ function loyersFoyerDe(plan, profil, y, regime) {
   return { loyersFoyer: total, loyersNonClasse: nonClasse };
 }
 
+// Régime qui s'applique cette année au bien loué du profil (le régime choisi, ou le réel si un plafond du micro est dépassé) ;
+// aucun plan n'est nécessaire pour l'année en cours (pas d'inflation). Utilisé par credits.js pour la déductibilité des intérêts.
+export function regimeLocatifActuel(profil) {
+  const L = profil?.logement ?? {}, choisi = L.regime || "micro";
+  if ((L.usage ?? "rp") !== "loue") return choisi;
+  const F = foyerAvecHistorique({}, profil, 0, choisi, L.typeMeuble);
+  return regimeApplicable(choisi, F.loyersFoyer, F.typeMeuble, F.loyersNonClasse, F.anterieurs).regime;
+}
+
 // Suites de reports de déficit foncier, une par (profil, plan, bien) : la projection appelle fluxLocatif année par année
 const cacheReports = new WeakMap();
 function reportsDe(profil, plan, cle, anneeK, fabrique = suiteDeficitsFonciers) {
