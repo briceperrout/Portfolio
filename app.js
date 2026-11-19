@@ -19,7 +19,7 @@ import { TYPES_CREDIT, creditsDuProfil, creditsMensuelsDe, mensualitesConso, pri
 import { NIVEAUX, INFOS_NIVEAUX, visible, reglagesAvancesActifs, niveauLePlusBas, nomVue, libelleOnglet, suiteVue } from "./niveaux.js";
 import { genererCode, extraireCode, formaterCode, creerLien, estCleSynchronisable, synchroniser, effacerDistant, oublierCles } from "./sync.js";
 
-import { $, clone, lire, ecrire, fusion, memo, crochets, cleProfilCourant, horsSauvegarde, keur, etat, echapper, DEPART_DEFAUT, PTZ_DEFAUT, SUCCESSION_DEFAUT, PROFIL_EXEMPLE, PROFIL_VIDE, proches, cle, docCourant, GEOM, ORDRE, COULEUR, TYPES_EV, validerProfil, decrireCorrections } from "./ui/commun.js";
+import { $, clone, lire, ecrire, fusion, memo, crochets, cleProfilCourant, horsSauvegarde, keur, etat, echapper, DEPART_DEFAUT, PTZ_DEFAUT, SUCCESSION_DEFAUT, PROFIL_EXEMPLE, PROFIL_VIDE, proches, cle, docCourant, GEOM, ORDRE, COULEUR, TYPES_EV, validerProfil, decrireCorrections, verifierNombre, verifierChamp, bornesDuChemin, incoherencesProfil, marquerChamp, BORNES_PROFIL } from "./ui/commun.js";
 import { rendreTransmission, monterTransmission } from "./vues/transmission.js";
 import { rendreSuivi, monterSuivi, suiviCourant, ecrireSuivi, suivisTest, reinitialiserBrouillonReleve, ouvrirSuivi } from "./vues/suivi.js";
 import { rendreFiches, rendreEpargneIdeale, monterFiches } from "./vues/fiches.js";
@@ -42,6 +42,9 @@ export function lienFiche(id, texte) { return FICHES[id] ? `<a class="lien-fiche
 // ---------------------------------------------------------------- état
 const INDEPENDANT_VIDE = { forme: "", ca: 0, resultat: 0, remunerationNette: 0, capital: 0, distribution: 100, vl: false };
 const COURANT_INITIAL = memo.get("profil-courant") ?? { col: "exemple", id: "exemple" };
+// Erreur de saisie en cours par champ numérique ({ message, differe }) : la valeur refusée n'est écrite ni dans le profil ni dans le plan.
+// differe : minimum non atteint par un nombre positif, signalé seulement en quittant le champ (« 4 » quand on tape « 45 »).
+const erreursSaisie = new WeakMap();
 
 // Point d'entrée unique d'un profil venu de l'extérieur (stockage local, import, synchro, lien de partage) :
 // validé (types, bornes, clés interdites : validerProfil), complété par `base`, puis par completerProfil.
@@ -507,11 +510,11 @@ function blocPocheBourse(res) {
   return `<section class="panneau" id="poche-bourse" data-min="intermediaire"><h2>Ta poche bourse : quoi acheter ce mois-ci</h2>
     <p style="margin:4px 0 6px">Ce mois-ci, le plan prévoit ${ouAcheter} pour la partie bourse.</p>
     <p class="note" style="margin:0 0 8px">Indique combien tu as déjà sur chaque ETF (en euros, tous comptes confondus) : le site calcule combien en acheter avec le virement du mois pour te rapprocher des poids du plan, sans rien vendre.</p>
-    <div class="ligne-actions" style="margin-bottom:8px"><label for="dca-montant" class="small">Montant à investir ce mois-ci</label><div class="saisie" style="max-width:160px"><input id="dca-montant" type="number" min="0" step="10" value="${M}"><span>€</span></div>${montantDCA != null ? `<button type="button" class="lien" id="dca-auto">Reprendre le montant du plan (${eur(duMois)})</button>` : `<span class="small muted">versements bourse du mois prévus par le plan</span>`}</div>
+    <div class="ligne-actions" style="margin-bottom:8px"><label for="dca-montant" class="small">Montant à investir ce mois-ci</label><div class="saisie" style="max-width:160px"><input id="dca-montant" type="number" min="0" max="${BORNES_PROFIL.capitalMax}" step="10" value="${M}"><span>€</span></div>${montantDCA != null ? `<button type="button" class="lien" id="dca-auto">Reprendre le montant du plan (${eur(duMois)})</button>` : `<span class="small muted">versements bourse du mois prévus par le plan</span>`}</div>
     <div class="table-wrap"><table><thead><tr><th>ETF</th><th class="m">Poids cible</th><th class="m">Tu as déjà (en €)</th>${besoinPrix ? '<th class="m">Prix d\'une part</th>' : ""}${parC.map((x) => `<th class="m">${enteteCompte(x)}</th>`).join("")}<th class="m">Après</th></tr></thead><tbody>
     ${L.map((x, i) => `<tr><td>${texteLie(x.nom)}<div class="small muted">${echapper(x.exemples ?? "")}</div></td><td class="m">${pct(w[i] * 100)}</td>
-      <td class="m"><div class="saisie" style="max-width:130px;margin-left:auto"><input type="number" min="0" step="50" data-ligne-bourse="${echapper(x.nom)}" value="${actuel[i] || ""}" placeholder="0" aria-label="Montant déjà investi sur ${echapper(x.nom)}"><span>€</span></div></td>
-      ${besoinPrix ? `<td class="m"><div class="saisie" style="max-width:120px;margin-left:auto"><input type="number" min="0" step="0.01" data-prix-etf="${echapper(x.nom)}" value="${prix[i] || ""}" placeholder="?" aria-label="Prix d'une part de ${echapper(x.nom)}"><span>€</span></div></td>` : ""}
+      <td class="m"><div class="saisie" style="max-width:130px;margin-left:auto"><input type="number" min="0" max="${BORNES_PROFIL.capitalMax}" step="50" data-ligne-bourse="${echapper(x.nom)}" value="${actuel[i] || ""}" placeholder="0" aria-label="Montant déjà investi sur ${echapper(x.nom)}"><span>€</span></div></td>
+      ${besoinPrix ? `<td class="m"><div class="saisie" style="max-width:120px;margin-left:auto"><input type="number" min="0" max="${BORNES_PROFIL.capitalMax}" step="0.01" data-prix-etf="${echapper(x.nom)}" value="${prix[i] || ""}" placeholder="?" aria-label="Prix d'une part de ${echapper(x.nom)}"><span>€</span></div></td>` : ""}
       ${parC.map((c) => `<td class="m">${celluleAchat(c, i)}</td>`).join("")}<td class="m">${eur(apres[i])}${totApres > 0 ? `<div class="small muted">${pct((100 * apres[i]) / totApres)}</div>` : ""}</td></tr>`).join("")}
     </tbody></table></div>
     <p class="note" style="margin:6px 0 0">« Tu as déjà » : la valeur de ce que tu possèdes sur cet ETF aujourd'hui (pas le prix d'une part). ${noteCompte}${restes.length ? ` Il restera ${restes.map((x) => `${eur(x.reste)} sur le ${NOM_COMPTE[x.c]}`).join(" et ")} : laisse-les sur le compte, ils serviront le mois prochain.` : ""}</p>
@@ -763,14 +766,17 @@ monterTrajectoire(); // écouteurs de l'onglet Trajectoire (vues/trajectoire.js)
 // Poche bourse : valeurs des ETF et montant du mois (recalcul quand on quitte le champ)
 $("#resultats").addEventListener("change", (e) => {
   const t = e.target;
-  if (t.dataset.ligneBourse) { etat.profil.lignesBourse ??= {}; etat.profil.lignesBourse[t.dataset.ligneBourse] = t.value === "" ? 0 : Math.max(0, Number(t.value)); memo.set("profil-v2", etat.profil); planifierSauvegardeProfil(); rendreResultats(); }
-  else if (t.id === "dca-montant") { montantDCA = t.value === "" ? null : Math.max(0, Number(t.value)); rendreResultats(); }
-  else if (t.dataset.prixEtf) { etat.profil.prixETF ??= {}; etat.profil.prixETF[t.dataset.prixEtf] = t.value === "" ? 0 : Math.max(0, Number(t.value)); memo.set("profil-v2", etat.profil); planifierSauvegardeProfil(); rendreResultats(); }
+  // Saisie refusée (négative, illisible…) : rien n'est écrit, le message reste sous le champ jusqu'à correction
+  if (t.type === "number" && (t.dataset.ligneBourse || t.dataset.prixEtf || t.dataset.deviseEtf || t.id === "dca-montant")
+    && lireSaisieNumerique(t, { vide: t.id === "dca-montant" ? null : 0, evenement: e }) === undefined) return;
+  if (t.dataset.ligneBourse) { etat.profil.lignesBourse ??= {}; etat.profil.lignesBourse[t.dataset.ligneBourse] = t.value === "" ? 0 : Number(t.value); memo.set("profil-v2", etat.profil); planifierSauvegardeProfil(); rendreResultats(); }
+  else if (t.id === "dca-montant") { montantDCA = t.value === "" ? null : Number(t.value); rendreResultats(); }
+  else if (t.dataset.prixEtf) { etat.profil.prixETF ??= {}; etat.profil.prixETF[t.dataset.prixEtf] = t.value === "" ? 0 : Number(t.value); memo.set("profil-v2", etat.profil); planifierSauvegardeProfil(); rendreResultats(); }
   else if (t.dataset.deviseEtf) {
     const nom = t.dataset.deviseEtf, L = (etat.brouillon.investissementBourse ?? []).find((x) => x.nom === nom);
     etat.profil.devisesBourse ??= {};
     const cur = etat.profil.devisesBourse[nom] ?? { ...(L ? devisesParDefaut(L) ?? {} : {}) };
-    cur[t.dataset.devise] = t.value === "" ? 0 : Math.min(100, Math.max(0, Number(t.value)));
+    cur[t.dataset.devise] = t.value === "" ? 0 : Number(t.value);
     etat.profil.devisesBourse[nom] = cur;
     memo.set("profil-v2", etat.profil); planifierSauvegardeProfil(); rendreResultats();
     const d = document.querySelector("#poche-bourse details.devises-etf"); if (d) d.open = true;
@@ -1410,7 +1416,7 @@ function ligneCompteEtranger(c) {
   const devise = creerChampCE("select", { "data-ce": "devise", "aria-label": "Devise du compte" });
   for (const d of DEVISES_COMPTES) { const o = creerChampCE("option", { value: d }); o.textContent = nomDevise(d); devise.append(o); }
   devise.value = c.devise;
-  const solde = creerChampCE("input", { type: "number", min: "0", step: "100", "data-ce": "solde", "aria-label": "Solde dans la devise du compte", placeholder: "Solde" });
+  const solde = creerChampCE("input", { type: "number", min: "0", max: String(BORNES_PROFIL.capitalMax), step: "100", "data-ce": "solde", "aria-label": "Solde dans la devise du compte", placeholder: "Solde" });
   solde.value = c.solde > 0 ? c.solde : "";
   const libelle = creerChampCE("input", { type: "text", maxlength: "60", "data-ce": "libelle", "aria-label": "Usage local (facultatif)", placeholder: "Usage local (facultatif)" });
   libelle.value = c.libelle ?? "";
@@ -1457,7 +1463,7 @@ function rendreComptesEtrangers() {
   champs.replaceChildren(...DEVISES_COMPTES.filter((d) => d !== "EUR").map((d) => {
     const div = creerChampCE("div", { class: "champ" });
     const lab = creerChampCE("label", { for: `ce-taux-${d}` }); lab.textContent = `1 € = … ${d}`;
-    const inp = creerChampCE("input", { id: `ce-taux-${d}`, type: "number", min: "0", step: "0.0001", "data-ce-taux": d, placeholder: String(auto[d]) });
+    const inp = creerChampCE("input", { id: `ce-taux-${d}`, type: "number", min: "0", max: String(bornesDuChemin(`tauxChange.${d}`).max), step: "0.0001", "data-ce-taux": d, placeholder: String(auto[d]) });
     inp.value = Number(etat.profil.tauxChange?.[d]) > 0 ? etat.profil.tauxChange[d] : "";
     div.append(lab, inp); return div;
   }));
@@ -1479,13 +1485,18 @@ function majEquivalentsCE() {
 }
 function saisieComptesEtrangers(el) {
   if (el.dataset.ceTaux) {
-    const v = Number(el.value);
+    const v = saisieNumerique(el, verifierChamp(`tauxChange.${el.dataset.ceTaux}`, brutDe(el)));
+    if (v === undefined) return;
     etat.profil.tauxChange ??= {};
-    if (el.value !== "" && Number.isFinite(v) && v > 0) etat.profil.tauxChange[el.dataset.ceTaux] = v; else delete etat.profil.tauxChange[el.dataset.ceTaux];
+    if (v > 0) etat.profil.tauxChange[el.dataset.ceTaux] = v; else delete etat.profil.tauxChange[el.dataset.ceTaux]; // vide ou 0 : taux automatique
   } else {
     const c = (etat.profil.comptesEtrangers ?? []).find((x) => x.id === el.closest("[data-ce-id]")?.dataset.ceId);
     if (!c) return;
-    if (el.dataset.ce === "solde") c.solde = el.value === "" ? 0 : Math.max(0, Number(el.value) || 0);
+    if (el.dataset.ce === "solde") {
+      const v = saisieNumerique(el, verifierChamp(`comptesEtrangers[${etat.profil.comptesEtrangers.indexOf(c)}].solde`, brutDe(el)));
+      if (v === undefined) return;
+      c.solde = v;
+    }
     else if (el.dataset.ce === "libelle") c.libelle = el.value.slice(0, 60);
     else if (el.dataset.ce === "type" && el.value in TYPES_COMPTES_ETRANGERS) c.type = el.value;
     else if (el.dataset.ce === "devise" && DEVISES_COMPTES.includes(el.value)) c.devise = el.value;
@@ -1519,7 +1530,7 @@ function ligneCredit(c) {
   const type = nd("select", { "data-cr": "type", "aria-label": "Type de crédit" });
   for (const [id, nom] of Object.entries(TYPES_CREDIT)) { const o = nd("option", { value: id }); o.textContent = nom; type.append(o); }
   type.value = c.type in TYPES_CREDIT ? c.type : "autre";
-  const nombreChamp = (cle, etiquette, attrs, valeur) => { const i = nd("input", { type: "number", min: "0", "data-cr": cle, ...attrs }); i.value = valeur != null && valeur !== "" && valeur !== 0 ? valeur : ""; return champCredit(etiquette, i); };
+  const nombreChamp = (cle, etiquette, attrs, valeur) => { const i = nd("input", { type: "number", min: "0", max: String(bornesDuChemin(`credits[0].${cle}`)?.max ?? BORNES_PROFIL.capitalMax), "data-cr": cle, ...attrs }); i.value = valeur != null && valeur !== "" && valeur !== 0 ? valeur : ""; return champCredit(etiquette, i); };
   const libelle = nd("input", { type: "text", maxlength: "60", "data-cr": "libelle", placeholder: "Libellé (facultatif)", "aria-label": "Libellé du crédit" });
   libelle.value = c.libelle ?? "";
   const fin = nd("input", { type: "month", "data-cr": "finCredit", "aria-label": "Date de fin du crédit" });
@@ -1577,8 +1588,11 @@ function saisieCredit(el) {
   else if (k === "finCredit") c.finCredit = /^\d{4}-\d{2}$/.test(v) ? v : null;
   else if (k === "usage") c.usage = v === "locatif" ? "locatif" : "residence";
   else if (k === "tauxVariable" || k === "regimeReel") c[k] = el.checked;
-  else if (k === "taux" || k === "mensualite") c[k] = v === "" || !Number.isFinite(Number(v)) ? null : Math.max(0, Number(v));
-  else if (k === "capitalRestant" || k === "assuranceMensuelle") c[k] = v === "" ? 0 : Math.max(0, Number(v) || 0);
+  else if (["taux", "mensualite", "capitalRestant", "assuranceMensuelle"].includes(k)) {
+    const n = saisieNumerique(el, verifierChamp(`credits[${etat.profil.credits.indexOf(c)}].${k}`, brutDe(el), { unite: uniteDe(el), vide: k === "taux" || k === "mensualite" ? null : 0 }));
+    if (n === undefined) return; // refusée : rien n'est écrit, le message reste sous le champ
+    c[k] = n;
+  }
   majCreditsDerives();
   apresSaisieProfil();
 }
@@ -1720,7 +1734,7 @@ document.querySelectorAll("[data-terme]").forEach((el) => el.insertAdjacentHTML(
 
 // Assurance-vie : un seul total, et la part en fonds euros (le reste en unités de compte)
 function champsAV(plan) {
-  return `<div class="champ"><label for="av-total">Assurance-vie (total du contrat)${aideFiche("assurance-vie", "Assurance-vie")}</label><div class="saisie"><input id="av-total" type="number" min="0" step="500"><span>€</span></div></div>
+  return `<div class="champ"><label for="av-total">Assurance-vie (total du contrat)${aideFiche("assurance-vie", "Assurance-vie")}</label><div class="saisie"><input id="av-total" type="number" min="0" max="${BORNES_PROFIL.capitalMax}" step="500"><span>€</span></div></div>
     <div class="champ"><label for="av-euros">dont en fonds euros${aideTerme("fonds en euros")}</label><div class="saisie"><input id="av-euros" type="number" min="0" max="100" step="5"><span>%</span></div></div>
     <p class="note" id="av-detail" style="margin:-4px 0 0"></p>`;
 }
@@ -1738,8 +1752,9 @@ function detailAV() {
   el.textContent = e + uc > 0 ? `Soit ${eur(e)} en fonds euros (sans risque) et ${eur(uc)} en unités de compte (bourse). Le pourcentage figure sur ton relevé annuel ou dans ton espace client.` : "Le pourcentage en fonds euros figure sur ton relevé annuel ou dans ton espace client ; le reste est en unités de compte.";
 }
 function saisieAV() {
-  const t = Math.max(0, Number($("#av-total").value) || 0);
-  const part = Math.min(100, Math.max(0, $("#av-euros").value === "" ? 100 : Number($("#av-euros").value)));
+  const t = saisieNumerique($("#av-total"), verifierNombre(brutDe($("#av-total")), { min: 0, max: BORNES_PROFIL.capitalMax }, { unite: "€" }));
+  const part = saisieNumerique($("#av-euros"), verifierChamp("avPartEuros", brutDe($("#av-euros")), { unite: "%", vide: 100 }));
+  if (t === undefined || part === undefined) return false; // refusée : rien n'est écrit
   etat.profil.placements ??= {};
   etat.profil.avPartEuros = part;
   etat.profil.placements.assuranceVie = Math.round((t * part) / 100);
@@ -1903,7 +1918,9 @@ function saisieGroupeDebutant(el) {
   if (el.readOnly) return;
   const p = etat.profil, g = el.dataset.groupe;
   const avant = p.placements ?? {};
-  p.placements = repartirGroupe(etat.brouillon, g, el.value === "" ? 0 : Number(el.value), avant, p);
+  const total = saisieNumerique(el, verifierNombre(brutDe(el), { min: 0, max: BORNES_PROFIL.capitalMax }, { unite: uniteDe(el) }));
+  if (total === undefined) return;
+  p.placements = repartirGroupe(etat.brouillon, g, total, avant, p);
   const contrats = contratsApresRepartition(p, p.placements, new Date(), avant);
   if (contrats.pea) p.pea = contrats.pea;
   if (contrats.assuranceVie) p.assuranceVie = contrats.assuranceVie;
@@ -1918,6 +1935,7 @@ export function remplirProfil() {
   document.querySelectorAll("#profil [data-p]").forEach((el) => {
     const v = lire(etat.profil, el.dataset.p);
     if (el.type === "checkbox") el.checked = !!v; else el.value = v ?? "";
+    erreursSaisie.delete(el); // la valeur affichée redevient celle du profil
   });
   remplirAV();
   remplirPlacementsDebutant();
@@ -1931,6 +1949,7 @@ export function remplirProfil() {
   majAideRetraite0();
   majAideFrais();
   rendreEvenements();
+  afficherEtatsProfil();
 }
 
 // Salaire = épargne + dépenses : le champ modifié le moins récemment est calculé
@@ -2105,18 +2124,55 @@ function majVisibiliteProfil() {
 }
 export function apresSaisieProfil() {
   memo.set("profil-v2", etat.profil);
+  afficherEtatsProfil();
   majCtaDecouverte();
   majVisibiliteProfil();
   rendreResultats();
   planifierTrajectoire();
   planifierSauvegardeProfil();
 }
-// Le minimum s'applique quand on quitte le champ (pour ne pas gêner la saisie)
-$("#profil").addEventListener("change", (e) => {
+// ---------------------------------------------------------------- saisie des champs numériques : bornes et messages en ligne
+// saisie illisible : le navigateur renvoie "" avec validity.badInput
+function brutDe(el) { return el.validity?.badInput ? NaN : el.value; }
+function uniteDe(el) { return el.closest(".saisie")?.querySelector(":scope > span")?.textContent.trim() ?? ""; }
+function bornesDe(el) { return { min: el.min === "" ? -Infinity : Number(el.min), max: el.max === "" ? Infinity : Number(el.max) }; }
+// Mémorise le résultat de verifierNombre / verifierChamp et l'affiche ; renvoie la valeur à écrire, ou undefined si la saisie est refusée
+function saisieNumerique(el, r) {
+  if (!el) return r.ok ? r.valeur : undefined;
+  if (r.ok) erreursSaisie.delete(el); else erreursSaisie.set(el, { message: r.message, differe: r.differe });
+  marquerChamp(el, r.ok || r.differe ? "" : r.message);
+  return r.ok ? r.valeur : undefined;
+}
+// Lecture validée d'un champ numérique (Profil, vues) : valeur à écrire, ou undefined si la saisie est refusée (message sous le champ).
+// chemin : bornes du schéma du profil ; sinon attributs min / max du champ. vide : valeur d'un champ vidé (défaut : null si placeholder, sinon 0).
+// evenement : marqué comme vérifié pour que l'écouteur générique ne repasse pas derrière.
+export function lireSaisieNumerique(el, { chemin, vide, evenement } = {}) {
+  if (evenement) evenement.champVerifie = true;
+  const options = { unite: uniteDe(el), vide: vide !== undefined ? vide : el.placeholder ? null : 0 };
+  return saisieNumerique(el, chemin ? verifierChamp(chemin, brutDe(el), options) : verifierNombre(brutDe(el), bornesDe(el), options));
+}
+// Formulaire Profil : bornes max du schéma posées sur les champs data-p (index.html ne porte que les min), erreurs de saisie
+// en cours, puis règles croisées (incoherencesProfil : avertissements, la valeur reste enregistrée)
+function afficherEtatsProfil() {
+  const incoherences = new Map();
+  for (const i of incoherencesProfil(etat.profil)) incoherences.set(i.chemin, [...(incoherences.get(i.chemin) ?? []), i.message]);
+  document.querySelectorAll('#profil input[type="number"]').forEach((el) => {
+    const ch = el.dataset.p;
+    if (ch && !el.hasAttribute("max")) { const b = bornesDuChemin(ch); if (b) { if (!el.hasAttribute("min")) el.min = b.min; el.max = b.max; } }
+    const err = erreursSaisie.get(el);
+    marquerChamp(el, err ? (err.differe ? "" : err.message) : (ch && incoherences.get(ch)?.join(" ")) || "");
+  });
+}
+// Autres champs numériques (simulateurs des vues…) : même message en ligne d'après leurs attributs min / max ; leur calcul est inchangé
+document.addEventListener("input", (e) => {
   const el = e.target;
-  if (el.type === "number" && el.min !== "" && el.value !== "" && Number(el.value) < Number(el.min) && /(^|\.)age$/.test(el.dataset.p ?? "")) {
-    el.value = el.min; el.dispatchEvent(new Event("input", { bubbles: true }));
-  }
+  if (e.champVerifie || !(el instanceof HTMLInputElement) || el.type !== "number") return;
+  saisieNumerique(el, verifierNombre(brutDe(el), bornesDe(el), { unite: uniteDe(el) }));
+});
+// Minimum différé : signalé en quittant le champ
+document.addEventListener("change", (e) => {
+  const err = erreursSaisie.get(e.target);
+  if (err?.differe) { err.differe = false; marquerChamp(e.target, err.message); }
 });
 // Retraite publique estimée en un clic depuis « Mon profil »
 function estimerPensionProfil() {
@@ -2171,16 +2227,20 @@ function rendreEquilibre() {
 }
 $("#profil").addEventListener("input", (e) => {
   const el = e.target;
-  if (el.closest("#bloc-comptes-etrangers")) { saisieComptesEtrangers(el); return; }
-  if (el.closest("#bloc-credits")) { saisieCredit(el); return; }
+  if (el.closest("#bloc-comptes-etrangers")) { e.champVerifie = true; saisieComptesEtrangers(el); return; }
+  if (el.closest("#bloc-credits")) { e.champVerifie = true; saisieCredit(el); return; }
   if (el.closest("#bloc-arbitrage-credit")) { rendreArbitrageCredit(); return; }
   if (el.closest("#bloc-nue-propriete")) { rendreNuePropriete(); return; }
-  if (el.id === "av-total" || el.id === "av-euros") { saisieAV(); apresSaisieProfil(); return; }
-  if (el.dataset.groupe) { saisieGroupeDebutant(el); return; }
+  if (el.id === "av-total" || el.id === "av-euros") { e.champVerifie = true; if (saisieAV() !== false) apresSaisieProfil(); return; }
+  if (el.dataset.groupe) { e.champVerifie = true; saisieGroupeDebutant(el); return; }
   if (!el.dataset.p) return;
-  // Bornes des champs numériques (âge entre 18 et 120 ans…) : le maximum s'applique tout de suite
-  if (el.type === "number" && el.max !== "" && el.value !== "" && Number(el.value) > Number(el.max)) el.value = el.max;
-  const v = el.type === "checkbox" ? el.checked : (el.type === "month" || el.type === "text" || el.tagName === "SELECT") ? el.value : el.value === "" ? (el.placeholder ? null : 0) : Number(el.value);
+  // Champ numérique : une saisie hors bornes ou illisible n'est jamais écrite dans le profil (message sous le champ, schéma de validerProfil)
+  let v;
+  if (el.type === "number") {
+    e.champVerifie = true;
+    v = saisieNumerique(el, verifierChamp(el.dataset.p, brutDe(el), { unite: uniteDe(el), vide: el.placeholder ? null : 0 }));
+    if (v === undefined) { afficherEtatsProfil(); return; }
+  } else v = el.type === "checkbox" ? el.checked : el.value;
   ecrire(etat.profil, el.dataset.p, v);
   if (el.dataset.p === "foyer.situation") {
     const f = (etat.profil.foyer ??= {});
@@ -2207,6 +2267,7 @@ $("#profil").addEventListener("input", (e) => {
   rendreResultats();
   // Les notes d'impôt citent l'économie du PER calculée par le plan : on les remet à jour après le calcul
   if (["tmi", "salaireNetMensuel", "epargneMensuelle", "refusPER", "plafondPER", "foyer.actif", "foyer.statut", "foyer.situation", "foyer.vue", "conjoint.salaireNetMensuel", "enfants"].includes(el.dataset.p)) rendreChoixProfil();
+  afficherEtatsProfil();
   planifierTrajectoire();
   planifierSauvegardeProfil();
 });
@@ -2691,6 +2752,26 @@ const GROUPES = [
   { titre: "Résidence fiscale hors de France", aide: "Hors de France, PEA, PER, LEP, Livret A, LDDS et PEL ne reçoivent plus d'argent neuf (les comptes existants sont conservés), et les gains sont imposés au taux moyen du pays. Taux approximatifs, à vérifier sur place.", special: "pays" },
 ];
 
+// Bornes des Réglages du plan [min, max] : par unité, sauf exceptions nommées (premier motif qui correspond).
+// Toutes les valeurs par défaut de plan.js y sont comprises (vérifié par e2e_fumee.mjs) ; une saisie hors bornes n'est pas écrite dans le plan.
+const BORNES_UNITE = {
+  "€": [0, BORNES_PROFIL.capitalMax], "€/an": [0, BORNES_PROFIL.capitalMax], "$": [0, BORNES_PROFIL.capitalMax],
+  "%": [0, 100], "% coût": [0, 100], "% sous le record": [0, 100], "%/an": [-10, 20],
+  ans: [0, 120], mois: [0, 120], "trim.": [0, 300], pts: [0, 100], "×": [0, 10],
+};
+const BORNES_REGLAGES = [
+  [/^hypotheses\.rendements\./, -50, 100], [/^hypotheses\.volatilites\./, 0, 200], [/^hypotheses\.inflation$/, -5, 30],
+  [/^hypotheses\.simulations$/, 100, 5000], [/^profilsRisque\.\w+\.decalageAge$/, -20, 20],
+  [/age[A-Z]\w*$|\.phases\.\d+\.0$/, 18, 120], // âges (fin de projection, âge légal, fin de prêt, fin d'une phase de carrière…)
+  [/^calendrier\.moisRevue$/, 1, 12], [/^calendrier\.frequenceReleveMois$|^reequilibrage\.duree(Max)?Mois$/, 1, 120],
+  [/^achatRP\.dureeMaxAnnees$/, 1, 40], [/^per\.tmi/, 0, 45], [/^residence\.pays\./, 0, 100], [/^apport\.protection\./, 0, 60],
+];
+function bornesReglage(chemin, unite) {
+  for (const [re, min, max] of BORNES_REGLAGES) if (re.test(chemin)) return [min, max];
+  return BORNES_UNITE[unite] ?? [0, 1_000_000];
+}
+const attrsBornes = (chemin, unite) => { const [min, max] = bornesReglage(chemin, unite); return `min="${min}" max="${max}"`; };
+
 const saisie = (attrs, unite, valeur) =>
   `<div class="saisie"><input type="number" ${attrs} value="${valeur ?? ""}"><span>${unite}</span></div>`;
 
@@ -2707,19 +2788,19 @@ function rendreReglages() {
     if (g.special === "paliers") {
       const cols = colonnesPaliers(plan);
       corps = `<div class="table-wrap"><table><thead><tr><th>Capital</th>${cols.map((c) => `<th>${plan.classes[c].libelle}</th>`).join("")}<th></th></tr></thead><tbody>
-        ${plan.paliers.map((p, i) => `<tr><td>${saisie(`id="pal-${i}-capital" data-palier="${i}" data-k="capital" step="5000" min="0" aria-label="Capital du palier ${i + 1}"`, "€", p.capital)}</td>
+        ${plan.paliers.map((p, i) => `<tr><td>${saisie(`id="pal-${i}-capital" data-palier="${i}" data-k="capital" step="5000" min="0" max="${BORNES_PROFIL.capitalMax}" aria-label="Capital du palier ${i + 1}"`, "€", p.capital)}</td>
           ${cols.map((c) => `<td>${saisie(`id="pal-${i}-${c}" data-palier="${i}" data-k="${c}" step="1" min="0" max="100" aria-label="${plan.classes[c].libelle}, palier ${i + 1}"`, "%", p.cibles[c] ?? 0)}</td>`).join("")}
           <td><button type="button" class="lien" data-suppr-palier="${i}" aria-label="Supprimer le palier ${i + 1}">Supprimer</button></td></tr>`).join("")}
         </tbody></table></div><button type="button" id="ajout-palier" style="margin-top:8px">Ajouter un palier</button>`;
     } else if (g.special === "apport") {
       corps = `<div class="table-wrap"><table><thead><tr><th>Achat dans (au plus)</th><th>Part protégée</th><th></th></tr></thead><tbody>
-        ${plan.apport.protection.map((t, i) => `<tr><td>${saisie(`id="app-${i}-h" data-tranche="${i}" data-k="horizonMaxAnnees" step="1" min="0" placeholder="au-delà" aria-label="Horizon de la tranche ${i + 1}"`, "ans", t.horizonMaxAnnees)}</td>
+        ${plan.apport.protection.map((t, i) => `<tr><td>${saisie(`id="app-${i}-h" data-tranche="${i}" data-k="horizonMaxAnnees" step="1" ${attrsBornes("apport.protection.horizonMaxAnnees", "ans")} placeholder="au-delà" aria-label="Horizon de la tranche ${i + 1}"`, "ans", t.horizonMaxAnnees)}</td>
           <td>${saisie(`id="app-${i}-p" data-tranche="${i}" data-k="part" step="5" min="0" max="100" aria-label="Part protégée, tranche ${i + 1}"`, "%", t.part)}</td>
           <td><button type="button" class="lien" data-suppr-tranche="${i}" aria-label="Supprimer la tranche ${i + 1}">Supprimer</button></td></tr>`).join("")}
         </tbody></table></div><button type="button" id="ajout-tranche" style="margin-top:8px">Ajouter une tranche</button>`;
     } else if (g.special === "risque") {
       const ids = Object.keys(plan.profilsRisque ?? {}).filter((k) => k !== "defaut");
-      const cel = (k, ch, u, pas) => `<td>${saisie(`id="pr-${k}-${ch.replace(/\./g, "-")}" data-chemin="profilsRisque.${k}.${ch}" step="${pas}" aria-label="${ch}, profil ${k}"`, u, lire(plan, `profilsRisque.${k}.${ch}`))}</td>`;
+      const cel = (k, ch, u, pas) => `<td>${saisie(`id="pr-${k}-${ch.replace(/\./g, "-")}" data-chemin="profilsRisque.${k}.${ch}" step="${pas}" ${attrsBornes(`profilsRisque.${k}.${ch}`, u)} aria-label="${ch}, profil ${k}"`, u, lire(plan, `profilsRisque.${k}.${ch}`))}</td>`;
       corps = `<div class="table-wrap"><table><thead><tr><th>Profil</th><th>Part prudente</th><th>Décalage</th><th>Bitcoin</th><th>Or</th><th>SCPI</th></tr></thead><tbody>
         ${ids.map((k) => `<tr><td>${echapper(plan.profilsRisque[k].libelle ?? k)}</td>${cel(k, "partPrudente", "%", 5)}${cel(k, "decalageAge", "ans", 1)}${cel(k, "multiplicateurs.bitcoin", "×", 0.1)}${cel(k, "multiplicateurs.or", "×", 0.1)}${cel(k, "multiplicateurs.scpi", "×", 0.1)}</tr>`).join("")}
         </tbody></table></div>`;
@@ -2727,14 +2808,14 @@ function rendreReglages() {
       const P = plan.residence?.pays ?? {};
       corps = `<div class="table-wrap"><table><thead><tr><th>Pays</th><th>Impôt sur les gains</th><th>Équivalents locaux</th></tr></thead><tbody>
         ${Object.entries(P).filter(([k]) => k !== "FR").map(([k, x]) => `<tr><td>${echapper(x.libelle ?? k)}</td>
-          <td>${saisie(`id="pays-${k}" data-chemin="residence.pays.${k}.impotGains" step="0.5" min="0" aria-label="Impôt sur les gains, ${x.libelle}"`, "%", x.impotGains)}</td>
+          <td>${saisie(`id="pays-${k}" data-chemin="residence.pays.${k}.impotGains" step="0.5" ${attrsBornes(`residence.pays.${k}.impotGains`, "%")} aria-label="Impôt sur les gains, ${x.libelle}"`, "%", x.impotGains)}</td>
           <td><input type="text" class="texte" id="pays-${k}-eq" data-chemin="residence.pays.${k}.equivalents" data-texte="1" aria-label="Équivalents locaux, ${x.libelle}" value="${echapper(x.equivalents ?? "")}"></td></tr>`).join("")}
         </tbody></table></div>`;
     } else if (g.special === "rendements") {
       corps = `<div class="table-wrap"><table><thead><tr><th>Classe</th><th>Rendement</th><th>Volatilité</th></tr></thead><tbody>
         ${Object.keys(plan.classes).map((c) => `<tr><td>${plan.classes[c].libelle}</td>
-          <td>${saisie(`id="rd-${c}" data-chemin="hypotheses.rendements.${c}" step="0.1" aria-label="Rendement ${plan.classes[c].libelle}"`, "%", plan.hypotheses.rendements[c])}</td>
-          <td>${saisie(`id="vol-${c}" data-chemin="hypotheses.volatilites.${c}" step="1" min="0" aria-label="Volatilité ${plan.classes[c].libelle}"`, "%", plan.hypotheses.volatilites?.[c])}</td></tr>`).join("")}
+          <td>${saisie(`id="rd-${c}" data-chemin="hypotheses.rendements.${c}" step="0.1" ${attrsBornes(`hypotheses.rendements.${c}`, "%")} aria-label="Rendement ${plan.classes[c].libelle}"`, "%", plan.hypotheses.rendements[c])}</td>
+          <td>${saisie(`id="vol-${c}" data-chemin="hypotheses.volatilites.${c}" step="1" ${attrsBornes(`hypotheses.volatilites.${c}`, "%")} aria-label="Volatilité ${plan.classes[c].libelle}"`, "%", plan.hypotheses.volatilites?.[c])}</td></tr>`).join("")}
         </tbody></table></div>`;
     }
     const champs = (g.champs ?? []).map((f, fi) => {
@@ -2745,7 +2826,7 @@ function rendreReglages() {
       }
       if (f.type === "choix") return `<div class="champ champ-texte"${f.min ? ` data-min="${f.min}"` : ""}><label for="${id}">${f.l}</label><select id="${f.id ?? id}"${f.min ? ` data-min="${f.min}"` : ""} data-chemin="${f.c}" data-texte="1">${f.options.map(([v, t]) => `<option value="${v}" ${lire(plan, f.c) === v ? "selected" : ""}>${t}</option>`).join("")}</select></div>`;
       if (f.type === "coche") return `<label class="coche"><input id="${id}" type="checkbox" data-chemin="${f.c}" data-coche="1" ${lire(plan, f.c) ? "checked" : ""}> ${f.l}</label>`;
-      return `<div class="champ"><label for="${id}">${f.l}</label>${saisie(`id="${id}" data-chemin="${f.c}" ${f.vide ? 'data-vide="1" placeholder="—"' : ""} step="${f.pas ?? 1}"`, f.u, lire(plan, f.c))}</div>`;
+      return `<div class="champ"><label for="${id}">${f.l}</label>${saisie(`id="${id}" data-chemin="${f.c}" ${f.vide ? 'data-vide="1" placeholder="—"' : ""} step="${f.pas ?? 1}" ${attrsBornes(f.c, f.u ?? "")}`, f.u, lire(plan, f.c))}</div>`;
     }).join("");
     return `<section class="panneau groupe${g.special === "paliers" ? " large" : ""}"><h2>${g.titre}</h2><p class="aide">${g.aide}</p>${corps}${champs ? `<div class="champs" ${corps ? 'style="margin-top:14px"' : ""}>${champs}</div>` : ""}</section>`;
   }).join("");
@@ -2772,7 +2853,12 @@ function apresChangementPlan() { rendreChoixEtablissements(); rendreChoixProfil(
 $("#reglages").addEventListener("input", (e) => {
   if (!etat.auteur) return;
   const el = e.target; const plan = etat.brouillon;
-  const brut = el.value === "" ? null : Number(el.value);
+  let brut = null;
+  if (el.type === "number") { // hors bornes ou illisible : rien n'est écrit dans le plan, message sous le champ
+    e.champVerifie = true;
+    brut = saisieNumerique(el, verifierNombre(brutDe(el), bornesDe(el), { unite: uniteDe(el), vide: null }));
+    if (brut === undefined) return;
+  }
   if (el.dataset.coche) ecrire(plan, el.dataset.chemin, el.checked);
   else if (el.dataset.texte) ecrire(plan, el.dataset.chemin, el.value.trim());
   else if (el.dataset.liste) ecrire(plan, el.dataset.chemin, el.value.split(",").map((x) => x.trim()).filter(Boolean));

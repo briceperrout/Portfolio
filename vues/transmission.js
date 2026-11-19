@@ -6,7 +6,7 @@ import { eur, pct, consequencesDepart, NOTE_CONSEQUENCES_DEPART } from "../moteu
 import { tauxEffectifs, consoliderEtrangers } from "../devises.js";
 import { entreeDepuisProfil, comparerStatutsConjugaux, partageDepuisProfil, simulerSuccession, comparerOptionsConjoint, simulerDonationNP, optionsPossibles } from "../succession.js";
 import { exitTax } from "../fiscal.js";
-import { creerChampCE, lienFiche, planifierSauvegardeProfil, profilDeCalcul, profilPourMoteur } from "../app.js";
+import { creerChampCE, lienFiche, planifierSauvegardeProfil, profilDeCalcul, profilPourMoteur, lireSaisieNumerique } from "../app.js";
 
 // ---------------------------------------------------------------- Transmission : succession et donation (calculs dans succession.js)
 // Les champs « succession.* » sont liés au profil par data-p ; les montants en euros passent par eur(), donc par le mode discrétion (Alt+H).
@@ -209,8 +209,9 @@ export function monterTransmission() {
   $("#vue-transmission").addEventListener("input", (e) => {
     const el = e.target;
     if (!el.dataset?.p) return;
-    if (el.type === "number" && el.max !== "" && el.value !== "" && Number(el.value) > Number(el.max)) el.value = el.max;
-    const v = el.type === "checkbox" ? el.checked : el.tagName === "SELECT" ? el.value : el.value === "" ? (el.placeholder ? null : 0) : Number(el.value);
+    // Champ numérique hors bornes du schéma ou illisible : rien n'est écrit dans le profil, message sous le champ
+    const v = el.type === "number" ? lireSaisieNumerique(el, { chemin: el.dataset.p, evenement: e }) : el.type === "checkbox" ? el.checked : el.value;
+    if (v === undefined) return;
     ecrire(etat.profil, el.dataset.p, v);
     memo.set("profil-v2", etat.profil);
     rendreTransmission();

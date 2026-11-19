@@ -7,7 +7,7 @@ import { releveDepuisImport, lireReleveColle, eur, pct, COMPTES_PRU, TAILLE_MAX_
 import { nomVue } from "../niveaux.js";
 import { lierTermes } from "../lexique.js";
 import { versCSV, echeancesProfil, echeancesGenerales } from "../calendrier.js";
-import { normaliserProfil, profilPourMoteur, lienFiche, ecrireDoc, remplirProfil, rendreResultats, texteLie, niveauCourant, telechargerFichier, echelle, colonnesSurvol } from "../app.js";
+import { normaliserProfil, profilPourMoteur, lienFiche, ecrireDoc, remplirProfil, rendreResultats, texteLie, niveauCourant, telechargerFichier, echelle, colonnesSurvol, lireSaisieNumerique } from "../app.js";
 import { planifierTrajectoire } from "./trajectoire.js";
 
 // ---------------------------------------------------------------- calendrier des échéances
@@ -398,7 +398,7 @@ export function rendreSuivi() {
   const ids = Object.keys(plan.enveloppes).filter((id) => id !== "comptesEtrangers").filter((id) => tousLesComptes || (Number(montants[id]) || 0) > 0 || (der?.placements?.[id] ?? 0) > 0);
   const lignesSaisie = ids.map((id) => `<tr><td>${lienFiche(plan.enveloppes[id].fiche, env(id)) || echapper(env(id))}</td>
     <td class="m muted">${der ? eur(der.placements?.[id] ?? 0) : "—"}</td>
-    <td class="m"><div class="saisie"><input type="number" min="0" step="10" data-releve="${id}" value="${Number(montants[id]) || 0}" aria-label="Solde ${echapper(env(id))}"><span>€</span></div></td></tr>`).join("");
+    <td class="m"><div class="saisie"><input type="number" min="0" max="100000000" step="10" data-releve="${id}" value="${Number(montants[id]) || 0}" aria-label="Solde ${echapper(env(id))}"><span>€</span></div></td></tr>`).join("");
 
   let html = `<div class="etape" style="margin:0"><p><b>Le suivi, chaque mois.</b> Tu recopies le solde de chaque compte ; le site compare au plan et te dit quoi verser le mois suivant.</p></div>
   <section class="panneau"><h2>Comment ça marche</h2>
@@ -560,8 +560,10 @@ export function monterSuivi() {
   for (const ev of ["dragover", "drop"]) window.addEventListener(ev, (e) => { if (!$("#vue-suivi").hidden && e.dataTransfer?.types?.includes("Files") && !zoneDepot(e)) e.preventDefault(); });
   $("#suivi").addEventListener("input", (e) => {
     const id = e.target.dataset?.releve; if (!id) return;
+    const v = lireSaisieNumerique(e.target, { vide: 0, evenement: e });
+    if (v === undefined) return; // solde refusé (négatif, illisible…) : message sous le champ, relevé inchangé
     brouillonReleve ??= {};
-    brouillonReleve[id] = e.target.value === "" ? 0 : Number(e.target.value);
+    brouillonReleve[id] = v;
     const total = totalPlacements({ ...(etat.profil.placements ?? {}), ...brouillonReleve });
     const el = $("#releve-total"); if (el) el.textContent = eur(total);
     planifierApercuSuivi();
