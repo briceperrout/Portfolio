@@ -1765,7 +1765,7 @@ export const FICHES = [
         lignes: [
           ["Micro-foncier (vide)", "Loyers jusqu'à 15 000 € par an", "70 % des loyers", "Aucune comptabilité : une case sur la déclaration", "Intérêts, travaux et charges réelles ignorés ; pas de déficit possible"],
           ["Réel foncier (vide)", "Obligatoire au-delà de 15 000 € ; sur option sinon (pour 3 ans)", "Loyers − charges, intérêts, travaux, taxe foncière, assurance", "Déficit foncier : jusqu'à 10 700 € par an déduits de tes autres revenus (hors intérêts)", "Déclaration 2044 à remplir ; pas d'amortissement (sauf statut du bailleur privé)"],
-          ["Micro-BIC (meublé)", "Recettes jusqu'à 77 700 € par an en longue durée ou en meublé de tourisme classé, 15 000 € en meublé de tourisme non classé (revenus 2025) ; au-delà, régime réel", "50 % des loyers (meublé de tourisme non classé : 70 %)", "Simple, aucune comptabilité", "Souvent moins bon que le réel dès qu'il y a un crédit"],
+          ["Micro-BIC (meublé)", "Recettes jusqu'à 77 700 € par an en longue durée ou en meublé de tourisme classé, 15 000 € en meublé de tourisme non classé (revenus 2025) ; régime réel après deux années de suite au-delà", "50 % des loyers (meublé de tourisme non classé : 70 %)", "Simple, aucune comptabilité", "Souvent moins bon que le réel dès qu'il y a un crédit"],
           ["LMNP au réel (meublé)", "Sur option, ou au-delà du seuil du micro-BIC", "Loyers − charges − intérêts − amortissement du bâti (25 à 40 ans) et des meubles (5 à 10 ans)", "Souvent 0 € d'impôt pendant de longues années ; le déficit se reporte sur les loyers suivants", "Comptable conseillé (300 à 600 € par an) ; amortissements ajoutés à la plus-value à la revente depuis 2025"],
         ],
       } },

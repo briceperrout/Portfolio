@@ -114,7 +114,8 @@ export const FISCALITE_2026 = deepFreeze({
     // Micro-BIC, location meublée (LMNP) — art. 50-0 CGI, rédaction de la loi n° 2024-1039 du 19/11/2024 (dite « Le Meur »),
     // applicable aux revenus 2025. Plafond en € de recettes annuelles, abattement forfaitaire en %, avec un minimum de 305 €.
     // Le plafond de 77 700 € porte sur l'ensemble des locations meublées ; celui de 15 000 € sur les seuls meublés de tourisme non classés (1° bis).
-    // Au-delà, régime réel. Non modélisé : le maintien du micro l'année du premier dépassement.
+    // Au-delà, régime réel, mais seulement après deux années civiles consécutives de dépassement (art. 50-0, 1 : le régime
+    // de l'année N dépend des recettes de N−1 et N−2 ; FAQ LMNP impots.gouv, 03/2026).
     microBic: {
       longueDuree: { abattement: 50, plafond: 77700 },       // 1° et 2° : location meublée de longue durée
       tourismeClasse: { abattement: 50, plafond: 77700 },    // 1° et 2° : meublés de tourisme classés et chambres d'hôtes

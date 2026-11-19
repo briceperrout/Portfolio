@@ -2068,7 +2068,7 @@ $("#resultat-independant")?.addEventListener("click", (e) => {
 // Régime micro devenu impossible : quels loyers dépassent quel plafond (micro-foncier, art. 32 ; micro-BIC, art. 50-0)
 function texteBasculeMicro(regimeChoisi, seuil) {
   const meuble = regimeChoisi === "lmnp-micro";
-  return `les loyers de location ${meuble ? "meublée" : "vide"} de ton foyer dépassent ${eur(seuil)} par an, le ${meuble ? "micro-BIC" : "micro-foncier"} n'est plus possible`;
+  return `les loyers de location ${meuble ? "meublée" : "vide"} de ton foyer dépassent ${eur(seuil)} par an${meuble ? " depuis deux années de suite" : ""}, le ${meuble ? "micro-BIC" : "micro-foncier"} n'est plus possible`;
 }
 
 // Déficit foncier d'une année (art. 156 I 3° CGI) : part imputée sur les autres revenus et part reportée
