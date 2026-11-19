@@ -66,6 +66,9 @@ async function parcourir(page, niveau, ctx, mobile) {
       const n = (await page.innerText(vue)).trim().length;
       verifier(n > 200, ctx, `${id} : ${vue} contient du texte (${n} caractères, 200 attendus)`);
     }
+    // Tout champ numérique affiché porte des bornes min et max (audit 2.4)
+    const sansBornes = await page.$$eval(`${vue} input[type="number"]`, (els) => els.filter((e) => !e.hasAttribute("min") || !e.hasAttribute("max")).map((e) => e.id || e.dataset.p || e.outerHTML.slice(0, 80)));
+    verifier(sansBornes.length === 0, ctx, `${id} : champs numériques sans min ou max (${sansBornes.length}) : ${sansBornes.slice(0, 8).join(", ")}`);
     if (mobile) {
       const { sw, cw } = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
       verifier(sw <= cw + 1, ctx, `${id} : pas de défilement horizontal (scrollWidth ${sw} > clientWidth ${cw})`);
@@ -179,6 +182,60 @@ try {
     const bandeau = (await page.isVisible("#bandeau-corrections")) ? await page.innerText("#bandeau-corrections") : "";
     verifier(/\d+ champs? corrigés?/.test(bandeau), c, `bandeau des corrections visible (obtenu : « ${bandeau.slice(0, 120)} »)`);
     if (bandeau) await parcourir(page, "intermediaire", c, false);
+    await ctx.close();
+  }
+
+  // Saisie hors bornes (audit 2.4) : message en ligne accessible, aucune valeur invalide enregistrée
+  {
+    const c = "saisie hors bornes";
+    const { ctx, page } = await nouvellePage(browser, "intermediaire", c);
+    await page.goto(`${BASE}/#mon-profil`, { waitUntil: "load" });
+    await page.waitForSelector("#p-salaire", { state: "visible", timeout: 10000 });
+    // aria-invalid, message relié par aria-describedby et visible, valeur enregistrée dans profil-v2
+    const lireChamp = (sel, chemin) => page.evaluate(async ([s, ch]) => {
+      const { etat } = await import(new URL("ui/commun.js", document.baseURI).href);
+      const el = document.querySelector(s);
+      const ids = (el.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(Boolean);
+      const m = ids.map((i) => document.getElementById(i)).find((x) => x?.classList.contains("erreur-champ"));
+      const p = JSON.parse(localStorage.getItem("profil-v2") ?? "{}");
+      const val = (o) => ch.split(".").reduce((a, k) => a?.[k], o);
+      return { invalide: el.getAttribute("aria-invalid"), message: m && !m.hidden && m.offsetParent !== null ? m.textContent : "", stocke: val(p), memoire: val(etat.profil) };
+    }, [sel, chemin]);
+    await page.fill("#p-salaire", "-800");
+    await pause(200);
+    let r = await lireChamp("#p-salaire", "salaireNetMensuel");
+    verifier(r.invalide === "true", c, `-800 : aria-invalid="true" sur #p-salaire (obtenu : ${r.invalide})`);
+    verifier(/négatif/.test(r.message), c, `-800 : message visible sous le champ (obtenu : « ${r.message} »)`);
+    // profil-v2 peut être absent : la saisie refusée n'est jamais écrite, donc rien n'a encore été enregistré
+    verifier(r.memoire >= 0 && !(r.stocke < 0), c, `-800 : aucune valeur négative dans le profil (mémoire : ${r.memoire}, profil-v2 : ${r.stocke})`);
+    const couleur = await page.$eval("#p-salaire", (el) => getComputedStyle(el.closest(".saisie") ?? el).borderColor);
+    await page.fill("#p-salaire", "3000");
+    await pause(200);
+    r = await lireChamp("#p-salaire", "salaireNetMensuel");
+    verifier(r.invalide !== "true" && !r.message && r.stocke === 3000 && r.memoire === 3000, c, `valeur corrigée : message retiré et 3000 enregistré (obtenu : ${JSON.stringify(r)})`);
+    const couleurOk = await page.$eval("#p-salaire", (el) => getComputedStyle(el.closest(".saisie") ?? el).borderColor);
+    verifier(couleur !== couleurOk, c, `style d'erreur visible sur le champ (bordure ${couleur} contre ${couleurOk})`);
+    // Règle croisée : épargne supérieure au salaire
+    await page.fill("#p-epargne", "4000");
+    await pause(200);
+    r = await lireChamp("#p-epargne", "epargneMensuelle");
+    verifier(r.invalide === "true" && /salaire/.test(r.message), c, `épargne > salaire : message sur #p-epargne (obtenu : « ${r.message} »)`);
+    await page.fill("#p-epargne", "500");
+    await pause(200);
+    r = await lireChamp("#p-epargne", "epargneMensuelle");
+    verifier(r.invalide !== "true" && !r.message, c, `épargne corrigée : message retiré (obtenu : « ${r.message} »)`);
+    // Âge : un minimum non atteint n'est signalé qu'en quittant le champ (on tape peut-être « 45 »)
+    await page.fill("#p-age", "4");
+    await pause(200);
+    r = await lireChamp("#p-age", "age");
+    verifier(!r.message && r.memoire >= 18 && !(r.stocke < 18), c, `âge 4 en cours de saisie : pas encore de message, âge enregistré ≥ 18 (obtenu : ${JSON.stringify(r)})`);
+    await page.locator("#p-age").blur();
+    await pause(200);
+    r = await lireChamp("#p-age", "age");
+    verifier(r.invalide === "true" && /18/.test(r.message), c, `âge 4 en quittant le champ : message (obtenu : « ${r.message} »)`);
+    // Réglages du plan : aucune valeur par défaut hors de ses bornes
+    const horsBornes = await page.$$eval('#reglages input[type="number"]', (els) => els.filter((e) => e.validity.rangeUnderflow || e.validity.rangeOverflow).map((e) => `${e.id}=${e.value} [${e.min}, ${e.max}]`));
+    verifier(horsBornes.length === 0, c, `Réglages : valeurs par défaut hors bornes : ${horsBornes.join(", ")}`);
     await ctx.close();
   }
 

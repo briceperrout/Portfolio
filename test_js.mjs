@@ -19,7 +19,7 @@ import { DEVISES, DEVISES_COMPTES, TAUX_REFERENCE, TYPES_COMPTES_ETRANGERS, anal
 import { eur, capitalDe, repartirEnEnveloppes, accepteArgentNeuf, consequencesDepart, allocationCible } from "./moteur.js";
 import { optionFiscale } from "./evolution-fiscale.js";
 import { encoderProfilPartage, decoderProfilPartage } from "./recap.js";
-import { validerProfil, migrerProfil, VERSION_SCHEMA_PROFIL, SCHEMA_PROFIL, BORNES_PROFIL, PROFIL_EXEMPLE, PROFIL_VIDE, fusion, decrireCorrections } from "./ui/commun.js";
+import { validerProfil, migrerProfil, VERSION_SCHEMA_PROFIL, SCHEMA_PROFIL, BORNES_PROFIL, PROFIL_EXEMPLE, PROFIL_VIDE, fusion, decrireCorrections, verifierNombre, verifierChamp, bornesDuChemin, incoherencesProfil } from "./ui/commun.js";
 import { BITCOIN_DEBUT, comparerFrais, FRAIS_CHARGE, FRAIS_OPTIMISE, RENDEMENT_BRUT_FRAIS, projeter, projeterCentral, libertePatrimoine, moisPrecaution, capitalNecessaire, generateur, fenetresHistoriques, backtesterHistorique, MATRICES_CORRELATION, REGIMES, cholesky, etalonnerRegimes, preparerCorrelations, rendementsCorreles, SCENARIO_INFLATION, scenarioInflation, executerCalcul, retraitePessimiste, contexteRetraite, evaluerRetraite } from "./projection.js";
 import { calculer, definirFabriqueWorker } from "./ui/calcul.js";
 
@@ -1111,6 +1111,70 @@ for (const [libelle, texte] of [["forme brute", "Les frais d'entrée sont variab
   egal(decrireCorrections([]), [], "decrireCorrections : aucune correction, aucune ligne");
   egal(decrireCorrections(null), [], "decrireCorrections : entrée invalide, aucune ligne");
   verifier(decrireCorrections([{ chemin: "placements.pea", avant: "x".repeat(200), apres: 0, raison: "type" }])[0].texte.length < 120, "decrireCorrections : texte long tronqué");
+}
+
+// ---------------------------------------------------------------- ui/commun.js : saisie d'un champ numérique (verifierChamp) et règles croisées
+{
+  const U = { unite: "€/mois" };
+  // Constat de l'audit : -800 dans « Salaire net après impôt » était enregistré sans message
+  const r1 = verifierChamp("salaireNetMensuel", "-800", U);
+  egal([r1.ok, r1.differe], [false, false], "verifierChamp : salaire négatif refusé, message immédiat");
+  verifier(/négatif/.test(r1.message) && /0 €/.test(r1.message), `verifierChamp : message du salaire négatif (${r1.message})`);
+  egal([verifierChamp("salaireNetMensuel", "3250", U).ok, verifierChamp("salaireNetMensuel", "3250", U).valeur], [true, 3250], "verifierChamp : 3 250 accepté (hors du pas de 100, pas une erreur)");
+  egal(verifierChamp("salaireNetMensuel", "3250,5", U).valeur, 3250.5, "verifierChamp : virgule décimale acceptée");
+  const r2 = verifierChamp("salaireNetMensuel", "abc", U);
+  verifier(!r2.ok && /nombre/.test(r2.message), `verifierChamp : texte illisible refusé (${r2.message})`);
+  verifier(!verifierChamp("salaireNetMensuel", NaN, U).ok, "verifierChamp : saisie illisible du navigateur (badInput → NaN) refusée");
+  const r3 = verifierChamp("epargneMensuelle", "5000000", U);
+  verifier(!r3.ok && /zéro de trop/.test(r3.message) && !r3.differe, `verifierChamp : plafond raisonnable dépassé (${r3.message})`);
+  const r4 = verifierChamp("age", "4", { unite: "ans" });
+  egal([r4.ok, r4.differe], [false, true], "verifierChamp : âge 4 refusé, message différé (on tape peut-être 45)");
+  verifier(/18 et 120 ans/.test(r4.message), `verifierChamp : message de l'âge (${r4.message})`);
+  egal(verifierChamp("age", "-4", { unite: "ans" }).differe, false, "verifierChamp : âge négatif signalé tout de suite");
+  egal(verifierChamp("age", "130", { unite: "ans" }).ok, false, "verifierChamp : âge 130 refusé (plus de correction silencieuse au maximum)");
+  egal([verifierChamp("enfants", "2.5").ok, verifierChamp("enfants", "2").valeur], [false, 2], "verifierChamp : nombre d'enfants entier");
+  const r5 = verifierChamp("credits[0].taux", "50", { unite: "%" });
+  verifier(!r5.ok && /entre 0 et 30 %/.test(r5.message), `verifierChamp : chemin dans une liste (${r5.message})`);
+  egal(verifierChamp("placements.pea", "-1", { unite: "€" }).ok, false, "verifierChamp : chemin dans une carte (placements)");
+  egal([verifierChamp("salaireDans10Ans", "", U).valeur, verifierChamp("salaireNetMensuel", "", U).valeur], [null, 0], "verifierChamp : champ vidé → null si facultatif, sinon 0");
+  egal(verifierChamp("salaireNetMensuel", "", { ...U, vide: null }).valeur, null, "verifierChamp : valeur du champ vide imposée par l'appelant");
+  egal(verifierChamp("champInconnu", "-5").ok, true, "verifierChamp : chemin hors schéma accepté tel quel");
+  egal(bornesDuChemin("conjoint.age"), { min: 18, max: 120, entier: false, nul: false }, "bornesDuChemin : âge du conjoint");
+  egal(bornesDuChemin("credits[3].capitalRestant").max, BORNES_PROFIL.capitalMax, "bornesDuChemin : capital d'un crédit");
+  egal(bornesDuChemin("pays"), null, "bornesDuChemin : champ texte → null");
+  // Bornes libres (Réglages du plan, simulateurs des vues)
+  egal(verifierNombre("-2", { min: -5, max: 30 }, { unite: "%" }).valeur, -2, "verifierNombre : valeur négative permise par les bornes");
+  verifier(/entre -5 et 30 %/.test(verifierNombre("40", { min: -5, max: 30 }, { unite: "%" }).message), "verifierNombre : message avec les deux bornes");
+  egal(verifierNombre("", { min: 0, max: 10 }).valeur, 0, "verifierNombre : vide → 0 par défaut");
+  egal(verifierNombre("7", {}).ok, true, "verifierNombre : sans bornes, tout nombre fini");
+  for (const p of ["1e400", "Infinity"]) egal(verifierNombre(p, {}).ok, false, `verifierNombre : « ${p} » refusé`);
+
+  // Règles croisées
+  const base = (x = {}) => ({ ...JSON.parse(JSON.stringify(PROFIL_VIDE)), ...x });
+  const chemins = (p) => incoherencesProfil(p).map((i) => i.chemin).sort();
+  egal(incoherencesProfil(PROFIL_EXEMPLE), [], "incoherencesProfil : profil d'exemple cohérent");
+  egal(incoherencesProfil(PROFIL_VIDE), [], "incoherencesProfil : profil vide cohérent");
+  egal(incoherencesProfil(null), [], "incoherencesProfil : entrée invalide, aucune incohérence (pas d'exception)");
+  egal(chemins(base({ salaireNetMensuel: 2000, epargneMensuelle: 2500 })), ["epargneMensuelle"], "incoherencesProfil : épargne > salaire (seul)");
+  egal(chemins(base({ salaireNetMensuel: 3200, epargneMensuelle: 5000, depensesMensuelles: 0, loyerMensuel: 900 })), ["epargneMensuelle"], "incoherencesProfil : pas de message en cascade sur les dépenses calculées à 0");
+  verifier(/salaire/.test(incoherencesProfil(base({ salaireNetMensuel: 2000, epargneMensuelle: 2500 }))[0].message), "incoherencesProfil : message tutoyé qui cite le salaire");
+  egal(chemins(base({ salaireNetMensuel: 2000, epargneMensuelle: 2500, foyer: { actif: true, statut: "marie" }, conjoint: { age: 30, salaireNetMensuel: 1500 } })), [], "incoherencesProfil : couple marié, épargne ≤ les deux salaires");
+  egal(chemins(base({ salaireNetMensuel: 2000, epargneMensuelle: 4000, foyer: { actif: true, statut: "marie" }, conjoint: { age: 30, salaireNetMensuel: 1500 } })), ["epargneMensuelle"], "incoherencesProfil : couple marié, épargne > les deux salaires");
+  egal(chemins(base({ salaireNetMensuel: 2000, epargneMensuelle: 2500, foyer: { actif: true, statut: "concubin" }, conjoint: { age: 30, salaireNetMensuel: 1500 } })), ["epargneMensuelle"], "incoherencesProfil : concubins, chacun ses revenus");
+  egal(chemins(base({ foyer: { actif: true, statut: "concubin" }, conjoint: { age: 30, salaireNetMensuel: 1500, epargneMensuelle: 2000, depensesMensuelles: 1600 } })), ["conjoint.depensesMensuelles", "conjoint.epargneMensuelle"], "incoherencesProfil : budget du conjoint en concubinage");
+  egal(chemins(base({ salaireNetMensuel: 2000, depensesMensuelles: 2500 })), ["depensesMensuelles"], "incoherencesProfil : dépenses > salaire");
+  egal(chemins(base({ salaireNetMensuel: 3000, depensesMensuelles: 1000, creditsMensuels: 800, loyerMensuel: 400 })), ["depensesMensuelles"], "incoherencesProfil : loyer + crédits > dépenses");
+  egal(chemins(base({ salaireNetMensuel: 3000, depensesMensuelles: 1000, loyerMensuel: 900, proprietaire: true, logement: { usage: "rp", creditRestant: 100000, mensualite: 300 } })), [], "incoherencesProfil : propriétaire chez soi, le loyer saisi ne compte pas");
+  egal(chemins(base({ salaireNetMensuel: 3000, depensesMensuelles: 1000, proprietaire: true, logement: { usage: "rp", creditRestant: 100000, mensualite: 1200 } })), ["depensesMensuelles"], "incoherencesProfil : mensualité du logement > dépenses");
+  egal(chemins(base({ salaireNetMensuel: 3000, depensesMensuelles: 1000, loyerMensuel: 1500, foyer: { actif: true, statut: "concubin" }, conjoint: { age: 30, salaireNetMensuel: 0 } })), [], "incoherencesProfil : concubins, loyer non comparé (total ou part ?)");
+  egal(chemins(base({ age: 50, retraite: { ageDepart: 45 } })), ["retraite.ageDepart"], "incoherencesProfil : âge d'arrêt déjà passé");
+  egal(chemins(base({ age: 70, statutPro: "retraite", retraite: { ageDepart: 62 } })), [], "incoherencesProfil : déjà retraité, âge d'arrêt passé normal");
+  egal(chemins(base({ age: 40, futur: { actif: true, age: 40 } })), ["futur.age"], "incoherencesProfil : situation future pas plus tard qu'aujourd'hui");
+  egal(chemins(base({ age: 40, futur: { actif: false, age: 30 } })), [], "incoherencesProfil : situation future inactive ignorée");
+  egal(chemins(base({ age: 40, projetLocatif: { actif: true, age: 35 } })), ["projetLocatif.age"], "incoherencesProfil : achat locatif dans le passé");
+  for (const i of incoherencesProfil(base({ age: 50, salaireNetMensuel: 1000, epargneMensuelle: 2000, depensesMensuelles: 3000, retraite: { ageDepart: 45 } }))) {
+    verifier(typeof i.message === "string" && /\b(tu|ton|ta|tes|indique|baisse|vérifie|corrige)\b/i.test(i.message), `incoherencesProfil : message tutoyé (${i.message})`);
+  }
 }
 
 // ---------------------------------------------------------------- performance de la projection sans changement de résultat

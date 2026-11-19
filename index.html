@@ -127,6 +127,11 @@ nav.onglets a:focus-visible, button:focus-visible, input:focus-visible, select:f
 .saisie span { padding-right: 8px; color: var(--faint); font-size: 0.8rem; white-space: nowrap; }
 .saisie input:disabled { color: var(--muted); }
 .saisie.auto { border-color: var(--accent); background: var(--accent-soft); }
+/* Saisie refusée ou incohérente (aria-invalid posé par app.js) : pas :invalid natif, qui marquerait 3 250 € avec step="100" */
+.saisie:has(> input[aria-invalid="true"]) { border-color: var(--warn); background: var(--warn-soft); box-shadow: 0 0 0 1px var(--warn); }
+input[aria-invalid="true"]:not(.saisie > input) { border: 1px solid var(--warn); box-shadow: 0 0 0 1px var(--warn); }
+.erreur-champ { display: block; color: var(--warn); font-size: 0.8rem; line-height: 1.35; margin: 4px 0 0; }
+.erreur-champ::before { content: "⚠ "; }
 .champ:has(.saisie.auto) label::after { content: " · calculé"; color: var(--accent); font-size: 0.8rem; }
 .bandeau { padding: 10px 14px; border-radius: var(--r); background: var(--act-soft); color: var(--fg); font-size: 0.9rem; }
 .bandeau b { font-weight: 600; }
@@ -701,7 +706,7 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
             <div id="liste-priorite-credits"></div>
             <div id="formulaire-arbitrage-credit" class="champs">
               <div class="champ"><label for="arb-credit">Crédit</label><select id="arb-credit"></select></div>
-              <div class="champ"><label for="arb-capital">Capital à rembourser</label><div class="saisie"><input id="arb-capital" type="number" min="0" step="500" placeholder="tout"><span>€</span></div></div>
+              <div class="champ"><label for="arb-capital">Capital à rembourser</label><div class="saisie"><input id="arb-capital" type="number" min="0" max="100000000" step="500" placeholder="tout"><span>€</span></div></div>
               <div class="champ"><label for="arb-mode">Après le remboursement</label><select id="arb-mode"><option value="duree">Garder la mensualité, raccourcir la durée</option><option value="mensualite">Garder la durée, baisser la mensualité</option></select></div>
               <div class="champ"><label for="arb-enveloppe">Placement alternatif</label><select id="arb-enveloppe"></select></div>
               <div class="champ"><label for="arb-ira">Indemnité de remboursement</label><select id="arb-ira"><option value="legale">Indemnité légale maximale</option><option value="aucune">Aucune indemnité (négociée)</option></select></div>
@@ -792,22 +797,22 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
             <p class="note" style="margin:0">Le total de chaque famille de comptes suffit : le détail est réparti pour toi, avec des hypothèses prudentes.</p>
             <div class="champs">
             <div class="ligne-pd" id="ligne-pd-livrets">
-              <div class="champ"><label for="pd-livrets">Livrets (Livret A, LDDS…)</label><div class="saisie"><input id="pd-livrets" type="number" min="0" step="500" data-groupe="livrets"><span>€</span></div></div>
+              <div class="champ"><label for="pd-livrets">Livrets (Livret A, LDDS…)</label><div class="saisie"><input id="pd-livrets" type="number" min="0" max="100000000" step="500" data-groupe="livrets"><span>€</span></div></div>
               <p class="note" id="aide-pd-livrets" style="margin:0">Ce que tu peux retirer à tout moment. Rempli dans l'ordre : Livret A (22 950 €), puis LDDS (12 000 €), puis livret bancaire.</p>
               <p class="note" id="lecture-pd-livrets" style="margin:0" hidden>Détail saisi compte par compte : modifiable en mode Intermédiaire. <button type="button" class="lien" data-aller-niveau="intermediaire">Passer en Intermédiaire</button></p>
             </div>
             <div class="ligne-pd" id="ligne-pd-assuranceVie">
-              <div class="champ"><label for="pd-assuranceVie">Assurance-vie</label><div class="saisie"><input id="pd-assuranceVie" type="number" min="0" step="500" data-groupe="assuranceVie"><span>€</span></div></div>
+              <div class="champ"><label for="pd-assuranceVie">Assurance-vie</label><div class="saisie"><input id="pd-assuranceVie" type="number" min="0" max="100000000" step="500" data-groupe="assuranceVie"><span>€</span></div></div>
               <p class="note" id="aide-pd-assuranceVie" style="margin:0">Tout le montant du contrat, compté en fonds euros (sans risque) tant que tu n'as pas détaillé.</p>
               <p class="note" id="lecture-pd-assuranceVie" style="margin:0" hidden>Détail saisi compte par compte : modifiable en mode Intermédiaire. <button type="button" class="lien" data-aller-niveau="intermediaire">Passer en Intermédiaire</button></p>
             </div>
             <div class="ligne-pd" id="ligne-pd-bourse">
-              <div class="champ"><label for="pd-bourse">Bourse (PEA, compte-titres)</label><div class="saisie"><input id="pd-bourse" type="number" min="0" step="500" data-groupe="bourse"><span>€</span></div></div>
+              <div class="champ"><label for="pd-bourse">Bourse (PEA, compte-titres)</label><div class="saisie"><input id="pd-bourse" type="number" min="0" max="100000000" step="500" data-groupe="bourse"><span>€</span></div></div>
               <p class="note" id="aide-pd-bourse" style="margin:0">Rempli d'abord en PEA (jusqu'à 150 000 €), le surplus en compte-titres.</p>
               <p class="note" id="lecture-pd-bourse" style="margin:0" hidden>Détail saisi compte par compte : modifiable en mode Intermédiaire. <button type="button" class="lien" data-aller-niveau="intermediaire">Passer en Intermédiaire</button></p>
             </div>
             <div class="ligne-pd" id="ligne-pd-autres">
-              <div class="champ"><label for="pd-autres">Autres (PER, SCPI, or, crypto…)</label><div class="saisie"><input id="pd-autres" type="number" min="0" step="500" data-groupe="autres"><span>€</span></div></div>
+              <div class="champ"><label for="pd-autres">Autres (PER, SCPI, or, crypto…)</label><div class="saisie"><input id="pd-autres" type="number" min="0" max="100000000" step="500" data-groupe="autres"><span>€</span></div></div>
               <p class="note" id="aide-pd-autres" style="margin:0">Compté dans ton patrimoine, sans être modifiable ici.</p>
               <p class="note" id="lecture-pd-autres" style="margin:0" hidden>Détail saisi compte par compte : modifiable en mode Intermédiaire. <button type="button" class="lien" data-aller-niveau="intermediaire">Passer en Intermédiaire</button></p>
             </div>
@@ -845,7 +850,7 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
             <legend>Nue-propriété de SCPI : et si je renonçais aux revenus ?</legend>
             <p class="note" style="margin:0">Tu achètes la nue-propriété de parts à prix réduit pendant quelques années : pas de revenu, mais les parts t'appartiennent en pleine propriété à l'échéance. Compare avec la pleine propriété, revenus nets d'impôt. Simulation indicative.</p>
             <div class="champs">
-              <div class="champ"><label for="np-montant">Montant investi</label><div class="saisie"><input id="np-montant" type="number" min="0" step="1000" placeholder="20000"><span>€</span></div></div>
+              <div class="champ"><label for="np-montant">Montant investi</label><div class="saisie"><input id="np-montant" type="number" min="0" max="100000000" step="1000" placeholder="20000"><span>€</span></div></div>
               <div class="champ"><label for="np-duree">Durée du démembrement</label><select id="np-duree"><option value="3">3 ans</option><option value="5">5 ans</option><option value="7">7 ans</option><option value="10" selected>10 ans</option><option value="15">15 ans</option></select></div>
               <div class="champ"><label for="np-distribution">Taux de distribution des parts</label><div class="saisie"><input id="np-distribution" type="number" min="0" max="15" step="0.1" placeholder="rendement du plan"><span>%</span></div></div>
               <div class="champ"><label for="np-reval">Revalorisation annuelle des parts</label><div class="saisie"><input id="np-reval" type="number" min="-10" max="10" step="0.1" placeholder="0"><span>%/an</span></div></div>
@@ -1005,10 +1010,10 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
             <div class="champ" id="tm-ch-option" data-min="avance"><label for="tm-option">Option du conjoint survivant</label><select id="tm-option" data-p="succession.optionConjoint"><option value="auto">La plus avantageuse (calcul automatique)</option><option value="quart_pp">Un quart en pleine propriété</option><option value="usufruit">Usufruit de toute la succession</option><option value="quart_pp_usufruit">Un quart en pleine propriété et usufruit du reste (donation au dernier vivant)</option><option value="quotite_disponible">Quotité disponible (donation au dernier vivant)</option></select></div>
             <label class="coche" id="tm-ch-ddv" data-min="avance"><input type="checkbox" data-p="succession.donationDernierVivant"> Donation au dernier vivant signée chez le notaire</label>
             <div class="champ" id="tm-ch-noncommuns" data-min="avance"><label for="tm-noncommuns">Dont enfants non communs au couple</label><div class="saisie"><input id="tm-noncommuns" type="number" min="0" step="1" data-p="succession.enfantsNonCommuns" placeholder="0" max="15"><span>enfants</span></div></div>
-            <div class="champ" id="tm-ch-propres" data-min="avance"><label for="tm-propres">Dont biens propres (héritage, donation reçue)</label><div class="saisie"><input id="tm-propres" type="number" min="0" step="1000" data-p="succession.biensPropres" placeholder="0"><span>€</span></div></div>
-            <div class="champ" id="tm-ch-propres-conjoint" data-min="avance"><label for="tm-propres-conjoint">Patrimoine personnel de ton conjoint</label><div class="saisie"><input id="tm-propres-conjoint" type="number" min="0" step="1000" data-p="succession.patrimoineConjointPropre" placeholder="0"><span>€</span></div><small class="aide">En plus des comptes déjà saisis : biens à son seul nom, héritages, donations reçues.</small></div>
+            <div class="champ" id="tm-ch-propres" data-min="avance"><label for="tm-propres">Dont biens propres (héritage, donation reçue)</label><div class="saisie"><input id="tm-propres" type="number" min="0" max="100000000" step="1000" data-p="succession.biensPropres" placeholder="0"><span>€</span></div></div>
+            <div class="champ" id="tm-ch-propres-conjoint" data-min="avance"><label for="tm-propres-conjoint">Patrimoine personnel de ton conjoint</label><div class="saisie"><input id="tm-propres-conjoint" type="number" min="0" max="100000000" step="1000" data-p="succession.patrimoineConjointPropre" placeholder="0"><span>€</span></div><small class="aide">En plus des comptes déjà saisis : biens à son seul nom, héritages, donations reçues.</small></div>
             <div class="champ" id="tm-ch-assurance" data-min="avance"><label for="tm-assurance">Part du crédit couverte par l'assurance emprunteur</label><div class="saisie"><input id="tm-assurance" type="number" min="0" step="5" data-p="succession.quotiteAssuranceEmprunteur" placeholder="100" max="100"><span>%</span></div></div>
-            <div class="champ" id="tm-ch-donation-anterieure" data-min="avance"><label for="tm-don-montant">Donation déjà faite à chaque enfant (moins de 15 ans)</label><div class="saisie"><input id="tm-don-montant" type="number" min="0" step="1000" data-p="succession.donationAnterieure.montantParEnfant" placeholder="0"><span>€</span></div></div>
+            <div class="champ" id="tm-ch-donation-anterieure" data-min="avance"><label for="tm-don-montant">Donation déjà faite à chaque enfant (moins de 15 ans)</label><div class="saisie"><input id="tm-don-montant" type="number" min="0" max="100000000" step="1000" data-p="succession.donationAnterieure.montantParEnfant" placeholder="0"><span>€</span></div></div>
             <div class="champ" id="tm-ch-donation-annee" data-min="avance"><label for="tm-don-annee">Année de cette donation</label><div class="saisie"><input id="tm-don-annee" type="number" min="1990" max="2100" step="1" data-p="succession.donationAnterieure.annee" placeholder="année"><span>en</span></div></div>
         </div>
       </fieldset></div>
@@ -1019,7 +1024,7 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
         <legend>Donation de nue-propriété</legend>
         <p class="note" id="tm-don-note" style="margin:0">Donner la nue-propriété d'un bien en gardant l'usufruit : les droits sont calculés sur la seule valeur de la nue-propriété (art. 669 du CGI), et l'abattement de 100 000 € par enfant se recharge tous les 15 ans.</p>
         <div class="champs">
-            <div class="champ" id="tm-ch-don-valeur" data-min="intermediaire"><label for="tm-don-valeur">Valeur du bien à donner</label><div class="saisie"><input id="tm-don-valeur" type="number" min="0" step="5000" data-p="succession.projetDonation.valeur" placeholder="0"><span>€</span></div></div>
+            <div class="champ" id="tm-ch-don-valeur" data-min="intermediaire"><label for="tm-don-valeur">Valeur du bien à donner</label><div class="saisie"><input id="tm-don-valeur" type="number" min="0" max="100000000" step="5000" data-p="succession.projetDonation.valeur" placeholder="0"><span>€</span></div></div>
             <div class="champ" id="tm-ch-don-croissance" data-min="intermediaire"><label for="tm-don-croissance">Croissance annuelle estimée de ce bien</label><div class="saisie"><input id="tm-don-croissance" type="number" min="-10" step="0.5" data-p="succession.projetDonation.croissance" placeholder="3" max="15"><span>%/an</span></div></div>
             <div class="champ" id="tm-ch-don-annees" data-min="intermediaire"><label for="tm-don-annees">Années avant le décès (pour la comparaison)</label><div class="saisie"><input id="tm-don-annees" type="number" min="0" step="1" data-p="succession.projetDonation.annees" placeholder="15" max="60"><span>ans</span></div></div>
         </div>
@@ -1031,9 +1036,9 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
         <div class="champs">
           <div class="champ"><label for="dp-pays">Pays de destination</label><select id="dp-pays" data-p="simulationDepart.pays"></select></div>
           <div class="champ"><label for="dp-destination">Type de destination</label><select id="dp-destination" data-p="simulationDepart.destination"><option value="ue">Union européenne ou EEE (avec convention d'assistance administrative)</option><option value="autre">Autre pays</option></select></div>
-          <div class="champ"><label for="dp-titres">Valeur globale des titres (compte-titres, comptes étrangers)</label><div class="saisie"><input id="dp-titres" type="number" min="0" step="1000" data-p="simulationDepart.valeurTitres" placeholder="0"><span>€</span></div></div>
-          <div class="champ"><label for="dp-pv">Plus-values latentes</label><div class="saisie"><input id="dp-pv" type="number" min="0" step="1000" data-p="simulationDepart.plusValuesLatentes" placeholder="0"><span>€</span></div></div>
-          <div class="champ"><label for="dp-mv">Moins-values latentes</label><div class="saisie"><input id="dp-mv" type="number" min="0" step="1000" data-p="simulationDepart.moinsValuesLatentes" placeholder="0"><span>€</span></div></div>
+          <div class="champ"><label for="dp-titres">Valeur globale des titres (compte-titres, comptes étrangers)</label><div class="saisie"><input id="dp-titres" type="number" min="0" max="100000000" step="1000" data-p="simulationDepart.valeurTitres" placeholder="0"><span>€</span></div></div>
+          <div class="champ"><label for="dp-pv">Plus-values latentes</label><div class="saisie"><input id="dp-pv" type="number" min="0" max="100000000" step="1000" data-p="simulationDepart.plusValuesLatentes" placeholder="0"><span>€</span></div></div>
+          <div class="champ"><label for="dp-mv">Moins-values latentes</label><div class="saisie"><input id="dp-mv" type="number" min="0" max="100000000" step="1000" data-p="simulationDepart.moinsValuesLatentes" placeholder="0"><span>€</span></div></div>
           <label class="coche"><input id="dp-part" type="checkbox" data-p="simulationDepart.participation50"> Je détiens au moins 50 % des bénéfices d'une société</label>
           <div class="champ"><label for="dp-annees">Années de résidence fiscale en France sur les 10 dernières</label><div class="saisie"><input id="dp-annees" type="number" min="0" max="10" step="1" data-p="simulationDepart.anneesResidence10" placeholder="10"><span>ans</span></div></div>
         </div>

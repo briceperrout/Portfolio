@@ -353,6 +353,116 @@ export function decrireCorrections(corrections) {
   });
 }
 
+// ---------------------------------------------------------------- saisie d'un champ numérique (formulaire Profil, Réglages, vues)
+// Pur, aucun DOM. Une saisie refusée n'est jamais écrite dans le profil : le moteur ne reçoit que des valeurs valides.
+const nf = (n) => n.toLocaleString("fr-FR", { maximumFractionDigits: 4 });
+const PLAFONDS_RAISONNABLES = new Set([BORNES_PROFIL.mensuelMax, BORNES_PROFIL.capitalMax]);
+/** Bornes du schéma pour un chemin (« age », « credits[0].taux », « placements.pea ») : { min, max, entier, nul } ou null hors nombre. */
+export function bornesDuChemin(chemin) {
+  const n = noeudDuChemin(chemin);
+  return n?.t === "nombre" ? { min: n.min, max: n.max, entier: n.entier, nul: n.nul } : null;
+}
+/**
+ * Vérifie une saisie numérique (chaîne du champ ou nombre ; NaN = saisie illisible signalée par le navigateur).
+ * bornes : { min, max, entier } (chacune facultative) ; options : unite (« €/mois », « ans », « % »), vide (valeur d'un champ vide, 0 par défaut).
+ * Renvoie { ok, valeur, message, differe } ; differe = minimum non atteint par un nombre positif, à ne signaler
+ * qu'en quittant le champ (« 4 » quand on tape « 45 »). Le pas (step) n'est jamais une erreur : 3 250 € est valide.
+ */
+export function verifierNombre(brut, bornes = {}, { unite = "", vide = 0 } = {}) {
+  const { min = -Infinity, max = Infinity, entier = false } = bornes ?? {};
+  const u = unite ? ` ${unite}` : "";
+  const refus = (message, differe = false) => ({ ok: false, valeur: undefined, message, differe });
+  let n = brut;
+  if (typeof brut === "string") {
+    const t = brut.replace(/[\s  ]/g, "").replace(",", ".");
+    if (t === "") return { ok: true, valeur: vide, message: "", differe: false };
+    n = /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(t) ? Number(t) : NaN;
+  } else if (brut === null || brut === undefined) return { ok: true, valeur: vide, message: "", differe: false };
+  if (typeof n !== "number" || !Number.isFinite(n)) return refus("Ce n'est pas un nombre : tape seulement des chiffres (virgule acceptée).");
+  const plafond = PLAFONDS_RAISONNABLES.has(max);
+  const intervalle = Number.isFinite(min) && Number.isFinite(max) && !plafond;
+  if (n < min) {
+    if (min === 0) return refus(/€/.test(unite) ? "Un montant ne peut pas être négatif : indique 0 € ou plus." : `Une valeur négative n'a pas de sens ici : indique 0${u} ou plus.`);
+    return refus(intervalle ? `Indique une valeur entre ${nf(min)} et ${nf(max)}${u}.` : `Indique au moins ${nf(min)}${u}.`, n >= 0);
+  }
+  if (n > max) {
+    if (plafond) return refus(`Au-delà de ${nf(max)}${u}, c'est sans doute une faute de frappe : vérifie qu'il n'y a pas un zéro de trop.`);
+    return refus(Number.isFinite(min) ? `Indique une valeur entre ${nf(min)} et ${nf(max)}${u}.` : `Indique au plus ${nf(max)}${u}.`);
+  }
+  if (entier && !Number.isInteger(n)) return refus("Indique un nombre entier, sans virgule.");
+  return { ok: true, valeur: n, message: "", differe: false };
+}
+/** verifierNombre avec les bornes du schéma du profil ; vide par défaut : null si le champ est facultatif, sinon 0. Hors schéma : bornes libres. */
+export function verifierChamp(chemin, brut, { unite = "", vide } = {}) {
+  const b = bornesDuChemin(chemin);
+  return verifierNombre(brut, b ?? {}, { unite, vide: vide !== undefined ? vide : b?.nul ? null : 0 });
+}
+
+// Règles croisées du profil : avertissements (la saisie est enregistrée), un message tutoyé par champ concerné.
+// Sans montant personnel dans le texte : rien à masquer en mode discrétion.
+/** Incohérences entre champs valides un à un → [{ chemin, message }] (chemin = data-p du champ qui porte le message). Ne lève jamais. */
+export function incoherencesProfil(p) {
+  const r = [];
+  try {
+    if (!estObjet(p)) return r;
+    const num = (x) => (typeof x === "number" && Number.isFinite(x) ? x : Number(x) || 0);
+    const ajouter = (chemin, message) => r.push({ chemin, message });
+    const foyer = estObjet(p.foyer) && p.foyer.actif ? (p.foyer.statut === "concubin" ? "concubin" : "marie") : "seul";
+    const c = estObjet(p.conjoint) ? p.conjoint : {};
+    const sal = num(p.salaireNetMensuel), ep = num(p.epargneMensuelle), dep = num(p.depensesMensuelles);
+    const revenus = foyer === "marie" ? sal + num(c.salaireNetMensuel) : sal;
+    // Budget : salaire = épargne + dépenses (completerBudget) ; une épargne ou des dépenses au-delà des revenus ne s'équilibrent pas
+    if (ep > revenus + 0.5) ajouter("epargneMensuelle", foyer === "marie"
+      ? "L'épargne du couple dépasse vos deux salaires réunis : baisse l'épargne ou vérifie les salaires."
+      : "Ton épargne dépasse ton salaire : baisse l'épargne ou corrige le salaire.");
+    if (dep > revenus + 0.5) ajouter("depensesMensuelles", foyer === "marie"
+      ? "Les dépenses du couple dépassent vos deux salaires réunis : le plan suppose que vous ne puisez pas dans l'épargne chaque mois. Vérifie les montants."
+      : "Tes dépenses dépassent ton salaire : le plan suppose que tu ne puises pas dans ton épargne chaque mois. Vérifie les deux montants.");
+    if (foyer === "concubin") {
+      const sc = num(c.salaireNetMensuel);
+      if (num(c.epargneMensuelle) > sc + 0.5) ajouter("conjoint.epargneMensuelle", "Son épargne dépasse son salaire : baisse son épargne ou corrige son salaire.");
+      if (num(c.depensesMensuelles) > sc + 0.5) ajouter("conjoint.depensesMensuelles", "Ses dépenses dépassent son salaire : vérifie les deux montants.");
+    } else {
+      // Les dépenses comprennent le loyer et les crédits (en concubinage, on ne sait pas si le loyer saisi est le total ou ta part)
+      const L = estObjet(p.logement) ? p.logement : {};
+      const chezSoi = !!p.proprietaire && (L.usage ?? "rp") === "rp";
+      const charges = num(p.creditsMensuels) + (p.proprietaire && num(L.creditRestant) > 0 ? num(L.mensualite) : 0) + (chezSoi ? 0 : num(p.loyerMensuel));
+      // Pas en cascade : une épargne au-delà des revenus ramène les dépenses calculées à 0 (completerBudget), seule la cause est signalée
+      if (charges > dep + 0.5 && dep <= revenus + 0.5 && ep <= revenus + 0.5) ajouter("depensesMensuelles", "Ton loyer et tes mensualités de crédit dépassent tes dépenses, qui les comprennent pourtant : augmente les dépenses ou corrige ces montants.");
+    }
+    // Âges
+    const age = num(p.age), R = estObjet(p.retraite) ? p.retraite : {}, F = estObjet(p.futur) ? p.futur : {}, PL = estObjet(p.projetLocatif) ? p.projetLocatif : {};
+    if (R.ageDepart != null && R.ageDepart !== "" && num(R.ageDepart) < age && p.statutPro !== "retraite") ajouter("retraite.ageDepart", `Cet âge est déjà passé : indique un âge d'arrêt d'au moins ${age} ans.`);
+    if (F.actif && F.age != null && F.age !== "" && num(F.age) <= age) ajouter("futur.age", `La situation future doit être plus tard qu'aujourd'hui : indique un âge au-delà de ${age} ans.`);
+    if (PL.actif && PL.age != null && PL.age !== "" && num(PL.age) < age) ajouter("projetLocatif.age", `Cet âge est déjà passé : indique au moins ${age} ans pour l'achat.`);
+  } catch { /* profil inattendu : aucune incohérence signalée plutôt qu'une exception */ }
+  return r;
+}
+
+// Message d'erreur en ligne d'un champ (DOM) : aria-invalid, <span class="erreur-champ"> (bloc, valide aussi dans un <label>) relié par aria-describedby.
+// message vide ou null : état d'erreur retiré. Texte posé en textContent.
+let numeroErreur = 0;
+export function marquerChamp(el, message) {
+  if (!el) return;
+  let id = el.dataset.erreurId, m = id ? document.getElementById(id) : null;
+  if (!message) {
+    if (el.getAttribute("aria-invalid") === "true") el.removeAttribute("aria-invalid");
+    if (m) { m.hidden = true; m.textContent = ""; }
+    return;
+  }
+  if (!m) {
+    id = el.dataset.erreurId = `erreur-${el.id || `champ-${++numeroErreur}`}`;
+    m = document.createElement("span");
+    m.id = id; m.className = "erreur-champ"; m.setAttribute("aria-live", "polite");
+    (el.closest(".saisie") ?? el).after(m);
+    const d = (el.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(Boolean);
+    if (!d.includes(id)) el.setAttribute("aria-describedby", [...d, id].join(" "));
+  }
+  el.setAttribute("aria-invalid", "true");
+  m.hidden = false;
+  if (m.textContent !== message) m.textContent = message;
+}
+
 // Profils des proches : état partagé par app.js et les vues (Suivi, calendrier)
 export const proches = {
   liste: [], situations: [], auteur: false, moi: null, mode: "local", // local | partage | lecture
