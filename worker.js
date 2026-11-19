@@ -33,9 +33,12 @@
 //  (absente : /api/sync répond 503 « sync_indisponible » et l'application reste 100 % locale).
 //
 //  Quota et débit : le quota journalier de tokens est partagé entre tous les isolats par le Durable Object
-//  QuotaIA (liaison QUOTA_IA, strict) ; la limite de débit par IP est celle de la liaison Cloudflare Rate Limiting
-//  LIMITE_CHAT (30 requêtes par minute). Sans ces liaisons (développement, tests), repli sur des compteurs en
-//  mémoire, « au mieux » (par isolat). POST /api/chat exige un en-tête Origin (même origine ou ALLOWED_ORIGIN).
+//  QuotaIA (liaison QUOTA_IA, strict). Chaque appel y réserve d'abord un majorant (entrée estimée + maxCompletion,
+//  voir majorantTokens) : refusé si consommé + réservé + majorant dépasse le plafond du pool, régularisé au réel
+//  après la réponse, libéré si OpenAI refuse la requête, compté au majorant si l'usage reste inconnu (flux coupé ou
+//  annulé, erreur réseau) ou si la réservation expire. La limite de débit par IP est celle de la liaison Cloudflare
+//  Rate Limiting LIMITE_CHAT (30 requêtes par minute). Sans ces liaisons (développement, tests), repli sur le même
+//  registre en mémoire, « au mieux » (par isolat). POST /api/chat exige un en-tête Origin (même origine ou ALLOWED_ORIGIN).
 // =====================================================================
 
 import CONFIG_IA from "./config-ia.json" with { type: "json" };
@@ -70,6 +73,8 @@ const MAX_PROFIL = 4000;
 const MAX_MESSAGES = 20;
 const MAX_TOTAL_MESSAGES = 12000;
 const MAX_REQUETES_PAR_MINUTE = 30;
+// Réservation du quota avant chaque appel (voir majorantTokens et le registre ci-dessous).
+const RESERVATION = CONFIG_IA.reservation;
 
 // ---------------------------------------------------------------- anonymisation
 const echapperRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -182,21 +187,81 @@ export function corpsOpenAI(d, env, choix = choisirModele(d, env)) {
   return [corps, modele];
 }
 
-// ---------------------------------------------------------------- quota et débit (par isolat)
-const suivi = { jour: "", tokens: { rapide: 0, raisonnement: 0 }, alertes: { rapide: false, raisonnement: false }, recentes: [] };
-function roulement() { // minuit UTC passé : les compteurs repartent de zéro
-  const jour = new Date().toISOString().slice(0, 10);
-  if (suivi.jour !== jour) Object.assign(suivi, { jour, tokens: { rapide: 0, raisonnement: 0 }, alertes: { rapide: false, raisonnement: false } });
+// ---------------------------------------------------------------- registre du quota (pur, partagé par le Durable Object et l'isolat)
+/**
+ * Majorant prudent des tokens d'une requête, réservé avant l'appel : entrée estimée (octets UTF-8 ÷ octetsParToken,
+ * plus un forfait par message, prompt système et profil compris) + `maxCompletion`. La sortie est strictement bornée
+ * (les reasoning_tokens d'o3 comptent dans max_completion_tokens) ; l'entrée est une estimation pessimiste (le texte
+ * courant compte 4 octets ou plus par token, les sinogrammes environ 3), la marge entre le plafond 2,35 M et les 2,5 M
+ * gratuits absorbe le reste.
+ */
+export function majorantTokens(d, maxCompletion) {
+  const enc = new TextEncoder();
+  const octets = enc.encode(d.systeme || "").length + enc.encode(d.profil || "").length + d.messages.reduce((s, m) => s + enc.encode(m.content).length, 0);
+  return Math.ceil(octets / RESERVATION.octetsParToken) + RESERVATION.tokensParMessage * (d.messages.length + 2) + maxCompletion;
 }
+
+const plafondPool = (env, pool) => (pool === "raisonnement" ? entierEnv(env.OPENAI_QUOTA_RAISONNEMENT_MAX, PLAFOND_RAISONNEMENT) : entierEnv(env.OPENAI_QUOTA_RAPIDE_MAX, PLAFOND_RAPIDE));
 const seuilAlerte = (env, pool) => (pool === "raisonnement" ? entierEnv(env.OPENAI_DAILY_TOKEN_ALERT_REASONING, ALERTE_RAISONNEMENT) : entierEnv(env.OPENAI_DAILY_TOKEN_ALERT, ALERTE_RAPIDE));
-function compterMemoire(n, env, pool) {
-  roulement();
-  suivi.tokens[pool] += n;
-  const seuil = seuilAlerte(env, pool);
-  if (suivi.tokens[pool] >= seuil && !suivi.alertes[pool]) {
-    suivi.alertes[pool] = true;
-    console.warn(`ALERTE QUOTA (${pool}) : ${suivi.tokens[pool]} tokens aujourd'hui sur cet isolat (seuil ${seuil}).`);
+const estPool = (p) => p === "rapide" || p === "raisonnement";
+const compteurs = () => ({ rapide: 0, raisonnement: 0 });
+
+/**
+ * Registre du jour (UTC) { jour, tokens, alertes, reservations: { id: { pool, tokens, expire } } }, mis à jour en place.
+ * Minuit passé : les compteurs repartent de zéro, les réservations en vol sont gardées (elles seront soldées le nouveau
+ * jour). Une réservation expirée (isolat arrêté en plein appel) compte pour son majorant. Retourne les pools dont le
+ * seuil d'alerte vient d'être franchi et `modifie`.
+ */
+export function tenirRegistre(etat, maintenant, env = {}) {
+  const jour = new Date(maintenant).toISOString().slice(0, 10);
+  let modifie = false;
+  if (!etat.reservations || typeof etat.reservations !== "object") { etat.reservations = {}; modifie = true; } // ancien format
+  if (etat.jour !== jour) { Object.assign(etat, { jour, tokens: compteurs(), alertes: { rapide: false, raisonnement: false } }); modifie = true; }
+  const alertes = [];
+  for (const [id, r] of Object.entries(etat.reservations)) {
+    if (r.expire > maintenant) continue;
+    delete etat.reservations[id];
+    modifie = true;
+    const a = crediter(etat, r.pool, r.tokens, env);
+    if (a) alertes.push(a);
   }
+  return { alertes, modifie };
+}
+/** Tokens réservés et non encore soldés, par pool. */
+export function reservesDe(etat) {
+  const t = compteurs();
+  for (const r of Object.values(etat.reservations || {})) t[r.pool] += r.tokens;
+  return t;
+}
+/** Compte `n` tokens au pool ; retourne le pool si son seuil d'alerte vient d'être franchi (une fois par jour). */
+function crediter(etat, pool, n, env) {
+  etat.tokens[pool] += Math.min(n, 1e7);
+  if (etat.tokens[pool] >= seuilAlerte(env, pool) && !etat.alertes[pool]) { etat.alertes[pool] = true; return pool; }
+  return null;
+}
+/** Réserve `n` tokens si consommé + réservé + n ≤ plafond du pool. */
+export function reserverDans(etat, pool, n, env, maintenant, id) {
+  if (etat.tokens[pool] + reservesDe(etat)[pool] + n > plafondPool(env, pool)) return false;
+  etat.reservations[id] = { pool, tokens: n, expire: maintenant + RESERVATION.expirationSecondes * 1000 };
+  return true;
+}
+/** Solde une réservation : `reel` tokens comptés (0 : simple libération). Identifiant inconnu (déjà soldée ou expirée) : ignoré. */
+export function solderDans(etat, id, reel, env) {
+  const r = etat.reservations[id];
+  if (!r) return { connu: false, alerte: null };
+  delete etat.reservations[id];
+  return { connu: true, pool: r.pool, alerte: reel > 0 ? crediter(etat, r.pool, reel, env) : null };
+}
+
+// ---------------------------------------------------------------- quota et débit (par isolat)
+const suivi = { jour: "", tokens: compteurs(), alertes: { rapide: false, raisonnement: false }, reservations: {}, recentes: [] };
+function roulement(env = {}) { // minuit UTC passé : les compteurs repartent de zéro ; réservations expirées comptées
+  for (const pool of tenirRegistre(suivi, Date.now(), env).alertes) alerterMemoire(env, pool);
+}
+const alerterMemoire = (env, pool) => console.warn(`ALERTE QUOTA (${pool}) : ${suivi.tokens[pool]} tokens aujourd'hui sur cet isolat (seuil ${seuilAlerte(env, pool)}).`);
+function compterMemoire(n, env, pool) {
+  roulement(env);
+  if (crediter(suivi, pool, n, env)) alerterMemoire(env, pool);
 }
 /** Tokens consommés aujourd'hui (UTC) sur cet isolat : { rapide, raisonnement } ; avec `pool`, le seul compteur demandé. */
 export function tokensDuJour(pool) {
@@ -206,63 +271,108 @@ export function tokensDuJour(pool) {
 
 // ---------------------------------------------------------------- Durable Object : quota journalier partagé
 /**
- * Compteur de tokens du jour (UTC) partagé par tous les isolats. Les requêtes d'un même Durable Object sont
- * sérialisées par Cloudflare : aucun verrou nécessaire. Routes internes : POST /lire, POST /ajouter.
+ * Registre du quota du jour (UTC) partagé par tous les isolats. Les requêtes passent par une file d'attente explicite :
+ * chaque lecture-modification-écriture du stockage s'achève avant la suivante (on ne s'en remet pas aux verrous
+ * implicites de la plateforme). Routes internes (POST) :
+ *   /lire                         → { jour, tokens, reserves }
+ *   /ajouter     { pool, tokens } → crédite directement (outillage et tests)
+ *   /reserver    { pool, tokens } → { accepte, id? } : accepté si consommé + réservé + tokens ≤ plafond du pool
+ *   /regulariser { id, reel }     → solde la réservation au réel
+ *   /liberer     { id }           → solde la réservation sans rien compter
  */
 export class QuotaIA {
   constructor(state, env) {
     this.storage = state.storage;
     this.env = env || {};
     this.maintenant = () => Date.now();
+    this.file = Promise.resolve();
   }
-  async charger() {
-    const jour = new Date(this.maintenant()).toISOString().slice(0, 10);
-    let etat = await this.storage.get("etat");
-    if (!etat || etat.jour !== jour) {
-      etat = { jour, tokens: { rapide: 0, raisonnement: 0 }, alertes: { rapide: false, raisonnement: false } };
-    }
-    return etat;
+  fetch(request) {
+    const suite = this.file.then(() => this.traiter(request));
+    this.file = suite.catch(() => {});
+    return suite;
   }
-  async fetch(request) {
+  async traiter(request) {
     const chemin = new URL(request.url).pathname;
-    if (request.method !== "POST" || (chemin !== "/lire" && chemin !== "/ajouter")) return json(404, { erreur: "introuvable" });
-    const etat = await this.charger();
-    if (chemin === "/lire") return json(200, { jour: etat.jour, tokens: etat.tokens });
-    let corps; try { corps = await request.json(); } catch { return json(400, { erreur: "requete_invalide" }); }
-    const pool = corps?.pool, n = corps?.tokens;
-    if ((pool !== "rapide" && pool !== "raisonnement") || !Number.isInteger(n) || n < 0) return json(400, { erreur: "requete_invalide" });
-    etat.tokens[pool] += Math.min(n, 1e7);
-    let alerte = null;
-    const seuil = seuilAlerte(this.env, pool);
-    if (etat.tokens[pool] >= seuil && !etat.alertes[pool]) { etat.alertes[pool] = true; alerte = pool; }
-    await this.storage.put("etat", etat);
-    return json(200, { jour: etat.jour, tokens: etat.tokens, alerte });
+    if (request.method !== "POST" || !["/lire", "/ajouter", "/reserver", "/regulariser", "/liberer"].includes(chemin)) return json(404, { erreur: "introuvable" });
+    let corps = null;
+    if (chemin !== "/lire") {
+      try { corps = await request.json(); } catch { return json(400, { erreur: "requete_invalide" }); }
+      if (!corps || typeof corps !== "object") return json(400, { erreur: "requete_invalide" });
+    }
+    const invalide = () => json(400, { erreur: "requete_invalide" });
+    const entierPositif = (n) => Number.isInteger(n) && n >= 0;
+    if ((chemin === "/ajouter" || chemin === "/reserver") && (!estPool(corps.pool) || !entierPositif(corps.tokens))) return invalide();
+    if ((chemin === "/regulariser" || chemin === "/liberer") && (typeof corps.id !== "string" || corps.id.length > 64)) return invalide();
+    if (chemin === "/regulariser" && !entierPositif(corps.reel)) return invalide();
+
+    const maintenant = this.maintenant();
+    const etat = (await this.storage.get("etat")) || { jour: "" };
+    const { alertes, modifie } = tenirRegistre(etat, maintenant, this.env);
+    for (const pool of alertes) console.warn(`ALERTE QUOTA (${pool}) : ${etat.tokens[pool]} tokens aujourd'hui (seuil ${seuilAlerte(this.env, pool)}).`);
+    let reponse, ecrire = modifie, alerte = null;
+    if (chemin === "/lire") reponse = {};
+    else if (chemin === "/ajouter") { alerte = crediter(etat, corps.pool, corps.tokens, this.env); ecrire = true; reponse = { alerte }; }
+    else if (chemin === "/reserver") {
+      const id = crypto.randomUUID();
+      const accepte = reserverDans(etat, corps.pool, Math.min(corps.tokens, 1e7), this.env, maintenant, id);
+      ecrire ||= accepte;
+      reponse = accepte ? { accepte, id } : { accepte };
+    } else {
+      const solde = solderDans(etat, corps.id, chemin === "/regulariser" ? corps.reel : 0, this.env);
+      ecrire ||= solde.connu;
+      alerte = solde.alerte;
+      reponse = { connu: solde.connu, alerte };
+    }
+    if (ecrire) await this.storage.put("etat", etat);
+    return json(200, { jour: etat.jour, tokens: etat.tokens, reserves: reservesDe(etat), ...reponse });
   }
 }
 
 const souche = (env) => (env.QUOTA_IA ? env.QUOTA_IA.get(env.QUOTA_IA.idFromName("global")) : null);
-/** Tokens du jour { rapide, raisonnement } : Durable Object si présent, sinon (ou en cas d'erreur) compteurs mémoire. */
+const appelDO = async (s, route, corps) => (await s.fetch("https://quota/" + route, { method: "POST", body: corps === undefined ? undefined : JSON.stringify(corps) })).json();
+const additionner = (a, b) => ({ rapide: a.rapide + (b?.rapide || 0), raisonnement: a.raisonnement + (b?.raisonnement || 0) });
+/** Tokens du jour { rapide, raisonnement }, réservations en vol comprises : Durable Object si présent, sinon (ou en cas d'erreur) registre mémoire. */
 async function lireQuota(env) {
   const s = souche(env);
   if (s) {
-    try { return (await (await s.fetch("https://quota/lire", { method: "POST" })).json()).tokens; } catch { /* repli mémoire */ }
+    try { const r = await appelDO(s, "lire"); return additionner(r.tokens, r.reserves); } catch { /* repli mémoire */ }
   }
-  return tokensDuJour();
+  roulement(env);
+  return additionner(suivi.tokens, reservesDe(suivi));
 }
-/** Crédite `n` tokens au pool : toujours en mémoire, et dans le Durable Object s'il est lié. */
-async function ajouterQuota(env, pool, n) {
-  compterMemoire(n, env, pool);
+/** Réserve `n` tokens du pool avant l'appel : Durable Object si lié (strict, partagé), sinon registre de l'isolat. null si refusé. */
+async function reserver(env, pool, n) {
   const s = souche(env);
-  if (!s) return;
-  try {
-    const r = await (await s.fetch("https://quota/ajouter", { method: "POST", body: JSON.stringify({ pool, tokens: n }) })).json();
-    if (r.alerte) console.warn(`ALERTE QUOTA (${r.alerte}) : ${r.tokens?.[r.alerte]} tokens aujourd'hui (seuil ${seuilAlerte(env, r.alerte)}).`);
-  } catch { /* le compteur mémoire a déjà été mis à jour */ }
+  if (s) {
+    try {
+      const r = await appelDO(s, "reserver", { pool, tokens: n });
+      if (r.accepte === true) return { id: r.id, pool, tokens: n, ou: "do" };
+      if (r.accepte === false) return null;
+    } catch { /* repli mémoire */ }
+  }
+  roulement(env);
+  const id = crypto.randomUUID();
+  return reserverDans(suivi, pool, n, env, Date.now(), id) ? { id, pool, tokens: n, ou: "memoire" } : null;
 }
-/** Compte l'usage OpenAI (prompt + completion, raisonnement inclus) ; hors flux, `ctx.waitUntil` évite d'allonger la réponse. */
-function compterTokens(usage, env, pool, ctx) {
-  if (!usage) return undefined;
-  const p = ajouterQuota(env, pool, (usage.prompt_tokens || 0) + (usage.completion_tokens || 0));
+/** Solde la réservation : `reel` tokens comptés (0 : libérée). Le registre mémoire suit toujours l'usage réel. */
+async function solder(env, resa, reel) {
+  if (resa.ou === "memoire") {
+    roulement(env);
+    const { alerte } = solderDans(suivi, resa.id, reel, env);
+    if (alerte) alerterMemoire(env, alerte);
+    return;
+  }
+  if (reel > 0) compterMemoire(reel, env, resa.pool);
+  try {
+    const r = await appelDO(souche(env), reel > 0 ? "regulariser" : "liberer", reel > 0 ? { id: resa.id, reel } : { id: resa.id });
+    if (r.alerte) console.warn(`ALERTE QUOTA (${r.alerte}) : ${r.tokens?.[r.alerte]} tokens aujourd'hui (seuil ${seuilAlerte(env, r.alerte)}).`);
+  } catch { /* la réservation expirera et comptera pour son majorant */ }
+}
+/** Usage OpenAI (prompt + completion, raisonnement inclus) ; inconnu (flux coupé ou annulé) : le majorant réservé. */
+const reelOuMajorant = (usage, resa) => (usage ? (usage.prompt_tokens || 0) + (usage.completion_tokens || 0) : resa.tokens);
+/** Hors flux, `ctx.waitUntil` évite d'allonger la réponse ; sinon (tests, dev) la promesse est rendue pour être attendue. */
+function differer(p, ctx) {
   if (ctx?.waitUntil) { ctx.waitUntil(p); return undefined; }
   return p;
 }
@@ -317,10 +427,18 @@ async function debitDepasse(request, env) {
   return limiteAtteinte();
 }
 
-// Flux OpenAI → flux normalisé { modele } puis { delta } … puis { fin, modele, masques }
-function fluxNormalise(amont, modele, masques, env, pool, ctx) {
+// Flux OpenAI → flux normalisé { modele } puis { delta } … puis { fin, modele, masques }.
+// La réservation `resa` est soldée une seule fois : au réel en fin de flux, au majorant si le flux est coupé ou
+// annulé par le navigateur sans que l'usage soit connu (OpenAI a pu facturer la génération déjà faite).
+function fluxNormalise(amont, modele, masques, env, resa, ctx) {
   const enc = new TextEncoder(), dec = new TextDecoder();
   let tampon = "", usage = null, termine = false; // « [DONE] » manquant : réponse tronquée
+  let soldee = false;
+  const clore = () => {
+    if (soldee) return undefined;
+    soldee = true;
+    return differer(solder(env, resa, reelOuMajorant(usage, resa)), ctx);
+  };
   const evenement = (o) => enc.encode(`data: ${JSON.stringify(o)}\n\n`);
   const traiter = (ligne, controleur) => {
     ligne = ligne.trim();
@@ -342,7 +460,7 @@ function fluxNormalise(amont, modele, masques, env, pool, ctx) {
     },
     async flush(controleur) {
       if (tampon) traiter(tampon, controleur);
-      const p = compterTokens(usage, env, pool, ctx);
+      const p = clore();
       controleur.enqueue(evenement(termine ? { fin: true, modele, masques } : { fin: true, modele, masques, interrompu: true }));
       if (p) await p;
     },
@@ -354,12 +472,16 @@ function fluxNormalise(amont, modele, masques, env, pool, ctx) {
         const { done, value } = await lecteur.read();
         if (done) controleur.close(); else controleur.enqueue(value);
       } catch {
-        await compterTokens(usage, env, pool, ctx);
+        await clore();
         controleur.enqueue(evenement({ erreur: "flux" }));
         controleur.close();
       }
     },
-    cancel(raison) { return lecteur.cancel(raison); },
+    async cancel(raison) {
+      const p = clore();
+      await lecteur.cancel(raison);
+      if (p) await p;
+    },
   });
 }
 
@@ -376,33 +498,57 @@ async function chat(request, env, ctx) {
   if (!(await turnstileOk(request, env))) throw new ErreurAPI(403, "turnstile");
   const donnees = validerRequete(payload);
 
-  const quota = await lireQuota(env); // lu une seule fois : le repli réutilise la même lecture
+  // Réservation atomique avant l'appel : consommé + réservé + majorant ≤ plafond, même pour des requêtes simultanées.
+  const quota = await lireQuota(env); // réservations en vol comprises ; le repli réutilise la même lecture
   let choix = choisirModele(donnees, env, quota);
-  let amont, corps, modele, libelle, pool;
-  for (let tentative = 1; ; tentative++) { // 2e tentative seulement si le modèle de raisonnement est refusé (voir choixRepli)
-    [corps, modele] = corpsOpenAI(donnees, env, choix);
-    libelle = choix.libelle; // affiché au client (peut préciser « quota o3 préservé » ou « o3 indisponible »)
-    pool = choix.pool;       // compteur de quota à créditer
-    try {
-      amont = await fetch(URL_OPENAI, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${cle}`, "Content-Type": "application/json" },
-        body: JSON.stringify(corps),
-      });
-    } catch { throw new ErreurAPI(504, "reseau"); }
-    if (amont.ok) break;
-    console.warn(`OpenAI a répondu ${amont.status} (modèle ${modele})`);
-    const repli = tentative === 1 ? choixRepli(choix, amont.status, env, quota) : null;
-    if (!repli) throw new ErreurAPI(amont.status === 429 ? 429 : 502, `openai_${amont.status}`);
-    console.warn(`Repli : ${repli.modele} en effort « ${repli.effort} » à la place de ${modele}.`);
-    choix = repli;
+  let resa = await reserver(env, choix.pool, majorantTokens(donnees, choix.maxCompletion));
+  if (!resa && choix.pool === "raisonnement") { // le majorant ne tient plus dans le pool o3 : modèle rapide en effort « high »
+    choix = choisirModele(donnees, env, { ...quota, raisonnement: Infinity });
+    resa = await reserver(env, choix.pool, majorantTokens(donnees, choix.maxCompletion));
+  }
+  if (!resa) throw new ErreurAPI(429, "quota_journalier");
+
+  let amont, corps, modele, libelle;
+  try {
+    for (let tentative = 1; ; tentative++) { // 2e tentative seulement si le modèle de raisonnement est refusé (voir choixRepli)
+      [corps, modele] = corpsOpenAI(donnees, env, choix);
+      libelle = choix.libelle; // affiché au client (peut préciser « quota o3 préservé » ou « o3 indisponible »)
+      try {
+        amont = await fetch(URL_OPENAI, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${cle}`, "Content-Type": "application/json" },
+          body: JSON.stringify(corps),
+        });
+      } catch {
+        // La requête a pu atteindre OpenAI : le majorant reste compté plutôt que libéré.
+        const p = resa; resa = null;
+        await solder(env, p, p.tokens);
+        throw new ErreurAPI(504, "reseau");
+      }
+      if (amont.ok) break;
+      console.warn(`OpenAI a répondu ${amont.status} (modèle ${modele})`);
+      const refusee = resa; resa = null;
+      await solder(env, refusee, 0); // requête refusée : rien de consommé
+      let repli = tentative === 1 ? choixRepli(choix, amont.status, env, quota) : null;
+      if (repli) resa = await reserver(env, repli.pool, majorantTokens(donnees, repli.maxCompletion));
+      if (!resa) repli = null;
+      if (!repli) throw new ErreurAPI(amont.status === 429 ? 429 : 502, `openai_${amont.status}`);
+      console.warn(`Repli : ${repli.modele} en effort « ${repli.effort} » à la place de ${modele}.`);
+      choix = repli;
+    }
+  } catch (e) {
+    if (resa) await solder(env, resa, 0);
+    throw e;
   }
   if (!donnees.stream) {
-    const data = await amont.json();
-    await compterTokens(data.usage, env, pool, ctx);
+    let data = null;
+    try { data = await amont.json(); } finally {
+      const p = differer(solder(env, resa, reelOuMajorant(data?.usage, resa)), ctx);
+      if (p) await p;
+    }
     return json(200, { reponse: data.choices?.[0]?.message?.content || "", modele: libelle, masques: donnees.masques }, { "X-Model-Used": modele });
   }
-  return new Response(fluxNormalise(amont.body, libelle, donnees.masques, env, pool, ctx), {
+  return new Response(fluxNormalise(amont.body, libelle, donnees.masques, env, resa, ctx), {
     status: 200,
     headers: { ...ENTETES, "Content-Type": "text/event-stream; charset=utf-8", "X-Accel-Buffering": "no", "X-Model-Used": modele },
   });
