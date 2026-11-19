@@ -12,7 +12,7 @@ import { impotBaremeIndexe, margeTranche } from "./fiscal.js";
 import { FICHES, PARCOURS_DEBUTANT } from "./fiches.js";
 import { FAMILLES_ALLOCATION, grouperAllocation, GROUPES_PLACEMENTS, totalGroupe, groupePersonnalise, repartirGroupe, contratsApresRepartition, repartirCapitalPrudent } from "./moteur.js";
 import { HISTORIQUE } from "./historique.js";
-import { echapper, arrondiLisible, eurArrondi, eurEnviron } from "./utilitaires.js";
+import { echapper, arrondiLisible, eurArrondi, eurEnviron, formulerChances, pourcentChances } from "./utilitaires.js";
 import { lierTermes } from "./lexique.js";
 import { RE_MONTANT, contientMontant, masquerTexte } from "./discretion.js";
 import { DEVISES, DEVISES_COMPTES, TAUX_REFERENCE, TYPES_COMPTES_ETRANGERS, analyserTaux, tauxEffectifs, convertir, consoliderEtrangers, avecComptesEtrangers, expositionChange } from "./devises.js";
@@ -1009,6 +1009,18 @@ egal(libelleModele(undefined), "", "libellé absent");
   verifier(eurArrondi(114574) === eur(115000), "eurArrondi(114574) = eur(115000)");
   verifier(eurEnviron(0) === eur(0), "eurEnviron(0) sans « ≈ »");
   verifier(eurEnviron(114574) === "≈ " + eur(115000), "eurEnviron(114574) = « ≈ » + eur(115000)");
+
+  // Probabilités d'une simulation : jamais « 100 chances sur 100 », plafond d'affichage « plus de 95 »
+  egal(formulerChances(1), "plus de 95 chances sur 100 (simulation, pas une garantie)", "chances : 100 % affiché « plus de 95 »");
+  egal(formulerChances(0.99), "plus de 95 chances sur 100 (simulation, pas une garantie)", "chances : 99 % affiché « plus de 95 »");
+  egal(formulerChances(0.953), "plus de 95 chances sur 100 (simulation, pas une garantie)", "chances : 95,3 % affiché « plus de 95 »");
+  egal(formulerChances(0.95), "95 chances sur 100", "chances : 95 % exactement");
+  egal(formulerChances(0.42), "42 chances sur 100", "chances : 42 %");
+  egal(formulerChances(0.01), "1 chance sur 100", "chances : singulier");
+  egal(formulerChances(0.002), "moins d'une chance sur 100", "chances : presque nul");
+  egal(formulerChances(0), "0 chance sur 100", "chances : nul");
+  egal(pourcentChances(0.999), "plus de 95 %", "jauge : 99,9 % affiché « plus de 95 % »");
+  egal(pourcentChances(0.87), "87 %", "jauge : 87 %");
   verifier(eurEnviron(4) === eur(0), "eurEnviron(4) arrondi à 0, sans « ≈ »");
   verifier(contientMontant(`≈ ${eurArrondi(114574)}`) && contientMontant("≈ 115 000 €"), "discrétion : « ≈ 115 000 € » détecté");
   const neutres = ["TMI 30 %", "en 2026", "à 64 ans", "4 600", "12,5 %", "tranche 2", "Étape 3 sur 5"];

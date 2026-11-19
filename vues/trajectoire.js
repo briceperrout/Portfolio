@@ -2,7 +2,7 @@
 // au démarrage) et n'a aucun effet de bord au niveau module. Elle importe ui/commun.js et les modules métier, et des
 // fonctions (jamais de const/let) d'app.js : import circulaire sûr car ces fonctions sont hissées.
 import { $, etat, memo, echapper, keur, cleProfilCourant, GEOM, ORDRE, COULEUR, TYPES_EV } from "../ui/commun.js";
-import { eurArrondi, eurEnviron, arrondiLisible } from "../utilitaires.js";
+import { eurArrondi, eurEnviron, arrondiLisible, pourcentChances } from "../utilitaires.js";
 import { eur, pct, diagnosticAchat, carriereDe, tauxGains, profilRisque } from "../moteur.js";
 import { libertePatrimoine, moisPrecaution, CRISES, simulerCrise, backtesterHistorique, scenarioInflation, SCENARIO_INFLATION } from "../projection.js";
 import { HISTORIQUE } from "../historique.js";
@@ -189,7 +189,7 @@ export function rendreTrajectoire() {
       const f = defl(i), mis = C[i].verse;
       return `<tr><td>${C[i].age} ans${C[i].evenement === "achat" ? " · achat" : ""}</td><td class="m">${mis > 0.5 ? eur(mis * f) : '<span class="small muted">déjà tout récupéré</span>'}</td>
       ${celluleGain(E[i].p10, mis, f, i)}${celluleGain(E[i].p50, mis, f, i)}${celluleGain(E[i].p90, mis, f, i)}${celluleGain(C[i].financier, mis, f, i)}
-      <td class="m"><b>${i === 0 ? "—" : E[i].probaGain >= 1 ? "100 %" : E[i].probaGain >= 0.995 ? "plus de 99 %" : `${Math.round(100 * E[i].probaGain)} %`}</b></td></tr>`;
+      <td class="m"><b>${i === 0 ? "—" : pourcentChances(E[i].probaGain)}</b></td></tr>`;
     }).join("");
     return `<section class="panneau" id="tr-rapporte" data-min="intermediaire"><h2>Ce que rapporte ton épargne</h2>
       ${(() => { const RR = r.retraite; return RR ? `<p class="verdict ok" style="margin:4px 0 8px"><b>Hypothèses retraite utilisées :</b> arrêt de travail à ${RR.age} ans, puis ${eur(RR.revenu)} par mois (après impôt, en euros d'aujourd'hui) pris sur tes placements${RR.pension > 0 ? `, moins ${eur(RR.pension)} de retraite publique à partir de ${RR.agePension} ans` : ", sans retraite publique comptée"}. <a class="lien-fiche" href="#mon-profil">Modifier dans « Mon profil », bloc « Ta retraite »</a></p>` : ""; })()}
@@ -350,7 +350,7 @@ function afficherFiscal(out, base, r, h) {
     ["Revenu possible sans entamer le capital", R0.revenuPreserve ?? 0, R1.revenuPreserve ?? 0, "/mois"],
     [`Placements après impôts à ${base.central[iF].age} ans`, reel(net(base, iF), iF), reel(net(r, iF), iF), ""],
   ];
-  const pctD = (x) => `${Math.round(x * 100)} %`;
+  const pctD = pourcentChances;
   const taux = comparerTaux(plan, h, tauxGains(plan, profilPourMoteur(), "scpi")).filter((l) => Math.abs(l.apres - l.avant) > 0.05 || l.avant > 0);
   const sens = cacheFiscal.sens ?? [];
   const pire = sens[0];

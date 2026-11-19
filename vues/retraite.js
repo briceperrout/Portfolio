@@ -3,7 +3,7 @@
 // fonctions (jamais de const/let) d'app.js : import circulaire sûr car ces fonctions sont hissées.
 import { $, etat, memo, echapper, keur, ORDRE, COULEUR } from "../ui/commun.js";
 import { eur, pct } from "../moteur.js";
-import { eurArrondi, eurEnviron } from "../utilitaires.js";
+import { eurArrondi, eurEnviron, formulerChances } from "../utilitaires.js";
 import { libertePatrimoine, capitalNecessaire, contexteRetraite, evaluerRetraite } from "../projection.js";
 import { ABATTEMENT_AV, PRELEVEMENTS, SEUIL_PRIMES_AV } from "../fiscal.js";
 import { reserveAVTransmissible } from "../succession.js";
@@ -82,13 +82,6 @@ function blocDroitsSuccession(D, priorite) {
     </tbody></table></div>
     <p class="note" style="margin:6px 0 0">Droits estimés pour ta situation familiale, sur la part transmise par les placements ; la résidence principale n'y est pas imputée. <a class="lien-fiche" href="#transmission">Voir le détail dans l'onglet Transmission</a>.</p>`;
 }
-// « N chances sur 100 » : formulation lisible d'une probabilité (0..1), sans pourcentage ni faux 0 / 100
-function chancesSur100(p) {
-  const n = Math.round(100 * p);
-  if (n <= 0) return p > 0 ? "moins d'une chance sur 100" : "0 chance sur 100";
-  if (n >= 100) return p < 1 ? "presque à coup sûr (plus de 99 chances sur 100)" : "100 chances sur 100";
-  return `${n} ${n === 1 ? "chance" : "chances"} sur 100`;
-}
 
 // Tirages Monte-Carlo dans le Worker : en attendant, le contenu précédent reste affiché, atténué, puis l'onglet se redessine
 function attendreProjectionRetraite(legere) {
@@ -141,7 +134,7 @@ export function rendreRetraite() {
   const iR = R.iR, iF = R.dernier;
   const capR = reel(C[iR].financier, iR), capF = reel(C[iF].financier, iF);
   const medF = reel(E[iF].p50, iF), p10F = reel(E[iF].p10, iF);
-  const probaTxt = chancesSur100(R.probaDure);
+  const probaTxt = formulerChances(R.probaDure);
   const tuiles = [
     [`Capital à ${C[iR].age} ans (central)`, eur(capR)],
     [`Capital à ${C[iR].age} ans (médiane)`, eur(reel(E[iR].p50, iR))],
@@ -322,7 +315,7 @@ function rendreRetraiteDebutant() {
     : "Retraite publique : pas encore estimée (indique ton salaire dans « Mon profil »). Pour l'instant, tes placements paient tout.";
   const proba = R.probaDure, k = verdictRetraite(proba);
   const titre = { tenable: "Tenable", fragile: "Fragile", "pas-tenable": "Pas tenable" }[k];
-  const probaTxt = chancesSur100(proba);
+  const probaTxt = formulerChances(proba);
   const capR = reel(C[R.iR].financier, R.iR);
   const cle = JSON.stringify([etat.brouillon, etat.profil]);
   if (cacheNecessaire.cle !== cle) cacheNecessaire = { cle, r: capitalNecessaire(etat.brouillon, profilPourMoteur(), { inclureAchat: true }) };

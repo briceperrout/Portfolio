@@ -23,3 +23,18 @@ export function eurArrondi(v) {
 export function eurEnviron(v) {
   return arrondiLisible(v) === 0 ? eurArrondi(0) : "≈ " + eurArrondi(v);
 }
+
+// Probabilités issues des tirages Monte-Carlo : une simulation n'est jamais une certitude, donc l'affichage
+// est plafonné à « plus de 95 » (jamais « 100 chances sur 100 » ni « à coup sûr »). Seuil d'affichage, pas réglementaire.
+export const PLAFOND_CHANCES = 95;
+/** « N chances sur 100 » pour une probabilité 0..1, plafonnée à « plus de 95 chances sur 100 ». */
+export function formulerChances(p) {
+  if (100 * p > PLAFOND_CHANCES) return `plus de ${PLAFOND_CHANCES} chances sur 100 (simulation, pas une garantie)`;
+  const n = Math.round(100 * p);
+  if (n <= 0) return p > 0 ? "moins d'une chance sur 100" : "0 chance sur 100";
+  return `${n} ${n === 1 ? "chance" : "chances"} sur 100`;
+}
+/** Pourcentage d'une jauge de chances (« 87 % »), plafonné à « plus de 95 % ». */
+export function pourcentChances(p) {
+  return 100 * p > PLAFOND_CHANCES ? `plus de ${PLAFOND_CHANCES} %` : `${Math.round(100 * p)} %`;
+}
