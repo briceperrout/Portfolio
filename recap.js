@@ -145,7 +145,7 @@ export function genererRecapHTML({ plan, nom, profil, res, proj, echeances, fich
   ${aFaire.length ? `<ol class="actions">${aFaire.map((c) => `<li>${e(c.texte)}</li>`).join("")}</ol>` : `<p>Rien d'urgent : continuer les versements du mois.</p>`}
   ${autres.length ? `<p class="sous">À savoir</p><ul>${autres.map((c) => `<li>${c.niveau === "alerte" ? '<span class="niv alerte">Attention</span>' : ""}${e(c.texte)}</li>`).join("")}</ul>` : ""}
 
-  <h2>Ce mois-ci · ${eur(profil.epargneMensuelle)} d'épargne</h2>
+  <h2>Ce mois-ci · exemple de répartition de ${eur(profil.epargneMensuelle)} d'épargne</h2>
   <table><tbody>${res.mouvements.map((m) => `<tr><td>${m.sens === "arbitrage" ? `Arbitrer de ${e(env(m.enveloppe))} vers ${e(env(m.vers))}` : `${m.sens === "retrait" ? "Retirer de" : "Verser sur"} ${e(env(m.enveloppe))}`}${m.note ? `<br><span class="note">${e(m.note)}</span>` : ""}</td><td class="m">${m.sens === "retrait" ? "−" : m.sens === "versement" ? "+" : ""}${eur(m.montant)}</td></tr>`).join("") || `<tr><td>Aucun mouvement.</td></tr>`}</tbody></table>
 
   <h2>Répartition cible</h2>

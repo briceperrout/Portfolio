@@ -571,6 +571,16 @@ egal(libelleModele(undefined), "", "libellé absent");
     verifier(/88\s200/.test(crypto(resRecent)?.note ?? ""), `record à jour : la note donne le seuil d'achat (${crypto(resRecent)?.note})`);
     verifier(resAncien.consignes.some((c) => c.niveau === "alerte" && /record/.test(c.texte) && /suspendue/.test(c.texte)), "record périmé : une alerte demande de le mettre à jour");
     verifier(!resRecent.consignes.some((c) => /suspendue/.test(c.texte)), "record à jour : pas d'alerte de mise à jour");
+
+    // Formulation : le plan du mois propose une répartition d'exemple, il ne donne pas d'ordre d'achat
+    const ordre = /(^|[.:] )[Aa]cheter /;
+    for (const [nom, res] of [["record à jour", resRecent], ["exemple", analyser(PLAN, PROFIL_EXEMPLE, { aujourdhui: recent })]]) {
+      const notes = res.mouvements.map((m) => m.note ?? "").filter(Boolean);
+      for (const n of notes) verifier(!ordre.test(n), `formulation (${nom}) : note sans ordre d'achat — « ${n} »`);
+      for (const c of res.consignes) verifier(!ordre.test(c.texte), `formulation (${nom}) : consigne sans ordre d'achat — « ${c.texte.slice(0, 80)} »`);
+      if (nom === "exemple") verifier(notes.some((n) => /Exemple de répartition : /.test(n)), `formulation (${nom}) : la part bourse est présentée comme un exemple de répartition`);
+    }
+    verifier(/Selon le plan : achat seulement si le bitcoin vaut moins de/.test(crypto(resRecent)?.note ?? ""), "formulation : condition bitcoin présentée comme la règle du plan");
   }
 
   // contratsApresRepartition : un PEA ou une assurance-vie apparaît ; un contrat déjà ouvert n'est pas touché
