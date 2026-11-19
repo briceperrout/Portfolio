@@ -3,7 +3,7 @@ import { PLAN } from "./plan.js";
 import { PFU, PRELEVEMENTS } from "./fiscal.js";
 import { normaliserFoyer, chargesProprietaire, pretTauxZero, lisserPTZ, financement } from "./moteur.js";
 import { acheterOuLouer, comparaisonAchatLocation } from "./projection.js";
-import { mensualitePret, impotLocatif, impotPlusValue, plusValueImmo, surtaxePlusValue, suiteDeficitsFonciers, projetLocatifDe, analyseLocatif, fluxLocatif, TYPES_MEUBLE } from "./locatif.js";
+import { mensualitePret, impotLocatif, impotPlusValue, plusValueImmo, surtaxePlusValue, suiteDeficitsFonciers, resultatMeuble, suiteResultatsMeubles, projetLocatifDe, analyseLocatif, fluxLocatif, TYPES_MEUBLE } from "./locatif.js";
 import { validerProfil } from "./ui/commun.js";
 import { FICHES } from "./fiches.js";
 import { LEXIQUE } from "./lexique.js";
@@ -304,16 +304,21 @@ const relance = "relance python3 outils/decouper-dvf.py";
   verifier("analyse micro effort total", an.effortTotal, 179950.87, 0.01);
   verifier("analyse micro cash-flow 1re année", an.cashflow1, -9099.61, 0.01);
   verifier("analyse micro PEA net", an.peaNet, 418442.15, 0.01);
+  // Depuis les amortissements différés (art. 39 C II) : l'amortissement non déduit des premières années (5 667 € par an,
+  // plus que le résultat) n'est plus perdu, il est reporté ; l'impôt reste nul jusqu'à l'année 17 au lieu de 9, d'où un
+  // TRI plus élevé et un effort plus faible. Les 20 dotations (113 333 €) sont toutes déduites avant la revente :
+  // l'impôt sur la plus-value ne change pas.
   pr = projetLocatifDe(PLAN_LOC, profilProjet("lmnp-reel"));
-  verifier("projet LMNP réel 1re année imposable", pr.anneeImposable, 9, 0);
+  verifier("projet LMNP réel 1re année imposable", pr.anneeImposable, 17, 0);
   an = analyseLocatif(PLAN_LOC, pr, 20);
-  verifier("analyse LMNP réel TRI", an.tri, 0.0679082, 1e-6);
-  verifier("analyse LMNP réel TRI PEA", an.triPEA, 0.0706215, 1e-6);
+  verifier("analyse LMNP réel TRI", an.tri, 0.0714723, 1e-6);
+  verifier("analyse LMNP réel TRI PEA", an.triPEA, 0.0706781, 1e-6);
+  verifier("analyse LMNP réel amortissements réintégrés (20 × 5 666,67)", an.amortissementsReintegres, 113333.33, 0.01);
   verifier("analyse LMNP réel impôt PV (amortissements réintégrés)", an.impotPV, 24568.55, 0.01);
   verifier("analyse LMNP réel final", an.final, 272620.93, 0.01);
-  verifier("analyse LMNP réel effort total", an.effortTotal, 116602.81, 0.01);
+  verifier("analyse LMNP réel effort total", an.effortTotal, 107060.26, 0.01);
   verifier("analyse LMNP réel cash-flow 1re année", an.cashflow1, -5828.65, 0.01);
-  verifier("analyse LMNP réel PEA net", an.peaNet, 282657.6, 0.01);
+  verifier("analyse LMNP réel PEA net", an.peaNet, 269652.25, 0.01);
   verifier("analyse sans projet", analyseLocatif(PLAN_LOC, null), null);
 
   // fluxLocatif : seuil du micro-foncier (15 000 € de loyers annuels)
@@ -492,6 +497,46 @@ const relance = "relance python3 outils/decouper-dvf.py";
   const loueDef = { ...loue(400), logement: { ...loue(400).logement, regime: "reel", chargesAn: 1000, creditRestant: 150000, finCredit: new Date().getFullYear() + 20, mensualite: 900 } };
   const fl0 = fluxLocatif(PLAN_LOC, loueDef, 0), fl1 = fluxLocatif(PLAN_LOC, loueDef, 1);
   verifier("bien loué : intérêts non couverts reportés l'année suivante", fl1.reportDisponible, Math.max(0, fl0.interets - fl0.loyers), 0.01);
+
+  // Règle : LMNP au réel. L'amortissement ne peut ni créer ni augmenter un déficit (art. 39 C II) : sa part non déduite
+  // est différée sans limite de durée. Le déficit (loyers − charges − intérêts < 0) ne s'impute que sur les revenus de
+  // location meublée des 10 années suivantes (art. 156 I 1° ter), jamais sur le revenu global.
+  // Hypothèse d'ordre (non confirmée par le BOFiP) : amortissements (de l'année puis différés) avant les déficits antérieurs.
+  let rm = resultatMeuble({ loyers: 4000, charges: 5000, interets: 1000, amortissement: 3000 });
+  verifier("LMNP déficit : imposable nul", rm.imposable, 0, 0);
+  verifier("LMNP déficit : reportable (4 000 − 6 000)", rm.deficitReportable, 2000, 0.01);
+  verifier("LMNP déficit : amortissement de l'année différé", rm.amortissementsDifferes, 3000, 0.01);
+  verifier("LMNP déficit : aucun amortissement déduit", rm.amortissementDeduit, 0, 0);
+  rm = resultatMeuble({ loyers: 12000, charges: 2000, interets: 3000, amortissement: 6000, amortissementsDifferes: 3000, deficitsAnterieurs: 1000 });
+  verifier("LMNP : amortissement limité au résultat (7 000)", rm.amortissementDeduit, 7000, 0.01);
+  verifier("LMNP : reste d'amortissement différé (9 000 − 7 000)", rm.amortissementsDifferes, 2000, 0.01);
+  verifier("LMNP : déficit antérieur non utilisé quand l'amortissement suffit", rm.deficitUtilise, 0, 0);
+  rm = resultatMeuble({ loyers: 12000, charges: 2000, interets: 3000, amortissement: 2000, amortissementsDifferes: 1000, deficitsAnterieurs: 2500 });
+  verifier("LMNP : amortissements de l'année et différés déduits", rm.amortissementDeduit, 3000, 0.01);
+  verifier("LMNP : déficit antérieur imputé sur le reste", rm.deficitUtilise, 2500, 0.01);
+  verifier("LMNP : imposable (7 000 − 3 000 − 2 500)", rm.imposable, 1500, 0.01);
+  r = impotLocatif({ regime: "lmnp-reel", loyers: 12000, charges: 2000, interets: 3000, amortissement: 2000, amortissementsDifferes: 1000, deficitsMeuble: 2500, tmi: 30 });
+  verifier("LMNP : impôt sur l'imposable après stocks (1 500 × 47,2 %)", r.impot, 708, 0.01);
+  verifier("LMNP : le déficit meublé ne réduit pas l'impôt sur les autres revenus", impotLocatif({ regime: "lmnp-reel", loyers: 4000, charges: 9000, interets: 0, tmi: 30 }).impot, 0, 0);
+  // Suite : déficit de 2 000 € l'année 0, puis l'amortissement absorbe chaque année le résultat (1 000 €) : le déficit n'est jamais
+  // utilisé et expire après l'année 10, l'amortissement différé s'accumule (3 000 + 10 × 2 000)
+  const anM = (k) => (k === 0 ? { regime: "lmnp-reel", loyers: 4000, charges: 5000, interets: 1000, amortissement: 3000 } : { regime: "lmnp-reel", loyers: 4000, charges: 2000, interets: 1000, amortissement: 3000 });
+  const sm = suiteResultatsMeubles(anM);
+  verifier("suite LMNP : déficit disponible l'année 10", sm(10).deficitsMeuble, 2000, 0.01);
+  verifier("suite LMNP : déficit expiré l'année 11", sm(11).deficitsMeuble, 0, 0);
+  verifier("suite LMNP : amortissements différés cumulés", sm(11).amortissementsDifferes, 23000, 0.01);
+  // Bien loué meublé au réel en déficit : 4 800 € de loyers, 6 000 € de charges
+  const meubleReel = { ...loue(400), logement: { ...loue(400).logement, regime: "lmnp-reel", chargesAn: 6000 } };
+  verifier("bien loué LMNP : déficit reporté l'année suivante", fluxLocatif(PLAN_LOC, meubleReel, 1).deficitsMeuble, 1200, 0.01);
+  verifier("bien loué LMNP : amortissement différé l'année suivante", fluxLocatif(PLAN_LOC, meubleReel, 1).amortissementsDifferes >= 200000 * 0.85 / 30, true);
+  // Projet LMNP au réel : l'amortissement non déduit est différé, et seule la part déduite est réintégrée dans la plus-value
+  pr = projetLocatifDe(PLAN_LOC, profilProjet("lmnp-reel"));
+  an = analyseLocatif(PLAN_LOC, pr, 20);
+  let deduits = 0, dotations = 0;
+  for (let k = 0; k < 20; k++) { deduits += pr.flux(k).amortissementDeduit; dotations += pr.flux(k).amortissement; }
+  verifier("projet LMNP : amortissements déduits ≤ dotations", deduits <= dotations + 1e-6, true);
+  verifier("projet LMNP : amortissements réintégrés = déduits", an.amortissementsReintegres, deduits, 0.01);
+  verifier("projet LMNP : imposable jamais négatif", Array.from({ length: 30 }, (_, k) => pr.flux(k).imposable).every((x) => x >= 0), true);
 
   // Le schéma du profil accepte exactement les types de meublé du calcul
   for (const t of TYPES_MEUBLE) for (const base of ["logement", "projetLocatif"])
