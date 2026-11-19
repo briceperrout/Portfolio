@@ -58,10 +58,12 @@ export const PLAN = {
   //    partPrudente   : % du capital placé d'emblée en assurance-vie & obligations
   //    decalageAge    : années ajoutées à l'âge de départ du passage à la prudence
   //    multiplicateurs: coefficient appliqué aux % des paliers (1 = inchangé)
+  //    moisDepenses   : épargne de sécurité d'au moins N mois de dépenses (s'ajoute à la règle de securite)
+  //    Prudent est le profil des proches créés par la Découverte en 60 s.
   // -------------------------------------------------------------------
   profilsRisque: {
     defaut: "dynamique",
-    prudent:   { libelle: "Prudent",   partPrudente: 30, decalageAge: -10, multiplicateurs: { bitcoin: 0.2, or: 1, scpi: 1 } },  // PROPOSITION
+    prudent:   { libelle: "Prudent",   partPrudente: 30, decalageAge: -10, multiplicateurs: { bitcoin: 0.2, or: 1, scpi: 1 }, moisDepenses: 6 },  // PROPOSITION
     equilibre: { libelle: "Équilibré", partPrudente: 15, decalageAge: -5,  multiplicateurs: { bitcoin: 0.5, or: 1, scpi: 1 } },  // PROPOSITION
     dynamique: { libelle: "Dynamique", partPrudente: 0,  decalageAge: 0,   multiplicateurs: { bitcoin: 1,   or: 1, scpi: 1 } },  // ton plan
   },

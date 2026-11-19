@@ -16,7 +16,7 @@ import { echapper, arrondiLisible, eurArrondi, eurEnviron } from "./utilitaires.
 import { lierTermes } from "./lexique.js";
 import { RE_MONTANT, contientMontant, masquerTexte } from "./discretion.js";
 import { DEVISES, DEVISES_COMPTES, TAUX_REFERENCE, TYPES_COMPTES_ETRANGERS, analyserTaux, tauxEffectifs, convertir, consoliderEtrangers, avecComptesEtrangers, expositionChange } from "./devises.js";
-import { eur, capitalDe, repartirEnEnveloppes, accepteArgentNeuf, consequencesDepart, allocationCible } from "./moteur.js";
+import { eur, capitalDe, repartirEnEnveloppes, accepteArgentNeuf, consequencesDepart, allocationCible, analyser, profilDepuisDecouverte } from "./moteur.js";
 import { optionFiscale } from "./evolution-fiscale.js";
 import { encoderProfilPartage, decoderProfilPartage } from "./recap.js";
 import { validerProfil, migrerProfil, VERSION_SCHEMA_PROFIL, SCHEMA_PROFIL, BORNES_PROFIL, PROFIL_EXEMPLE, PROFIL_VIDE, fusion, decrireCorrections, verifierNombre, verifierChamp, bornesDuChemin, incoherencesProfil } from "./ui/commun.js";
@@ -503,9 +503,25 @@ egal(libelleModele(undefined), "", "libellé absent");
   egal(repartirCapitalPrudent(PLAN, 40000, 2300), { livretA: 13800, ldds: 0, livretBancaire: 0, pea: 26200, cto: 0 }, "Découverte : 6 mois de dépenses en Livret A, le reste en PEA");
   egal(repartirCapitalPrudent(PLAN, 100000, 5000), { livretA: 22950, ldds: 7050, livretBancaire: 0, pea: 70000, cto: 0 }, "Découverte : précaution au-delà du Livret A, LDDS");
   egal(repartirCapitalPrudent(PLAN, 100000, 8000), { livretA: 22950, ldds: 12000, livretBancaire: 13050, pea: 52000, cto: 0 }, "Découverte : précaution au-delà du LDDS, livret bancaire");
-  egal(repartirCapitalPrudent(PLAN, 300000, 1000), { livretA: 6000, ldds: 0, livretBancaire: 0, pea: 150000, cto: 144000 }, "Découverte : PEA plein, surplus en CTO");
-  egal(repartirCapitalPrudent(PLAN, 3000, 0), { livretA: 3000, ldds: 0, livretBancaire: 0, pea: 0, cto: 0 }, "Découverte : sans dépenses, 6 000 € de précaution par défaut");
+  egal(repartirCapitalPrudent(PLAN, 300000, 1000), { livretA: 22950, ldds: 7050, livretBancaire: 0, pea: 150000, cto: 120000 }, "Découverte : précaution du plan (10 % du capital, au-delà de 6 mois de dépenses), PEA plein, surplus en CTO");
+  egal(repartirCapitalPrudent(PLAN, 3000, 0), { livretA: 1500, ldds: 0, livretBancaire: 0, pea: 1500, cto: 0 }, "Découverte : petit capital, précaution limitée à la moitié du capital (règle du plan)");
   egal(repartirCapitalPrudent(PLAN, 0, 2000), { livretA: 0, ldds: 0, livretBancaire: 0, pea: 0, cto: 0 }, "Découverte : capital nul");
+
+  // Découverte ↔ plan : la promesse « 6 mois de dépenses en livrets » est exactement la cible de précaution du profil Prudent
+  // (aucun « retirer du Livret A » le premier mois). Profil Prudent par défaut.
+  const LIVRETS_PRECAUTION = ["lep", "livretJeune", "livretA", "ldds", "livretBancaire"];
+  for (const [capital, salaire, epargne] of [[40000, 3200, 500], [40000, 3000, 700], [3000, 1800, 0], [20000, 3500, 500], [100000, 6000, 1000], [300000, 2500, 300], [12000, 1500, 100]]) {
+    for (const objectif of ["epargne", "retraite"]) {
+      const p = profilDepuisDecouverte(PLAN, { age: 35, salaireNetMensuel: salaire, epargneMensuelle: epargne, capital, objectif }, PROFIL_VIDE, new Date(2026, 10, 19));
+      const nom = `Découverte ${capital} €, ${salaire} €/mois, ${epargne} € d'épargne (${objectif})`;
+      egal(p.profilRisque, "prudent", `${nom} : profil de risque Prudent par défaut`);
+      const res = analyser(PLAN, p);
+      const livrets = LIVRETS_PRECAUTION.reduce((s, e) => s + (p.placements[e] ?? 0), 0);
+      verifier(Math.abs(livrets - res.alloc.securite) <= 1, `${nom} : livrets de la Découverte (${livrets}) = cible de précaution du plan (${res.alloc.securite})`);
+      const retraitsLivrets = res.mouvements.filter((m) => m.sens === "retrait" && LIVRETS_PRECAUTION.includes(m.enveloppe));
+      egal(retraitsLivrets.length, 0, `${nom} : aucun retrait des livrets le premier mois`);
+    }
+  }
 
   // contratsApresRepartition : un PEA ou une assurance-vie apparaît ; un contrat déjà ouvert n'est pas touché
   const aujourdhui = new Date(2026, 10, 16);

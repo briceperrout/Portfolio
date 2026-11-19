@@ -170,12 +170,14 @@ export function contratsApresRepartition(profil, placements, aujourdhui = new Da
 }
 
 /**
- * Capital de la Découverte : 6 mois de dépenses en épargne de précaution (Livret A, puis LDDS, puis livret bancaire),
- * le reste en PEA jusqu'à son plafond de versements, puis en compte-titres. Montants arrondis à l'euro.
+ * Capital de la Découverte : l'épargne de précaution visée par le plan pour ce profil de risque (montantSecurite :
+ * 6 mois de dépenses pour Prudent, 10 000 € au moins, la moitié du capital au plus) sur les livrets (Livret A, puis LDDS,
+ * puis livret bancaire), le reste en PEA jusqu'à son plafond de versements, puis en compte-titres. Montants arrondis à l'euro.
+ * Ainsi le premier « plan du mois » ne retire rien des livrets que la Découverte vient de remplir.
  */
-export function repartirCapitalPrudent(plan, capital, depensesMensuelles) {
-  const cap = Math.max(0, Number(capital) || 0), dep = Number(depensesMensuelles) || 0;
-  const precaution = Math.min(cap, 6 * (dep > 0 ? dep : 1000));
+export function repartirCapitalPrudent(plan, capital, depensesMensuelles, risque = "prudent") {
+  const cap = Math.max(0, Number(capital) || 0), dep = Math.max(0, Number(depensesMensuelles) || 0);
+  const precaution = Math.round(montantSecurite(plan, { capital: cap, depensesMensuelles: dep, profilRisque: risque, statutPro: "stable" }));
   const livretA = Math.min(precaution, plan.enveloppes.livretA.plafond);
   const ldds = Math.min(precaution - livretA, plan.enveloppes.ldds.plafond);
   const livretBancaire = precaution - livretA - ldds;
@@ -185,6 +187,30 @@ export function repartirCapitalPrudent(plan, capital, depensesMensuelles) {
   const r = { livretA, ldds, livretBancaire, pea, cto };
   for (const k of Object.keys(r)) r[k] = Math.round(r[k]);
   return r;
+}
+
+/**
+ * Découverte en 60 s : réponses → profil complet (hypothèses prudentes). Pur : `profilVide` (PROFIL_VIDE) est injecté.
+ * @param {{ age?: number, salaireNetMensuel?: number, epargneMensuelle?: number, capital?: number, objectif?: "rp"|"epargne"|"retraite" }} r
+ */
+export function profilDepuisDecouverte(plan, r, profilVide, aujourdhui = new Date()) {
+  const p = structuredClone(profilVide);
+  const salaire = Math.max(0, Number(r.salaireNetMensuel) || 0);
+  const epargne = Math.min(Math.max(0, Number(r.epargneMensuelle) || 0), salaire);
+  const capital = Math.max(0, Number(r.capital) || 0);
+  const depenses = Math.max(0, salaire - epargne);
+  Object.assign(p, { age: Math.round(Number(r.age) || 30), salaireNetMensuel: salaire, epargneMensuelle: epargne, depensesMensuelles: depenses, statutPro: "stable", pays: "FR", profilRisque: "prudent" });
+  // Capital : l'épargne de précaution du profil Prudent sur les livrets, le reste en PEA (plafond de versements 150 000 €, puis compte-titres)
+  p.placements = repartirCapitalPrudent(plan, capital, depenses, p.profilRisque);
+  const pea = p.placements.pea;
+  if (pea > 0) p.pea = { ouvert: true, dateOuverture: `${aujourdhui.getFullYear()}-${String(aujourdhui.getMonth() + 1).padStart(2, "0")}`, versements: pea, etablissement: "" };
+  if (r.objectif === "rp") {
+    p.loyerMensuel = Math.round((0.28 * salaire) / 10) * 10;
+    Object.assign(p.projetRP, { actif: true, prix: Math.max(100000, Math.round((80 * salaire) / 5000) * 5000), type: "ancien", imperatif: false, horizonAnnees: 5 });
+  } else if (r.objectif === "retraite") {
+    p.retraite = { revenu: Math.max(1000, Math.round(depenses / 50) * 50), ageDepart: p.age < 59 ? 60 : null };
+  }
+  return p;
 }
 
 export function profilRisque(plan, profil) {
@@ -264,7 +290,7 @@ export function ciblesInterpolees(paliers, capital) {
 export function montantSecurite(plan, profil) {
   const s = plan.securite;
   const C = profil.capital;
-  const mois = Math.max(s.moisDepenses ?? 0, s.moisDepensesSelonStatut?.[profil.statutPro] ?? 0);
+  const mois = Math.max(s.moisDepenses ?? 0, s.moisDepensesSelonStatut?.[profil.statutPro] ?? 0, profilRisque(plan, profil).moisDepenses ?? 0);
   let m = Math.max(s.minimum ?? 0, ((s.pourcentCapital ?? 0) / 100) * C, mois * (profil.depensesMensuelles ?? 0));
   if (s.plafond != null) m = Math.min(m, s.plafond);
   if (s.plafondPourcentCapital != null) m = Math.min(m, (s.plafondPourcentCapital / 100) * C);
