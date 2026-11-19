@@ -108,6 +108,7 @@ const objet = (champs) => ({ t: "objet", champs });
 const liste = (element) => ({ t: "liste", element });
 const carte = (valeur) => ({ t: "carte", valeur }); // clés libres, valeurs du même type (placements, frais…)
 const REGIMES_LOCATIFS = ["micro", "reel", "lmnp-micro", "lmnp-reel"];
+const TYPES_MEUBLE = ["longueDuree", "tourismeClasse", "tourismeNonClasse"]; // même liste que TYPES_MEUBLE de locatif.js (vérifié par test_immobilier.mjs)
 const geler = (o) => { for (const v of Object.values(o)) if (v && typeof v === "object") geler(v); return Object.freeze(o); };
 
 // Champs absents du schéma : conservés tels quels (nettoyés des clés interdites), pour ne perdre aucune donnée.
@@ -141,11 +142,12 @@ export const SCHEMA_PROFIL = geler(objet({
   projetLocatif: objet({
     actif: BOOLEEN, age: nombre(18, 80, NUL), prix: capital(NUL), type: choix(["ancien", "neuf"]), travaux: capital(NUL), apport: capital(NUL),
     duree: nombre(5, 30, NUL), loyer: mensuel(NUL), charges: capital(NUL), vacance: nombre(0, 6, NUL), regime: choix(REGIMES_LOCATIFS),
+    typeMeuble: choix(TYPES_MEUBLE),
   }),
   logement: objet({
     usage: choix(["rp", "secondaire", "loue", "autre"]), origine: choix(["achat", "heritage", "donation"]), part: nombre(1, 100, NUL),
     valeur: capital(NUL), creditRestant: capital(), tauxCredit: nombre(0, 20, NUL), assuranceCredit: mensuel(NUL), finCredit: FIN,
-    mensualite: mensuel(NUL), loyerPercu: mensuel(NUL), chargesAn: capital(NUL), regime: choix(REGIMES_LOCATIFS), vendrePourAchat: BOOLEEN,
+    mensualite: mensuel(NUL), loyerPercu: mensuel(NUL), chargesAn: capital(NUL), regime: choix(REGIMES_LOCATIFS), typeMeuble: choix(TYPES_MEUBLE), vendrePourAchat: BOOLEEN,
     departement: TEXTE, commune: TEXTE, typeLogement: TEXTE, surface: nombre(0, 100_000, NUL),
   }),
   abondement: objet({

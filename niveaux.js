@@ -63,7 +63,7 @@ export const MATRICE = {
     "p-credits": I, "bloc-credits": I, "bloc-arbitrage-credit": I, "bloc-budget-conjoint": I, "c-part-charges": I, "eq-resultat": I, "p-vue": A, "p-carriere": I, "p-salaire10": A,
     // « Ton logement » (le choix propriétaire/locataire et le loyer restent visibles partout)
     "lg-valeur": I, "lg-credit": I, "lg-taux": I, "lg-assurance": I, "lg-mens": I,
-    "lg-usage": A, "lg-origine": A, "lg-part": A, "lg-fin": A, "lg-loyer": A, "lg-charges": A, "lg-regime": A,
+    "lg-usage": A, "lg-origine": A, "lg-part": A, "lg-fin": A, "lg-loyer": A, "lg-charges": A, "lg-regime": A, "lg-type-meuble": A,
     // Blocs entiers
     "Tes impôts": I, "p-plafond-per": A,
     "Ton employeur": I,

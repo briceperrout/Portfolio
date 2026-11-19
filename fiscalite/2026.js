@@ -111,9 +111,17 @@ export const FISCALITE_2026 = deepFreeze({
   locatif: {
     // Micro-foncier — art. 32 CGI : abattement forfaitaire de 30 %, ouvert si les loyers bruts ne dépassent pas 15 000 € par an
     microFoncier: { abattement: 30, seuil: 15000 },
-    // Micro-BIC, location meublée de longue durée (LMNP) — art. 50-0 CGI : abattement forfaitaire de 50 %
-    microBic: { longueDuree: { abattement: 50 } },
-    VERIFIE_LE: "2026-11-18",
+    // Micro-BIC, location meublée (LMNP) — art. 50-0 CGI, rédaction de la loi n° 2024-1039 du 19/11/2024 (dite « Le Meur »),
+    // applicable aux revenus 2025. Plafond en € de recettes annuelles, abattement forfaitaire en %, avec un minimum de 305 €.
+    // Le plafond de 77 700 € porte sur l'ensemble des locations meublées ; celui de 15 000 € sur les seuls meublés de tourisme non classés (1° bis).
+    // Au-delà, régime réel. Non modélisé : le maintien du micro l'année du premier dépassement.
+    microBic: {
+      longueDuree: { abattement: 50, plafond: 77700 },       // 1° et 2° : location meublée de longue durée
+      tourismeClasse: { abattement: 50, plafond: 77700 },    // 1° et 2° : meublés de tourisme classés et chambres d'hôtes
+      tourismeNonClasse: { abattement: 30, plafond: 15000 }, // 1° bis et 2° : meublés de tourisme non classés
+      abattementMinimum: 305,
+    },
+    VERIFIE_LE: "2026-11-19",
   },
 
   // Plus-values immobilières des particuliers (hors résidence principale) — taux en %, durées en années de détention.
