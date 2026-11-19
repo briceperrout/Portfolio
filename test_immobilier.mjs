@@ -384,15 +384,27 @@ const relance = "relance python3 outils/decouper-dvf.py";
   verifier("flux non classé 15 600 €/an : amortissement déduit (15 600 − 1 000 − 5 666,67)", fm.imposable, 8933.33, 0.01);
   verifier("flux non classé : plafond affiché", fm.seuilMicro, 15000);
   verifier("flux longue durée 15 600 €/an : reste au micro", fluxLocatif(PLAN_LOC, meuble(1300, "longueDuree")).regime, "lmnp-micro");
-  // Projet meublé de tourisme non classé à 1 500 €/mois (16 500 €/an) : réel LMNP dès la 1re année, donc même résultat qu'un projet au réel
+  // Tolérance du micro-BIC (art. 50-0, 1 ; FAQ LMNP impots.gouv 03/2026) : le réel n'est imposé qu'après deux années civiles
+  // consécutives de dépassement (le régime de l'année N dépend des recettes de N−1 et N−2). Appelé sans historique,
+  // impotLocatif suppose des loyers stables (années passées égales à l'année courante).
+  verifier("micro-BIC : un seul dépassement l'an dernier → micro", impotLocatif({ ...M, loyers: 16000, typeMeuble: "tourismeNonClasse", anterieurs: [{ loyersFoyer: 16000 }, { loyersFoyer: 14000 }] }).regime, "lmnp-micro");
+  verifier("micro-BIC : deux dépassements consécutifs → réel", impotLocatif({ ...M, loyers: 14000, typeMeuble: "tourismeNonClasse", anterieurs: [{ loyersFoyer: 16000 }, { loyersFoyer: 16000 }] }).regime, "lmnp-reel");
+  verifier("micro-foncier : apprécié sur l'année même, sans tolérance", impotLocatif({ regime: "micro", loyers: 16000, charges: 0, interets: 0, tmi: 30, anterieurs: [{ loyersFoyer: 0 }, { loyersFoyer: 0 }] }).regime, "reel");
+  // Projet meublé de tourisme non classé à 1 500 €/mois (16 500 €/an) : pas de recettes avant l'achat, donc micro les deux
+  // premières années, réel LMNP à partir de la 3e (k = 2), amortissement compris seulement à partir de là
   const projetMeuble = (regime, typeMeuble) => { const p = profilProjet(regime); p.projetLocatif = { ...p.projetLocatif, loyer: 1500, typeMeuble }; return p; };
   pr = projetLocatifDe(PLAN_LOC, projetMeuble("lmnp-micro", "tourismeNonClasse"));
-  verifier("projet non classé > 15 000 € : réel LMNP la 1re année", pr.flux(0).regime, "lmnp-reel");
-  verifier("projet non classé > 15 000 € : 1re année de bascule", pr.anneeBasculeReel, 0);
+  verifier("projet non classé > 15 000 € : micro la 1re année", pr.flux(0).regime, "lmnp-micro");
+  verifier("projet non classé > 15 000 € : micro la 2e année", pr.flux(1).regime, "lmnp-micro");
+  verifier("projet non classé > 15 000 € : réel LMNP la 3e année", pr.flux(2).regime, "lmnp-reel");
+  verifier("projet non classé > 15 000 € : 1re année de bascule", pr.anneeBasculeReel, 2, 0);
   verifier("projet non classé : plafond affiché", pr.seuilMicro, 15000);
-  const anBascule = analyseLocatif(PLAN_LOC, pr, 20), anReel = analyseLocatif(PLAN_LOC, projetLocatifDe(PLAN_LOC, projetMeuble("lmnp-reel")), 20);
-  verifier("projet basculé : amortissements réintégrés dans la plus-value comme au réel", anBascule.impotPV, anReel.impotPV, 0.01);
-  verifier("projet basculé : même TRI qu'au réel", anBascule.tri, anReel.tri, 1e-9);
+  verifier("projet basculé : pas d'amortissement au micro", pr.flux(1).amortissement, 0, 0);
+  verifier("projet basculé : amortissement au réel", pr.flux(2).amortissement, 200000 * 0.85 / 30, 0.01);
+  // Bien déjà loué en non classé à 14 400 €/an, relevés de 2 % : 15 000 € dépassés en année 3 (15 281 €), réel en année 5
+  const meubleInfl = meuble(1200, "tourismeNonClasse");
+  verifier("bien loué : 1er dépassement en année 3, encore micro en année 4", fluxLocatif(PLAN_LOC, meubleInfl, 4).regime, "lmnp-micro");
+  verifier("bien loué : deux années de dépassement, réel en année 5", fluxLocatif(PLAN_LOC, meubleInfl, 5).regime, "lmnp-reel");
   pr = projetLocatifDe(PLAN_LOC, projetMeuble("lmnp-micro", "longueDuree"));
   verifier("projet longue durée 16 500 €/an : micro", pr.flux(0).regime, "lmnp-micro");
   // Règle : surtaxe sur les plus-values immobilières imposables > 50 000 € (art. 1609 nonies G CGI), de 2 % à 6 %,

@@ -46,10 +46,13 @@ export const TYPES_MEUBLE = Object.freeze(["longueDuree", "tourismeClasse", "tou
 const typeMeubleDe = (t) => (TYPES_MEUBLE.includes(t) ? t : "longueDuree");
 
 // Régime effectivement applicable : un régime micro au-delà de son plafond bascule au réel.
-// Micro-foncier : loyers bruts annuels de tous les biens nus du foyer ≤ seuil, sinon régime réel d'office (art. 32 CGI).
-// Micro-BIC (art. 50-0) : recettes meublées du foyer ≤ plafond général, et meublés de tourisme non classés ≤ leur plafond propre.
-// loyersFoyer : loyers du foyer relevant du même régime ; loyersNonClasse : part des meublés de tourisme non classés.
-export function regimeApplicable(regime = "micro", loyersFoyer = 0, typeMeuble = "longueDuree", loyersNonClasse = typeMeubleDe(typeMeuble) === "tourismeNonClasse" ? loyersFoyer : 0) {
+// Micro-foncier : loyers bruts annuels de tous les biens nus du foyer de l'année ≤ seuil, sinon régime réel d'office (art. 32 CGI).
+// Micro-BIC (art. 50-0, 1) : recettes meublées du foyer ≤ plafond général, et meublés de tourisme non classés ≤ leur plafond
+// propre ; le régime de l'année N dépend des recettes de N−1 et N−2 : le réel n'est imposé qu'après deux années civiles
+// consécutives de dépassement (FAQ LMNP impots.gouv, 03/2026).
+// loyersFoyer : loyers du foyer relevant du même régime ; loyersNonClasse : part des meublés de tourisme non classés ;
+// anterieurs : [{ loyersFoyer, loyersNonClasse } de N−1, de N−2] (absent : loyers stables, années passées égales à l'année courante).
+export function regimeApplicable(regime = "micro", loyersFoyer = 0, typeMeuble = "longueDuree", loyersNonClasse = typeMeubleDe(typeMeuble) === "tourismeNonClasse" ? loyersFoyer : 0, anterieurs = null) {
   if (regime === "micro") {
     const seuil = LOCATIF.microFoncier.seuil;
     return loyersFoyer > seuil ? { regime: "reel", bascule: true, seuil } : { regime, bascule: false, seuil };
@@ -57,8 +60,14 @@ export function regimeApplicable(regime = "micro", loyersFoyer = 0, typeMeuble =
   if (regime === "lmnp-micro") {
     const B = LOCATIF.microBic, type = typeMeubleDe(typeMeuble), general = B.longueDuree.plafond, nonClasse = B.tourismeNonClasse.plafond;
     const seuil = type === "tourismeNonClasse" ? nonClasse : B[type].plafond;
-    const depasse = loyersFoyer > general || loyersNonClasse > nonClasse;
-    return depasse ? { regime: "lmnp-reel", bascule: true, seuil: loyersNonClasse > nonClasse ? nonClasse : general } : { regime, bascule: false, seuil };
+    const annees = (anterieurs ?? [{ loyersFoyer, loyersNonClasse }, { loyersFoyer, loyersNonClasse }]).map((a) => ({
+      loyersFoyer: Number(a?.loyersFoyer) || 0,
+      loyersNonClasse: a?.loyersNonClasse ?? (type === "tourismeNonClasse" ? Number(a?.loyersFoyer) || 0 : 0),
+    }));
+    const depasse = (a) => a.loyersFoyer > general || a.loyersNonClasse > nonClasse;
+    return annees.length >= 2 && annees.slice(0, 2).every(depasse)
+      ? { regime: "lmnp-reel", bascule: true, seuil: annees[0].loyersNonClasse > nonClasse ? nonClasse : general }
+      : { regime, bascule: false, seuil };
   }
   return { regime, bascule: false, seuil: null };
 }
@@ -99,12 +108,12 @@ export function suiteDeficitsFonciers(anneeK) {
 
 // Impôt annuel sur les loyers selon le régime (tranche + prélèvements sociaux).
 // loyersFoyer : loyers bruts de tous les biens du foyer relevant du même régime micro (par défaut, ceux de ce bien) ;
-// typeMeuble et loyersNonClasse : micro-BIC seulement (voir regimeApplicable).
+// typeMeuble, loyersNonClasse et anterieurs : micro-BIC seulement (voir regimeApplicable).
 // Au réel foncier, reportDisponible : déficits antérieurs reportables ; un déficit de l'année réduit l'impôt sur les autres
 // revenus au taux marginal (economieDeficit, sans prélèvements sociaux) : l'impôt renvoyé peut alors être négatif.
 // Simplification : déficit et plafond calculés bien par bien (la loi les apprécie sur l'ensemble des revenus fonciers du foyer).
-export function impotLocatif({ regime: choisi = "micro", loyers, loyersFoyer = loyers, typeMeuble = "longueDuree", loyersNonClasse, charges, interets, tmi, amortissement = 0, ps = PS_FONCIER, reportDisponible = 0 }) {
-  const { regime, bascule, seuil } = regimeApplicable(choisi, loyersFoyer, typeMeuble, loyersNonClasse);
+export function impotLocatif({ regime: choisi = "micro", loyers, loyersFoyer = loyers, typeMeuble = "longueDuree", loyersNonClasse, anterieurs = null, charges, interets, tmi, amortissement = 0, ps = PS_FONCIER, reportDisponible = 0 }) {
+  const { regime, bascule, seuil } = regimeApplicable(choisi, loyersFoyer, typeMeuble, loyersNonClasse, anterieurs);
   const taux = (Number(tmi) || 0) / 100 + ps / 100;
   const B = LOCATIF.microBic;
   const DF = regime === "reel" ? deficitFoncier({ loyers, charges, interets, reportDisponible }) : { imposable: 0, reportUtilise: 0, deficitGlobal: 0, deficitReportable: 0 };
@@ -151,10 +160,15 @@ function loyersProjet(plan, profil, y) {
 }
 // Loyers du foyer l'année y relevant de la même famille de régime que `regime` (vide ou meublé) :
 // le bien loué et le projet ; pour un meublé, aussi la part des meublés de tourisme non classés
+// Loyers du foyer de l'année y et des deux années précédentes (tolérance du micro-BIC)
+function foyerAvecHistorique(plan, profil, y, regime, typeMeuble) {
+  return { ...loyersFoyerDe(plan, profil, y, regime), typeMeuble, anterieurs: [loyersFoyerDe(plan, profil, y - 1, regime), loyersFoyerDe(plan, profil, y - 2, regime)] };
+}
 function loyersFoyerDe(plan, profil, y, regime) {
   const L = profil.proprietaire ? profil.logement ?? {} : {}, P = profil.projetLocatif ?? {};
   const meme = estNu(regime) ? estNu : estMeuble;
-  const biens = [[L.regime || "micro", L.typeMeuble, loyersBien(plan, profil, y)], [P.regime || "micro", P.typeMeuble, loyersProjet(plan, profil, y)]];
+  // Avant aujourd'hui (y < 0, pour la tolérance du micro-BIC), le bien loué est supposé loué aux loyers actuels
+  const biens = [[L.regime || "micro", L.typeMeuble, loyersBien(plan, profil, Math.max(0, y))], [P.regime || "micro", P.typeMeuble, loyersProjet(plan, profil, y)]];
   let total = 0, nonClasse = 0;
   for (const [r, t, l] of biens) if (meme(r)) { total += l; if (estMeuble(r) && typeMeubleDe(t) === "tourismeNonClasse") nonClasse += l; }
   return { loyersFoyer: total, loyersNonClasse: nonClasse };
@@ -184,16 +198,16 @@ export function fluxLocatif(plan, profil, y = 0) {
   const interetsAn = (j) => (credit > 0 ? ech.an(j).interets : 0);
   const { interets, paye } = credit > 0 ? ech.an(y) : { interets: 0, paye: 0 };
   const choisi = L.regime || "micro", RL = regleLoc(plan);
-  const foyerAn = (j) => ({ ...loyersFoyerDe(plan, profil, j, choisi), typeMeuble: L.typeMeuble });
+  const foyerAn = (j) => foyerAvecHistorique(plan, profil, j, choisi, L.typeMeuble);
   const foyer = foyerAn(y);
   // Déficits fonciers reportés des années précédentes (régime réel)
   const reports = reportsDe(profil, plan, "existant", (j) => {
     const F = foyerAn(j), inf = Math.pow(1 + inflationDe(plan), j);
-    return { regime: regimeApplicable(choisi, F.loyersFoyer, F.typeMeuble, F.loyersNonClasse).regime, loyers: loyersBien(plan, profil, j), charges: Math.max(0, Number(L.chargesAn) || 0) * part * inf, interets: interetsAn(j) };
+    return { regime: regimeApplicable(choisi, F.loyersFoyer, F.typeMeuble, F.loyersNonClasse, F.anterieurs).regime, loyers: loyersBien(plan, profil, j), charges: Math.max(0, Number(L.chargesAn) || 0) * part * inf, interets: interetsAn(j) };
   });
   const { reportDisponible } = reports(y);
   // Amortissement : LMNP au réel, choisi ou imposé par le dépassement du plafond du micro-BIC
-  const amort = regimeApplicable(choisi, foyer.loyersFoyer, foyer.typeMeuble, foyer.loyersNonClasse).regime === "lmnp-reel" && RL.amortir ? amortissementAnnuel((Number(L.valeur) || 0) * part) : 0;
+  const amort = regimeApplicable(choisi, foyer.loyersFoyer, foyer.typeMeuble, foyer.loyersNonClasse, foyer.anterieurs).regime === "lmnp-reel" && RL.amortir ? amortissementAnnuel((Number(L.valeur) || 0) * part) : 0;
   const T = tauxLoyers(profil, `existant-${RL.amortir}`, y === 0 ? impotLocatif({ regime: choisi, loyers, ...foyer, charges, interets, tmi: 0, amortissement: amort, reportDisponible }).imposable : fluxLocatif(plan, profil, 0).imposable);
   const { imposable, impot, regime, bascule, seuil, reportUtilise, deficitGlobal, deficitReportable, economieDeficit } = impotLocatif({ regime: choisi, loyers, ...foyer, charges, interets, tmi: T.taux, amortissement: amort, ps: RL.ps, reportDisponible });
   const loyersFoyer = foyer.loyersFoyer;
@@ -217,8 +231,8 @@ export function projetLocatifDe(plan, profil) {
   const assuranceAn = (pret * (A.tauxAssuranceEmprunteur ?? 0)) / 100;
   const regime = P.regime || "micro", RL = regleLoc(plan);
   // Loyers du foyer pris en compte pour le plafond du régime micro l'année k après l'achat, et régime applicable
-  const foyerK = (k) => ({ ...loyersFoyerDe(plan, profil, annees + k, regime), typeMeuble: P.typeMeuble });
-  const regimeK = (k) => { const F = foyerK(k); return regimeApplicable(regime, F.loyersFoyer, F.typeMeuble, F.loyersNonClasse); };
+  const foyerK = (k) => foyerAvecHistorique(plan, profil, annees + k, regime, P.typeMeuble);
+  const regimeK = (k) => { const F = foyerK(k); return regimeApplicable(regime, F.loyersFoyer, F.typeMeuble, F.loyersNonClasse, F.anterieurs); };
   const amortK = (k) => (regimeK(k).regime === "lmnp-reel" && RL.amortir && k < DUREE_AMORTISSEMENT ? amortissementAnnuel(prix) : 0);
   // Loyers et charges bruts de l'année k après l'achat, et déficits fonciers reportés (indépendants du taux d'impôt)
   const loyersK = (k) => Math.max(0, Number(P.loyer) || 0) * (12 - vacance) * Math.pow(1 + infl, annees + k);
