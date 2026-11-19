@@ -768,7 +768,7 @@ $("#resultats").addEventListener("change", (e) => {
   const t = e.target;
   // Saisie refusée (négative, illisible…) : rien n'est écrit, le message reste sous le champ jusqu'à correction
   if (t.type === "number" && (t.dataset.ligneBourse || t.dataset.prixEtf || t.dataset.deviseEtf || t.id === "dca-montant")
-    && lireSaisieNumerique(t, { vide: t.id === "dca-montant" ? null : 0, evenement: e }) === undefined) return;
+    && lireSaisieNumerique(t, { vide: t.id === "dca-montant" ? null : 0 }) === undefined) return;
   if (t.dataset.ligneBourse) { etat.profil.lignesBourse ??= {}; etat.profil.lignesBourse[t.dataset.ligneBourse] = t.value === "" ? 0 : Number(t.value); memo.set("profil-v2", etat.profil); planifierSauvegardeProfil(); rendreResultats(); }
   else if (t.id === "dca-montant") { montantDCA = t.value === "" ? null : Number(t.value); rendreResultats(); }
   else if (t.dataset.prixEtf) { etat.profil.prixETF ??= {}; etat.profil.prixETF[t.dataset.prixEtf] = t.value === "" ? 0 : Number(t.value); memo.set("profil-v2", etat.profil); planifierSauvegardeProfil(); rendreResultats(); }
@@ -1002,6 +1002,8 @@ function elaguerOriginaux() {
 function masquerNoeudTexte(n) {
   const v = n.nodeValue;
   if (!contientMontant(v) || SANS_MASQUE.test(n.parentNode?.nodeName ?? "")) return;
+  // Messages d'erreur des champs : ils ne citent que des bornes génériques (« 0 € ou plus »), jamais un montant de l'utilisateur
+  if (n.parentNode?.closest?.(".erreur-champ")) return;
   // Si le nœud était déjà masqué et que la valeur diffère du masque, l'app l'a réécrit : la valeur actuelle est le nouvel original
   const masque = masquerTexte(v);
   n.nodeValue = masque;
@@ -1172,7 +1174,7 @@ function rendreEvenements() {
       <div><label for="ev-${i}-l">Quoi</label><input id="ev-${i}-l" type="text" class="texte" maxlength="50" data-ev="${i}.libelle" value="${echapper(e.libelle ?? "")}" placeholder="Libellé"></div>
       <div><label for="ev-${i}-t">Type</label><select id="ev-${i}-t" data-ev="${i}.type">${TYPES_EV.map(([v, l]) => `<option value="${v}" ${v === e.type ? "selected" : ""}>${l}</option>`).join("")}</select></div>
       <div><label for="ev-${i}-a">À ton âge</label><input id="ev-${i}-a" type="number" min="18" max="120" step="1" data-ev="${i}.age" value="${e.age ?? ""}"></div>
-      <div><label for="ev-${i}-m">${e.type === "pause" ? "Montant (inutile)" : "Montant par an"}</label><input id="ev-${i}-m" type="number" min="0" step="500" data-ev="${i}.montant" value="${e.montant ?? 0}" ${e.type === "pause" ? "disabled" : ""}></div>
+      <div><label for="ev-${i}-m">${e.type === "pause" ? "Montant (inutile)" : "Montant par an"}</label><input id="ev-${i}-m" type="number" min="0" max="${BORNES_PROFIL.capitalMax}" step="500" data-ev="${i}.montant" value="${e.montant ?? 0}" ${e.type === "pause" ? "disabled" : ""}></div>
       <div><label for="ev-${i}-n">Pendant</label><input id="ev-${i}-n" type="number" min="1" max="40" step="1" data-ev="${i}.annees" value="${e.annees ?? 1}" title="années"></div>
       <button type="button" class="lien ev-suppr" data-suppr-ev="${i}" aria-label="Supprimer cet événement">Supprimer</button>
     </div>`).join("") + `<p class="note" style="margin:6px 0 0">${resumeEvenements(L)}</p>`
@@ -1648,7 +1650,7 @@ function rendreArbitrageCredit() {
     majOptions($("#arb-enveloppe"), ENVELOPPES_ARBITRAGE.filter((id) => plan.enveloppes?.[id]).map((id) => [id, plan.enveloppes[id].libelle]));
     const credit = creditsListe.find((c) => c.id === $("#arb-credit").value) ?? creditsListe[0];
     if (!credit) { zone.replaceChildren(nd("p", { class: "note", style: "margin:0" }, "Complète le taux, la fin et le capital restant d'un crédit pour simuler un remboursement.")); return; }
-    const saisi = $("#arb-capital").value === "" ? credit.capitalRestant : Math.max(0, Number($("#arb-capital").value) || 0);
+    const saisi = valeurSaisie($("#arb-capital")) ?? credit.capitalRestant; // vide ou refusé : tout le capital restant
     const a = arbitrerRemboursement(plan, profil, credit, saisi, { mode: $("#arb-mode").value, enveloppe: $("#arb-enveloppe").value, ira: $("#arb-ira").value, aujourdhui: auj });
     const sorties = [];
     if (a.verdict !== "sans-objet") {
@@ -1671,7 +1673,6 @@ function rendreArbitrageCredit() {
 }
 
 // SCPI : taux global d'imposition du foyer (tranche réelle, part européenne) et comparaison nue-propriété / pleine propriété (alternatifs.js)
-const nombreOuNull = (v) => (v === "" || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
 function rendreScpi() {
   const note = $("#res-scpi");
   if (!note) return;
@@ -1687,15 +1688,16 @@ function rendreNuePropriete() {
   if (!zone) return;
   try {
     const plan = etat.brouillon, profil = profilPourMoteur(), d = profil.scpiDetail ?? {}, H = plan.hypotheses ?? {};
-    const montant = nombreOuNull($("#np-montant").value) ?? 0;
-    const distribution = nombreOuNull($("#np-distribution").value) ?? H.rendements?.scpi ?? 0;
-    const frais = nombreOuNull($("#np-frais").value) ?? H.fraisEntree?.scpi ?? 0;
+    // valeurSaisie : un champ vide ou refusé (hors bornes) prend la valeur par défaut
+    const montant = valeurSaisie($("#np-montant")) ?? 0;
+    const distribution = valeurSaisie($("#np-distribution")) ?? H.rendements?.scpi ?? 0;
+    const frais = valeurSaisie($("#np-frais")) ?? H.fraisEntree?.scpi ?? 0;
     $("#np-distribution").placeholder = `${String(H.rendements?.scpi ?? 0).replace(".", ",")} (plan)`;
     $("#np-frais").placeholder = `${String(H.fraisEntree?.scpi ?? 0).replace(".", ",")} (plan)`;
     if (!(montant > 0)) { zone.replaceChildren(nd("p", { class: "note", style: "margin:0" }, "Saisis un montant pour lancer la comparaison.")); return; }
     const fisc = fiscaliteScpi(foyerScpiDe(profil), (montant * distribution) / 100, { partEtrangere: d.partEtrangere, impotEtranger: d.impotEtranger });
-    const c = comparerNuePropriete({ montant, dureeAns: Number($("#np-duree").value), tauxDistribution: distribution, revalorisation: nombreOuNull($("#np-reval").value) ?? 0,
-      decote: nombreOuNull($("#np-decote").value), fraisEntree: frais, delaiJouissanceMois: delaiJouissance(H, d.delaiJouissanceMois), tauxFiscal: fisc.tauxGlobal });
+    const c = comparerNuePropriete({ montant, dureeAns: Number($("#np-duree").value), tauxDistribution: distribution, revalorisation: valeurSaisie($("#np-reval")) ?? 0,
+      decote: valeurSaisie($("#np-decote")), fraisEntree: frais, delaiJouissanceMois: delaiJouissance(H, d.delaiJouissanceMois), tauxFiscal: fisc.tauxGlobal });
     if (!c) { zone.replaceChildren(); return; }
     const signe = (x) => `${x >= 0 ? "+" : "−"}${Math.abs(x).toLocaleString("fr-FR", { maximumFractionDigits: 1 })}`;
     zone.replaceChildren(
@@ -2145,9 +2147,7 @@ function saisieNumerique(el, r) {
 }
 // Lecture validée d'un champ numérique (Profil, vues) : valeur à écrire, ou undefined si la saisie est refusée (message sous le champ).
 // chemin : bornes du schéma du profil ; sinon attributs min / max du champ. vide : valeur d'un champ vidé (défaut : null si placeholder, sinon 0).
-// evenement : marqué comme vérifié pour que l'écouteur générique ne repasse pas derrière.
-export function lireSaisieNumerique(el, { chemin, vide, evenement } = {}) {
-  if (evenement) evenement.champVerifie = true;
+export function lireSaisieNumerique(el, { chemin, vide } = {}) {
   const options = { unite: uniteDe(el), vide: vide !== undefined ? vide : el.placeholder ? null : 0 };
   return saisieNumerique(el, chemin ? verifierChamp(chemin, brutDe(el), options) : verifierNombre(brutDe(el), bornesDe(el), options));
 }
@@ -2163,17 +2163,29 @@ function afficherEtatsProfil() {
     marquerChamp(el, err ? (err.differe ? "" : err.message) : (ch && incoherences.get(ch)?.join(" ")) || "");
   });
 }
-// Autres champs numériques (simulateurs des vues…) : même message en ligne d'après leurs attributs min / max ; leur calcul est inchangé
-document.addEventListener("input", (e) => {
+// Garde de tous les champs numériques, en phase de capture (avant tout écouteur de l'app ou des vues) : une saisie hors des
+// attributs min / max ou illisible est signalée et l'événement arrêté, donc aucun gestionnaire (Profil, Réglages, simulateurs
+// des vues) ne la lit ni ne recalcule avec. Une saisie valide continue vers son gestionnaire, qui peut être plus strict
+// (schéma du profil : nombre entier…). « change » (champ quitté) affiche aussi les erreurs différées.
+function garderSaisieNumerique(e) {
   const el = e.target;
-  if (e.champVerifie || !(el instanceof HTMLInputElement) || el.type !== "number") return;
-  saisieNumerique(el, verifierNombre(brutDe(el), bornesDe(el), { unite: uniteDe(el) }));
-});
-// Minimum différé : signalé en quittant le champ
-document.addEventListener("change", (e) => {
-  const err = erreursSaisie.get(e.target);
-  if (err?.differe) { err.differe = false; marquerChamp(e.target, err.message); }
-});
+  if (!(el instanceof HTMLInputElement) || el.type !== "number") return;
+  const r = verifierNombre(brutDe(el), bornesDe(el), { unite: uniteDe(el) });
+  if (r.ok) {
+    if (erreursSaisie.has(el)) saisieNumerique(el, r);
+    return;
+  }
+  saisieNumerique(el, e.type === "change" ? { ...r, differe: false } : r);
+  e.stopImmediatePropagation();
+}
+document.addEventListener("input", garderSaisieNumerique, true);
+document.addEventListener("change", garderSaisieNumerique, true);
+// Valeur d'un champ numérique relu dans le DOM par un simulateur : null si vide ou refusé (même règle que la garde)
+function valeurSaisie(el) {
+  if (!el || el.value === "") return null;
+  const r = verifierNombre(brutDe(el), bornesDe(el), { vide: null });
+  return r.ok ? r.valeur : null;
+}
 // Retraite publique estimée en un clic depuis « Mon profil »
 function estimerPensionProfil() {
   const plan = etat.brouillon, p0 = normaliserProfil(etat.profil), rr = p0.retraite ?? {};
@@ -2227,17 +2239,16 @@ function rendreEquilibre() {
 }
 $("#profil").addEventListener("input", (e) => {
   const el = e.target;
-  if (el.closest("#bloc-comptes-etrangers")) { e.champVerifie = true; saisieComptesEtrangers(el); return; }
-  if (el.closest("#bloc-credits")) { e.champVerifie = true; saisieCredit(el); return; }
+  if (el.closest("#bloc-comptes-etrangers")) { saisieComptesEtrangers(el); return; }
+  if (el.closest("#bloc-credits")) { saisieCredit(el); return; }
   if (el.closest("#bloc-arbitrage-credit")) { rendreArbitrageCredit(); return; }
   if (el.closest("#bloc-nue-propriete")) { rendreNuePropriete(); return; }
-  if (el.id === "av-total" || el.id === "av-euros") { e.champVerifie = true; if (saisieAV() !== false) apresSaisieProfil(); return; }
-  if (el.dataset.groupe) { e.champVerifie = true; saisieGroupeDebutant(el); return; }
+  if (el.id === "av-total" || el.id === "av-euros") { if (saisieAV() !== false) apresSaisieProfil(); return; }
+  if (el.dataset.groupe) { saisieGroupeDebutant(el); return; }
   if (!el.dataset.p) return;
   // Champ numérique : une saisie hors bornes ou illisible n'est jamais écrite dans le profil (message sous le champ, schéma de validerProfil)
   let v;
   if (el.type === "number") {
-    e.champVerifie = true;
     v = saisieNumerique(el, verifierChamp(el.dataset.p, brutDe(el), { unite: uniteDe(el), vide: el.placeholder ? null : 0 }));
     if (v === undefined) { afficherEtatsProfil(); return; }
   } else v = el.type === "checkbox" ? el.checked : el.value;
@@ -2855,7 +2866,6 @@ $("#reglages").addEventListener("input", (e) => {
   const el = e.target; const plan = etat.brouillon;
   let brut = null;
   if (el.type === "number") { // hors bornes ou illisible : rien n'est écrit dans le plan, message sous le champ
-    e.champVerifie = true;
     brut = saisieNumerique(el, verifierNombre(brutDe(el), bornesDe(el), { unite: uniteDe(el), vide: null }));
     if (brut === undefined) return;
   }

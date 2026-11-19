@@ -210,7 +210,7 @@ export function monterTransmission() {
     const el = e.target;
     if (!el.dataset?.p) return;
     // Champ numérique hors bornes du schéma ou illisible : rien n'est écrit dans le profil, message sous le champ
-    const v = el.type === "number" ? lireSaisieNumerique(el, { chemin: el.dataset.p, evenement: e }) : el.type === "checkbox" ? el.checked : el.value;
+    const v = el.type === "number" ? lireSaisieNumerique(el, { chemin: el.dataset.p }) : el.type === "checkbox" ? el.checked : el.value;
     if (v === undefined) return;
     ecrire(etat.profil, el.dataset.p, v);
     memo.set("profil-v2", etat.profil);

@@ -504,7 +504,7 @@ export function monterRetraite() {
   });
   $("#vue-retraite").addEventListener("input", (e) => {
     if (e.target.id !== "r-revenu" && e.target.id !== "r-pension") return;
-    const v = lireSaisieNumerique(e.target, { chemin: e.target.id === "r-revenu" ? "retraite.revenu" : "retraite.pension", vide: null, evenement: e });
+    const v = lireSaisieNumerique(e.target, { chemin: e.target.id === "r-revenu" ? "retraite.revenu" : "retraite.pension", vide: null });
     if (v === undefined) return; // refusée : message sous le champ, profil inchangé
     etat.profil.retraite ??= {};
     if (e.target.id === "r-revenu") etat.profil.retraite.revenu = v; else etat.profil.retraite.pension = v;

@@ -365,8 +365,8 @@ export function bornesDuChemin(chemin) {
 /**
  * Vérifie une saisie numérique (chaîne du champ ou nombre ; NaN = saisie illisible signalée par le navigateur).
  * bornes : { min, max, entier } (chacune facultative) ; options : unite (« €/mois », « ans », « % »), vide (valeur d'un champ vide, 0 par défaut).
- * Renvoie { ok, valeur, message, differe } ; differe = minimum non atteint par un nombre positif, à ne signaler
- * qu'en quittant le champ (« 4 » quand on tape « 45 »). Le pas (step) n'est jamais une erreur : 3 250 € est valide.
+ * Renvoie { ok, valeur, message, differe } ; differe = minimum non atteint par un nombre positif, ou saisie inachevée
+ * (« - », « 1e »), à ne signaler qu'en quittant le champ (« 4 » quand on tape « 45 »). Le pas (step) n'est jamais une erreur : 3 250 € est valide.
  */
 export function verifierNombre(brut, bornes = {}, { unite = "", vide = 0 } = {}) {
   const { min = -Infinity, max = Infinity, entier = false } = bornes ?? {};
@@ -378,7 +378,11 @@ export function verifierNombre(brut, bornes = {}, { unite = "", vide = 0 } = {})
     if (t === "") return { ok: true, valeur: vide, message: "", differe: false };
     n = /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(t) ? Number(t) : NaN;
   } else if (brut === null || brut === undefined) return { ok: true, valeur: vide, message: "", differe: false };
-  if (typeof n !== "number" || !Number.isFinite(n)) return refus("Ce n'est pas un nombre : tape seulement des chiffres (virgule acceptée).");
+  if (typeof n !== "number" || !Number.isFinite(n)) {
+    // Saisie en cours (« - », « 1e ») ou illisible côté navigateur (NaN : badInput, souvent « - » seul) : signalée en quittant le champ
+    const enCours = Number.isNaN(brut) || (typeof brut === "string" && /^[-+]?\d*[.,]?\d*(e[-+]?)?$/i.test(brut.trim()));
+    return refus("Ce n'est pas un nombre : tape seulement des chiffres (virgule acceptée).", enCours);
+  }
   const plafond = PLAFONDS_RAISONNABLES.has(max);
   const intervalle = Number.isFinite(min) && Number.isFinite(max) && !plafond;
   if (n < min) {
