@@ -591,6 +591,43 @@ def lire_shell(chemin: Path) -> frozenset[str]:
     return frozenset(e.removeprefix("./") for e in entrees)
 
 
+# En-têtes de sécurité : _headers est la source unique (Cloudflare l'applique en production), jamais recopié ici.
+# Règles de Cloudflare reproduites : une ligne non indentée est un motif de chemin (« * » = n'importe quelle suite, « / » compris),
+# les lignes indentées « Nom: valeur » en dépendent, « # » commence un commentaire. TOUTES les règles qui correspondent
+# s'appliquent, dans l'ordre du fichier (pas de « la plus précise gagne ») ; si un même en-tête est posé par plusieurs règles,
+# les valeurs sont jointes par « , ». Les réponses de /api/* n'en sont pas concernées (elles portent leurs propres en-têtes).
+def lire_entetes(chemin: Path) -> list[tuple[re.Pattern, list[tuple[str, str]]]]:
+    try:
+        lignes = chemin.read_text(encoding="utf-8").splitlines()
+    except OSError as erreur:
+        raise SystemExit(f"[plan-patrimoine] _headers illisible ({chemin}) : {erreur}")
+    regles: list[tuple[re.Pattern, list[tuple[str, str]]]] = []
+    for ligne in lignes:
+        if not ligne.strip() or ligne.lstrip().startswith("#"):
+            continue
+        if not ligne[0].isspace():
+            motif = ".*".join(re.escape(p) for p in ligne.strip().split("*"))
+            regles.append((re.compile(motif), []))
+        elif regles and ":" in ligne:
+            nom, valeur = ligne.split(":", 1)
+            regles[-1][1].append((nom.strip(), valeur.strip()))
+    if not any(nom.lower() == "content-security-policy" for _, hs in regles for nom, _ in hs):
+        raise SystemExit(f"[plan-patrimoine] aucune Content-Security-Policy dans {chemin}")
+    return regles
+
+
+def entetes_pour(chemin: str, regles) -> dict[str, str]:
+    """En-têtes de _headers applicables à un chemin (sans requête ni fragment), valeurs jointes par « , »."""
+    fusion: dict[str, str] = {}
+    for motif, entetes in regles:
+        if motif.fullmatch(chemin):
+            for nom, valeur in entetes:
+                cle = nom.title()
+                fusion[cle] = f"{fusion[cle]}, {valeur}" if cle in fusion else valeur
+    return fusion
+
+
+ENTETES = lire_entetes(RACINE / "_headers")
 PUBLICS = lire_shell(RACINE / "service-worker.js")      # "" = racine du site (« ./ »)
 PUBLICS_EN_PLUS = frozenset({"service-worker.js"})      # enregistré par app.js, hors pré-cache
 PREFIXES_PUBLICS = ("icons/", "vendor/")
@@ -904,9 +941,15 @@ class Handler(SimpleHTTPRequestHandler):
             self._evenement(fin)
 
     def end_headers(self):
-        # Pas de cache en développement : les modifications sont visibles au rechargement.
-        self.send_header("Cache-Control", "no-cache")
-        self.send_header("X-Content-Type-Options", "nosniff")
+        chemin = self._chemin()
+        entetes = {} if chemin.startswith("/api/") else entetes_pour(chemin, ENTETES)
+        # Pas de cache en développement (sauf règle de _headers) : les modifications sont visibles au rechargement.
+        entetes.setdefault("Cache-Control", "no-cache")
+        entetes.setdefault("X-Content-Type-Options", "nosniff")
+        deja = {e.split(b":", 1)[0].strip().lower() for e in getattr(self, "_headers_buffer", []) if b":" in e}
+        for nom, valeur in entetes.items():
+            if nom.lower().encode() not in deja:  # un en-tête déjà posé par le gestionnaire (ex. /api/taux) prime
+                self.send_header(nom, valeur)
         super().end_headers()
 
     def log_message(self, fmt, *args):

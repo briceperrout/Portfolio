@@ -627,6 +627,50 @@ class ServiceStatique(unittest.TestCase):
         self.assertEqual(self.statut("/api/sync/" + "a" * 32, "evil.example", "DELETE"), 403)
         self.assertEqual(self.statut("/api/chat", "evil.example", "POST"), 403)
 
+    def entetes(self, chemin):
+        c = http.client.HTTPConnection("127.0.0.1", self.app.server_port, timeout=5)
+        try:
+            c.request("GET", chemin, headers={"Host": "localhost"})
+            r = c.getresponse()
+            r.read()
+            return r.status, r
+        finally:
+            c.close()
+
+    def test_entetes_de_securite_identiques_a_headers(self):
+        # Valeur attendue lue directement dans _headers (source unique), indépendamment du parseur de serveur.py.
+        texte = (Path(serveur.__file__).parent / "_headers").read_text(encoding="utf-8")
+        attendu = {}
+        for nom in ("Content-Security-Policy", "X-Frame-Options", "Referrer-Policy", "Permissions-Policy"):
+            attendu[nom] = re.search(rf"^\s+{nom}:\s*(.+)$", texte, re.M).group(1).strip()
+        for chemin in ("/", "/index.html", "/app.js", "/service-worker.js", "/dvf/01.json"):
+            with self.subTest(chemin=chemin):
+                statut, r = self.entetes(chemin)
+                self.assertEqual(statut, 200)
+                for nom, valeur in attendu.items():
+                    self.assertEqual(r.getheaders().count((nom, valeur)), 1, nom)
+                    self.assertEqual(len(r.msg.get_all(nom)), 1, f"{nom} en double")
+
+    def test_regles_par_chemin_de_headers(self):
+        self.assertEqual(self.entetes("/service-worker.js")[1].getheader("Cache-Control"), "no-cache")
+        self.assertEqual(self.entetes("/dvf/01.json")[1].getheader("Cache-Control"),
+                         "public, max-age=0, must-revalidate")
+        self.assertEqual(self.entetes("/app.js")[1].getheader("Cache-Control"), "no-cache")  # défaut du serveur de dev
+        # Les réponses d'erreur portent aussi la CSP (aucune exception pour un 404).
+        statut, r = self.entetes("/.env")
+        self.assertEqual(statut, 404)
+        self.assertIsNotNone(r.getheader("Content-Security-Policy"))
+
+    def test_analyse_de_headers(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "_headers"
+            f.write_text("# c\n/*\n  Content-Security-Policy: a\n  X-Test: 1\n\n/dvf/*\n  X-Test: 2\n"
+                         "/manifest.json\n  Cache-Control: no-cache\n", encoding="utf-8")
+            regles = serveur.lire_entetes(f)
+        self.assertEqual(serveur.entetes_pour("/dvf/01.json", regles)["X-Test"], "1, 2")
+        self.assertEqual(serveur.entetes_pour("/manifest.json", regles)["Cache-Control"], "no-cache")
+        self.assertNotIn("Cache-Control", serveur.entetes_pour("/", regles))
+
     def test_hotes_locaux_acceptes(self):
         for h in ("localhost:PORT", "127.0.0.1:PORT", "[::1]:PORT", "app.localhost:PORT", "localhost"):
             with self.subTest(h=h):
