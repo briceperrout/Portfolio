@@ -612,7 +612,7 @@ function simuler(plan, profil, { achat, gauss, detail, per, retraite = null, cho
     const dp = choc ? choc.debut + (choc.decalagePanique ?? 0) : 0;
     const enPanique = choc?.panique && y >= dp && y < dp + 2;
     let cible = enPanique ? Object.fromEntries(classes.map((c) => [c, c === "securite" ? total : 0]))
-      : allocationCible(plan, { ...profil, age: age + 1, capital: total, objectifApport, planchers: {} }, { rapide: true }).alloc;
+      : allocationCible(plan, { ...profil, age: age + 1, capital: total, objectifApport, planchers: {}, precautionDetenue: v.securite }, { rapide: true }).alloc;
     // Or physique : jamais vendu pour rééquilibrer (règle du plan) ; le surplus reste, les autres classes sont réduites d'autant
     if (garderOr && !enPanique && (cible.or ?? 0) < v.or) {
       cible = { ...cible };

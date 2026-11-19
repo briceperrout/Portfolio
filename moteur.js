@@ -409,7 +409,28 @@ export function allocationCible(plan, profil, { rapide = false } = {}) {
     alloc.projet += pris;
     noter(() => `Apport à protéger dès maintenant : ${eur(obj.montant)} (achat ${obj.imperatif ? "impératif " : ""}dans ${obj.horizonAnnees} an(s)), ${part} % protégé, soit ${eur(pris)} mis à l'abri.`);
   }
+
+  // Garde-fous du profil (Prudent) sur le bitcoin, en fin d'allocation : ce qui est retiré va à la classe « reste »
+  if ((R.bitcoinApresPrecaution || R.plafondBitcoinPct != null) && (alloc.bitcoin ?? 0) > 0) {
+    const tol = plan.reequilibrage?.toleranceEuros ?? 0;
+    const detenue = profil.precautionDetenue ?? precautionDetenue(plan, profil.placements);
+    const incomplete = R.bitcoinApresPrecaution && detenue + tol < alloc.securite;
+    const max = incomplete ? 0 : R.plafondBitcoinPct != null ? (R.plafondBitcoinPct / 100) * C : Infinity;
+    if (alloc.bitcoin > max) {
+      const retire = alloc.bitcoin - max;
+      alloc.bitcoin = max;
+      alloc[plan.classeReste] += retire;
+      noter(() => incomplete
+        ? `Bitcoin : rien tant que l'épargne de précaution n'est pas complète (${eur(detenue)} sur ${eur(alloc.securite)}, profil ${R.libelle?.toLowerCase() ?? ""}) ; ${eur(retire)} reportés sur ${plan.classes[plan.classeReste].libelle}.`
+        : `Bitcoin limité à ${pct(R.plafondBitcoinPct)} du capital (profil ${R.libelle?.toLowerCase() ?? ""}) ; ${eur(retire)} reportés sur ${plan.classes[plan.classeReste].libelle}.`);
+    }
+  }
   return { capital: C, alloc, etapes };
+}
+
+/** Épargne de précaution détenue : total des enveloppes de la classe sécurité (livrets), lu dans des placements. */
+export function precautionDetenue(plan, placements = {}) {
+  return entrees(plan, "securite").reduce((s, e) => s + (Number(placements?.[e.id]) || 0), 0);
 }
 
 // ------------------------------------------------------------- 5 : comptes
@@ -828,7 +849,7 @@ export function reequilibrage(plan, profil) {
   let mois1 = null, moisEquilibre = null;
   for (let m = 0; m < 120; m++) {
     const cap = somme(h) + S;
-    const p = { ...profil, capital: cap, pea: { ...profil.pea, versements: peaVerse } };
+    const p = { ...profil, capital: cap, pea: { ...profil.pea, versements: peaVerse }, precautionDetenue: precautionDetenue(plan, h) };
     const c = ciblesComptes(plan, p, h);
     const manqueP = Object.fromEntries(envs.map((e) => [e, Math.max(0, (c.prio[e] ?? 0) - h[e])]));
     let urgence = Math.max(0, somme(manqueP) - S); // la sécurité / l'apport qui manque et que l'épargne ne couvre pas
