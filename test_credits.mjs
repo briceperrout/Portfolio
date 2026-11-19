@@ -124,5 +124,14 @@ verifier("11 hors crédit du logement", mensualitesConso({ logement: { creditRes
 verifier("11 liste logement", creditsDuProfil({ logement: { creditRestant: 100000, tauxCredit: 1, finCredit: 2046, mensualite: 500 }, credits: [conso()] }, AUJ).length, 2, 0);
 verifier("11 logement sans taux incomplet", creditsDuProfil({ logement: { creditRestant: 100000, mensualite: 500, finCredit: 2046 } }, AUJ)[0].incomplet, true);
 
+// Intérêts du crédit d'un bien loué : déductibles selon le régime qui s'applique, pas seulement selon le régime choisi
+// (un micro-foncier au-delà de 15 000 € de loyers bascule au réel : art. 32 CGI ; micro-BIC : deux années de dépassement)
+const bienLoue = (regime, loyerPercu, extra = {}) => ({ proprietaire: true, logement: { usage: "loue", part: 100, creditRestant: 100000, tauxCredit: 3, finCredit: 2046, mensualite: 600, loyerPercu, chargesAn: 1000, regime, ...extra } });
+verifier("12 micro-foncier sous le seuil : intérêts non déductibles", creditsDuProfil(bienLoue("micro", 1000), AUJ)[0].regimeReel, false);
+verifier("12 micro-foncier au-delà du seuil : réel, intérêts déductibles", creditsDuProfil(bienLoue("micro", 1400), AUJ)[0].regimeReel, true);
+verifier("12 réel choisi : intérêts déductibles", creditsDuProfil(bienLoue("reel", 1000), AUJ)[0].regimeReel, true);
+verifier("12 micro-BIC non classé au-delà du plafond : réel LMNP", creditsDuProfil(bienLoue("lmnp-micro", 1400, { typeMeuble: "tourismeNonClasse" }), AUJ)[0].regimeReel, true);
+verifier("12 micro-BIC longue durée sous le plafond : micro", creditsDuProfil(bienLoue("lmnp-micro", 1400), AUJ)[0].regimeReel, false);
+
 console.log(`${ok} vérifications réussies, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

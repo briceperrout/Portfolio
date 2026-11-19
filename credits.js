@@ -9,7 +9,7 @@
 // =====================================================================
 
 import { CREDIT, PRELEVEMENTS } from "./fiscal.js";
-import { mensualitePret } from "./locatif.js";
+import { mensualitePret, regimeLocatifActuel } from "./locatif.js";
 import { TMI_PAR_DEFAUT } from "./alternatifs.js";
 import { tmiDe, tauxGains, montantSecurite, capitalDe, eur } from "./moteur.js";
 
@@ -95,7 +95,7 @@ export function creditsDuProfil(profil, aujourdhui = new Date()) {
     liste.push(normaliserCredit({
       id: "logement", type: "immo", libelle: "Crédit du logement", capitalRestant: L.creditRestant, taux: L.tauxCredit,
       finCredit: L.finCredit, mensualite: L.mensualite, assuranceMensuelle: L.assuranceCredit,
-      usage: L.usage === "loue" ? "locatif" : "residence", regimeReel: L.regime === "reel" || L.regime === "lmnp-reel",
+      usage: L.usage === "loue" ? "locatif" : "residence", regimeReel: ["reel", "lmnp-reel"].includes(regimeLocatifActuel(profil)), // régime applicable : un micro au-delà de son plafond passe au réel
     }, aujourdhui));
   }
   (Array.isArray(profil?.credits) ? profil.credits : []).forEach((c, k) => {
