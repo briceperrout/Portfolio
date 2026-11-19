@@ -128,6 +128,9 @@ export const FISCALITE_2026 = deepFreeze({
     // pour la rénovation énergétique d'une passoire thermique (dépenses payées jusqu'au 31/12/2027 selon la LF 2026) et la
     // réintégration si le bien cesse d'être loué avant le 31 décembre de la 3e année suivant l'imputation.
     deficitFoncier: { plafondGlobal: 10700, dureeReport: 10 },
+    // Location meublée non professionnelle au réel — art. 156 I 1° ter CGI : déficit imputable sur les seuls revenus de
+    // location meublée des `dureeReport` années suivantes ; art. 39 C II : amortissement non déduit différé sans limite.
+    deficitMeuble: { dureeReport: 10 },
     VERIFIE_LE: "2026-11-19",
   },
 
