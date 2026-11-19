@@ -121,6 +121,12 @@ export const FISCALITE_2026 = deepFreeze({
       tourismeNonClasse: { abattement: 30, plafond: 15000 }, // 1° bis et 2° : meublés de tourisme non classés
       abattementMinimum: 305,
     },
+    // Déficit foncier (régime réel) — art. 156 I 3° CGI : la part venant des charges autres que les intérêts d'emprunt
+    // s'impute sur le revenu global dans la limite de `plafondGlobal` € par an ; la part venant des intérêts et l'excédent
+    // se reportent sur les revenus fonciers des `dureeReport` années suivantes. Non modélisés : le plafond porté à 21 400 €
+    // pour la rénovation énergétique d'une passoire thermique (dépenses payées jusqu'au 31/12/2027 selon la LF 2026) et la
+    // réintégration si le bien cesse d'être loué avant le 31 décembre de la 3e année suivant l'imputation.
+    deficitFoncier: { plafondGlobal: 10700, dureeReport: 10 },
     VERIFIE_LE: "2026-11-19",
   },
 
