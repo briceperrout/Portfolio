@@ -136,7 +136,12 @@ export const FISCALITE_2026 = deepFreeze({
     // Prélèvements sociaux — art. L136-7 CSS renvoyant à l'art. 150 VC : 1,65 % par an de la 6e à la 21e année,
     // 1,60 % la 22e, 9 % par an au-delà (exonération après 30 ans)
     abattementPS: { debut: 6, fin: 21, tauxAnnuel: 1.65, tauxAnnee22: 1.6, tauxAuDela: 9, exonerationAns: 30 },
-    VERIFIE_LE: "2026-11-18",
+    // Taxe sur les plus-values immobilières élevées — art. 1609 nonies G CGI : due si la plus-value imposable à l'IR
+    // (après abattement pour durée de détention) dépasse `seuil`, appréciée par cédant (quote-part de chaque indivisaire
+    // ou époux, BOI-RFPI-TPVIE-20). Tranches [à partir de (exclu), taux %, décote %] : sur les `lissage` premiers euros
+    // d'une tranche, taxe = taux × PV − (borne + lissage − PV) × décote ; au-delà, taux × PV (sur toute la plus-value).
+    surtaxe: { seuil: 50000, lissage: 10000, tranches: [[50000, 2, 5], [100000, 3, 10], [150000, 4, 15], [200000, 5, 20], [250000, 6, 25]] },
+    VERIFIE_LE: "2026-11-19",
   },
 
   // Marché : calendrier de règlement-livraison et jours fermés de la Bourse de Paris en fin d'année.

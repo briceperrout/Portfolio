@@ -190,18 +190,37 @@ export function projetLocatifDe(plan, profil) {
   while (kT < 30 && imposableK(kT) <= 0) kT++;
   const tauxImpot = () => tauxLoyers(profil, `projet-${prix}-${regime}-${P.loyer}-${P.charges}-${annees}-${duree}-${apport}-${RL.amortir}`, kT < 30 ? imposableK(kT) / Math.pow(1 + infl, annees + kT) : 0);
   const valeur = (k) => prix * Math.pow(1 + valo, annees + k); // k années après l'achat
-  return { age, annees, prix, frais, cout, apport, pret, duree, taux, mensualite: ech.mensualite + assuranceAn / 12, regime, ech, flux, valeur, vacance, impot: tauxImpot(), anneeImposable: kT < 30 ? kT : null, anneeBasculeReel, seuilMicro: regimeK(anneeBasculeReel ?? 0).seuil };
+  return { age, annees, prix, frais, cout, apport, pret, duree, taux, mensualite: ech.mensualite + assuranceAn / 12, regime, ech, flux, valeur, vacance, impot: tauxImpot(), anneeImposable: kT < 30 ? kT : null, anneeBasculeReel, seuilMicro: regimeK(anneeBasculeReel ?? 0).seuil,
+    // Vendeurs pour la surtaxe des plus-values : un couple marié ou pacsé détient le bien à moitié chacun (hypothèse)
+    cedants: profil.couple && profil.marie ? 2 : 1 };
 }
 
-// Impôt sur la plus-value immobilière à la revente après n années (hors résidence principale)
-// Forfaits et abattements pour durée de détention : PLUS_VALUES_IMMO (art. 150 VB II et 150 VC du CGI)
-export function impotPlusValue(prixAchat, prixVente, n, amortissementsReintegres = 0) {
+// Taxe sur une plus-value imposable élevée, pour un cédant (art. 1609 nonies G CGI, barème PLUS_VALUES_IMMO.surtaxe)
+export function surtaxePlusValue(base) {
+  const { seuil, lissage, tranches } = PLUS_VALUES_IMMO.surtaxe;
+  if (!(base > seuil)) return 0;
+  const [borne, taux, decote] = tranches.findLast(([de]) => base > de);
+  const plein = (base * taux) / 100;
+  return base <= borne + lissage ? plein - ((borne + lissage - base) * decote) / 100 : plein;
+}
+
+// Plus-value immobilière à la revente après n années (hors résidence principale), détaillée.
+// Forfaits et abattements pour durée de détention : PLUS_VALUES_IMMO (art. 150 VB II et 150 VC du CGI).
+// cedants : nombre de vendeurs à parts égales (2 pour un couple marié ou pacsé) ; seule la surtaxe en dépend.
+export function plusValueImmo(prixAchat, prixVente, n, amortissementsReintegres = 0, cedants = 1) {
   const { forfaitAcquisition, forfaitTravaux, forfaitTravauxApresAns, abattementIR: AIR, abattementPS: APS } = PLUS_VALUES_IMMO;
   const pv = Math.max(0, prixVente - prixAchat * (1 + forfaitAcquisition / 100 + (n >= forfaitTravauxApresAns ? forfaitTravaux / 100 : 0)) + amortissementsReintegres);
   // Années ouvrant droit au taux annuel (de « debut » à « fin »), puis taux de l'année suivante et, pour les PS, taux au-delà
   const abIR = n < AIR.debut ? 0 : n >= AIR.exonerationAns ? 1 : Math.min(1, (AIR.tauxAnnuel / 100) * (Math.min(n, AIR.fin) - (AIR.debut - 1)) + (n >= AIR.fin + 1 ? AIR.tauxAnnee22 / 100 : 0));
   const abPS = n < APS.debut ? 0 : n >= APS.exonerationAns ? 1 : Math.min(1, (APS.tauxAnnuel / 100) * (Math.min(n, APS.fin) - (APS.debut - 1)) + (n >= APS.fin + 1 ? APS.tauxAnnee22 / 100 : 0) + (APS.tauxAuDela / 100) * Math.max(0, n - (APS.fin + 1)));
-  return pv * (1 - abIR) * (PRELEVEMENTS.IR_PV_IMMO / 100) + pv * (1 - abPS) * (PRELEVEMENTS.PS_PATRIMOINE / 100);
+  const baseIR = pv * (1 - abIR), basePS = pv * (1 - abPS), parts = Math.max(1, Math.round(Number(cedants) || 1));
+  const ir = baseIR * (PRELEVEMENTS.IR_PV_IMMO / 100), ps = basePS * (PRELEVEMENTS.PS_PATRIMOINE / 100);
+  const surtaxe = parts * surtaxePlusValue(baseIR / parts);
+  return { pv, baseIR, basePS, ir, ps, surtaxe, total: ir + ps + surtaxe };
+}
+// Impôt total sur la plus-value immobilière (IR, prélèvements sociaux et surtaxe)
+export function impotPlusValue(prixAchat, prixVente, n, amortissementsReintegres = 0, cedants = 1) {
+  return plusValueImmo(prixAchat, prixVente, n, amortissementsReintegres, cedants).total;
 }
 
 // Taux de rendement interne annuel (décimal : 0,05 = 5 %) de flux annuels : flux[0] à aujourd'hui (négatif : la mise), flux[k] à la fin de l'année k. Bissection.
@@ -221,7 +240,7 @@ export function analyseLocatif(plan, projet, n = 20) {
   // Amortissements déduits pendant la détention (LMNP au réel, choisi ou imposé), réintégrés dans la plus-value
   let amortReint = 0;
   for (let k = 0; k < n; k++) amortReint += projet.flux(k).amortissement;
-  const impotPV = impotPlusValue(projet.prix, vente, n, amortReint);
+  const PVd = plusValueImmo(projet.prix, vente, n, amortReint, projet.cedants), impotPV = PVd.total;
   const final = vente - dette - impotPV;
   cf[cf.length - 1] += final;
   const triDe = triAnnuel;
@@ -238,5 +257,5 @@ export function analyseLocatif(plan, projet, n = 20) {
   }
   const peaNet = pea - Math.max(0, pea - verse) * (PRELEVEMENTS.PS_CAPITAL / 100);
   cfP[cfP.length - 1] += peaNet;
-  return { n, tri, triPEA: triDe(cfP), final, vente, dette, impotPV, effortTotal, cashflow1: projet.flux(0).cashflow, peaNet };
+  return { n, tri, triPEA: triDe(cfP), final, vente, dette, impotPV, surtaxePV: PVd.surtaxe, effortTotal, cashflow1: projet.flux(0).cashflow, peaNet };
 }
