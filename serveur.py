@@ -16,6 +16,9 @@ Assistant IA
                       (plafond 2 350 000 tokens/jour, au-delà : 429 quota_journalier → repli local)
                       et o3 (plafond 225 000/jour, au-delà : gpt-5.4-mini en effort « high »).
                       Même repli si OpenAI refuse o3 (404 modèle introuvable/déprécié, 403, 400, 429).
+                      Avant chaque appel, un majorant (entrée estimée + max_completion) est réservé
+                      sous verrou (Quota.reserver) : refus 429 si consommé + réservé + majorant dépasse
+                      le plafond, régularisé au réel ensuite, libéré si OpenAI refuse la requête.
                       Le modèle retenu est annoncé par l'en-tête X-Model-Used et le premier
                       événement SSE {"modele": "..."}. Toute erreur OpenAI (HTTP ≥ 400) est
                       journalisée avec son corps JSON exact sur la console du serveur.
@@ -48,6 +51,7 @@ import sys
 import threading
 import time
 import unicodedata
+import uuid
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -88,6 +92,8 @@ STATUTS_REPLI = tuple(CONFIG_IA["statutsRepli"])
 EFFORT_RAPIDE = CONFIG_IA["efforts"]["rapide"]
 EFFORT_RAISONNEMENT = CONFIG_IA["efforts"]["raisonnement"]
 EFFORT_REPLI = CONFIG_IA["efforts"]["repli"]
+# Réservation du quota avant chaque appel (voir majorant_tokens et Quota.reserver), comme worker.js.
+RESERVATION = CONFIG_IA["reservation"]
 
 
 # ---------------------------------------------------------------- configuration
@@ -426,14 +432,34 @@ def corps_openai(d: dict, choix: dict | None = None) -> tuple[dict, str]:
 POOLS = ("rapide", "raisonnement")
 
 
+def tokens_de(usage: dict) -> int:
+    """Usage OpenAI : prompt + completion (raisonnement inclus)."""
+    return int(usage.get("prompt_tokens", 0) or 0) + int(usage.get("completion_tokens", 0) or 0)
+
+
+def majorant_tokens(d: dict, max_completion: int) -> int:
+    """Majorant prudent réservé avant l'appel (miroir de majorantTokens de worker.js) : entrée estimée (octets UTF-8
+    ÷ octetsParToken, plus un forfait par message, prompt système et profil compris) + `max_completion`."""
+    def octets(t: str) -> int:
+        return len((t or "").encode("utf-8", "surrogatepass"))  # surrogate isolé : 3 octets, comme le caractère de remplacement en JS
+    total = octets(d.get("systeme", "")) + octets(d.get("profil", "")) + sum(octets(m["content"]) for m in d["messages"])
+    return -(-total // RESERVATION["octetsParToken"]) + RESERVATION["tokensParMessage"] * (len(d["messages"]) + 2) + max_completion
+
+
 class Quota:
     """Tokens consommés par jour UTC (prompt + completion, raisonnement inclus), un compteur par pool gratuit
-    (« rapide » : modèles mini ; « raisonnement » : modèles phares). Alerte de log au seuil de chaque pool."""
+    (« rapide » : modèles mini ; « raisonnement » : modèles phares). Alerte de log au seuil de chaque pool.
+
+    Chaque appel réserve d'abord un majorant (`reserver`) : refusé si consommé + réservé + majorant dépasse le plafond
+    du pool ; `solder` le régularise au réel, `liberer` le retire sans rien compter. Une réservation expirée compte
+    pour son majorant. Les réservations vivent en mémoire seulement : un arrêt du serveur les efface."""
 
     def __init__(self, fichier: Path):
         self.fichier = fichier
         self.verrou = threading.Lock()
         self.jour, self.tokens, self.alertes = self._lire()
+        self.reservations: dict[str, dict] = {}
+        self.maintenant = time.time
 
     @staticmethod
     def _aujourdhui() -> str:
@@ -458,9 +484,30 @@ class Quota:
             pass
         return jour, tokens, alertes
 
+    def _ecrire(self) -> None:
+        try:
+            self.fichier.write_text(json.dumps({"jour": self.jour, "tokens": self.tokens, "alertes": self.alertes}), encoding="utf-8")
+        except OSError:
+            pass
+
+    def _crediter(self, pool: str, n: int) -> None:
+        """À appeler sous le verrou."""
+        self.tokens[pool] = self.tokens.get(pool, 0) + n
+        seuil = seuil_alerte_pool(pool)
+        if self.tokens[pool] >= seuil and not self.alertes.get(pool):
+            self.alertes[pool] = True
+            sys.stderr.write(f"[plan-patrimoine] ALERTE QUOTA ({pool}) : {self.tokens[pool]} tokens aujourd'hui (seuil {seuil}).\n")
+        self._ecrire()
+
     def _roulement(self) -> None:
-        if self.jour != self._aujourdhui():  # minuit UTC passé : les compteurs repartent de zéro
+        """À appeler sous le verrou. Minuit UTC passé : les compteurs repartent de zéro (les réservations en vol sont
+        gardées et soldées le nouveau jour). Réservations expirées : comptées à leur majorant."""
+        if self.jour != self._aujourdhui():
             self.jour, self.tokens, self.alertes = self._vide()
+        t = self.maintenant()
+        for ident in [i for i, r in self.reservations.items() if r["expire"] <= t]:
+            r = self.reservations.pop(ident)
+            self._crediter(r["pool"], r["tokens"])
 
     def tokens_du_jour(self, pool: str | None = None):
         """Tokens du pool demandé aujourd'hui (UTC) ; sans argument : {"rapide": n, "raisonnement": m}."""
@@ -468,21 +515,52 @@ class Quota:
             self._roulement()
             return dict(self.tokens) if pool is None else self.tokens.get(pool, 0)
 
+    def _reserves(self) -> dict:
+        t = {p: 0 for p in POOLS}
+        for r in self.reservations.values():
+            t[r["pool"]] += r["tokens"]
+        return t
+
+    def reserves(self) -> dict:
+        """Tokens réservés et non encore soldés, par pool."""
+        with self.verrou:
+            self._roulement()
+            return self._reserves()
+
+    def charge_du_jour(self) -> dict:
+        """Consommé + réservé, par pool : ce que voit le routage."""
+        with self.verrou:
+            self._roulement()
+            r = self._reserves()
+            return {p: self.tokens.get(p, 0) + r[p] for p in POOLS}
+
+    def reserver(self, pool: str, n: int) -> str | None:
+        """Réserve `n` tokens si consommé + réservé + n ≤ plafond du pool ; retourne l'identifiant, ou None si refusé."""
+        with self.verrou:
+            self._roulement()
+            if self.tokens.get(pool, 0) + self._reserves()[pool] + n > plafond_quota(pool):
+                return None
+            ident = uuid.uuid4().hex
+            self.reservations[ident] = {"pool": pool, "tokens": n, "expire": self.maintenant() + RESERVATION["expirationSecondes"]}
+            return ident
+
+    def solder(self, ident: str | None, reel: int) -> None:
+        """Solde la réservation : `reel` tokens comptés. Identifiant inconnu (déjà soldée ou expirée) : ignoré."""
+        with self.verrou:
+            self._roulement()
+            r = self.reservations.pop(ident, None) if ident else None
+            if r and reel > 0:
+                self._crediter(r["pool"], reel)
+
+    def liberer(self, ident: str | None) -> None:
+        self.solder(ident, 0)
+
     def ajouter(self, usage: dict | None, pool: str = "rapide") -> None:
         if not usage:
             return
-        n = int(usage.get("prompt_tokens", 0) or 0) + int(usage.get("completion_tokens", 0) or 0)
         with self.verrou:
             self._roulement()
-            self.tokens[pool] = self.tokens.get(pool, 0) + n
-            seuil = seuil_alerte_pool(pool)
-            if self.tokens[pool] >= seuil and not self.alertes.get(pool):
-                self.alertes[pool] = True
-                sys.stderr.write(f"[plan-patrimoine] ALERTE QUOTA ({pool}) : {self.tokens[pool]} tokens aujourd'hui (seuil {seuil}).\n")
-            try:
-                self.fichier.write_text(json.dumps({"jour": self.jour, "tokens": self.tokens, "alertes": self.alertes}), encoding="utf-8")
-            except OSError:
-                pass
+            self._crediter(pool, tokens_de(usage))
 
 
 QUOTA = Quota(RACINE / ".quota-tokens.json")
@@ -872,73 +950,108 @@ class Handler(SimpleHTTPRequestHandler):
         if limite_atteinte():
             raise ErreurAPI(429, "trop_de_requetes")
 
-        choix = choisir_modele(donnees, QUOTA.tokens_du_jour())  # peut refuser (429 quota_journalier) : plafond du pool rapide
+        # Réservation atomique avant l'appel : consommé + réservé + majorant ≤ plafond, même pour des requêtes simultanées.
+        charge = QUOTA.charge_du_jour()
+        choix = choisir_modele(donnees, charge)  # peut refuser (429 quota_journalier) : plafond du pool rapide
+        majorant = majorant_tokens(donnees, choix["max_completion"])
+        resa = QUOTA.reserver(choix["pool"], majorant)
+        if resa is None and choix["pool"] == "raisonnement":  # le majorant ne tient plus dans le pool o3 : modèle rapide en effort « high »
+            choix = choisir_modele(donnees, {**charge, "raisonnement": float("inf")})
+            majorant = majorant_tokens(donnees, choix["max_completion"])
+            resa = QUOTA.reserver(choix["pool"], majorant)
+        if resa is None:
+            raise ErreurAPI(429, "quota_journalier")
+
         entetes = {"Authorization": f"Bearer {cle}", "Content-Type": "application/json"}
-        for tentative in (1, 2):  # 2e tentative seulement si le modèle de raisonnement est refusé (voir choix_repli)
-            corps, modele = corps_openai(donnees, choix)
-            libelle = choix["libelle"]  # affiché au client (peut préciser « quota o3 préservé » ou « o3 indisponible »)
-            pool = choix["pool"]        # compteur de quota à créditer
-            requete = urllib.request.Request(URL_OPENAI, data=json.dumps(corps).encode("utf-8"), headers=entetes, method="POST")
-            try:
-                reponse = urllib.request.urlopen(requete, timeout=60)
-                break
-            except urllib.error.HTTPError as e:
-                sys.stderr.write(f"[plan-patrimoine] OpenAI a répondu {e.code} (modèle {modele}) : {corps_erreur_openai(e)}\n")
-                repli = choix_repli(choix, e.code, QUOTA.tokens_du_jour()) if tentative == 1 else None
-                if repli is None:
-                    raise ErreurAPI(502 if e.code in (400, 401, 403, 404) else (429 if e.code == 429 else 502), f"openai_{e.code}")
-                sys.stderr.write(f"[plan-patrimoine] Repli : {repli['modele']} en effort « {repli['effort']} » à la place de {modele}.\n")
-                choix = repli
-            except (urllib.error.URLError, TimeoutError, OSError):
-                raise ErreurAPI(504, "reseau")
+        try:
+            for tentative in (1, 2):  # 2e tentative seulement si le modèle de raisonnement est refusé (voir choix_repli)
+                corps, modele = corps_openai(donnees, choix)
+                libelle = choix["libelle"]  # affiché au client (peut préciser « quota o3 préservé » ou « o3 indisponible »)
+                requete = urllib.request.Request(URL_OPENAI, data=json.dumps(corps).encode("utf-8"), headers=entetes, method="POST")
+                try:
+                    reponse = urllib.request.urlopen(requete, timeout=60)
+                    break
+                except urllib.error.HTTPError as e:
+                    sys.stderr.write(f"[plan-patrimoine] OpenAI a répondu {e.code} (modèle {modele}) : {corps_erreur_openai(e)}\n")
+                    QUOTA.liberer(resa)  # requête refusée : rien de consommé
+                    resa = None
+                    repli = choix_repli(choix, e.code, QUOTA.charge_du_jour()) if tentative == 1 else None
+                    if repli is not None:
+                        majorant = majorant_tokens(donnees, repli["max_completion"])
+                        resa = QUOTA.reserver(repli["pool"], majorant)
+                        if resa is None:
+                            repli = None
+                    if repli is None:
+                        raise ErreurAPI(502 if e.code in (400, 401, 403, 404) else (429 if e.code == 429 else 502), f"openai_{e.code}")
+                    sys.stderr.write(f"[plan-patrimoine] Repli : {repli['modele']} en effort « {repli['effort']} » à la place de {modele}.\n")
+                    choix = repli
+                except (urllib.error.URLError, TimeoutError, OSError):
+                    QUOTA.solder(resa, majorant)  # la requête a pu atteindre OpenAI : le majorant reste compté
+                    resa = None
+                    raise ErreurAPI(504, "reseau")
+        except BaseException:
+            QUOTA.liberer(resa)
+            raise
 
-        with reponse:
-            if not donnees["stream"]:
-                data = json.loads(reponse.read().decode("utf-8"))
-                QUOTA.ajouter(data.get("usage"), pool)
-                texte = ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
-                self._json(200, {"reponse": texte, "modele": libelle, "masques": donnees["masques"]}, modele)
-                return
+        soldee = False
 
-            # Flux normalisé : {"modele": "..."} puis {"delta": "..."} … puis {"fin": true, "modele": "...", "masques": n}
-            self.send_response(200)
-            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
-            self.send_header("Cache-Control", "no-cache")
-            self.send_header("X-Accel-Buffering", "no")
-            self.send_header("X-Model-Used", modele)  # identifiant technique, ASCII
-            self.end_headers()
-            self._flux_ouvert = True
-            self._evenement({"modele": libelle})
-            usage = None
-            termine = False  # OpenAI clôt toujours son flux par « [DONE] » ; sinon la réponse est tronquée
-            try:
-                for brut in reponse:
-                    ligne = brut.decode("utf-8", "replace").strip()
-                    if not ligne.startswith("data:"):
-                        continue
-                    contenu = ligne[5:].strip()
-                    if contenu == "[DONE]":
-                        termine = True
-                        break
-                    try:
-                        morceau = json.loads(contenu)
-                    except ValueError:
-                        continue
-                    usage = morceau.get("usage") or usage
-                    options = morceau.get("choices") or []
-                    delta = (options[0].get("delta") or {}).get("content") if options else None
-                    if delta and not self._evenement({"delta": delta}):
-                        break
-            except (OSError, http.client.HTTPException):
-                # Coupure côté OpenAI en plein flux : on prévient le navigateur proprement.
-                QUOTA.ajouter(usage, pool)
-                self._evenement({"erreur": "flux"})
-                return
-            QUOTA.ajouter(usage, pool)
-            fin = {"fin": True, "modele": libelle, "masques": donnees["masques"]}
-            if not termine:
-                fin["interrompu"] = True
-            self._evenement(fin)
+        def clore(usage: dict | None) -> None:
+            """Solde la réservation une seule fois : au réel, ou au majorant si l'usage reste inconnu (flux coupé)."""
+            nonlocal soldee
+            if not soldee:
+                soldee = True
+                QUOTA.solder(resa, tokens_de(usage) if usage else majorant)
+
+        try:
+            with reponse:
+                if not donnees["stream"]:
+                    data = json.loads(reponse.read().decode("utf-8"))
+                    clore(data.get("usage"))
+                    texte = ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+                    self._json(200, {"reponse": texte, "modele": libelle, "masques": donnees["masques"]}, modele)
+                    return
+
+                # Flux normalisé : {"modele": "..."} puis {"delta": "..."} … puis {"fin": true, "modele": "...", "masques": n}
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+                self.send_header("Cache-Control", "no-cache")
+                self.send_header("X-Accel-Buffering", "no")
+                self.send_header("X-Model-Used", modele)  # identifiant technique, ASCII
+                self.end_headers()
+                self._flux_ouvert = True
+                self._evenement({"modele": libelle})
+                usage = None
+                termine = False  # OpenAI clôt toujours son flux par « [DONE] » ; sinon la réponse est tronquée
+                try:
+                    for brut in reponse:
+                        ligne = brut.decode("utf-8", "replace").strip()
+                        if not ligne.startswith("data:"):
+                            continue
+                        contenu = ligne[5:].strip()
+                        if contenu == "[DONE]":
+                            termine = True
+                            break
+                        try:
+                            morceau = json.loads(contenu)
+                        except ValueError:
+                            continue
+                        usage = morceau.get("usage") or usage
+                        options = morceau.get("choices") or []
+                        delta = (options[0].get("delta") or {}).get("content") if options else None
+                        if delta and not self._evenement({"delta": delta}):
+                            break
+                except (OSError, http.client.HTTPException):
+                    # Coupure côté OpenAI en plein flux : on prévient le navigateur proprement.
+                    clore(usage)
+                    self._evenement({"erreur": "flux"})
+                    return
+                clore(usage)
+                fin = {"fin": True, "modele": libelle, "masques": donnees["masques"]}
+                if not termine:
+                    fin["interrompu"] = True
+                self._evenement(fin)
+        finally:
+            clore(None)  # sortie imprévue : majorant compté (sans effet si déjà soldée)
 
     def end_headers(self):
         chemin = self._chemin()

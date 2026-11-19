@@ -14,6 +14,7 @@ import os
 import re
 import tempfile
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.request
@@ -199,6 +200,7 @@ class ConcordanceConfig(unittest.TestCase):
         self.assertEqual(list(serveur.STATUTS_REPLI), c["statutsRepli"])
         self.assertEqual(list(serveur.MOTS_COMPLEXES), c["motsComplexes"])
         self.assertEqual((serveur.EFFORT_RAPIDE, serveur.EFFORT_RAISONNEMENT, serveur.EFFORT_REPLI), (c["efforts"]["rapide"], c["efforts"]["raisonnement"], c["efforts"]["repli"]))
+        self.assertEqual(serveur.RESERVATION, c["reservation"])
 
     def test_seuil_alerte_par_defaut(self):
         with mock.patch.dict(os.environ, ENV_NEUTRE):
@@ -255,6 +257,78 @@ class CompteursDeQuota(unittest.TestCase):
         self.assertEqual(journal.count("ALERTE QUOTA (rapide)"), 1)
 
 
+def majorant_attendu(d: dict, max_completion: int) -> int:
+    """Formule de config-ia.json « reservation », recalculée indépendamment (même formule que test_js.mjs)."""
+    r = json.loads((Path(serveur.__file__).resolve().parent / "config-ia.json").read_text(encoding="utf-8"))["reservation"]
+    octets = len(d["systeme"].encode()) + len(d["profil"].encode()) + sum(len(m["content"].encode()) for m in d["messages"])
+    return -(-octets // r["octetsParToken"]) + r["tokensParMessage"] * (len(d["messages"]) + 2) + max_completion
+
+
+class ReservationDuQuota(unittest.TestCase):
+    """Réservation atomique : consommé + réservé + demande ≤ plafond, même pour des requêtes simultanées (parité worker.js)."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        patcher = mock.patch.dict(os.environ, {**ENV_NEUTRE, "OPENAI_QUOTA_RAPIDE_MAX": "10000"})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.q = serveur.Quota(Path(self._tmp.name) / "q.json")
+
+    def test_reservations_simultanees_dans_vingt_threads(self):
+        depart = threading.Barrier(20)
+        ids = []
+
+        def tenter():
+            depart.wait()
+            ids.append(self.q.reserver("rapide", 1000))
+
+        fils = [threading.Thread(target=tenter) for _ in range(20)]
+        for f in fils:
+            f.start()
+        for f in fils:
+            f.join()
+        acceptees = [i for i in ids if i]
+        self.assertEqual((len(acceptees), len(set(acceptees))), (10, 10))
+        self.assertEqual((self.q.tokens_du_jour("rapide"), self.q.reserves()["rapide"]), (0, 10000))
+        self.assertEqual(self.q.charge_du_jour(), {"rapide": 10000, "raisonnement": 0})
+
+    def test_regularisation_liberation_et_double_solde(self):
+        ids = [self.q.reserver("rapide", 1000) for _ in range(10)]
+        self.assertIsNone(self.q.reserver("rapide", 1))  # plafond atteint par les réservations seules
+        for i in ids[:5]:
+            self.q.solder(i, 300)
+        for i in ids[5:]:
+            self.q.liberer(i)
+        self.assertEqual((self.q.tokens_du_jour("rapide"), self.q.reserves()["rapide"]), (1500, 0))
+        self.q.solder(ids[0], 300)
+        self.assertEqual(self.q.tokens_du_jour("rapide"), 1500)  # une réservation soldée n'est pas comptée deux fois
+
+    def test_reservation_orpheline_expiree_comptee_au_majorant(self):
+        t = [1_000_000.0]
+        self.q.maintenant = lambda: t[0]
+        i = self.q.reserver("raisonnement", 4000)
+        t[0] += serveur.RESERVATION["expirationSecondes"] - 0.001
+        self.assertEqual(self.q.reserves()["raisonnement"], 4000)
+        t[0] += 0.002
+        self.assertEqual((self.q.tokens_du_jour("raisonnement"), self.q.reserves()["raisonnement"]), (4000, 0))
+        self.q.solder(i, 100)
+        self.assertEqual(self.q.tokens_du_jour("raisonnement"), 4000)  # régularisation tardive ignorée
+
+    def test_reservation_survit_a_minuit_utc(self):
+        i = self.q.reserver("rapide", 1000)
+        self.q.jour = "2000-01-01"
+        self.assertEqual((self.q.tokens_du_jour("rapide"), self.q.reserves()["rapide"]), (0, 1000))
+        self.q.solder(i, 40)
+        self.assertEqual(self.q.tokens_du_jour("rapide"), 40)
+
+    def test_majorant(self):
+        d = requete("Quelle allocation à 64 ans ?")
+        self.assertEqual(serveur.majorant_tokens(d, 1500), majorant_attendu(d, 1500))
+        d = requete("退休")  # sinogrammes : environ 3 octets par token
+        self.assertEqual(serveur.majorant_tokens(d, 2500), majorant_attendu(d, 2500))
+
+
 class FauxOpenAI(BaseHTTPRequestHandler):
     """Reçoit la requête de serveur.py, la mémorise, répond comme le ferait OpenAI (flux, JSON ou erreur)."""
 
@@ -262,10 +336,14 @@ class FauxOpenAI(BaseHTTPRequestHandler):
     appels = []            # modèles demandés, dans l'ordre
     erreur = None          # (statut, corps JSON) à renvoyer à la place d'une réponse normale, pour tous les modèles
     erreurs_modele = {}    # {modèle: (statut, corps JSON)} : refus propres à un modèle
+    delai = 0              # secondes d'attente avant de répondre (requêtes simultanées)
+    sans_usage = False     # flux sans morceau « usage » (coupure avant la fin)
 
     def do_POST(self):
         FauxOpenAI.recu = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         FauxOpenAI.appels.append(FauxOpenAI.recu["model"])
+        if FauxOpenAI.delai:
+            time.sleep(FauxOpenAI.delai)
         refus = FauxOpenAI.erreur or FauxOpenAI.erreurs_modele.get(FauxOpenAI.recu["model"])
         if refus:
             statut, corps = refus
@@ -285,6 +363,8 @@ class FauxOpenAI(BaseHTTPRequestHandler):
             {"choices": [], "usage": {"prompt_tokens": 1000, "completion_tokens": 700,
                                       "completion_tokens_details": {"reasoning_tokens": 500}}},
         ]
+        if FauxOpenAI.sans_usage:
+            morceaux = morceaux[:2]
         for m in morceaux:
             self.wfile.write(b"data: " + json.dumps(m).encode() + b"\n\n")
         self.wfile.write(b"data: [DONE]\n\n")
@@ -303,11 +383,15 @@ def _faux_json(self):
     self.wfile.write(corps)
 
 
+class ServeurDeTest(ThreadingHTTPServer):
+    request_queue_size = 64  # file d'écoute : 10 connexions simultanées ne doivent pas être rejetées (défaut : 5)
+
+
 class RoutageDeBoutEnBout(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.faux = ThreadingHTTPServer(("127.0.0.1", 0), FauxOpenAI)
-        cls.app = ThreadingHTTPServer(("127.0.0.1", 0), serveur.Handler)
+        cls.faux = ServeurDeTest(("127.0.0.1", 0), FauxOpenAI)
+        cls.app = ServeurDeTest(("127.0.0.1", 0), serveur.Handler)
         for s in (cls.faux, cls.app):
             threading.Thread(target=s.serve_forever, daemon=True).start()
 
@@ -332,6 +416,8 @@ class RoutageDeBoutEnBout(unittest.TestCase):
         FauxOpenAI.erreur = None
         FauxOpenAI.erreurs_modele = {}
         FauxOpenAI.appels = []
+        FauxOpenAI.delai = 0
+        FauxOpenAI.sans_usage = False
 
     def poster(self, **charge):
         corps = {"systeme": "Consigne.", "profil": "", "messages": [{"role": "user", "content": "Bonjour"}], "stream": True}
@@ -389,6 +475,65 @@ class RoutageDeBoutEnBout(unittest.TestCase):
         self.assertEqual(c.exception.code, 429)
         self.assertEqual(json.loads(c.exception.read()), {"erreur": "quota_journalier"})
         self.assertIsNone(FauxOpenAI.recu)
+
+    def test_requetes_simultanees_pres_du_plafond(self):
+        m = majorant_attendu({"systeme": "Consigne.", "profil": "", "messages": [{"role": "user", "content": "Bonjour"}]}, 1500)
+        os.environ["OPENAI_QUOTA_RAPIDE_MAX"] = str(int(2.5 * m))  # place pour 2 majorants seulement
+        FauxOpenAI.delai = 0.05
+        depart = threading.Barrier(10)
+        statuts = []
+
+        def envoyer():
+            depart.wait()
+            try:
+                self.poster()
+                statuts.append(200)
+            except urllib.error.HTTPError as e:
+                statuts.append((e.code, json.loads(e.read())["erreur"]))
+            except Exception as e:  # noqa: BLE001 — rendu visible dans l'assertion
+                statuts.append(repr(e))
+
+        fils = [threading.Thread(target=envoyer) for _ in range(10)]
+        for f in fils:
+            f.start()
+        for f in fils:
+            f.join()
+        self.assertEqual(len(FauxOpenAI.appels), 2)
+        self.assertEqual(sorted(map(str, statuts)), sorted(map(str, [200, 200] + [(429, "quota_journalier")] * 8)))
+        self.assertEqual((serveur.QUOTA.tokens_du_jour("rapide"), serveur.QUOTA.reserves()["rapide"]), (3400, 0))
+
+    def test_refus_openai_libere_la_reservation(self):
+        FauxOpenAI.erreur = (500, json.dumps({"error": {"message": "panne"}}))
+        with mock.patch("sys.stderr", io.StringIO()), self.assertRaises(urllib.error.HTTPError) as c:
+            self.poster()
+        self.assertEqual(c.exception.code, 502)
+        self.assertEqual((serveur.QUOTA.tokens_du_jour(), serveur.QUOTA.reserves()), ({"rapide": 0, "raisonnement": 0}, {"rapide": 0, "raisonnement": 0}))
+
+    def test_repli_o3_libere_le_pool_raisonnement(self):
+        FauxOpenAI.erreurs_modele = {"o3": (404, ERREUR_404)}
+        with mock.patch("sys.stderr", io.StringIO()):
+            self.poster(modeApprofondi=True)
+        self.assertEqual((serveur.QUOTA.tokens_du_jour(), serveur.QUOTA.reserves()), ({"rapide": 1700, "raisonnement": 0}, {"rapide": 0, "raisonnement": 0}))
+
+    def test_pool_o3_presque_plein_repli_avant_l_appel(self):
+        serveur.QUOTA.tokens["raisonnement"] = 225_000 - 100  # sous le plafond, mais le majorant n'y tient plus
+        _, ev = self.poster(modeApprofondi=True)
+        self.assertEqual((FauxOpenAI.appels, ev[0]), (["gpt-5.4-mini"], {"modele": LIBELLE_REPLI}))
+        self.assertEqual(serveur.QUOTA.tokens_du_jour(), {"rapide": 1700, "raisonnement": 224_900})
+
+    def test_erreur_reseau_compte_le_majorant(self):
+        serveur.URL_OPENAI = "http://127.0.0.1:9/v1/chat/completions"  # port fermé (rétabli par mock.patch.object)
+        with self.assertRaises(urllib.error.HTTPError) as c:
+            self.poster()
+        self.assertEqual(c.exception.code, 504)
+        m = majorant_attendu({"systeme": "Consigne.", "profil": "", "messages": [{"role": "user", "content": "Bonjour"}]}, 1500)
+        self.assertEqual((serveur.QUOTA.tokens_du_jour("rapide"), serveur.QUOTA.reserves()["rapide"]), (m, 0))
+
+    def test_flux_sans_usage_compte_le_majorant(self):
+        FauxOpenAI.sans_usage = True
+        self.poster()
+        m = majorant_attendu({"systeme": "Consigne.", "profil": "", "messages": [{"role": "user", "content": "Bonjour"}]}, 1500)
+        self.assertEqual((serveur.QUOTA.tokens_du_jour("rapide"), serveur.QUOTA.reserves()["rapide"]), (m, 0))
 
     def test_reponse_json_de_repli_porte_le_modele(self):
         corps = {"systeme": "C.", "profil": "", "messages": [{"role": "user", "content": "IFI ?"}]}  # pas de stream
