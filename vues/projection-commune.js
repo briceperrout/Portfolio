@@ -2,6 +2,7 @@
 // Les caches sont des `let` de ce module ; aucune autre vue ne les écrit. Aucun effet de bord au niveau module.
 import { etat, echapper, GEOM } from "../ui/commun.js";
 import { eur } from "../moteur.js";
+import { pourcentChances } from "../utilitaires.js";
 import { projeter, projeterCentral } from "../projection.js";
 import { calculer } from "../ui/calcul.js";
 import { echelle, cadre, colonnesSurvol, profilPourMoteur } from "../app.js";
@@ -104,7 +105,7 @@ export function blocObjectifs(r, attrs = "") {
   const niveau = (p) => (p >= 0.9 ? ["Très probable", "var(--s3)"] : p >= 0.7 ? ["Probable", "var(--s4)"] : p >= 0.5 ? ["Incertain", "var(--s2)"] : ["Peu probable", "var(--s2)"]);
   return `<section class="panneau"${attrs ? ` ${attrs}` : ""}><h2>Tes objectifs : chances de réussite</h2>
     <p class="note" style="margin:4px 0 10px">En suivant le plan, sur ${n} scénarios de marchés tirés au hasard (bonnes et mauvaises années, krachs compris).</p>
-    <ul class="objectifs">${items.map(([t, p]) => { const [l, c] = niveau(p); const v = Math.round(100 * p); return `<li><span>${echapper(t)}</span><span class="jauge" role="img" aria-label="${v} %"><span style="width:${v}%;background:${c}"></span></span><b class="num">${p >= 0.995 && p < 1 ? "> 99" : v} %</b><span class="small muted">${l}</span></li>`; }).join("")}</ul>
+    <ul class="objectifs">${items.map(([t, p]) => { const [l, c] = niveau(p); const v = Math.round(100 * p); return `<li><span>${echapper(t)}</span><span class="jauge" role="img" aria-label="${pourcentChances(p)}"><span style="width:${v}%;background:${c}"></span></span><b class="num">${pourcentChances(p)}</b><span class="small muted">${l}</span></li>`; }).join("")}</ul>
   </section>`;
 }
 
