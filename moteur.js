@@ -995,12 +995,27 @@ export function seuilAchatBitcoin(plan) {
   if (!(b?.recordDollars > 0) || b.baisseMinPourAcheter == null) return null;
   return b.recordDollars * (1 - b.baisseMinPourAcheter / 100);
 }
-function noterBitcoin(plan, mouvements) {
+/**
+ * Le record du bitcoin est une donnée saisie et datée, que l'app ne peut pas vérifier : il est « périmé » sans date valide
+ * ou quand dateRecord a plus de plan.bitcoin.validiteRecordMois mois (6 par défaut) à la date `aujourdhui`.
+ */
+export function recordBitcoinPerime(plan, aujourdhui = new Date()) {
+  const b = plan.bitcoin;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(b?.dateRecord ?? "");
+  if (!m) return true;
+  const limite = new Date(Number(m[1]), Number(m[2]) - 1 + (b.validiteRecordMois ?? 6), Number(m[3]));
+  return aujourdhui > limite;
+}
+const dateRecordTexte = (b) => (b?.dateRecord ? ` le ${new Date(b.dateRecord + "T12:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}` : "");
+function noterBitcoin(plan, mouvements, aujourdhui = new Date()) {
   const s = seuilAchatBitcoin(plan);
   if (!s) return mouvements;
+  const perime = recordBitcoinPerime(plan, aujourdhui), b = plan.bitcoin;
   for (const m of mouvements) {
     if (m.sens !== "versement" || !["plateformeCrypto", "coldWallet"].includes(m.enveloppe)) continue;
-    const t = `Acheter seulement si le bitcoin vaut moins de ${usd(s)} ; sinon, garder ce montant sur le livret en attendant`;
+    const t = perime
+      ? `Record du bitcoin non vérifié depuis plus de ${b.validiteRecordMois ?? 6} mois (dernier connu : ${usd(b.recordDollars)}${dateRecordTexte(b)}) : mets-le à jour dans les réglages du plan avant d'appliquer la condition d'achat`
+      : `Acheter seulement si le bitcoin vaut moins de ${usd(s)} ; sinon, garder ce montant sur le livret en attendant`;
     m.note = m.note ? `${m.note}. ${t}` : t;
   }
   return mouvements;
@@ -1176,7 +1191,7 @@ function appliquerPER(mouvements, per, plan) {
 }
 
 // ------------------------------------------------------------- consignes
-export function consignes(plan, profil, { alloc, lignes, reeq, achat, per, abondement }) {
+export function consignes(plan, profil, { alloc, lignes, reeq, achat, per, abondement, aujourdhui = new Date() }) {
   const out = [];
   // Épargne salariale : abondement (argent offert, à prendre avant tout le reste), intéressement, accès
   const A = profil.abondement ?? {}, acces = accesEpargneSalariale(profil);
@@ -1333,7 +1348,8 @@ export function consignes(plan, profil, { alloc, lignes, reeq, achat, per, abond
   const seuilBtc = seuilAchatBitcoin(plan);
   if (seuilBtc && (alloc.bitcoin ?? 0) > 0.5) {
     const b = plan.bitcoin;
-    out.push({ niveau: "action", fiche: "bitcoin", texte: `Bitcoin : acheter un petit montant chaque mois (DCA), mais seulement quand son cours est au moins ${b.baisseMinPourAcheter} % sous son record (${usd(b.recordDollars)}${b.dateRecord ? ` le ${new Date(b.dateRecord + "T12:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}` : ""}), soit sous ${usd(seuilBtc)}. Au-dessus, l'argent prévu pour le bitcoin attend sur le livret. Vérifie le cours en dollars avant chaque achat (ton appli l'affiche souvent en euros : regarde aussi le cours BTC/USD).` });
+    if (recordBitcoinPerime(plan, aujourdhui)) out.push({ niveau: "alerte", fiche: "bitcoin", texte: `Bitcoin : le record utilisé par le plan (${usd(b.recordDollars)}${dateRecordTexte(b)}) n'a pas été vérifié depuis plus de ${b.validiteRecordMois ?? 6} mois. La condition « acheter seulement ${b.baisseMinPourAcheter} % sous le record » est suspendue : mets à jour le record et sa date dans les réglages du plan (« Bitcoin : quand acheter »).` });
+    else out.push({ niveau: "action", fiche: "bitcoin", texte: `Bitcoin : acheter un petit montant chaque mois (DCA), mais seulement quand son cours est au moins ${b.baisseMinPourAcheter} % sous son record (${usd(b.recordDollars)}${dateRecordTexte(b)}), soit sous ${usd(seuilBtc)}. Au-dessus, l'argent prévu pour le bitcoin attend sur le livret. Vérifie le cours en dollars avant chaque achat (ton appli l'affiche souvent en euros : regarde aussi le cours BTC/USD).` });
   }
   for (const [c, seuil] of Object.entries(plan.flux.seuilsAchat ?? {})) {
     if (alloc[c] > 0) out.push({ niveau: "info", fiche: c, texte: `${plan.classes[c].libelle} : l'épargne destinée à cette classe s'accumule sur le livret et on achète par tranche de ${eur(seuil)}.` });
@@ -1386,7 +1402,7 @@ export function consignes(plan, profil, { alloc, lignes, reeq, achat, per, abond
 }
 
 // ------------------------------------------------------------- tout calculer
-export function analyser(plan, profilSaisi) {
+export function analyser(plan, profilSaisi, { aujourdhui = new Date() } = {}) {
   const C = capitalDe(profilSaisi);
   const base = { ...normaliserFoyer(plan, profilSaisi), capital: C };
   const achat = achatResidence(plan, base);
@@ -1401,8 +1417,8 @@ export function analyser(plan, profilSaisi) {
   const per0 = conseilPER(plan, profil, base0);
   // L'abondement voyage avec le conseil PER jusqu'à la projection
   const per = per0 ? { ...per0, abondement } : abondement ? { actif: false, abondement } : null;
-  const mouvements = noterBitcoin(plan, noterETF(plan, appliquerPER(base0, per0, plan)));
-  const cons = consignes(plan, profil, { alloc, lignes, reeq, achat, per: per0, abondement });
+  const mouvements = noterBitcoin(plan, noterETF(plan, appliquerPER(base0, per0, plan)), aujourdhui);
+  const cons = consignes(plan, profil, { alloc, lignes, reeq, achat, per: per0, abondement, aujourdhui });
   return { profil, capital: C, alloc, etapes, lignes, actuel, reeq, mouvements, achat, per, abondement, consignes: cons };
 }
 

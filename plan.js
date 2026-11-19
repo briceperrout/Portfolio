@@ -335,11 +335,15 @@ export const PLAN = {
   // BITCOIN : quand acheter
   //   On n'achète que si le cours est au moins « baisseMinPourAcheter » %
   //   sous son record ; sinon l'argent prévu attend sur le livret.
+  //   L'app ne peut pas vérifier le record : c'est une donnée datée. Au-delà
+  //   de « validiteRecordMois » après dateRecord, la condition est suspendue
+  //   et une alerte demande de la mettre à jour (recordBitcoinPerime).
   // -------------------------------------------------------------------
   bitcoin: {
     recordDollars: 126000,        // record historique en dollars, 6 octobre 2025 (à mettre à jour après un nouveau record)
     dateRecord: "2025-10-06",
     baisseMinPourAcheter: 30,     // n'acheter que 30 % ou plus sous le record
+    validiteRecordMois: 6,        // PROPOSITION : record à revérifier au moins tous les 6 mois
   },
 
   // -------------------------------------------------------------------

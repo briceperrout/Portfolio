@@ -2627,10 +2627,11 @@ const GROUPES = [
     { c: "retraitePublique.netSurBrutSalaire", l: "Salaire net / brut", u: "%" },
     { c: "retraitePublique.netSurBrutPension", l: "Pension nette / brute", u: "%" },
   ] },
-  { titre: "Bitcoin : quand acheter", aide: "On n'achète que si le cours est au moins X % sous le record ; sinon l'argent prévu attend sur le livret. Mettre à jour le record après un nouveau plus haut.", champs: [
+  { titre: "Bitcoin : quand acheter", aide: "On n'achète que si le cours est au moins X % sous le record ; sinon l'argent prévu attend sur le livret. Le site ne peut pas vérifier le record : mets-le à jour après un nouveau plus haut. Passé le délai de validité après la date du record, la condition est suspendue et une alerte te demande de le vérifier.", champs: [
     { c: "bitcoin.recordDollars", l: "Record historique", u: "$" },
     { c: "bitcoin.dateRecord", l: "Date du record (AAAA-MM-JJ)", type: "texte" },
     { c: "bitcoin.baisseMinPourAcheter", l: "Acheter seulement à partir de", u: "% sous le record" },
+    { c: "bitcoin.validiteRecordMois", l: "Record à revérifier après", u: "mois" },
   ] },
   { titre: "Bourse : ce qu'on achète", aide: "Répartition de chaque versement destiné à la bourse (PEA, compte-titres, assurance-vie en unités de compte, PER). Affichée dans les mouvements du mois et la fiche PEA.", champs: [
     { c: "investissementBourse.0.nom", l: "Ligne 1", type: "texte" },
@@ -2754,7 +2755,7 @@ const BORNES_REGLAGES = [
   [/^hypotheses\.simulations$/, 100, 5000], [/^profilsRisque\.\w+\.decalageAge$/, -20, 20],
   [/age[A-Z]\w*$|\.phases\.\d+\.0$/, 18, 120], // âges (fin de projection, âge légal, fin de prêt, fin d'une phase de carrière…)
   [/^calendrier\.moisRevue$/, 1, 12], [/^calendrier\.frequenceReleveMois$|^reequilibrage\.duree(Max)?Mois$/, 1, 120],
-  [/^achatRP\.dureeMaxAnnees$/, 1, 40], [/^per\.tmi/, 0, 45], [/^residence\.pays\./, 0, 100], [/^apport\.protection\./, 0, 60],
+  [/^achatRP\.dureeMaxAnnees$/, 1, 40], [/^bitcoin\.validiteRecordMois$/, 1, 60], [/^per\.tmi/, 0, 45], [/^residence\.pays\./, 0, 100], [/^apport\.protection\./, 0, 60],
 ];
 function bornesReglage(chemin, unite) {
   for (const [re, min, max] of BORNES_REGLAGES) if (re.test(chemin)) return [min, max];
