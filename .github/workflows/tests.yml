@@ -42,9 +42,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Installer Playwright
+      - name: Installer Playwright et axe-core (hors suivi Git, jamais de package.json)
         run: |
-          npm install --no-save --no-package-lock playwright@1.49.1
+          npm install --no-save --no-package-lock playwright@1.49.1 axe-core@4.10.2
           npx playwright install --with-deps chromium
       - name: Démarrer le serveur local
         run: |

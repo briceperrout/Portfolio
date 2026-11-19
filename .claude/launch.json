@@ -12,6 +12,12 @@
       "runtimeExecutable": "python3",
       "runtimeArgs": ["serveur.py", "8081"],
       "port": 8081
+    },
+    {
+      "name": "portfolio-8090",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["serveur.py", "8090"],
+      "port": 8090
     }
   ]
 }

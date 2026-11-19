@@ -1,13 +1,27 @@
-// Test de fumée navigateur (Playwright). Lancement :
+// Test de fumée navigateur (Playwright + axe-core). Lancement :
 //   BASE_URL=http://localhost:8090 node e2e_fumee.mjs
-// Variables : PLAYWRIGHT_MODULE (chemin du module), E2E_CHANNEL (ex. "chrome"), BASE_URL.
+// Variables : PLAYWRIGHT_MODULE (chemin du module), AXE_CORE (chemin de axe.min.js), E2E_CHANNEL (ex. "chrome"), BASE_URL.
+// Playwright et axe-core sont installés hors du dépôt (aucun package.json ni node_modules suivi) ; à défaut d'AXE_CORE,
+// axe-core est cherché à côté du dépôt (CI : npm install --no-save) puis à côté de PLAYWRIGHT_MODULE.
 // Le nom ne commence pas par « test_ » : « node --test test_*.mjs » n'en dépend pas.
+import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || "playwright");
 const BASE = (process.env.BASE_URL || "http://localhost:8090").replace(/\/$/, "");
 const NIVEAUX = ["debutant", "intermediaire", "avance"];
 const echecs = [];
 let verifications = 0;
+
+function cheminAxe() {
+  if (process.env.AXE_CORE) return process.env.AXE_CORE;
+  const bases = [import.meta.url, process.env.PLAYWRIGHT_MODULE && pathToFileURL(process.env.PLAYWRIGHT_MODULE).href].filter(Boolean);
+  for (const b of bases) { try { return createRequire(b).resolve("axe-core/axe.min.js"); } catch {} }
+  return null;
+}
+const CHEMIN_AXE = cheminAxe();
+const AXE_SOURCE = CHEMIN_AXE ? readFileSync(CHEMIN_AXE, "utf8") : null;
 
 const estApi = (url) => { try { return new URL(url).pathname.startsWith("/api/"); } catch { return false; } };
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -50,7 +64,56 @@ async function onglets(page) {
 // Vue associée à un lien : « lien-xxx » → « #vue-xxx » (convention de rendreVue)
 const vueDe = (id) => `#vue-${id.slice(5)}`;
 
-async function parcourir(page, niveau, ctx, mobile) {
+// Accessibilité (axe-core) : échec sur les violations « serious » et « critical », avertissement pour les autres.
+// Une violation est regroupée par règle et par cible, avec la liste des contextes (niveau, onglet) où elle apparaît.
+const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
+const violationsAxe = new Map();
+async function controlerAxe(page, contexte) {
+  if (!AXE_SOURCE) return;
+  if (!(await page.evaluate(() => typeof window.axe === "object"))) await page.evaluate(AXE_SOURCE); // évalué par le protocole : la CSP ne s'applique pas
+  const violations = await page.evaluate(async (tags) => {
+    const r = await window.axe.run(document, { runOnly: { type: "tag", values: tags }, resultTypes: ["violations"] });
+    return r.violations.map((v) => ({ id: v.id, impact: v.impact, aide: v.help, cibles: v.nodes.map((n) => n.target.join(" ")) }));
+  }, AXE_TAGS);
+  verifications++;
+  for (const v of violations) {
+    for (const cible of v.cibles) {
+      const cle = `${v.id} | ${cible}`;
+      const e = violationsAxe.get(cle) ?? { ...v, cible, contextes: new Set() };
+      e.contextes.add(contexte);
+      violationsAxe.set(cle, e);
+    }
+  }
+}
+const graves = (impact) => impact === "serious" || impact === "critical";
+
+// Mobile : aucun élément interactif ne doit rester sous le bouton flottant « Une question ? », même amené au plus près
+// du centre de l'écran (un élément en bas de page ne peut pas remonter : c'est le cas visé). Critère : le centre de
+// l'élément est couvert par le bouton.
+const masquesParAssistant = (vue) => {
+  const bouton = document.querySelector("#assistant-bouton");
+  if (!bouton || !bouton.checkVisibility()) return [];
+  const html = document.documentElement, avant = html.style.scrollBehavior, x0 = scrollX, y0 = scrollY;
+  html.style.scrollBehavior = "auto";
+  const sel = 'a[href], button, input:not([type="hidden"]), select, textarea, summary, [tabindex]:not([tabindex="-1"])';
+  const zones = [document.querySelector("header"), document.querySelector(vue), document.querySelector("footer")].filter(Boolean);
+  const masques = [];
+  for (const el of zones.flatMap((z) => [...z.querySelectorAll(sel)])) {
+    if (el.closest(".assistant") || !el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+    if (!el.getClientRects().length) continue;
+    el.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+    const r = el.getBoundingClientRect(), b = bouton.getBoundingClientRect();
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    if (cx >= b.left && cx <= b.right && cy >= b.top && cy <= b.bottom) {
+      masques.push(el.id ? `#${el.id}` : `${el.tagName.toLowerCase()} « ${(el.textContent || el.getAttribute("aria-label") || "").trim().slice(0, 40)} »`);
+    }
+  }
+  scrollTo(x0, y0);
+  html.style.scrollBehavior = avant;
+  return masques;
+};
+
+async function parcourir(page, niveau, ctx, mobile, { axe = false } = {}) {
   const liste = await onglets(page);
   verifier(liste.length >= 4, ctx, `au moins 4 onglets visibles (trouvés : ${liste.length})`);
   for (const { id } of liste) {
@@ -69,11 +132,30 @@ async function parcourir(page, niveau, ctx, mobile) {
     // Tout champ numérique affiché porte des bornes min et max (audit 2.4)
     const sansBornes = await page.$$eval(`${vue} input[type="number"]`, (els) => els.filter((e) => !e.hasAttribute("min") || !e.hasAttribute("max")).map((e) => e.id || e.dataset.p || e.outerHTML.slice(0, 80)));
     verifier(sansBornes.length === 0, ctx, `${id} : champs numériques sans min ou max (${sansBornes.length}) : ${sansBornes.slice(0, 8).join(", ")}`);
+    if (axe) await controlerAxe(page, `${ctx} / ${id}`);
     if (mobile) {
       const { sw, cw } = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
       verifier(sw <= cw + 1, ctx, `${id} : pas de défilement horizontal (scrollWidth ${sw} > clientWidth ${cw})`);
+      const masques = await page.evaluate(masquesParAssistant, vue);
+      verifier(masques.length === 0, ctx, `${id} : éléments interactifs masqués par « Une question ? » (${masques.length}) : ${masques.slice(0, 6).join(", ")}`);
     }
   }
+}
+
+// Projet d'achat à Paris, 50 m² (onglet Profil, niveau avancé) : statut de dvf/75.json (null s'il n'est pas redemandé) et estimation affichée
+async function estimerParis(page, attente = 15000) {
+  await page.click("#lien-profil");
+  await pause(400);
+  const coche = page.locator("#p-rp");
+  if (await coche.count() && !(await coche.isChecked())) await coche.check({ force: true }).catch(() => {});
+  let dvf75 = null;
+  const attente75 = page.waitForResponse((r) => /\/dvf\/75\.json$/.test(r.url()), { timeout: attente }).then((r) => { dvf75 = r.status(); }).catch(() => {});
+  await page.locator("#projetRP-dep").scrollIntoViewIfNeeded();
+  await page.selectOption("#projetRP-dep", "75");
+  await page.fill("#projetRP-surface", "50");
+  await attente75;
+  await pause(800);
+  return { est: (await page.innerText("#est-projetRP")).trim(), dvf75 };
 }
 
 const browser = await chromium.launch({ channel: process.env.E2E_CHANNEL || undefined });
@@ -84,7 +166,7 @@ try {
     await page.goto(`${BASE}/`, { waitUntil: "load" });
     await page.waitForSelector('a[id^="lien-"]', { state: "visible" });
     await pause(500);
-    await parcourir(page, niveau, c, false);
+    await parcourir(page, niveau, c, false, { axe: true });
 
     // Worker de calcul : sur le profil d'exemple, sa sortie est strictement identique au calcul synchrone
     if (niveau === "intermediaire") {
@@ -121,18 +203,7 @@ try {
 
     // Immobilier (niveau avancé)
     if (niveau === "avance") {
-      await page.click("#lien-profil");
-      await pause(400);
-      const coche = page.locator("#p-rp");
-      if (await coche.count() && !(await coche.isChecked())) await coche.check({ force: true }).catch(() => {});
-      let dvf75 = null;
-      const attente75 = page.waitForResponse((r) => /\/dvf\/75\.json$/.test(r.url()), { timeout: 15000 }).then((r) => { dvf75 = r.status(); }).catch(() => {});
-      await page.locator("#projetRP-dep").scrollIntoViewIfNeeded();
-      await page.selectOption("#projetRP-dep", "75");
-      await page.fill("#projetRP-surface", "50");
-      await attente75;
-      await pause(800);
-      const est = (await page.innerText("#est-projetRP")).trim();
+      const { est, dvf75 } = await estimerParis(page);
       verifier(dvf75 === 200, c, `dvf/75.json a répondu ${dvf75}`);
       verifier(/\d/.test(est) && /€/.test(est), c, `estimation chiffrée pour 75 / 50 m² (obtenu : « ${est.slice(0, 120)} »)`);
       await page.selectOption("#projetRP-dep", "67");
@@ -158,6 +229,87 @@ try {
     await page.waitForSelector('a[id^="lien-"]', { state: "attached" });
     await pause(500);
     await parcourir(page, "debutant", c, true);
+    await ctx.close();
+  }
+
+  // Hors ligne : après un premier chargement (service worker actif, Paris consulté), l'app redémarre et calcule sans réseau
+  {
+    const c = "hors-ligne";
+    const { ctx, page } = await nouvellePage(browser, "avance", c);
+    await page.goto(`${BASE}/`, { waitUntil: "load" });
+    await page.waitForSelector('a[id^="lien-"]', { state: "visible" });
+    const actif = await page.waitForFunction(() => navigator.serviceWorker?.controller?.state === "activated", null, { timeout: 20000 }).then(() => true, () => false);
+    verifier(actif, c, "le service worker est actif et contrôle la page");
+    const enLigne = await estimerParis(page);
+    verifier(enLigne.dvf75 === 200 && /€/.test(enLigne.est), c, `Paris consulté en ligne (dvf/75.json : ${enLigne.dvf75}, « ${enLigne.est.slice(0, 80)} »)`);
+    await ctx.setOffline(true);
+    const rep = await page.reload({ waitUntil: "load" }).catch((e) => { verifier(false, c, `rechargement hors ligne : ${e.message.split("\n")[0]}`); return null; });
+    verifier(!!rep?.fromServiceWorker(), c, "la page rechargée vient du service worker");
+    const demarre = await page.waitForSelector('a[id^="lien-"]', { state: "visible", timeout: 10000 }).then(() => true, () => false);
+    verifier(demarre && !(await page.isVisible("#ecran-secours")), c, "l'app s'affiche sans réseau");
+    if (demarre) {
+      const reseau = await page.evaluate(() => ({ etat: document.documentElement.dataset.reseau, pastille: document.querySelector("#indicateur-horsligne")?.checkVisibility() ?? null }));
+      verifier(reseau.etat === "hors-ligne" && reseau.pastille !== false, c, `indicateur hors ligne affiché (${JSON.stringify(reseau)})`);
+      await page.click("#lien-trajectoire");
+      const calcule = await page.waitForFunction(() => !document.querySelector('#vue-trajectoire [aria-busy="true"]'), null, { timeout: 20000 }).then(() => true, () => false);
+      const n = (await page.innerText("#vue-trajectoire")).trim().length;
+      verifier(calcule && n > 200, c, `Trajectoire calculée hors ligne (${calcule ? "calcul terminé" : "calcul bloqué"}, ${n} caractères)`);
+      const horsLigne = await estimerParis(page, 3000);
+      verifier(/\d/.test(horsLigne.est) && /€/.test(horsLigne.est), c, `Paris toujours estimé hors ligne (« ${horsLigne.est.slice(0, 120)} »)`);
+    }
+    await ctx.setOffline(false);
+    await ctx.close();
+  }
+
+  // Import d'un fichier JSON piégé : message clair, aucun plantage, aucune pollution de prototype
+  {
+    const c = "import piégé";
+    const { ctx, page } = await nouvellePage(browser, "intermediaire", c);
+    await page.goto(`${BASE}/`, { waitUntil: "load" });
+    await page.waitForSelector('a[id^="lien-"]', { state: "visible" });
+    await page.click("#lien-profil");
+    await pause(400);
+    const importer = async (nom, contenu) => {
+      await page.setInputFiles("#fichier-import", { name: nom, mimeType: "application/json", buffer: Buffer.from(contenu) });
+      await pause(300);
+      return (await page.textContent("#msg-donnees"))?.trim() ?? "";
+    };
+    const REFUS = [
+      ["vide.json", ""],
+      ["pas-du-json.json", "{ ceci n'est pas du JSON"],
+      ["tableau.json", "[1, 2, 3]"],
+      ["autre-app.json", JSON.stringify({ app: "autre", profil: { age: 30 } })],
+      ["profil-null.json", JSON.stringify({ app: "plan-patrimoine", profil: null })],
+      ["profil-chaine.json", JSON.stringify({ app: "plan-patrimoine", profil: "42" })],
+    ];
+    for (const [nom, contenu] of REFUS) {
+      const msg = await importer(nom, contenu);
+      verifier(/^Import impossible : .+\.$/.test(msg), c, `${nom} : refus expliqué (obtenu : « ${msg.slice(0, 120)} »)`);
+    }
+    // Fichier de l'app, mais profil et annexes mal formés : accepté, champs corrigés et signalés
+    const piege = '{"app":"plan-patrimoine","version":2,"nom":"<img src=x onerror=alert(1)>","exporteLe":"pas une date",' +
+      '"profil":{"__proto__":{"pollue":1},"constructor":{"prototype":{"pollue":1}},"age":"NaN","salaireNetMensuel":-5000,"retraite":42,"credits":"pas un tableau","placements":{"pea":-1e9}},' +
+      '"suivi":{"releves":"pas un tableau"},"scenarios":"pas un tableau"}';
+    const msg = await importer("piege.json", piege);
+    verifier(/champs? invalides? y ser(a|ont) corrigés?/.test(msg), c, `fichier piégé : corrections annoncées avant import (obtenu : « ${msg.slice(0, 160)} »)`);
+    verifier(!(await page.$("#msg-donnees img")), c, "fichier piégé : le nom du profil est échappé (aucune balise injectée)");
+    verifier(/Suivi est illisible : il sera ignoré/.test(msg), c, `fichier piégé : Suivi mal formé annoncé comme ignoré (obtenu : « ${msg.slice(0, 200)} »)`);
+    if (await page.isVisible("#btn-import-ok")) {
+      await page.click("#btn-import-ok");
+      await pause(600);
+      const apres = (await page.textContent("#msg-donnees"))?.trim() ?? "";
+      verifier(/^Données importées/.test(apres), c, `fichier piégé : import terminé (obtenu : « ${apres.slice(0, 120)} »)`);
+      const bandeau = (await page.isVisible("#bandeau-corrections")) ? await page.innerText("#bandeau-corrections") : "";
+      verifier(/\d+ champs? corrigés?/.test(bandeau), c, `fichier piégé : bandeau des corrections visible (obtenu : « ${bandeau.slice(0, 120)} »)`);
+      const etatApres = await page.evaluate(async () => {
+        const { etat } = await import(new URL("ui/commun.js", document.baseURI).href);
+        const p = etat.profil;
+        return { pollue: ({}).pollue ?? Object.prototype.pollue ?? null, salaire: p.salaireNetMensuel, pea: p.placements?.pea, retraite: typeof p.retraite, credits: Array.isArray(p.credits) };
+      });
+      verifier(etatApres.pollue === null, c, "fichier piégé : Object.prototype n'est pas pollué");
+      verifier(etatApres.salaire >= 0 && !(etatApres.pea < 0) && etatApres.retraite === "object" && etatApres.credits, c, `fichier piégé : profil assaini (${JSON.stringify(etatApres)})`);
+      await parcourir(page, "intermediaire", c, false);
+    }
     await ctx.close();
   }
 
@@ -301,6 +453,13 @@ try {
 } finally {
   await browser.close();
 }
+
+// axe-core : bilan regroupé par règle et par cible
+if (!AXE_SOURCE) echecs.push("[axe] axe-core introuvable : installe-le hors du dépôt (npm install --no-save axe-core) ou indique AXE_CORE=…/axe.min.js");
+const resume = (v) => `${v.impact} ${v.id} : ${v.aide} — ${v.cible} (${[...v.contextes].slice(0, 3).join(" ; ")}${v.contextes.size > 3 ? ` ; +${v.contextes.size - 3}` : ""})`;
+const [axeGraves, axeMineures] = [[...violationsAxe.values()].filter((v) => graves(v.impact)), [...violationsAxe.values()].filter((v) => !graves(v.impact))];
+for (const v of axeGraves) echecs.push(`[axe] ${resume(v)}`);
+if (axeMineures.length) console.log(`\nAccessibilité, avertissements (${axeMineures.length}, non bloquants) :\n${axeMineures.map((v) => `- ${resume(v)}`).join("\n")}`);
 
 console.log(`\nTest de fumée : ${verifications} vérifications, ${echecs.length} échec(s).`);
 if (echecs.length) {
