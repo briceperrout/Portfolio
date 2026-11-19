@@ -245,7 +245,7 @@ function blocAllocation(res, compact = false) {
   const risque = ["bourse", "bitcoin", "or", "scpi"].reduce((s, c) => s + (res.alloc[c] ?? 0), 0);
   const segs = classes.filter((c) => res.alloc[c] > 0.5).map((c) => {
     const part = (100 * res.alloc[c]) / C;
-    return `<div class="seg" tabindex="0" style="flex-grow:${res.alloc[c]};background:var(${COULEUR[c]})"
+    return `<div class="seg" role="img" tabindex="0" style="flex-grow:${res.alloc[c]};background:var(${COULEUR[c]})"
       data-bulle="${echapper(`${plan.classes[c].libelle} · ${eur(res.alloc[c])} · ${pct(part)}`)}"
       aria-label="${echapper(`${plan.classes[c].libelle} : ${eur(res.alloc[c])}, ${pct(part)}`)}"></div>`;
   }).join("");
@@ -258,7 +258,7 @@ function blocAllocation(res, compact = false) {
       <div><b class="num">${pct((100 * risque) / C)}</b><span>en actifs risqués (cible)</span></div>
       <div><b class="num">${eur(res.alloc.securite + res.alloc.projet)}</b><span>à l'abri (sécurité + apport)</span></div>
     </div>
-    <div class="barre" role="img" aria-label="Répartition cible">${segs}</div>
+    <div class="barre" role="group" aria-label="Répartition cible">${segs}</div>
     ${compact
       ? `<div class="legende">${classes.filter((c) => res.alloc[c] > 0.5).map((c) => `<span><span class="pastille" style="background:var(${COULEUR[c]})"></span>${plan.classes[c].libelle} <b class="num">${eur(res.alloc[c])}</b></span>`).join("")}</div>`
       : `<div class="table-wrap"><table><thead><tr><th>Classe</th><th class="m">Actuel</th><th class="m">Cible</th><th class="m">Part</th><th class="m">Écart</th></tr></thead><tbody>${lignes}</tbody></table></div>
@@ -542,14 +542,14 @@ function blocFamilles(res) {
   const DETAIL = { abri: "disponible tout de suite, sans risque de perte (livrets, apport de ton projet)", prudent: "évolue peu (assurance-vie, obligations, or)", dynamique: "fait grandir ton capital sur le long terme, avec des hauts et des bas (bourse, bitcoin, immobilier SCPI)" };
   const F = grouperAllocation(res.alloc).filter((f) => f.montant > 0.5);
   const parId = Object.fromEntries(F.map((f) => [f.id, f]));
-  const segs = F.map((f) => `<div class="seg" tabindex="0" style="flex-grow:${f.montant};background:var(${COULEUR_FAMILLE[f.id]})" data-bulle="${echapper(`${f.libelle} · ${eur(f.montant)} · ${pct(f.part)}`)}" aria-label="${echapper(`${f.libelle} : ${eur(f.montant)}, ${pct(f.part)}`)}"></div>`).join("");
+  const segs = F.map((f) => `<div class="seg" role="img" tabindex="0" style="flex-grow:${f.montant};background:var(${COULEUR_FAMILLE[f.id]})" data-bulle="${echapper(`${f.libelle} · ${eur(f.montant)} · ${pct(f.part)}`)}" aria-label="${echapper(`${f.libelle} : ${eur(f.montant)}, ${pct(f.part)}`)}"></div>`).join("");
   return `
     <div class="chiffres">
       <div><b class="num">${eur(res.capital)}</b><span>capital</span></div>
       <div><b class="num">${eur(parId.abri?.montant ?? 0)}</b><span>à l'abri</span></div>
       <div><b class="num">${pct(parId.dynamique?.part ?? 0)}</b><span>en placements dynamiques</span></div>
     </div>
-    ${F.length ? `<div class="barre" role="img" aria-label="Répartition cible en trois familles">${segs}</div>` : ""}
+    ${F.length ? `<div class="barre" role="group" aria-label="Répartition cible en trois familles">${segs}</div>` : ""}
     <ul class="familles">${F.map((f) => `<li><span class="pastille" style="background:var(${COULEUR_FAMILLE[f.id]})"></span><span><b>${f.libelle}</b> · <b class="num">${eur(f.montant)}</b> (${pct(f.part)})<span class="small muted"> : ${DETAIL[f.id]}</span></span></li>`).join("")}</ul>`;
 }
 
