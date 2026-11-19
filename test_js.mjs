@@ -16,7 +16,7 @@ import { echapper, arrondiLisible, eurArrondi, eurEnviron } from "./utilitaires.
 import { lierTermes } from "./lexique.js";
 import { RE_MONTANT, contientMontant, masquerTexte } from "./discretion.js";
 import { DEVISES, DEVISES_COMPTES, TAUX_REFERENCE, TYPES_COMPTES_ETRANGERS, analyserTaux, tauxEffectifs, convertir, consoliderEtrangers, avecComptesEtrangers, expositionChange } from "./devises.js";
-import { eur, capitalDe, repartirEnEnveloppes, accepteArgentNeuf, consequencesDepart, allocationCible, analyser, profilDepuisDecouverte } from "./moteur.js";
+import { eur, capitalDe, repartirEnEnveloppes, accepteArgentNeuf, consequencesDepart, allocationCible, analyser, profilDepuisDecouverte, recordBitcoinPerime } from "./moteur.js";
 import { optionFiscale } from "./evolution-fiscale.js";
 import { encoderProfilPartage, decoderProfilPartage } from "./recap.js";
 import { validerProfil, migrerProfil, VERSION_SCHEMA_PROFIL, SCHEMA_PROFIL, BORNES_PROFIL, PROFIL_EXEMPLE, PROFIL_VIDE, fusion, decrireCorrections, verifierNombre, verifierChamp, bornesDuChemin, incoherencesProfil } from "./ui/commun.js";
@@ -553,6 +553,24 @@ egal(libelleModele(undefined), "", "libellé absent");
     // Le plan Dynamique (celui de l'auteur) n'est pas concerné
     const dyn = allocationCible(PLAN, { ...p, profilRisque: "dynamique", capital: 40000 }).alloc;
     verifier(Math.abs(dyn.bitcoin - 0.1 * 40000) < 0.01, `Dynamique : 10 % de bitcoin même précaution incomplète (obtenu ${Math.round(dyn.bitcoin)} €)`);
+  }
+
+  // Record du bitcoin : donnée datée, la condition de cours est suspendue au-delà de validiteRecordMois
+  {
+    const recent = new Date(2025, 11, 1), ancien = new Date(2026, 10, 19);
+    egal(recordBitcoinPerime(PLAN, recent), false, "record du 6 octobre 2025 : à jour le 1er décembre 2025");
+    egal(recordBitcoinPerime(PLAN, ancien), true, "record du 6 octobre 2025 : périmé le 19 novembre 2026 (plus de 6 mois)");
+    egal(recordBitcoinPerime({ ...PLAN, bitcoin: { ...PLAN.bitcoin, dateRecord: "" } }, recent), true, "record sans date : à vérifier");
+    egal(recordBitcoinPerime({ ...PLAN, bitcoin: { ...PLAN.bitcoin, dateRecord: "2026-10-01" } }, ancien), false, "record mis à jour il y a 2 mois : à jour");
+    const p = { ...profilDepuisDecouverte(PLAN, { age: 30, salaireNetMensuel: 3000, epargneMensuelle: 1500, capital: 40000, objectif: "epargne" }, PROFIL_VIDE, ancien), profilRisque: "dynamique" };
+    const crypto = (res) => res.mouvements.find((m) => m.sens === "versement" && ["plateformeCrypto", "coldWallet"].includes(m.enveloppe));
+    const resAncien = analyser(PLAN, p, { aujourdhui: ancien }), resRecent = analyser(PLAN, p, { aujourdhui: recent });
+    verifier(crypto(resAncien) && crypto(resRecent), "record : le profil de test a bien un versement crypto");
+    verifier(/non vérifié depuis plus de 6 mois/.test(crypto(resAncien)?.note ?? ""), `record périmé : la note du versement le signale (${crypto(resAncien)?.note})`);
+    verifier(!/88\s200/.test(crypto(resAncien)?.note ?? ""), "record périmé : pas de seuil d'achat calculé sur un record douteux");
+    verifier(/88\s200/.test(crypto(resRecent)?.note ?? ""), `record à jour : la note donne le seuil d'achat (${crypto(resRecent)?.note})`);
+    verifier(resAncien.consignes.some((c) => c.niveau === "alerte" && /record/.test(c.texte) && /suspendue/.test(c.texte)), "record périmé : une alerte demande de le mettre à jour");
+    verifier(!resRecent.consignes.some((c) => /suspendue/.test(c.texte)), "record à jour : pas d'alerte de mise à jour");
   }
 
   // contratsApresRepartition : un PEA ou une assurance-vie apparaît ; un contrat déjà ouvert n'est pas touché

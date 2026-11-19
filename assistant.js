@@ -29,7 +29,7 @@
 
 import { FICHES, VERIFIE_LE } from "./fiches.js";
 import { LEXIQUE, lierTermes } from "./lexique.js";
-import { eur, pct, endettementBancaire, seuilAchatBitcoin, revenuImposableDe } from "./moteur.js";
+import { eur, pct, endettementBancaire, seuilAchatBitcoin, recordBitcoinPerime, revenuImposableDe } from "./moteur.js";
 import { echapper } from "./utilitaires.js";
 import { tauxMarginalEffectif } from "./fiscal.js";
 import { tauxEffectifs, consoliderEtrangers, expositionChange } from "./devises.js";
@@ -491,7 +491,7 @@ export function memoFiscal(plan) {
     "- PEA : au-delà de 5 ans, 18,6 % de prélèvements sociaux sur les gains ; avant 5 ans, un retrait clôture le plan et les gains sont taxés au PFU 31,4 %.",
     "- Assurance-vie : prélèvements sociaux 17,2 % (fonds euros) ; au rachat, PFU 30 % avant 8 ans, 24,7 % après 8 ans, au-delà de l'abattement annuel de 4 600 € (seul) / 9 200 € (couple).",
     "- Or physique : aucun intérêt ; à la vente, taxe forfaitaire de 11,5 % du prix total, ou 37,6 % sur la plus-value (option).",
-    `- Bitcoin : achat uniquement si le cours est au moins ${baisse} % sous le record de ${fmt(rec)} $ (soit ≤ ${fmt(seuil ?? rec * (1 - baisse / 100))} $) ; 5 000 € maximum sur une plateforme.`,
+    `- Bitcoin : achat uniquement si le cours est au moins ${baisse} % sous le record de ${fmt(rec)} $ (soit ≤ ${fmt(seuil ?? rec * (1 - baisse / 100))} $) ; 5 000 € maximum sur une plateforme.${plan?.bitcoin && recordBitcoinPerime(plan) ? ` Ce record date du ${plan.bitcoin.dateRecord || "?"} et n'a pas été revérifié : la condition est suspendue, invite à le mettre à jour dans les réglages.` : ""}`,
     "- Pinel : dispositif fermé depuis fin 2024.",
   ].join("\n");
 }
