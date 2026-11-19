@@ -1,6 +1,6 @@
 import { PLAN } from "./plan.js";
 import { analyserTaux, DEVISES, NOM_DEVISE, devisesParDefaut, DEVISES_COMPTES, TYPES_COMPTES_ETRANGERS, tauxEffectifs, consoliderEtrangers, avecComptesEtrangers, expositionChange } from "./devises.js";
-import { analyser, foyerScpiDe, capitalDe, GROUPES_PLACEMENTS, grouperAllocation, totalGroupe, groupePersonnalise, repartirGroupe, contratsApresRepartition, repartirCapitalPrudent, eur, pct, pretTauxZero, profilRisque, dureeTexte, diagnosticAchat, facteurSalaire, normaliserFoyer, equilibreContributions } from "./moteur.js";
+import { analyser, foyerScpiDe, capitalDe, GROUPES_PLACEMENTS, grouperAllocation, totalGroupe, groupePersonnalise, repartirGroupe, contratsApresRepartition, profilDepuisDecouverte, eur, pct, pretTauxZero, profilRisque, dureeTexte, diagnosticAchat, facteurSalaire, normaliserFoyer, equilibreContributions } from "./moteur.js";
 import { projetLocatifDe, analyseLocatif, mensualitePret } from "./locatif.js";
 import { fiscaliteScpi, comparerNuePropriete, delaiJouissance, TMI_PAR_DEFAUT } from "./alternatifs.js";
 import { achatPourProjection, comparaisonAchatLocation, projeter, situationFuture, fluxLocatif } from "./projection.js";
@@ -2501,34 +2501,13 @@ const ETAPES_DECOUVERTE = [
   { cle: "age", titre: "Quel âge as-tu ?", unite: "ans", min: 18, max: 80, pas: 1, aide: "Il sert à fixer la part de risque : plus on est jeune, plus le plan en accepte." },
   { cle: "salaireNetMensuel", titre: "Quel est ton salaire net mensuel ?", unite: "€ par mois", min: 1, max: 100000, pas: 50, aide: "Net après impôt si possible (même approximatif). Il sert à estimer tes dépenses, ton impôt et ce que la banque te prêterait." },
   { cle: "epargneMensuelle", titre: "Combien mets-tu de côté chaque mois ?", unite: "€ par mois", min: 0, max: 100000, pas: 50, aide: "Ce que tu peux épargner sans te priver. 0 est une réponse valable : le reste de ton salaire est compté comme dépenses." },
-  { cle: "capital", titre: "Quel capital financier as-tu aujourd'hui ?", unite: "€", min: 0, max: 100000000, pas: 500, aide: "Livrets, placements, assurance-vie… hors immobilier. Il sera réparti prudemment : 6 mois de dépenses en livrets, le reste en PEA." },
+  { cle: "capital", titre: "Quel capital financier as-tu aujourd'hui ?", unite: "€", min: 0, max: 100000000, pas: 500, aide: "Livrets, placements, assurance-vie… hors immobilier. Il sera réparti prudemment : ton épargne de précaution sur des livrets (6 mois de dépenses, 10 000 € au moins, la moitié de ton capital au plus), le reste en PEA. Le plan part d'un profil de risque Prudent, modifiable dans « Mon profil »." },
   { cle: "objectif", titre: "Quel est ton objectif principal ?", choix: true },
 ];
 const decouverte = { etape: 0, rep: {} };
 
 function profilEstVierge(p) { return !(Number(p.salaireNetMensuel) > 0) && capitalDe(p) === 0; } // fonction (et non const) : appelée dès le premier rendu du profil
 function majCtaDecouverte() { const el = $("#cta-decouverte"); if (el) el.hidden = !profilEstVierge(etat.profil); }
-
-// Fonction pure : réponses → profil complet (hypothèses prudentes)
-function profilDepuisDecouverte(r, aujourdhui = new Date()) {
-  const p = clone(PROFIL_VIDE);
-  const salaire = Math.max(0, Number(r.salaireNetMensuel) || 0);
-  const epargne = Math.min(Math.max(0, Number(r.epargneMensuelle) || 0), salaire);
-  const capital = Math.max(0, Number(r.capital) || 0);
-  const depenses = Math.max(0, salaire - epargne);
-  Object.assign(p, { age: Math.round(Number(r.age) || 30), salaireNetMensuel: salaire, epargneMensuelle: epargne, depensesMensuelles: depenses, statutPro: "stable", pays: "FR" });
-  // Capital : 6 mois de dépenses en épargne de précaution (Livret A, puis LDDS), le reste en PEA (plafond de versements 150 000 €, puis compte-titres)
-  p.placements = repartirCapitalPrudent(PLAN, capital, depenses);
-  const pea = p.placements.pea;
-  if (pea > 0) p.pea = { ouvert: true, dateOuverture: `${aujourdhui.getFullYear()}-${String(aujourdhui.getMonth() + 1).padStart(2, "0")}`, versements: pea, etablissement: "" };
-  if (r.objectif === "rp") {
-    p.loyerMensuel = Math.round((0.28 * salaire) / 10) * 10;
-    Object.assign(p.projetRP, { actif: true, prix: Math.max(100000, Math.round((80 * salaire) / 5000) * 5000), type: "ancien", imperatif: false, horizonAnnees: 5 });
-  } else if (r.objectif === "retraite") {
-    p.retraite = { revenu: Math.max(1000, Math.round(depenses / 50) * 50), ageDepart: p.age < 59 ? 60 : null };
-  }
-  return p;
-}
 
 function rendreDecouverte() {
   const E = ETAPES_DECOUVERTE[decouverte.etape], n = ETAPES_DECOUVERTE.length, derniere = decouverte.etape === n - 1;
@@ -2573,7 +2552,7 @@ function ouvrirDecouverte() {
 const fermerDecouverte = () => { const d = $("#decouverte"); if (typeof d.close === "function") d.close(); else d.removeAttribute("open"); };
 
 async function validerDecouverte() {
-  const p = profilDepuisDecouverte(decouverte.rep);
+  const p = profilDepuisDecouverte(PLAN, decouverte.rep, PROFIL_VIDE);
   const premierChoix = !NIVEAUX.includes(memo.get("niveau")); // niveau jamais choisi : la Découverte vaut choix du niveau Débutant
   let message;
   if (proches.auteur && proches.mode !== "lecture") {
