@@ -3,7 +3,7 @@ import { PLAN } from "./plan.js";
 import { PFU, PRELEVEMENTS } from "./fiscal.js";
 import { normaliserFoyer, chargesProprietaire, pretTauxZero, lisserPTZ, financement } from "./moteur.js";
 import { acheterOuLouer, comparaisonAchatLocation } from "./projection.js";
-import { mensualitePret, impotLocatif, impotPlusValue, plusValueImmo, surtaxePlusValue, projetLocatifDe, analyseLocatif, fluxLocatif, TYPES_MEUBLE } from "./locatif.js";
+import { mensualitePret, impotLocatif, impotPlusValue, plusValueImmo, surtaxePlusValue, suiteDeficitsFonciers, projetLocatifDe, analyseLocatif, fluxLocatif, TYPES_MEUBLE } from "./locatif.js";
 import { validerProfil } from "./ui/commun.js";
 import { FICHES } from "./fiches.js";
 import { LEXIQUE } from "./lexique.js";
@@ -262,9 +262,10 @@ const relance = "relance python3 outils/decouper-dvf.py";
   r = impotLocatif({ regime: "lmnp-reel", ...E });
   verifier("loc LMNP réel imposable (− amortissement)", r.imposable, 1000, 0.01);
   verifier("loc LMNP réel impôt", r.impot, 472, 0.01);
+  // Depuis la règle du déficit foncier : 1 000 € de déficit hors intérêts imputés sur le revenu global (économie au taux marginal)
   r = impotLocatif({ regime: "reel", loyers: 4000, charges: 3000, interets: 2000, tmi: 30 });
   verifier("loc réel déficitaire ramené à 0", r.imposable, 0, 0);
-  verifier("loc réel déficitaire impôt nul", r.impot, 0, 0);
+  verifier("loc réel déficitaire : économie de 1 000 × 30 %", r.impot, -300, 0.01);
   r = impotLocatif({ loyers: 10000, charges: 0, interets: 0, tmi: 11, ps: 18.6 });
   verifier("loc régime par défaut = micro", r.imposable, 7000, 0.01);
   verifier("loc ps personnalisé", r.impot, 2072, 0.01);
@@ -427,6 +428,58 @@ const relance = "relance python3 outils/decouper-dvf.py";
   verifier("analyse : surtaxe présente sur une forte plus-value", d.surtaxe > 0, true);
   verifier("analyse : impôt PV avec surtaxe", an.impotPV, d.total, 0.01);
   verifier("analyse : surtaxe exposée", an.surtaxePV, d.surtaxe, 0.01);
+
+  // Règle : déficit foncier (art. 156 I 3° CGI). Les loyers absorbent d'abord les intérêts d'emprunt ; la part du déficit
+  // venant des autres charges s'impute sur le revenu global dans la limite de 10 700 € par an (économie au taux marginal,
+  // sans prélèvements sociaux) ; la part venant des intérêts et l'excédent se reportent sur les revenus fonciers des 10 années suivantes.
+  r = impotLocatif({ regime: "reel", loyers: 3000, charges: 5000, interets: 4000, tmi: 30 });
+  verifier("déficit : part des intérêts reportée (4 000 − 3 000)", r.deficitReportable, 1000, 0.01);
+  verifier("déficit : autres charges sur le revenu global", r.deficitGlobal, 5000, 0.01);
+  verifier("déficit : économie 5 000 × 30 %", r.economieDeficit, 1500, 0.01);
+  verifier("déficit : impôt négatif (gain)", r.impot, -1500, 0.01);
+  r = impotLocatif({ regime: "reel", loyers: 10000, charges: 25000, interets: 2000, tmi: 41 });
+  verifier("déficit plafonné à 10 700 €", r.deficitGlobal, 10700, 0.01);
+  verifier("déficit : excédent reporté (17 000 − 10 700)", r.deficitReportable, 6300, 0.01);
+  verifier("déficit : économie 10 700 × 41 %", r.impot, -4387, 0.01);
+  r = impotLocatif({ regime: "reel", loyers: 12000, charges: 2000, interets: 3000, tmi: 30, reportDisponible: 4000 });
+  verifier("report imputé sur un revenu foncier positif", r.imposable, 3000, 0.01);
+  verifier("report utilisé", r.reportUtilise, 4000, 0.01);
+  verifier("report : impôt 3 000 × 47,2 %", r.impot, 1416, 0.01);
+  r = impotLocatif({ regime: "reel", loyers: 12000, charges: 2000, interets: 3000, tmi: 30, reportDisponible: 10000 });
+  verifier("report plus grand que le revenu : imposable nul", r.imposable, 0, 0);
+  verifier("report plus grand que le revenu : seule la part utile est consommée", r.reportUtilise, 7000, 0.01);
+  verifier("pas de déficit au micro-foncier", impotLocatif({ regime: "micro", loyers: 4000, charges: 9000, interets: 0, tmi: 30 }).deficitGlobal, 0, 0);
+  verifier("pas de déficit foncier en LMNP", impotLocatif({ regime: "lmnp-reel", loyers: 4000, charges: 9000, interets: 0, tmi: 30 }).impot, 0, 0);
+  // Suite pluriannuelle : un déficit de 1 000 € (intérêts) en année 0 reste reportable jusqu'à l'année 10 incluse
+  const annee = (loyers, charges, interets) => ({ regime: "reel", loyers, charges, interets });
+  const suite = (positifEn) => suiteDeficitsFonciers((k) => (k === 0 ? annee(0, 0, 1000) : k === positifEn ? annee(5000, 0, 0) : annee(1000, 1000, 0)));
+  verifier("suite : report disponible l'année suivante", suite(10)(1).reportDisponible, 1000, 0.01);
+  verifier("suite : report encore utilisable la 10e année", suite(10)(10).reportUtilise, 1000, 0.01);
+  verifier("suite : report expiré la 11e année", suite(11)(11).reportDisponible, 0, 0);
+  // Les déficits s'imputent du plus ancien au plus récent
+  const s2 = suiteDeficitsFonciers((k) => (k < 2 ? annee(0, 0, 1000) : k === 10 ? annee(1500, 0, 0) : annee(1000, 1000, 0)));
+  verifier("suite : deux reports cumulés", s2(2).reportDisponible, 2000, 0.01);
+  verifier("suite : 1 500 € imputés, 500 € restent", s2(11).reportDisponible, 500, 0.01);
+  verifier("suite : le reste (de l'année 1) expire après l'année 11", s2(12).reportDisponible, 0, 0);
+  // Projet au réel dont les intérêts dépassent les loyers la 1re année : charges sur le revenu global, intérêts reportés
+  const projetDeficit = () => { const p = profilProjet("reel"); p.projetLocatif = { ...p.projetLocatif, loyer: 500 }; return p; };
+  pr = projetLocatifDe(PLAN_LOC, projetDeficit());
+  const f0 = pr.flux(0);
+  verifier("projet en déficit : intérêts > loyers la 1re année", f0.interets > f0.loyers, true);
+  verifier("projet en déficit : charges imputées sur le revenu global", f0.deficitGlobal, f0.charges, 0.01);
+  verifier("projet en déficit : économie au taux marginal (30 %)", f0.impot, -0.3 * f0.charges, 0.01);
+  verifier("projet en déficit : intérêts non couverts reportés", pr.flux(1).reportDisponible, f0.interets - f0.loyers, 0.01);
+  verifier("projet en déficit : cash-flow amélioré par l'économie", f0.cashflow, f0.loyers - f0.charges - f0.paye + 0.3 * f0.charges, 0.01);
+  const anDef = analyseLocatif(PLAN_LOC, pr, 20);
+  verifier("projet en déficit : cash-flow de l'analyse cohérent", anDef.cashflow1, f0.cashflow, 0.01);
+  // Bien loué au réel en déficit : économie la 1re année, sans crédit (charges 6 000 > loyers 4 800)
+  const loueReel = { ...loue(400), logement: { ...loue(400).logement, regime: "reel", chargesAn: 6000 } };
+  fm = fluxLocatif(PLAN_LOC, loueReel);
+  verifier("bien loué en déficit : 1 200 € sur le revenu global", fm.deficitGlobal, 1200, 0.01);
+  verifier("bien loué en déficit : économie 1 200 × 30 %", fm.impot, -360, 0.01);
+  const loueDef = { ...loue(400), logement: { ...loue(400).logement, regime: "reel", chargesAn: 1000, creditRestant: 150000, finCredit: new Date().getFullYear() + 20, mensualite: 900 } };
+  const fl0 = fluxLocatif(PLAN_LOC, loueDef, 0), fl1 = fluxLocatif(PLAN_LOC, loueDef, 1);
+  verifier("bien loué : intérêts non couverts reportés l'année suivante", fl1.reportDisponible, Math.max(0, fl0.interets - fl0.loyers), 0.01);
 
   // Le schéma du profil accepte exactement les types de meublé du calcul
   for (const t of TYPES_MEUBLE) for (const base of ["logement", "projetLocatif"])

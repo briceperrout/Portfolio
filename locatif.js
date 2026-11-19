@@ -63,18 +63,57 @@ export function regimeApplicable(regime = "micro", loyersFoyer = 0, typeMeuble =
   return { regime, bascule: false, seuil: null };
 }
 
+// Résultat foncier d'une année au réel et sort du déficit (art. 156 I 3° CGI, LOCATIF.deficitFoncier).
+// Les loyers absorbent d'abord les intérêts : seule la part du déficit venant des autres charges va sur le revenu global,
+// dans la limite du plafond ; la part des intérêts et l'excédent sont reportables. reportDisponible : déficits antérieurs encore valables.
+export function deficitFoncier({ loyers, charges, interets, reportDisponible = 0 }) {
+  const resultat = loyers - charges - interets, report = Math.max(0, reportDisponible);
+  if (resultat >= 0) {
+    const reportUtilise = Math.min(resultat, report);
+    return { resultat, imposable: resultat - reportUtilise, reportUtilise, deficitGlobal: 0, deficitReportable: 0 };
+  }
+  const partInterets = Math.max(0, interets - loyers), partCharges = -resultat - partInterets;
+  const deficitGlobal = Math.min(partCharges, LOCATIF.deficitFoncier.plafondGlobal);
+  return { resultat, imposable: 0, reportUtilise: 0, deficitGlobal, deficitReportable: partInterets + partCharges - deficitGlobal };
+}
+
+// Suite pluriannuelle des déficits fonciers reportés, imputés du plus ancien au plus récent pendant dureeReport années.
+// anneeK(k) → { regime, loyers, charges, interets } (régime applicable de l'année k ; seul le réel crée ou consomme un report).
+// Renvoie un accès paresseux k → { reportDisponible, reportUtilise, deficitReportable }, mémorisé.
+export function suiteDeficitsFonciers(anneeK) {
+  const D = LOCATIF.deficitFoncier.dureeReport, suite = [], stock = []; // stock : [année d'origine, montant restant]
+  return (k) => {
+    while (suite.length <= k) {
+      const j = suite.length;
+      while (stock.length && j - stock[0][0] > D) stock.shift(); // déficit de l'année i : imputable jusqu'à l'année i + D
+      const reportDisponible = stock.reduce((t, [, m]) => t + m, 0);
+      const a = anneeK(j);
+      const r = a.regime === "reel" ? deficitFoncier({ ...a, reportDisponible }) : { reportUtilise: 0, deficitReportable: 0 };
+      for (let reste = r.reportUtilise; reste > 0 && stock.length; ) { const pris = Math.min(reste, stock[0][1]); stock[0][1] -= pris; reste -= pris; if (stock[0][1] <= 1e-9) stock.shift(); }
+      if (r.deficitReportable > 0) stock.push([j, r.deficitReportable]);
+      suite.push({ reportDisponible, reportUtilise: r.reportUtilise, deficitReportable: r.deficitReportable });
+    }
+    return suite[k];
+  };
+}
+
 // Impôt annuel sur les loyers selon le régime (tranche + prélèvements sociaux).
 // loyersFoyer : loyers bruts de tous les biens du foyer relevant du même régime micro (par défaut, ceux de ce bien) ;
 // typeMeuble et loyersNonClasse : micro-BIC seulement (voir regimeApplicable).
-export function impotLocatif({ regime: choisi = "micro", loyers, loyersFoyer = loyers, typeMeuble = "longueDuree", loyersNonClasse, charges, interets, tmi, amortissement = 0, ps = PS_FONCIER }) {
+// Au réel foncier, reportDisponible : déficits antérieurs reportables ; un déficit de l'année réduit l'impôt sur les autres
+// revenus au taux marginal (economieDeficit, sans prélèvements sociaux) : l'impôt renvoyé peut alors être négatif.
+// Simplification : déficit et plafond calculés bien par bien (la loi les apprécie sur l'ensemble des revenus fonciers du foyer).
+export function impotLocatif({ regime: choisi = "micro", loyers, loyersFoyer = loyers, typeMeuble = "longueDuree", loyersNonClasse, charges, interets, tmi, amortissement = 0, ps = PS_FONCIER, reportDisponible = 0 }) {
   const { regime, bascule, seuil } = regimeApplicable(choisi, loyersFoyer, typeMeuble, loyersNonClasse);
   const taux = (Number(tmi) || 0) / 100 + ps / 100;
   const B = LOCATIF.microBic;
+  const DF = regime === "reel" ? deficitFoncier({ loyers, charges, interets, reportDisponible }) : { imposable: 0, reportUtilise: 0, deficitGlobal: 0, deficitReportable: 0 };
   const imposable = regime === "micro" ? loyers * (1 - LOCATIF.microFoncier.abattement / 100)
-    : regime === "reel" ? Math.max(0, loyers - charges - interets)
+    : regime === "reel" ? DF.imposable
     : regime === "lmnp-micro" ? Math.max(0, loyers - Math.max(B.abattementMinimum, (loyers * B[typeMeubleDe(typeMeuble)].abattement) / 100))
     : Math.max(0, loyers - charges - interets - amortissement); // LMNP au réel : l'amortissement efface en général l'impôt
-  return { imposable, impot: imposable * taux, regime, bascule, seuil };
+  const economieDeficit = (DF.deficitGlobal * (Number(tmi) || 0)) / 100;
+  return { imposable, impot: imposable * taux - economieDeficit, regime, bascule, seuil, reportDisponible: regime === "reel" ? Math.max(0, reportDisponible) : 0, reportUtilise: DF.reportUtilise, deficitGlobal: DF.deficitGlobal, deficitReportable: DF.deficitReportable, economieDeficit };
 }
 
 // Taux d'impôt sur les loyers (calculé une fois par profil, sur la 1re année)
@@ -121,6 +160,16 @@ function loyersFoyerDe(plan, profil, y, regime) {
   return { loyersFoyer: total, loyersNonClasse: nonClasse };
 }
 
+// Suites de reports de déficit foncier, une par (profil, plan, bien) : la projection appelle fluxLocatif année par année
+const cacheReports = new WeakMap();
+function reportsDe(profil, plan, cle, anneeK) {
+  let parPlan = cacheReports.get(profil);
+  if (!parPlan) { parPlan = new WeakMap(); cacheReports.set(profil, parPlan); }
+  let m = parPlan.get(plan);
+  if (!m) { m = {}; parPlan.set(plan, m); }
+  return (m[cle] ??= suiteDeficitsFonciers(anneeK));
+}
+
 // Bien déjà loué (logement du profil), pour l'année y (0 = cette année)
 export function fluxLocatif(plan, profil, y = 0) {
   const L = profil.proprietaire ? profil.logement ?? {} : {};
@@ -132,15 +181,23 @@ export function fluxLocatif(plan, profil, y = 0) {
   const credit = Math.max(0, Number(L.creditRestant) || 0);
   const ans = Math.max(1, (Number(L.finCredit) || new Date().getFullYear()) - new Date().getFullYear());
   const ech = echeancier(credit, plan.achatRP?.tauxCredit ?? 3.5, ans, Number(L.mensualite) > 0 ? Number(L.mensualite) : null);
+  const interetsAn = (j) => (credit > 0 ? ech.an(j).interets : 0);
   const { interets, paye } = credit > 0 ? ech.an(y) : { interets: 0, paye: 0 };
   const choisi = L.regime || "micro", RL = regleLoc(plan);
-  const foyer = { ...loyersFoyerDe(plan, profil, y, choisi), typeMeuble: L.typeMeuble };
+  const foyerAn = (j) => ({ ...loyersFoyerDe(plan, profil, j, choisi), typeMeuble: L.typeMeuble });
+  const foyer = foyerAn(y);
+  // Déficits fonciers reportés des années précédentes (régime réel)
+  const reports = reportsDe(profil, plan, "existant", (j) => {
+    const F = foyerAn(j), inf = Math.pow(1 + inflationDe(plan), j);
+    return { regime: regimeApplicable(choisi, F.loyersFoyer, F.typeMeuble, F.loyersNonClasse).regime, loyers: loyersBien(plan, profil, j), charges: Math.max(0, Number(L.chargesAn) || 0) * part * inf, interets: interetsAn(j) };
+  });
+  const { reportDisponible } = reports(y);
   // Amortissement : LMNP au réel, choisi ou imposé par le dépassement du plafond du micro-BIC
   const amort = regimeApplicable(choisi, foyer.loyersFoyer, foyer.typeMeuble, foyer.loyersNonClasse).regime === "lmnp-reel" && RL.amortir ? amortissementAnnuel((Number(L.valeur) || 0) * part) : 0;
-  const T = tauxLoyers(profil, `existant-${RL.amortir}`, y === 0 ? impotLocatif({ regime: choisi, loyers, ...foyer, charges, interets, tmi: 0, amortissement: amort }).imposable : fluxLocatif(plan, profil, 0).imposable);
-  const { imposable, impot, regime, bascule, seuil } = impotLocatif({ regime: choisi, loyers, ...foyer, charges, interets, tmi: T.taux, amortissement: amort, ps: RL.ps });
+  const T = tauxLoyers(profil, `existant-${RL.amortir}`, y === 0 ? impotLocatif({ regime: choisi, loyers, ...foyer, charges, interets, tmi: 0, amortissement: amort, reportDisponible }).imposable : fluxLocatif(plan, profil, 0).imposable);
+  const { imposable, impot, regime, bascule, seuil, reportUtilise, deficitGlobal, deficitReportable, economieDeficit } = impotLocatif({ regime: choisi, loyers, ...foyer, charges, interets, tmi: T.taux, amortissement: amort, ps: RL.ps, reportDisponible });
   const loyersFoyer = foyer.loyersFoyer;
-  return { T, loyers, loyersFoyer, charges, interets, mensualiteAn: paye, imposable, impot, regime, regimeChoisi: choisi, net: loyers - charges - impot, cashflow: loyers - charges - impot - paye, finCredit: credit > 0 ? ans : null, microDepasse: bascule, seuilMicro: seuil };
+  return { T, loyers, loyersFoyer, reportDisponible: regime === "reel" ? reportDisponible : 0, reportUtilise, deficitGlobal, deficitReportable, economieDeficit, charges, interets, mensualiteAn: paye, imposable, impot, regime, regimeChoisi: choisi, net: loyers - charges - impot, cashflow: loyers - charges - impot - paye, finCredit: credit > 0 ? ans : null, microDepasse: bascule, seuilMicro: seuil };
 }
 
 // Projet d'investissement locatif à crédit (profil.projetLocatif)
@@ -163,6 +220,10 @@ export function projetLocatifDe(plan, profil) {
   const foyerK = (k) => ({ ...loyersFoyerDe(plan, profil, annees + k, regime), typeMeuble: P.typeMeuble });
   const regimeK = (k) => { const F = foyerK(k); return regimeApplicable(regime, F.loyersFoyer, F.typeMeuble, F.loyersNonClasse); };
   const amortK = (k) => (regimeK(k).regime === "lmnp-reel" && RL.amortir && k < DUREE_AMORTISSEMENT ? amortissementAnnuel(prix) : 0);
+  // Loyers et charges bruts de l'année k après l'achat, et déficits fonciers reportés (indépendants du taux d'impôt)
+  const loyersK = (k) => Math.max(0, Number(P.loyer) || 0) * (12 - vacance) * Math.pow(1 + infl, annees + k);
+  const chargesK = (k) => Math.max(0, Number(P.charges) || 0) * Math.pow(1 + infl, annees + k);
+  const reports = suiteDeficitsFonciers((k) => ({ regime: regimeK(k).regime, loyers: loyersK(k), charges: chargesK(k), interets: ech.an(k).interets }));
   const vacance = Math.min(50, Math.max(0, Number(P.vacance ?? 1)));
   const infl = (H.inflation ?? 0) / 100, valo = (H.valorisationImmobiliere ?? 0) / 100;
   // Flux de l'année k après l'achat (k = 0 : 1re année), en euros de l'époque
@@ -174,14 +235,15 @@ export function projetLocatifDe(plan, profil) {
     const paye = payeCredit + (k < duree ? assuranceAn : 0);
     const amort = amortK(k);
     const T = tauxImpot();
-    const { impot, imposable, regime: applique, bascule } = impotLocatif({ regime, loyers, ...foyerK(k), charges, interets, tmi: T.taux, amortissement: amort, ps: RL.ps });
-    return { loyers, charges, interets, paye, impot, imposable, regime: applique, bascule, amortissement: amort, cashflow: loyers - charges - impot - paye };
+    const { reportDisponible } = reports(k);
+    const { impot, imposable, regime: applique, bascule, reportUtilise, deficitGlobal, deficitReportable, economieDeficit } = impotLocatif({ regime, loyers, ...foyerK(k), charges, interets, tmi: T.taux, amortissement: amort, ps: RL.ps, reportDisponible });
+    return { loyers, charges, interets, paye, impot, imposable, regime: applique, bascule, amortissement: amort, reportDisponible: applique === "reel" ? reportDisponible : 0, reportUtilise, deficitGlobal, deficitReportable, economieDeficit, cashflow: loyers - charges - impot - paye };
   };
   // Taux mesuré sur la 1re année pleine (ou la 1re année où un revenu devient imposable, en LMNP au réel)
   const imposableK = (k) => {
     const f = Math.pow(1 + infl, annees + k), { interets } = ech.an(k);
     const loyers = Math.max(0, Number(P.loyer) || 0) * (12 - vacance) * f;
-    return impotLocatif({ regime, loyers, ...foyerK(k), charges: Math.max(0, Number(P.charges) || 0) * f, interets, tmi: 0, amortissement: amortK(k) }).imposable;
+    return impotLocatif({ regime, loyers, ...foyerK(k), charges: Math.max(0, Number(P.charges) || 0) * f, interets, tmi: 0, amortissement: amortK(k), reportDisponible: reports(k).reportDisponible }).imposable;
   };
   // 1re année (après l'achat) où le régime micro choisi n'est plus possible, sur l'horizon d'un crédit ; null s'il le reste
   let anneeBasculeReel = null;
