@@ -814,6 +814,11 @@ async function exporterDonnees() {
     $("#msg-donnees").textContent = `Fichier « ${fichier} » prêt (${(data.suivi?.releves ?? []).length} relevé(s)).`;
   } catch (e) { $("#msg-donnees").textContent = e?.code === "dismissed" || e?.code === "declined" ? "Export annulé." : `Export impossible (${e?.code ?? e?.message ?? "erreur"}).`; }
 }
+// Suivi d'un fichier importé : un objet dont les relevés, s'il y en a, forment un tableau d'objets ; sinon il est ignoré
+function suiviImportable(suivi) {
+  const objet = (x) => !!x && typeof x === "object" && !Array.isArray(x);
+  return objet(suivi) && (suivi.releves === undefined || (Array.isArray(suivi.releves) && suivi.releves.every(objet)));
+}
 $("#btn-export-json").addEventListener("click", exporterDonnees);
 $("#btn-import-json").addEventListener("click", () => $("#fichier-import").click());
 $("#fichier-import").addEventListener("change", async (e) => {
@@ -826,8 +831,9 @@ $("#fichier-import").addEventListener("change", async (e) => {
     importEnAttente = data;
     const nCorr = validerProfil(data.profil, versionImport(data)).corrections.length, sC = nCorr > 1 ? "s" : "";
     const exporteLe = new Date(data.exporteLe), dateExport = Number.isNaN(exporteLe.getTime()) ? "à une date inconnue" : `le ${exporteLe.toLocaleDateString("fr-FR")}`;
-    const nReleves = Array.isArray(data.suivi?.releves) ? data.suivi.releves.length : 0;
-    $("#msg-donnees").innerHTML = `Fichier de « ${echapper(String(data.nom ?? "profil"))} », exporté ${dateExport} : ${nReleves} relevé(s).${nCorr ? ` ${nCorr} champ${sC} invalide${sC} y ser${nCorr > 1 ? "ont" : "a"} corrigé${sC}.` : ""} Il remplacera le profil affiché${proches.courant.col === "exemple" ? " (l'Exemple, sans rien enregistrer)" : ""} et ses relevés. <button type="button" class="principal" id="btn-import-ok">Remplacer par ce fichier</button> <button type="button" class="lien" id="btn-import-annuler">Annuler</button>`;
+    const suiviIllisible = data.suivi !== undefined && !suiviImportable(data.suivi);
+    const nReleves = suiviIllisible ? 0 : (data.suivi?.releves?.length ?? 0);
+    $("#msg-donnees").innerHTML = `Fichier de « ${echapper(String(data.nom ?? "profil"))} », exporté ${dateExport} : ${nReleves} relevé(s).${suiviIllisible ? " Son Suivi est illisible : il sera ignoré." : ""}${nCorr ? ` ${nCorr} champ${sC} invalide${sC} y ser${nCorr > 1 ? "ont" : "a"} corrigé${sC}.` : ""} Il remplacera le profil affiché${proches.courant.col === "exemple" ? " (l'Exemple, sans rien enregistrer)" : ""} et ses relevés. <button type="button" class="principal" id="btn-import-ok">Remplacer par ce fichier</button> <button type="button" class="lien" id="btn-import-annuler">Annuler</button>`;
   } catch (err) { importEnAttente = null; $("#msg-donnees").textContent = `Import impossible : ${err.message}.`; }
 });
 $("#msg-donnees").addEventListener("click", async (e) => {
@@ -840,7 +846,7 @@ $("#msg-donnees").addEventListener("click", async (e) => {
   signalerCorrections(entree.corrections);
   if (Array.isArray(data.scenarios)) garderScenarios(data.scenarios);
   else if (data.scenarioA) garderScenarios([data.scenarioA]);
-  if (data.suivi) {
+  if (data.suivi && suiviImportable(data.suivi)) {
     const { test, doc: d } = suiviCourant();
     try { if (test) suivisTest.set(cle(proches.courant), clone(data.suivi)); else await ecrireSuivi(d, clone(data.suivi)); }
     catch (err) { console.error(err); }
