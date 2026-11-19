@@ -523,6 +523,38 @@ egal(libelleModele(undefined), "", "libellé absent");
     }
   }
 
+  // Profil Prudent : pas de crypto tant que l'épargne de précaution n'est pas complète, puis 5 % du capital au plus
+  {
+    const CRYPTO = ["plateformeCrypto", "coldWallet"];
+    const decouv = (r) => profilDepuisDecouverte(PLAN, { age: 35, objectif: "epargne", ...r }, PROFIL_VIDE, new Date(2026, 10, 19));
+    // Cas de l'audit : 35 ans, 3 200 € net, 500 € d'épargne, 40 000 €
+    const audit = analyser(PLAN, decouv({ salaireNetMensuel: 3200, epargneMensuelle: 500, capital: 40000 }));
+    const cryptoMois = audit.mouvements.filter((m) => m.sens === "versement" && CRYPTO.includes(m.enveloppe)).reduce((s, m) => s + m.montant, 0);
+    verifier(cryptoMois <= 0.05 * 40000, `audit : versement crypto du mois ≤ 5 % du capital (obtenu ${Math.round(cryptoMois)} €)`);
+    verifier(audit.alloc.bitcoin <= 0.05 * 40000 + 0.01, `audit : cible bitcoin ≤ 5 % du capital (obtenu ${Math.round(audit.alloc.bitcoin)} €)`);
+    verifier(audit.alloc.prudent >= 0.3 * 40000 - 0.01, `audit : au moins 30 % en poche prudente (obtenu ${Math.round(audit.alloc.prudent)} €)`);
+    verifier(!audit.mouvements.some((m) => m.sens === "retrait"), "audit : aucun retrait le premier mois");
+    // Précaution incomplète (2 000 € de livrets pour une cible de 13 800 €) : aucune cible ni aucun versement crypto
+    const p = decouv({ salaireNetMensuel: 3000, epargneMensuelle: 700, capital: 40000 });
+    p.placements = { livretA: 2000, pea: 38000 };
+    p.pea = { ...p.pea, versements: 38000 };
+    const r = analyser(PLAN, p);
+    egal(r.alloc.bitcoin, 0, "Prudent, précaution incomplète : cible bitcoin nulle");
+    verifier(r.etapes.some((t) => /précaution/.test(t) && /[Bb]itcoin/.test(t)), "Prudent, précaution incomplète : l'étape explique pourquoi le bitcoin est à 0");
+    egal(r.mouvements.filter((m) => m.sens === "versement" && CRYPTO.includes(m.enveloppe)).length, 0, "Prudent, précaution incomplète : aucun versement crypto ce mois-ci");
+    // Une fois la précaution complète, le bitcoin revient (2 % du capital pour Prudent)
+    const complet = allocationCible(PLAN, { ...p, capital: 40000, precautionDetenue: 13800 }).alloc;
+    verifier(complet.bitcoin > 0 && complet.bitcoin <= 0.05 * 40000, `Prudent, précaution complète : bitcoin entre 0 et 5 % (obtenu ${Math.round(complet.bitcoin)} €)`);
+    // Plafond de 5 % même si les paliers du plan visaient plus
+    const planFort = { ...PLAN, paliers: PLAN.paliers.map((x) => ({ ...x, cibles: { ...x.cibles, bitcoin: 50 } })), profilsRisque: { ...PLAN.profilsRisque, prudent: { ...PLAN.profilsRisque.prudent, multiplicateurs: { ...PLAN.profilsRisque.prudent.multiplicateurs, bitcoin: 1 } } } };
+    const fort = allocationCible(planFort, { ...p, capital: 40000, precautionDetenue: 13800 }).alloc;
+    verifier(Math.abs(fort.bitcoin - 0.05 * 40000) < 0.01, `Prudent : bitcoin plafonné à 5 % du capital (obtenu ${Math.round(fort.bitcoin)} €)`);
+    verifier(Math.abs(Object.values(fort).reduce((s, x) => s + x, 0) - 40000) < 0.01, "Prudent : le plafond bitcoin ne perd aucun euro (le reste va en bourse)");
+    // Le plan Dynamique (celui de l'auteur) n'est pas concerné
+    const dyn = allocationCible(PLAN, { ...p, profilRisque: "dynamique", capital: 40000 }).alloc;
+    verifier(Math.abs(dyn.bitcoin - 0.1 * 40000) < 0.01, `Dynamique : 10 % de bitcoin même précaution incomplète (obtenu ${Math.round(dyn.bitcoin)} €)`);
+  }
+
   // contratsApresRepartition : un PEA ou une assurance-vie apparaît ; un contrat déjà ouvert n'est pas touché
   const aujourdhui = new Date(2026, 10, 16);
   const neuf = contratsApresRepartition({ pea: { ouvert: false, versements: 0, etablissement: "" }, assuranceVie: { ouverte: false, type: "" } }, { pea: 26200, assuranceVie: 5000 }, aujourdhui);
