@@ -5,6 +5,7 @@
 //  Contient aussi le codec du « lien magique » (profil ↔ texte URL-safe), pur et testable.
 // =====================================================================
 import { eur, pct } from "./moteur.js";
+import { AVERTISSEMENT } from "./utilitaires.js";
 import { tauxEffectifs, consoliderEtrangers, expositionChange, NOM_DEVISE, TYPES_COMPTES_ETRANGERS } from "./devises.js";
 
 const e = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -136,7 +137,7 @@ export function genererRecapHTML({ plan, nom, profil, res, proj, echeances, fich
 </style></head>
 <body><div class="page">
   <div class="entete">
-    <div><h1>Plan d'action · ${e(nom)}</h1><div class="note">Établi le ${aujourdHui} · plan ${planDate ? `enregistré le ${e(planDate)}` : "par défaut"}${niveauNom ? ` · Affichage : niveau ${e(niveauNom)}` : ""}</div></div>
+    <div><h1>Plan d'action indicatif · ${e(nom)}</h1><div class="note">Établi le ${aujourdHui} · plan ${planDate ? `enregistré le ${e(planDate)}` : "par défaut"}${niveauNom ? ` · Affichage : niveau ${e(niveauNom)}` : ""}</div></div>
     <button class="imprimer" onclick="window.print()">Imprimer ou enregistrer en PDF</button>
   </div>
   <div class="situation">${situation.map(([k, v]) => `<div><span>${e(k)}</span><b>${e(v)}</b></div>`).join("")}</div>
@@ -170,6 +171,7 @@ export function genererRecapHTML({ plan, nom, profil, res, proj, echeances, fich
   ${memo ? `<h2>Mémo des placements concernés</h2>${memo}` : ""}
 
   <p class="note pied">Simulation fondée sur les règles et les hypothèses du plan (rendements moyens, fiscalité ${e(plan.fiscalite?.verifieeLe ?? "")}) : les résultats sont indicatifs. Taux, plafonds et fiscalité évoluent ; les revérifier avant d'agir.</p>
+  <p class="note">${e(AVERTISSEMENT)}</p>
 </div></body></html>`;
 }
 

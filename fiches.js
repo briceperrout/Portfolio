@@ -89,6 +89,35 @@ export const FICHES = [
     ],
     sources: [],
   },
+  {
+    id: "a-propos",
+    guide: true,
+    titre: "À propos et mentions",
+    accroche: "Plan Patrimoine est un simulateur pédagogique : il calcule des exemples de répartition à partir de règles et d'hypothèses écrites à l'avance. Ce n'est pas un conseil en investissement personnalisé.",
+    role: "Ce qu'est le site, ce qu'il n'est pas, et ce qu'il fait de tes données.",
+    essentiel: [
+      ["Ce que c'est", "Un projet personnel et open source de simulation patrimoniale, fiscale, immobilière et retraite pour les épargnants français."],
+      ["Ce que ce n'est pas", "Pas un conseil en investissement personnalisé, ni un conseil juridique ou fiscal, ni une offre de produit. Les répartitions affichées sont des exemples calculés par les règles du plan ; les établissements et les produits cités sont des exemples, pas des recommandations."],
+      ["Les simulations", "Les projections reposent sur des rendements moyens et sur des scénarios tirés au hasard : ce sont des ordres de grandeur, jamais des promesses. Les performances passées ne préjugent pas des performances futures, et tout placement risqué peut entraîner une perte en capital."],
+      ["Tes données", "Les calculs se font dans ton navigateur et tes données restent sur cet appareil. La synchronisation entre appareils, si tu l'actives, est chiffrée de bout en bout : le serveur ne voit rien en clair. L'assistant en ligne ne reçoit qu'une version anonymisée de ta question et de ton profil (montants remplacés par des jetons, noms et établissements masqués) ; l'anonymisation réduit le risque, elle ne le supprime pas."],
+    ],
+    sections: [
+      { titre: "D'où viennent les chiffres", points: [
+        "Barèmes, taux et plafonds : loi de finances 2026 et LFSS 2026 (revenus 2025), réunis dans un seul fichier et revérifiés chaque année.",
+        "Prix immobiliers : demandes de valeurs foncières (DVF). Pas de prix en Alsace-Moselle, à Mayotte ni dans les collectivités d'outre-mer (livre foncier).",
+        "Taux de change : taux de référence de la Banque centrale européenne.",
+        "Rendements historiques 1970–2025 : séries annuelles dont les sources sont citées dans le bloc « Rejouer l'histoire réelle » de l'onglet Trajectoire.",
+        "Données datées que le site ne peut pas vérifier seul (record du bitcoin, taux des livrets, tarifs des courtiers) : chacune porte sa date ; revérifie-les avant d'agir.",
+      ] },
+      { titre: "Hébergement", points: [
+        "Site statique et assistant hébergés par Cloudflare (Cloudflare Pages et Workers).",
+      ] },
+    ],
+    attention: [
+      "Avant une décision importante (gros placement, achat immobilier, donation, succession), fais valider ta situation par un professionnel : conseiller en investissements financiers, notaire ou expert-comptable.",
+    ],
+    sources: [],
+  },
 
   {
     id: "retraite-publique",

@@ -38,3 +38,6 @@ export function formulerChances(p) {
 export function pourcentChances(p) {
   return 100 * p > PLAFOND_CHANCES ? `plus de ${PLAFOND_CHANCES} %` : `${Math.round(100 * p)} %`;
 }
+
+// Avertissement global : pied de page de index.html (même texte, vérifié par test_js.mjs), bilan imprimé (recap.js)
+export const AVERTISSEMENT = "Plan Patrimoine est un outil pédagogique de simulation, pas un conseil en investissement personnalisé. Les répartitions affichées sont des exemples calculés à partir d'hypothèses, pas des recommandations. Les performances passées ne préjugent pas des performances futures, et tout placement risqué peut entraîner une perte en capital.";

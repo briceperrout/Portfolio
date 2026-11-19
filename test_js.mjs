@@ -12,7 +12,7 @@ import { impotBaremeIndexe, margeTranche } from "./fiscal.js";
 import { FICHES, PARCOURS_DEBUTANT } from "./fiches.js";
 import { FAMILLES_ALLOCATION, grouperAllocation, GROUPES_PLACEMENTS, totalGroupe, groupePersonnalise, repartirGroupe, contratsApresRepartition, repartirCapitalPrudent } from "./moteur.js";
 import { HISTORIQUE } from "./historique.js";
-import { echapper, arrondiLisible, eurArrondi, eurEnviron, formulerChances, pourcentChances } from "./utilitaires.js";
+import { echapper, arrondiLisible, eurArrondi, eurEnviron, formulerChances, pourcentChances, AVERTISSEMENT } from "./utilitaires.js";
 import { lierTermes } from "./lexique.js";
 import { RE_MONTANT, contientMontant, masquerTexte } from "./discretion.js";
 import { DEVISES, DEVISES_COMPTES, TAUX_REFERENCE, TYPES_COMPTES_ETRANGERS, analyserTaux, tauxEffectifs, convertir, consoliderEtrangers, avecComptesEtrangers, expositionChange } from "./devises.js";
@@ -1021,6 +1021,20 @@ egal(libelleModele(undefined), "", "libellé absent");
   egal(formulerChances(0), "0 chance sur 100", "chances : nul");
   egal(pourcentChances(0.999), "plus de 95 %", "jauge : 99,9 % affiché « plus de 95 % »");
   egal(pourcentChances(0.87), "87 %", "jauge : 87 %");
+
+  // Avertissement global : un seul texte, dans le pied de page, le bilan imprimé et la fiche « À propos » liée depuis l'en-tête
+  {
+    const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+    const pied = /<footer[^>]*id="avertissement-global"[^>]*>([\s\S]*?)<\/footer>/.exec(html)?.[1] ?? "";
+    verifier(pied.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").includes(AVERTISSEMENT), "avertissement : le pied de page reprend exactement AVERTISSEMENT");
+    verifier(!/data-min=/.test(/<footer[^>]*id="avertissement-global"[^>]*>/.exec(html)?.[0] ?? "data-min="), "avertissement : visible à tous les niveaux");
+    verifier(/<header class="top">[\s\S]*href="#fiche-a-propos"[\s\S]*<\/header>/.test(html), "avertissement : lien « À propos » dans l'en-tête");
+    verifier(/AVERTISSEMENT/.test(readFileSync(new URL("./recap.js", import.meta.url), "utf8")), "avertissement : repris dans le bilan imprimé (recap.js)");
+    const apropos = FICHES.find((f) => f.id === "a-propos");
+    verifier(apropos && apropos.titre && apropos.accroche && apropos.essentiel?.length && apropos.sections?.length, "avertissement : fiche « À propos » complète");
+    verifier(apropos && JSON.stringify(apropos).includes("pas un conseil en investissement personnalisé"), "avertissement : la fiche « À propos » le redit");
+    verifier(/pas un conseil en investissement personnalisé/.test(AVERTISSEMENT) && /perte en capital/.test(AVERTISSEMENT), "avertissement : contenu attendu");
+  }
   verifier(eurEnviron(4) === eur(0), "eurEnviron(4) arrondi à 0, sans « ≈ »");
   verifier(contientMontant(`≈ ${eurArrondi(114574)}`) && contientMontant("≈ 115 000 €"), "discrétion : « ≈ 115 000 € » détecté");
   const neutres = ["TMI 30 %", "en 2026", "à 64 ans", "4 600", "12,5 %", "tranche 2", "Étape 3 sur 5"];
