@@ -590,6 +590,9 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
 .assistant-horsligne { padding: 8px 12px; border-bottom: 1px solid var(--warn); background: var(--warn-soft); color: var(--fg); font-size: 0.8rem; line-height: 1.35; }
 .assistant-horsligne b { color: var(--warn); }
 @media print { .indicateur-horsligne { display: none !important; } }
+  /* Avertissement global, visible à tous les niveaux ; marge basse pour le bouton flottant « Une question ? » */
+  .pied-app { margin: 32px 0 0; padding: 12px 0 72px; border-top: 1px solid var(--line); color: var(--muted); font-size: .85rem; line-height: 1.5; }
+  .pied-app p { margin: 0; max-width: 72ch; }
 </style>
 </head>
 <body>
@@ -599,7 +602,7 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
       <h1>Plan Patrimoine</h1>
       <p class="sous-titre">Répartition cible d'un portefeuille selon le capital, l'âge et les projets, calculée uniquement à partir de mon plan.</p>
     </div>
-    <div class="ligne-actions"><button type="button" class="lien" id="btn-decouverte" title="5 questions rapides : ton profil est pré-rempli avec des hypothèses prudentes et ton plan s'affiche tout de suite">⚡ Découverte en 60 s</button><span class="sel-niveau" id="selecteur-niveau" role="radiogroup" aria-label="Niveau de lecture"><button type="button" role="radio" aria-checked="false" data-niveau="debutant">Débutant</button><button type="button" role="radio" aria-checked="false" data-niveau="intermediaire">Intermédiaire</button><button type="button" role="radio" aria-checked="false" data-niveau="avance">Avancé</button></span><button type="button" class="lien" id="btn-discret" aria-pressed="false" title="Masquer les montants en euros (les pourcentages restent visibles). Raccourci : Alt + H (⌥ + H sur Mac)" aria-keyshortcuts="Alt+H">👁 Masquer les montants</button><button type="button" class="lien" id="btn-theme" title="Passer en mode clair ou sombre">🌙 Mode sombre</button><a class="lien-fiche" href="#fiche-mode-emploi">Mode d'emploi</a><span id="indicateur-horsligne" class="indicateur-horsligne" role="status" title="Pas de connexion : les simulateurs et graphiques restent 100 % actifs, seul l'assistant IA en ligne est suspendu." hidden>Hors ligne</span><span id="statut" class="statut">Plan par défaut</span></div>
+    <div class="ligne-actions"><button type="button" class="lien" id="btn-decouverte" title="5 questions rapides : ton profil est pré-rempli avec des hypothèses prudentes et ton plan s'affiche tout de suite">⚡ Découverte en 60 s</button><span class="sel-niveau" id="selecteur-niveau" role="radiogroup" aria-label="Niveau de lecture"><button type="button" role="radio" aria-checked="false" data-niveau="debutant">Débutant</button><button type="button" role="radio" aria-checked="false" data-niveau="intermediaire">Intermédiaire</button><button type="button" role="radio" aria-checked="false" data-niveau="avance">Avancé</button></span><button type="button" class="lien" id="btn-discret" aria-pressed="false" title="Masquer les montants en euros (les pourcentages restent visibles). Raccourci : Alt + H (⌥ + H sur Mac)" aria-keyshortcuts="Alt+H">👁 Masquer les montants</button><button type="button" class="lien" id="btn-theme" title="Passer en mode clair ou sombre">🌙 Mode sombre</button><a class="lien-fiche" href="#fiche-mode-emploi">Mode d'emploi</a><a class="lien-fiche" href="#fiche-a-propos">À propos</a><span id="indicateur-horsligne" class="indicateur-horsligne" role="status" title="Pas de connexion : les simulateurs et graphiques restent 100 % actifs, seul l'assistant IA en ligne est suspendu." hidden>Hors ligne</span><span id="statut" class="statut">Plan par défaut</span></div>
   </header>
 
   <nav class="onglets" aria-label="Vues">
@@ -1066,6 +1069,9 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
     <div class="panneau apercu" id="apercu"></div>
     <div class="reglages" id="reglages"></div>
   </section>
+  <footer class="pied-app" id="avertissement-global">
+    <p>Plan Patrimoine est un outil pédagogique de simulation, pas un conseil en investissement personnalisé. Les répartitions affichées sont des exemples calculés à partir d'hypothèses, pas des recommandations. Les performances passées ne préjugent pas des performances futures, et tout placement risqué peut entraîner une perte en capital. <a class="lien-fiche" href="#fiche-a-propos">À propos et mentions</a></p>
+  </footer>
 </div>
 <div class="bulle" id="bulle" hidden></div>
 
