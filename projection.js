@@ -1014,12 +1014,94 @@ export function retraitePessimiste(planSaisi, profilSaisi, { etape, scenarios = 
   return bas;
 }
 
+// ---------------------------------------------------------------- comparaison de scénarios et sensibilité
+// Indicateurs d'un scénario, lus dans un résultat de projeter() / projeterCentral() déjà calculé (aucun nouveau calcul),
+// en euros d'aujourd'hui, scénario central :
+// - patrimoineRetraite : placements à l'âge de départ ;
+// - probaDure : part des tirages où l'argent dure jusqu'au bout (null sans tirages) ;
+// - impotCumule : impôts sur les retraits pendant la retraite + impôts dus au décès sur le patrimoine restant
+//   (l'impôt sur le revenu des salaires et des pensions n'est pas modélisé, donc pas compté) ;
+// - agePossible : injecté (retraitePessimiste, étape "age"), null si inconnu. Retourne null sans phase de retraite.
+export function resumerScenario(r, { inflation = 0, agePossible = null } = {}) {
+  const central = r?.central, R = r?.retraite;
+  if (!Array.isArray(central) || !R || !(R.iR >= 0) || R.iR >= central.length) return null;
+  const infl = (Number(inflation) || 0) / 100;
+  const defl = (i) => Math.pow(1 + infl, central[i]?.annees ?? i);
+  let impots = 0;
+  for (let i = R.iR; i < central.length; i++) impots += (central[i].impotRetraits ?? 0) / defl(i);
+  const dernier = central.length - 1;
+  const taux = [...central].reverse().find((pt) => pt.tauxDeces != null)?.tauxDeces ?? 0;
+  impots += (central[dernier].financier * taux) / defl(dernier);
+  return {
+    ageDepart: R.age, ageLegal: R.ageLegal,
+    patrimoineRetraite: central[R.iR].financier / defl(R.iR),
+    probaDure: R.probaDure ?? null,
+    impotCumule: impots,
+    agePossible: Number.isFinite(agePossible) ? agePossible : null,
+  };
+}
+
+// Écarts par défaut de l'analyse « tornade » : points de pourcentage pour rendement et inflation, part relative pour l'épargne,
+// années pour l'âge de départ.
+export const ECARTS_SENSIBILITE = Object.freeze({ rendement: 1, inflation: 1, epargne: 0.1, age: 1 });
+const LEVIERS_SENSIBILITE = [
+  { cle: "rendement", libelle: "Rendement des placements" },
+  { cle: "inflation", libelle: "Inflation" },
+  { cle: "epargne", libelle: "Épargne mensuelle" },
+  { cle: "age", libelle: "Âge de départ" },
+];
+// Copie du plan et du profil (normalisé) avec un seul levier déplacé de `signe` (+1 / −1) fois son écart ; entrées intactes.
+function varierLevier(plan, profil, cle, signe, ecarts) {
+  const H = plan.hypotheses, P = structuredClone(profil);
+  let Q = plan;
+  if (cle === "rendement") {
+    const rendements = Object.fromEntries(Object.entries(H.rendements ?? {}).map(([c, v]) => [c, (Number(v) || 0) + signe * ecarts.rendement]));
+    Q = { ...plan, hypotheses: { ...H, rendements } };
+  } else if (cle === "inflation") {
+    Q = { ...plan, hypotheses: { ...H, inflation: (Number(H.inflation) || 0) + signe * ecarts.inflation } };
+  } else if (cle === "epargne") {
+    P.epargneMensuelle = Math.max(0, (Number(P.epargneMensuelle) || 0) * (1 + signe * ecarts.epargne));
+  } else if (cle === "age") {
+    const PR = parametresRetraite(plan, P);
+    const age = PR.age + signe * ecarts.age;
+    P.retraite = { ...(P.retraite ?? {}), ageDepart: age };
+    // Au-delà de l'âge légal (parametresRetraite ne laisse jamais partir après) : on recule l'âge de fin d'activité du plan,
+    // en gardant la même fin de projection (durée de retraite raccourcie d'autant).
+    if (age > PR.ageLegal) {
+      const R = plan.retraite ?? {};
+      Q = { ...plan, hypotheses: { ...H, ageRetraite: age }, retraite: { ...R, dureeAnnees: PR.ageFin - age } };
+    }
+  }
+  return { plan: Q, profil: P };
+}
+// Analyse de sensibilité : effet de chaque levier (± son écart, toutes choses égales par ailleurs) sur le patrimoine placé à
+// l'âge de départ, en euros d'aujourd'hui (inflation de la variante), scénario central (déterministe, aucun tirage).
+// Leviers triés par amplitude décroissante (|haut − bas|) ; `bas` / `haut` = { valeur, ecart } (écart à la base).
+export function sensibilite(planSaisi, profilSaisi, { inclureAchat = true, ecarts = {} } = {}) {
+  const E = { ...ECARTS_SENSIBILITE, ...ecarts };
+  const profil = normaliserFoyer(planSaisi, profilSaisi);
+  const mesure = (plan, p) => resumerScenario(projeterCentral(plan, p, { inclureAchat }), { inflation: plan.hypotheses.inflation })?.patrimoineRetraite ?? null;
+  const base = mesure(planSaisi, profil);
+  if (base == null) return null;
+  const leviers = LEVIERS_SENSIBILITE.map(({ cle, libelle }) => {
+    const cote = (signe) => {
+      const v = varierLevier(planSaisi, profil, cle, signe, E);
+      const valeur = mesure(v.plan, v.profil);
+      return valeur == null ? null : { valeur, ecart: valeur - base };
+    };
+    return { cle, libelle, ecart: E[cle], bas: cote(-1), haut: cote(1) };
+  }).filter((l) => l.bas && l.haut);
+  leviers.sort((a, b) => Math.abs(b.haut.valeur - b.bas.valeur) - Math.abs(a.haut.valeur - a.bas.valeur));
+  return { base, ecarts: E, leviers };
+}
+
 // Calculs exécutables hors du fil principal (calcul-worker.js, via ui/calcul.js) : liste fermée, entrées et sorties
 // clonables (structuredClone), résultat strictement identique à l'appel direct. "lot" enchaîne plusieurs calculs en un message.
 const CALCULS = {
   projeter: (plan, profil, options) => projeter(plan, profil, options),
   projeterCentral: (plan, profil, options) => projeterCentral(plan, profil, options),
   retraitePessimiste: (plan, profil, options) => retraitePessimiste(plan, profil, options),
+  sensibilite: (plan, profil, options) => sensibilite(plan, profil, options),
   lot: (demandes) => demandes.map((d) => executerCalcul(d)),
 };
 export function executerCalcul({ fn, args = [] } = {}) {
