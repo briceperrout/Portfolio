@@ -44,5 +44,7 @@ e2e_*.mjs
 test_*.json
 
 # Documentation et rapports d'audit (non nécessaires à l'application, parfois sensibles : faiblesses connues)
+# docs/ est exclu en entier (ADR, images de démonstration) : le dépôt GitHub les montre, le site déployé n'en a pas besoin.
+docs
 *.md
 LICENSE
