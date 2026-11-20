@@ -1,3 +1,4 @@
+// @ts-check
 // =====================================================================
 //  CRÉDITS EN COURS, INDEMNITÉS DE REMBOURSEMENT ANTICIPÉ (IRA) ET ARBITRAGE « REMBOURSER OU PLACER »
 //  Pur, aucun DOM, aucun accès au stockage : la date est injectée (`aujourdhui`) et ni `plan` ni `profil` ne sont modifiés.
@@ -13,6 +14,21 @@ import { mensualitePret, regimeLocatifActuel } from "./locatif.js";
 import { TMI_PAR_DEFAUT } from "./alternatifs.js";
 import { tmiDe, tauxGains, montantSecurite, capitalDe, eur } from "./moteur.js";
 
+/** @typedef {import("./types").Profil} Profil */
+/** @typedef {import("./types").Plan} Plan */
+/** @typedef {import("./types").Credit} Credit */
+/** @typedef {number | string | null | undefined} Saisie */
+/** @typedef {{ mois: number, interets: number, capital: number, crd: number }} LigneEcheance */
+/** Échéancier ; `insuffisant` : la mensualité ne couvre pas les intérêts, ou le crédit n'est pas éteint en 600 mois.
+ * @typedef {LigneEcheance[] & { insuffisant: boolean }} Echeancier */
+/** Crédit aux nombres valides (normaliserCredit).
+ * @typedef {Omit<Credit, "type" | "capitalRestant" | "taux" | "assuranceMensuelle" | "mensualite" | "tauxVariable" | "regimeReel"> & {
+ *   type: string, capitalRestant: number, taux: number | null, assuranceMensuelle: number, tauxVariable: boolean, regimeReel: boolean,
+ *   mensualite: number, incomplet: boolean }} CreditNormalise */
+/** Indemnité : "legale" (défaut), "aucune" ou un montant saisi.
+ * @typedef {"legale" | "aucune" | number} ChoixIra */
+
+/** @type {Readonly<Record<string, string>>} */
 export const TYPES_CREDIT = {
   immo: "Immobilier", conso: "Consommation", auto: "Auto", etudiant: "Étudiant", revolving: "Renouvelable (revolving)", ptz: "Prêt à taux zéro (PTZ)", autre: "Autre",
 };
@@ -20,11 +36,12 @@ export const TYPES_CREDIT = {
 const TYPES_CONSO = ["conso", "auto", "etudiant", "autre"];
 const MAX_MOIS = 600; // garde-fou des échéanciers
 
-const nombre = (x) => (x === "" || x == null ? NaN : Number(x));
-const positif = (x) => { const n = nombre(x); return Number.isFinite(n) && n > 0 ? n : 0; };
-const arrondi2 = (x) => Math.round(x * 100) / 100;
-const indexMois = (d) => d.getFullYear() * 12 + d.getMonth();
+const nombre = (/** @type {unknown} */ x) => (x === "" || x == null ? NaN : Number(x));
+const positif = (/** @type {unknown} */ x) => { const n = nombre(x); return Number.isFinite(n) && n > 0 ? n : 0; };
+const arrondi2 = (/** @type {number} */ x) => Math.round(x * 100) / 100;
+const indexMois = (/** @type {Date} */ d) => d.getFullYear() * 12 + d.getMonth();
 const AAAA_MM = /^(\d{4})-(\d{2})$/;
+/** @param {unknown} fin @returns {number | null} */
 function indexFin(fin) {
   if (typeof fin === "number" && Number.isFinite(fin)) return Math.round(fin) * 12 + 11;
   const s = String(fin ?? "").trim();
@@ -33,9 +50,10 @@ function indexFin(fin) {
   if (/^\d{4}$/.test(s)) return Number(s) * 12 + 11; // une année seule : fin décembre
   return null;
 }
-const moisVersAAAAMM = (idx) => `${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, "0")}`;
+const moisVersAAAAMM = (/** @type {number} */ idx) => `${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, "0")}`;
 
-/** Mois entre `aujourdhui` et la fin du crédit (≥ 0, arrondi au mois). 0 si la fin est inconnue ou passée. */
+/** Mois entre `aujourdhui` et la fin du crédit (≥ 0, arrondi au mois). 0 si la fin est inconnue ou passée.
+ * @param {Credit | null | undefined} credit @param {Date} [aujourdhui] */
 export function moisRestants(credit, aujourdhui = new Date()) {
   const f = indexFin(credit?.finCredit);
   return f == null ? 0 : Math.max(0, f - indexMois(aujourdhui));
@@ -44,10 +62,10 @@ export function moisRestants(credit, aujourdhui = new Date()) {
 /**
  * Échéancier mensuel : [{ mois, interets, capital, crd }] jusqu'à extinction (600 mois au plus).
  * Si la mensualité ne couvre pas les intérêts (ou est nulle), retourne [] avec la propriété `insuffisant = true`.
+ * @param {Saisie} capital @param {Saisie} tauxAnnuel @param {Saisie} mensualite @returns {Echeancier}
  */
 export function echeancierMensuel(capital, tauxAnnuel, mensualite) {
-  const lignes = [];
-  lignes.insuffisant = false;
+  const lignes = Object.assign(/** @type {LigneEcheance[]} */ ([]), { insuffisant: false });
   let K = Number(capital) || 0;
   if (!(K > 0.005)) return lignes;
   const i = (Number(tauxAnnuel) || 0) / 100 / 12, m = Number(mensualite);
@@ -61,35 +79,45 @@ export function echeancierMensuel(capital, tauxAnnuel, mensualite) {
   return lignes;
 }
 
-/** Copie du crédit avec des nombres valides, la mensualité complétée (annuité constante sur la durée restante) et le drapeau `incomplet`. */
+/** Copie du crédit avec des nombres valides, la mensualité complétée (annuité constante sur la durée restante) et le drapeau `incomplet`.
+ * Un type inconnu (y compris un nom hérité d'Object.prototype, comme « constructor ») devient "autre".
+ * @param {Credit | null | undefined} credit @param {Date} [aujourdhui] @returns {CreditNormalise} */
 export function normaliserCredit(credit, aujourdhui = new Date()) {
-  const c = { ...(credit ?? {}) };
-  c.type = c.type in TYPES_CREDIT ? c.type : "autre";
-  c.capitalRestant = positif(c.capitalRestant);
-  const t = nombre(c.taux);
-  c.taux = Number.isFinite(t) && t >= 0 ? t : null;
-  c.assuranceMensuelle = positif(c.assuranceMensuelle);
-  c.tauxVariable = !!c.tauxVariable;
-  c.regimeReel = !!c.regimeReel;
-  if (c.type === "immo") c.usage = c.usage === "locatif" ? "locatif" : "residence";
-  let m = positif(c.mensualite);
-  if (c.taux != null && c.capitalRestant > 0) {
-    const n = moisRestants(c, aujourdhui);
-    if (!(m > 0) && n > 0) m = mensualitePret(c.capitalRestant, c.taux, n / 12);
+  const brut = credit ?? {};
+  const type = typeof brut.type === "string" && Object.hasOwn(TYPES_CREDIT, brut.type) ? brut.type : "autre";
+  const capitalRestant = positif(brut.capitalRestant);
+  const t = nombre(brut.taux);
+  const taux = Number.isFinite(t) && t >= 0 ? t : null;
+  let finCredit = brut.finCredit;
+  let m = positif(brut.mensualite);
+  if (taux != null && capitalRestant > 0) {
+    const n = moisRestants(brut, aujourdhui);
+    if (!(m > 0) && n > 0) m = mensualitePret(capitalRestant, taux, n / 12);
     // Fin inconnue mais mensualité connue : la fin se déduit de l'échéancier
-    if (indexFin(c.finCredit) == null && m > 0) {
-      const e = echeancierMensuel(c.capitalRestant, c.taux, m);
-      if (e.length) c.finCredit = moisVersAAAAMM(indexMois(aujourdhui) + e.length);
+    if (indexFin(finCredit) == null && m > 0) {
+      const e = echeancierMensuel(capitalRestant, taux, m);
+      if (e.length) finCredit = moisVersAAAAMM(indexMois(aujourdhui) + e.length);
     }
   }
-  c.mensualite = m;
-  c.incomplet = c.taux == null || (c.capitalRestant > 0 && !(m > 0));
-  return c;
+  return {
+    ...brut,
+    type, capitalRestant, taux,
+    assuranceMensuelle: positif(brut.assuranceMensuelle),
+    tauxVariable: !!brut.tauxVariable,
+    regimeReel: !!brut.regimeReel,
+    ...(type === "immo" ? { usage: brut.usage === "locatif" ? "locatif" : "residence" } : {}),
+    ...(finCredit === undefined ? {} : { finCredit }),
+    mensualite: m,
+    incomplet: taux == null || (capitalRestant > 0 && !(m > 0)),
+  };
 }
 
-/** Crédits du foyer, normalisés : le crédit du logement (logement.creditRestant, tauxCredit, assuranceCredit) puis `profil.credits`. */
+/** Crédits du foyer, normalisés : le crédit du logement (logement.creditRestant, tauxCredit, assuranceCredit) puis `profil.credits`.
+ * @param {Profil | null | undefined} profil @param {Date} [aujourdhui] */
 export function creditsDuProfil(profil, aujourdhui = new Date()) {
+  /** @type {CreditNormalise[]} */
   const liste = [];
+  /** @type {import("./types").Logement} */
   const L = profil?.logement ?? {};
   if (positif(L.creditRestant) > 0) {
     liste.push(normaliserCredit({
@@ -104,14 +132,16 @@ export function creditsDuProfil(profil, aujourdhui = new Date()) {
   return liste;
 }
 
-/** Somme des mensualités (assurance comprise) de `profil.credits`, hors crédit du logement : dérive `creditsMensuels`. */
+/** Somme des mensualités (assurance comprise) de `profil.credits`, hors crédit du logement : dérive `creditsMensuels`.
+ * @param {Profil | null | undefined} profil @param {Date} [aujourdhui] */
 export function mensualitesConso(profil, aujourdhui = new Date()) {
   const somme = (Array.isArray(profil?.credits) ? profil.credits : [])
     .map((c) => normaliserCredit(c, aujourdhui))
     .reduce((s, c) => s + (c.capitalRestant > 0 ? c.mensualite + c.assuranceMensuelle : 0), 0);
   return arrondi2(somme);
 }
-/** Source unique de `creditsMensuels` : la somme de la liste si elle n'est pas vide, sinon la valeur saisie (comportement historique). */
+/** Source unique de `creditsMensuels` : la somme de la liste si elle n'est pas vide, sinon la valeur saisie (comportement historique).
+ * @param {Profil | null | undefined} profil @param {Date} [aujourdhui] */
 export function creditsMensuelsDe(profil, aujourdhui = new Date()) {
   return Array.isArray(profil?.credits) && profil.credits.length > 0 ? mensualitesConso(profil, aujourdhui) : (Number(profil?.creditsMensuels) || 0);
 }
@@ -120,6 +150,9 @@ export function creditsMensuelsDe(profil, aujourdhui = new Date()) {
 /**
  * Indemnité de remboursement anticipé et règle appliquée. Options : `ira` = "legale" (défaut), "aucune" ou un montant ;
  * `dejaRembourse12Mois` : capital déjà remboursé par anticipation sur les 12 derniers mois (seuil du crédit à la consommation).
+ * @param {Credit | null | undefined} credit @param {Saisie} capitalRembourse @param {Date} [aujourdhui]
+ * @param {{ ira?: ChoixIra, dejaRembourse12Mois?: Saisie }} [options]
+ * @returns {{ ira: number, regle: string }}
  */
 export function iraCredit(credit, capitalRembourse, aujourdhui = new Date(), { ira = "legale", dejaRembourse12Mois = 0 } = {}) {
   const c = normaliserCredit(credit, aujourdhui);
@@ -146,12 +179,13 @@ export function iraCredit(credit, capitalRembourse, aujourdhui = new Date(), { i
 }
 
 // ------------------------------------------------------------------ remboursement anticipé
-const paiements = (ech, assurance, n) => Array.from({ length: n }, (_, k) => (k < ech.length ? ech[k].interets + ech[k].capital + assurance : 0));
-const sommeInterets = (ech) => ech.reduce((s, l) => s + l.interets, 0);
+const paiements = (/** @type {LigneEcheance[]} */ ech, /** @type {number} */ assurance, /** @type {number} */ n) => Array.from({ length: n }, (_, k) => (k < ech.length ? ech[k].interets + ech[k].capital + assurance : 0));
+const sommeInterets = (/** @type {LigneEcheance[]} */ ech) => ech.reduce((s, l) => s + l.interets, 0);
 
 /**
  * Remboursement anticipé de `capitalRembourse` (borné au capital restant) : mode "duree" (mensualité conservée, durée réduite)
  * ou "mensualite" (durée conservée, mensualité recalculée). `fluxLiberes` : € libérés chaque mois sur l'horizon initial.
+ * @param {Credit | null | undefined} credit @param {Saisie} capitalRembourse @param {string} [mode] @param {Date} [aujourdhui]
  */
 export function rembourserAnticipe(credit, capitalRembourse, mode = "duree", aujourdhui = new Date()) {
   const c = normaliserCredit(credit, aujourdhui);
@@ -159,8 +193,10 @@ export function rembourserAnticipe(credit, capitalRembourse, mode = "duree", auj
   const avantEch = echeancierMensuel(c.capitalRestant, c.taux ?? 0, c.mensualite);
   const nAvant = avantEch.length;
   const reste = c.capitalRestant - R;
-  let apresEch, mensualiteApres;
-  if (reste <= 0.005) { apresEch = []; mensualiteApres = 0; apresEch.insuffisant = false; }
+  /** @type {Echeancier} */
+  let apresEch;
+  let mensualiteApres;
+  if (reste <= 0.005) { apresEch = Object.assign(/** @type {LigneEcheance[]} */ ([]), { insuffisant: false }); mensualiteApres = 0; }
   else if (mode === "mensualite") {
     mensualiteApres = nAvant > 0 ? mensualitePret(reste, c.taux ?? 0, nAvant / 12) : c.mensualite;
     apresEch = echeancierMensuel(reste, c.taux ?? 0, mensualiteApres);
@@ -184,11 +220,12 @@ export function rembourserAnticipe(credit, capitalRembourse, mode = "duree", auj
   };
 }
 
-/** Taux de rendement interne annualisé (%) de −sortie à t0 puis flux[k] au mois k+1 (bissection sur le taux mensuel). null si indéterminé. */
+/** Taux de rendement interne annualisé (%) de −sortie à t0 puis flux[k] au mois k+1 (bissection sur le taux mensuel). null si indéterminé.
+ * @param {Saisie} sortie @param {number[]} flux @returns {number | null} */
 export function triMensuel(sortie, flux) {
   const S = Number(sortie);
   if (!(S > 0) || !Array.isArray(flux) || !flux.some((f) => f > 0)) return null;
-  const valeur = (i) => flux.reduce((s, f, k) => s + f / Math.pow(1 + i, k + 1), 0) - S;
+  const valeur = (/** @type {number} */ i) => flux.reduce((s, f, k) => s + f / Math.pow(1 + i, k + 1), 0) - S;
   let lo = -0.99, hi = 1;
   if (valeur(lo) < 0 || valeur(hi) > 0) return null;
   for (let n = 0; n < 200; n++) {
@@ -199,18 +236,22 @@ export function triMensuel(sortie, flux) {
 }
 
 // ------------------------------------------------------------------ rendement d'une enveloppe, épargne de précaution
-/** Classe d'actifs d'une enveloppe selon l'ordre de remplissage du plan (l'apport protégé « projet » ne sert qu'en dernier recours). */
+/** Classe d'actifs d'une enveloppe selon l'ordre de remplissage du plan (l'apport protégé « projet » ne sert qu'en dernier recours).
+ * @param {Plan | null | undefined} plan @param {string} enveloppe @returns {string | null} */
 export function classeEnveloppe(plan, enveloppe) {
-  const contient = (cl) => (plan?.remplissage?.[cl] ?? []).some((x) => (typeof x === "string" ? x : x?.id) === enveloppe);
+  const contient = (/** @type {string} */ cl) => (plan?.remplissage?.[cl] ?? []).some((x) => (typeof x === "string" ? x : x?.id) === enveloppe);
   const ordre = Object.keys(plan?.classes ?? {});
   return ordre.find((cl) => cl !== "projet" && contient(cl)) ?? (contient("projet") ? "projet" : null);
 }
-const rendementClasse = (plan, classe) => Number(plan?.hypotheses?.rendements?.[classe]) || 0;
+/** @param {Plan | null | undefined} plan @param {string | null} classe */
+const rendementClasse = (plan, classe) => (classe == null ? 0 : Number(plan?.hypotheses?.rendements?.[classe]) || 0);
+/** @param {Plan | null | undefined} plan @param {string} enveloppe @param {Profil | null} [profil] @returns {number} */
 const fiscaliteGains = (plan, enveloppe, profil) => tauxGains(plan, profil, enveloppe);
 // Rendement net d'une épargne sans risque : la classe « sécurité » placée sur le Livret A (fiscalité de cette enveloppe)
-const rendementNetPrudent = (plan) => rendementClasse(plan, "securite") * (1 - fiscaliteGains(plan, "livretA") / 100);
+const rendementNetPrudent = (/** @type {Plan | null | undefined} */ plan) => rendementClasse(plan, "securite") * (1 - fiscaliteGains(plan, "livretA") / 100);
 
-/** Épargne de précaution : total des livrets (enveloppes de la classe sécurité), cible du plan (montantSecurite) et excédent. */
+/** Épargne de précaution : total des livrets (enveloppes de la classe sécurité), cible du plan (montantSecurite) et excédent.
+ * @param {Plan | null | undefined} plan @param {Profil | null | undefined} profil @returns {{ livrets: number, cible: number, excedent: number }} */
 export function epargnePrecaution(plan, profil) {
   const ids = (plan?.remplissage?.securite ?? []).map((x) => (typeof x === "string" ? x : x?.id));
   const livrets = ids.reduce((s, id) => s + positif(profil?.placements?.[id]), 0);
@@ -224,28 +265,30 @@ export function epargnePrecaution(plan, profil) {
  * « placer » (capitalisé dans l'enveloppe) ou « rembourser » (mensualités libérées placées mois par mois).
  * Le verdict compare le rendement garanti du remboursement au rendement net espéré du placement, majoré d'une prime de risque
  * (hypothèse de plan.hypotheses.primeRisqueRemboursement) quand le placement n'est pas sans risque. Simulation indicative.
+ * @param {Plan | null | undefined} plan @param {Profil | null | undefined} profil @param {Credit | null | undefined} credit @param {Saisie} capitalRembourse
+ * @param {{ mode?: string, enveloppe?: string, ira?: ChoixIra, aujourdhui?: Date }} [options]
  */
 export function arbitrerRemboursement(plan, profil, credit, capitalRembourse, { mode = "duree", enveloppe = "pea", ira, aujourdhui = new Date() } = {}) {
   const c = normaliserCredit(credit, aujourdhui);
   const R = Math.min(positif(capitalRembourse), c.capitalRestant);
   const opt = ira === undefined ? {} : { ira };
   const I = iraCredit(c, R, aujourdhui, opt);
-  const base = { ira: I.ira, regle: I.regle, capitalRembourse: R, sortie: R + I.ira, interetsEconomises: 0, assuranceEconomisee: 0, gainCertain: 0, valeurPlacer: 0, valeurRembourser: 0, ecart: 0, rendementGaranti: null, rendementNetEspere: 0, prime: 0, verdict: "sans-objet", avertissements: [], avant: null, apres: null };
+  const base = { ira: I.ira, regle: I.regle, capitalRembourse: R, sortie: R + I.ira, interetsEconomises: 0, assuranceEconomisee: 0, gainCertain: 0, valeurPlacer: 0, valeurRembourser: 0, ecart: 0, rendementGaranti: null, rendementNetEspere: 0, prime: 0, verdict: "sans-objet", avertissements: /** @type {string[]} */ ([]), avant: null, apres: null };
   if (c.type === "ptz") { base.avertissements.push("Prêt à taux zéro : il ne coûte aucun intérêt, le rembourser par anticipation n'apporte rien."); return base; }
   if (c.incomplet || !(R > 0)) { base.avertissements.push("Crédit incomplet : renseignez le taux, la fin et la mensualité pour comparer."); return base; }
 
   const rb = rembourserAnticipe(c, R, mode, aujourdhui);
   const classe = classeEnveloppe(plan, enveloppe);
-  const r = rendementClasse(plan, classe), fisc = fiscaliteGains(plan, enveloppe, profil) / 100;
+  const r = rendementClasse(plan, classe), fisc = fiscaliteGains(plan, enveloppe, profil ?? null) / 100;
   const rm = Math.pow(1 + r / 100, 1 / 12) - 1;
   const S = R + I.ira, h = rb.fluxLiberes.length;
-  const net = (valeur, verse) => valeur - Math.max(0, valeur - verse) * fisc;
+  const net = (/** @type {number} */ valeur, /** @type {number} */ verse) => valeur - Math.max(0, valeur - verse) * fisc;
   const valeurPlacer = net(S * Math.pow(1 + rm, h), S);
   const brutRb = rb.fluxLiberes.reduce((s, f, k) => s + f * Math.pow(1 + rm, h - k - 1), 0);
   const valeurRembourser = net(brutRb, rb.fluxLiberes.reduce((s, f) => s + f, 0));
   const garanti = triMensuel(S, rb.fluxLiberes);
   const netEspere = r * (1 - fisc);
-  const risque = plan?.classes?.[classe]?.risque;
+  const risque = classe == null ? undefined : plan?.classes?.[classe]?.risque;
   const prime = risque === "nul" || risque === "faible" ? 0 : Number(plan?.hypotheses?.primeRisqueRemboursement ?? 2);
   const gainCertain = rb.interetsEconomises + rb.assuranceEconomisee - I.ira;
 
@@ -274,6 +317,7 @@ export function arbitrerRemboursement(plan, profil, credit, capitalRembourse, { 
  * Crédits classés par coût net décroissant. Coût net = taux, sauf bien locatif au régime réel (intérêts déductibles :
  * taux × (1 − (TMI + prélèvements sociaux))). Exclus, avec motif : PTZ, taux nul, crédit incomplet.
  * `prioritaire` : coût net supérieur au rendement net d'une épargne sans risque.
+ * @param {Plan | null | undefined} plan @param {Profil | null | undefined} profil @param {Date} [aujourdhui]
  */
 export function prioriserCredits(plan, profil, aujourdhui = new Date()) {
   const tmi = tmiDe(profil ?? {}) ?? TMI_PAR_DEFAUT;
@@ -283,7 +327,7 @@ export function prioriserCredits(plan, profil, aujourdhui = new Date()) {
     const id = { id: c.id, libelle: c.libelle || TYPES_CREDIT[c.type], type: c.type };
     if (c.type === "ptz") { exclus.push({ ...id, motif: "Prêt à taux zéro : à conserver" }); continue; }
     if (c.incomplet) { exclus.push({ ...id, motif: "Crédit incomplet : taux ou mensualité manquants" }); continue; }
-    if (!(c.taux > 0)) { exclus.push({ ...id, motif: "Taux nul : aucun intérêt à économiser" }); continue; }
+    if (c.taux == null || !(c.taux > 0)) { exclus.push({ ...id, motif: "Taux nul : aucun intérêt à économiser" }); continue; }
     const deductible = c.type === "immo" && c.usage === "locatif" && c.regimeReel;
     const coutNet = deductible ? c.taux * (1 - (tmi + PRELEVEMENTS.PS_PATRIMOINE) / 100) : c.taux;
     const n = moisRestants(c, aujourdhui);

@@ -1,3 +1,4 @@
+// @ts-check
 // =====================================================================
 //  FISCALITÉ 2026 — source unique des barèmes, taux et plafonds réglementaires.
 //  Millésime : loi de finances 2026 (19 février 2026), revenus 2025.
@@ -7,12 +8,18 @@
 //  fiscal.js, relancer les tests. Données pures, aucun DOM.
 // =====================================================================
 
+/**
+ * Fige un objet en profondeur ; le type retourné interdit toute écriture (vérifiée par jsconfig.json).
+ * @template T
+ * @param {T} o
+ * @returns {import("../types").DeepReadonly<T>}
+ */
 function deepFreeze(o) {
   if (o && typeof o === "object" && !Object.isFrozen(o)) {
     Object.freeze(o);
     for (const v of Object.values(o)) deepFreeze(v);
   }
-  return o;
+  return /** @type {import("../types").DeepReadonly<T>} */ (o);
 }
 
 export const FISCALITE_2026 = deepFreeze({

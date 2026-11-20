@@ -53,6 +53,7 @@ package-lock.json
 !anonymisation.json
 !dvf/*.json
 !.claude/launch.json
+!jsconfig.json
 plan-patrimoine-*.csv
 plan-patrimoine-*.html
 bilan-*.html

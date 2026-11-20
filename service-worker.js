@@ -12,7 +12,7 @@
  * L'ancien cache est alors purgé à l'activation (le SWR garde les modules cohérents d'une visite à l'autre, mais une visite
  * peut mélanger anciennes et nouvelles versions). Les données DVF ont leur propre empreinte : elles ne sont pas re-téléchargées à chaque déploiement de code.
  */
-const CACHE_VERSION = "plan-patrimoine-c20438ff90ae";
+const CACHE_VERSION = "plan-patrimoine-d3339874eaec";
 const CACHE_SHELL = CACHE_VERSION;
 const CACHE_DONNEES = "plan-patrimoine-dvf-6c843166468a";
 const PREFIXE = "plan-patrimoine-";

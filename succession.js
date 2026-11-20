@@ -1,3 +1,4 @@
+// @ts-check
 // =====================================================================
 // Simulateur successoral — module pur (aucun DOM, aucun accès au niveau de lecture)
 // Droits de succession et de donation, assurance-vie (990 I / 757 B), options du
@@ -26,13 +27,36 @@
 // =====================================================================
 import { DMTG, AV_DECES, BAREME_USUFRUIT, PRELEVEMENTS, revenusImposablesConjoints, impotSelonStatut } from "./fiscal.js";
 
-const cts = (x) => Math.round(x * 100) / 100;
+/** @typedef {import("./types").Profil} Profil */
+/** @typedef {import("./types").Bareme} Bareme */
+/** @typedef {import("./types").Prelevements} Prelevements */
+/** Donation reçue par un enfant de ce parent. @typedef {{ annee?: number | string | null, montant?: number }} Donation */
+/**
+ * Entrée du simulateur (voir l'en-tête) ; tout champ manquant reçoit une valeur sûre.
+ * `patrimoineConjointPropre` : alias accepté par partageSeparation pour `patrimoineConjoint.propre`.
+ * @typedef {{
+ *   annee?: number | null, ageDefunt?: number, situation?: string, regime?: string, ageConjoint?: number,
+ *   enfants?: number, enfantsNonCommuns?: number, optionConjoint?: string,
+ *   donationDernierVivant?: boolean, testament?: boolean, enfantMineurAuFoyer?: boolean,
+ *   actifs?: { libelle?: string, valeur?: number, nature?: string, rp?: boolean }[],
+ *   dettes?: { libelle?: string, montant?: number, nature?: string }[],
+ *   assuranceVie?: { avant70?: number, apres70Primes?: number }, per?: { valeur?: number }, clauseAV?: string,
+ *   donations?: Donation[], patrimoineConjoint?: { propre?: number }, patrimoineConjointPropre?: number
+ * }} EntreeSuccession
+ */
+/** Entrée normalisée : jamais renormalisée (normaliser lit `assuranceVie`, `per` et `patrimoineConjoint`, qu'elle n'a plus).
+ * @typedef {ReturnType<typeof normaliser>} EntreeNormalisee */
+/** @typedef {{ lien: string, droitsDetenus: string, recu: number, pp: number }} Partenaire */
+/** @typedef {{ lien: string, capital: number, primes: number, droits990: number, base757: number }} PartAV */
+
+const cts = (/** @type {number} */ x) => Math.round(x * 100) / 100;
 const ANNEE_REF = 2026; // année par défaut du rappel fiscal quand l'entrée n'en fournit pas
 const OPTIONS_CONJOINT = Object.freeze(["quart_pp", "usufruit", "quart_pp_usufruit", "quotite_disponible"]);
 
 // ==== Briques fiscales ================================================
 
 // Impôt progressif sur un montant cumulé, pour un barème [[plafond, taux %], ...]
+/** @param {number} montant @param {Bareme} bareme */
 function impotCumule(montant, bareme) {
   let impot = 0, bas = 0;
   for (const [plafond, taux] of bareme) {
@@ -44,6 +68,7 @@ function impotCumule(montant, bareme) {
 }
 
 // Art. 784 : les donations rappelées (dejaTaxe) consomment les tranches basses du barème.
+/** @param {unknown} base @param {unknown} [dejaTaxe] @param {Bareme} [bareme] */
 export function droitsBareme(base, dejaTaxe = 0, bareme = DMTG.BAREME_LIGNE_DIRECTE) {
   const b = Number(base) || 0;
   if (b <= 0) return 0;
@@ -52,14 +77,16 @@ export function droitsBareme(base, dejaTaxe = 0, bareme = DMTG.BAREME_LIGNE_DIRE
 }
 
 // Art. 669 CGI : valeur de l'usufruit et de la nue-propriété (en %) selon l'âge de l'usufruitier.
+/** @param {unknown} age */
 export function valeurUsufruit(age) {
   const a = Number(age) || 0;
   // Au-delà de la dernière borne (âge infini), la dernière ligne s'applique : 91 ans et plus → usufruit 10 %
-  const [, us] = BAREME_USUFRUIT.find(([plafond]) => a < plafond) ?? BAREME_USUFRUIT.at(-1);
+  const [, us] = BAREME_USUFRUIT.find(([plafond]) => a < plafond) ?? BAREME_USUFRUIT[BAREME_USUFRUIT.length - 1];
   return { usufruit: us, nuePropriete: 100 - us };
 }
 
 // Donations reçues par UN enfant de CE parent et encore rappelées (moins de 15 ans).
+/** @param {Donation[] | null} [donations] @param {number} [annee] */
 export function rappelFiscal(donations = [], annee = ANNEE_REF) {
   const rappele = (donations || [])
     .filter((d) => Number(d.annee) <= annee && annee - Number(d.annee) < DMTG.RAPPEL_FISCAL_ANS) // une donation datée dans le futur n'est pas rappelée
@@ -72,6 +99,7 @@ export function rappelFiscal(donations = [], annee = ANNEE_REF) {
 }
 
 // Droits dus par un enfant sur sa part (valeur taxable, nue-propriété déjà valorisée le cas échéant).
+/** @param {unknown} part @param {{ donations?: Donation[], annee?: number }} [options] */
 export function droitsEnfant(part, { donations = [], annee } = {}) {
   const p = Math.max(0, Number(part) || 0);
   const rappel = rappelFiscal(donations, annee ?? ANNEE_REF);
@@ -81,11 +109,13 @@ export function droitsEnfant(part, { donations = [], annee } = {}) {
 }
 
 // Concubin : abattement 1 594 €, taux de 60 %.
+/** @param {unknown} part */
 export function droitsConcubin(part) {
   return cts(Math.max(0, (Number(part) || 0) - DMTG.CONCUBIN.abattement) * DMTG.CONCUBIN.taux / 100);
 }
 
 // Art. 990 I : capital décès d'une assurance-vie (primes avant 70 ans), par bénéficiaire.
+/** @param {unknown} capital @param {string} lien */
 export function droitsAV990I(capital, lien) {
   if (lien === "conjoint" || lien === "pacs") return 0;
   const taxable = Math.max(0, (Number(capital) || 0) - AV_DECES.ABATTEMENT_990I);
@@ -96,6 +126,7 @@ export function droitsAV990I(capital, lien) {
 }
 
 // Réserve héréditaire des descendants (fraction de la masse) ; quotité disponible = 1 - réserve.
+/** @param {unknown} enfants */
 export function reserveHereditaire(enfants) {
   const n = Math.max(0, Math.floor(Number(enfants) || 0));
   if (n === 0) return 0;
@@ -105,16 +136,22 @@ export function reserveHereditaire(enfants) {
 }
 
 // ==== Normalisation de l'entrée =======================================
+/** `v` s'il fait partie de `valeurs`, sinon `defaut`.
+ * @template {string} T @param {readonly T[]} valeurs @param {unknown} v @param {T} defaut @returns {T} */
+const parmi = (valeurs, v, defaut) => (valeurs.includes(/** @type {T} */ (v)) ? /** @type {T} */ (v) : defaut);
+
+/** @param {EntreeSuccession | null} [entree] */
 function normaliser(entree = {}) {
+  /** @type {EntreeSuccession} */
   const e = entree || {};
   const enfants = Math.max(0, Math.floor(Number(e.enfants) || 0));
-  const situation = ["seul", "mariage", "pacs", "concubin"].includes(e.situation) ? e.situation : "seul";
+  const situation = parmi(["seul", "mariage", "pacs", "concubin"], e.situation, "seul");
   const ageDefunt = Number(e.ageDefunt) || 0;
   return {
     annee: Number.isFinite(Number(e.annee)) && e.annee != null ? Number(e.annee) : ANNEE_REF,
     ageDefunt,
     situation,
-    regime: situation === "mariage" && ["separation", "communaute_universelle"].includes(e.regime) ? e.regime : "communaute_legale",
+    regime: situation === "mariage" ? parmi(["separation", "communaute_universelle", "communaute_legale"], e.regime, "communaute_legale") : "communaute_legale",
     ageConjoint: Number(e.ageConjoint) || ageDefunt || 60,
     enfants,
     enfantsNonCommuns: Math.min(enfants, Math.max(0, Math.floor(Number(e.enfantsNonCommuns) || 0))),
@@ -135,8 +172,9 @@ function normaliser(entree = {}) {
 
 // ==== Masse successorale ==============================================
 // Part du défunt dans un bien : "propre" = 100 % ; "commun" = 50 % (communauté ou indivision 50/50).
-const fraction = (nature) => (nature === "propre" ? 1 : 0.5);
+const fraction = (/** @type {string} */ nature) => (nature === "propre" ? 1 : 0.5);
 
+/** @param {EntreeNormalisee} e */
 function masseDe(e) {
   let actifBrut = 0, partRP = 0, communNet = 0;
   for (const a of e.actifs) {
@@ -164,13 +202,18 @@ function masseDe(e) {
   };
 }
 
+/** @param {EntreeSuccession} entree */
 export function masseSuccessorale(entree) {
   return masseDe(normaliser(entree));
 }
 
 // ==== Dévolution ======================================================
+/** @param {EntreeSuccession} entree */
 export function optionsPossibles(entree) {
-  const e = normaliser(entree);
+  return optionsDe(normaliser(entree));
+}
+/** @param {EntreeNormalisee} e @returns {string[]} */
+function optionsDe(e) {
   if (e.situation !== "mariage" || e.regime === "communaute_universelle" || e.enfants === 0) return [];
   const liste = ["quart_pp"];
   if (e.enfantsNonCommuns === 0 || e.donationDernierVivant) liste.push("usufruit");
@@ -179,9 +222,12 @@ export function optionsPossibles(entree) {
 }
 
 // Répartition de la masse nette M : valeurs fiscales reçues par le partenaire et par l'ensemble des enfants.
+/** @param {EntreeNormalisee} e @param {number} M @param {string} option @param {string[]} hypotheses @param {string[]} horsPerimetre */
 function devolution(e, M, option, hypotheses, horsPerimetre) {
   const n = e.enfants;
+  /** @type {{ partenaire: Partenaire | null, enfantsTotal: number, enfantsDetenus: string }} */
   const res = { partenaire: null, enfantsTotal: 0, enfantsDetenus: "pp" };
+  /** @param {string} lien @param {string} detenus @param {number} recu @param {number} pp @returns {Partenaire} */
   const partenaire = (lien, detenus, recu, pp) => ({ lien, droitsDetenus: detenus, recu: cts(recu), pp: cts(pp) });
   if (e.situation === "mariage") {
     if (e.regime === "communaute_universelle") {
@@ -225,6 +271,7 @@ function devolution(e, M, option, hypotheses, horsPerimetre) {
 
 // ==== Assurance-vie et PER ============================================
 // Bénéficiaires et parts de capital (990 I) et de primes (757 B).
+/** @param {EntreeNormalisee} e @param {string[]} hypotheses */
 function repartirAV(e, hypotheses) {
   const pivot = AV_DECES.AGE_PIVOT;
   const capital990 = e.avant70 + (e.ageDefunt < pivot ? e.per : 0);
@@ -233,15 +280,17 @@ function repartirAV(e, hypotheses) {
     ? "PER au décès avant 70 ans : valeur traitée comme un capital décès soumis à l'article 990 I."
     : "PER au décès à partir de 70 ans : valeur entière traitée comme des primes soumises à l'article 757 B (approximation prudente).");
   const partenaireBenef = e.clauseAV === "conjoint_puis_enfants" && e.situation !== "seul";
+  /** @type {{ id: string, lien: string, part: number }[]} */
   let benef = [];
   if (capital990 + primes757 > 0) {
     if (partenaireBenef) benef = [{ id: e.situation === "mariage" ? "conjoint" : "partenaire", lien: e.situation === "mariage" ? "conjoint" : e.situation, part: 1 }];
     else if (e.enfants > 0) benef = Array.from({ length: e.enfants }, (_, i) => ({ id: `enfant${i + 1}`, lien: "enfant", part: 1 / e.enfants }));
     else hypotheses.push("Assurance-vie sans bénéficiaire modélisé (ni partenaire ni enfant) : hors périmètre.");
   }
-  const exoneres = (b) => b.lien === "conjoint" || b.lien === "pacs";
+  const exoneres = (/** @type {{ lien: string }} */ b) => b.lien === "conjoint" || b.lien === "pacs";
   const primesNonExonerees = benef.filter((b) => !exoneres(b)).reduce((s, b) => s + primes757 * b.part, 0);
   if (primes757 > 0) hypotheses.push("Abattement 757 B de 30 500 € réparti au prorata des primes entre bénéficiaires non exonérés.");
+  /** @type {Record<string, PartAV>} */
   const parts = {};
   for (const b of benef) {
     const capital = capital990 * b.part;
@@ -257,8 +306,11 @@ function repartirAV(e, hypotheses) {
 }
 
 // ==== Simulation (option explicite, jamais "auto") =====================
+/** @param {EntreeNormalisee} e @param {string} option */
 function simulerAvecOption(e, option) {
-  const hypotheses = [], horsPerimetre = [
+  /** @type {string[]} */
+  const hypotheses = [];
+  const horsPerimetre = [
     "Frères, sœurs et neveux",
     "Pacte Dutreil",
     "Démembrement de clause bénéficiaire",
@@ -324,21 +376,22 @@ function simulerAvecOption(e, option) {
   const resultat = {
     masse,
     optionRetenue: masse.attributionIntegrale ? "attribution_integrale" : (e.situation === "mariage" && e.enfants > 0 ? option : "aucune"),
-    optionsPossibles: optionsPossibles(e),
+    optionsPossibles: optionsDe(e),
     heritiers, totalDroits, netTransmis, tauxEffectif, hypotheses, horsPerimetre,
   };
   return { resultat, ppConjoint: dev.partenaire ? dev.partenaire.pp : 0, usufruitConjoint: dev.partenaire ? dev.partenaire.recu - dev.partenaire.pp : 0 };
 }
 
+/** @param {EntreeSuccession} entree */
 export function simulerSuccession(entree) {
   const e = normaliser(entree);
-  const possibles = optionsPossibles(e);
+  const possibles = optionsDe(e);
   const preAvis = [];
   let option = e.optionConjoint;
   if (possibles.length > 0) {
     if (option === "auto") {
       // Meilleure option réelle (la ligne « communauté universelle » est un changement de régime, pas une option)
-      const meilleure = comparerOptionsConjoint(e).find((l) => OPTIONS_CONJOINT.includes(l.option));
+      const meilleure = comparerOptionsDe(e).find((l) => OPTIONS_CONJOINT.includes(l.option));
       option = meilleure ? meilleure.option : "quart_pp";
     } else if (!possibles.includes(option)) {
       preAvis.push(`Option « ${option} » impossible dans cette situation : repli sur le quart en pleine propriété.`);
@@ -350,8 +403,10 @@ export function simulerSuccession(entree) {
 }
 
 // ==== Comparaison des options du conjoint (1er + 2e décès) ============
+/** @param {EntreeNormalisee} e @param {string} option */
 function evaluerOption(e, option) {
   const cu = option === "communaute_universelle";
+  /** @type {EntreeNormalisee} */
   const e1 = cu ? { ...e, regime: "communaute_universelle" } : e;
   const { resultat: r, ppConjoint, usufruitConjoint } = simulerAvecOption(e1, cu ? "quart_pp" : option);
   const enfantsH = r.heritiers.filter((h) => h.lien === "enfant");
@@ -372,15 +427,20 @@ function evaluerOption(e, option) {
   };
 }
 
+/** @param {EntreeSuccession} entree */
 export function comparerOptionsConjoint(entree) {
-  const e = normaliser(entree);
+  return comparerOptionsDe(normaliser(entree));
+}
+/** @param {EntreeNormalisee} e */
+function comparerOptionsDe(e) {
   if (e.situation !== "mariage" || e.enfants === 0) return [];
-  const lignes = optionsPossibles(e).map((o) => evaluerOption(e, o));
+  const lignes = optionsDe(e).map((o) => evaluerOption(e, o));
   lignes.push(evaluerOption(e, "communaute_universelle")); // changement de régime (clause d'attribution intégrale)
   return lignes.sort((a, b) => a.total - b.total);
 }
 
 // ==== Donation en nue-propriété =======================================
+/** @param {unknown} age @param {number} annee @param {number} [ageMax] */
 export function calendrierAbattements(age, annee, ageMax = 90) {
   const lignes = [];
   for (let k = 0; Number(age) + k * DMTG.RAPPEL_FISCAL_ANS <= ageMax; k++) {
@@ -392,6 +452,10 @@ export function calendrierAbattements(age, annee, ageMax = 90) {
 
 // `autresBiensParEnfant` : part de chaque enfant dans le reste de la succession au décès. La donation (valeur de la nue-propriété)
 // est rappelée au décès si elle date de moins de 15 ans : elle consomme alors l'abattement et les tranches basses du barème.
+/**
+ * @param {{ valeur?: number, ageDonateur?: number, enfants?: number, donations?: Donation[], annee?: number, croissance?: number,
+ *   anneesAvantDeces?: number, autresBiensParEnfant?: number }} [projet]
+ */
 export function simulerDonationNP({ valeur, ageDonateur, enfants, donations = [], annee, croissance = 0, anneesAvantDeces = 0, autresBiensParEnfant = 0 } = {}) {
   const n = Math.max(1, Math.floor(Number(enfants) || 1));
   const v = Math.max(0, Number(valeur) || 0);
@@ -418,6 +482,7 @@ export function simulerDonationNP({ valeur, ageDonateur, enfants, donations = []
 
 // ==== Adaptateur : profil de l'application -> entrée normalisée =======
 // Libellés des lignes de placements reprises comme actifs du défunt (assurance-vie et PER sont traités à part).
+/** @type {Readonly<Record<string, string>>} */
 const LIBELLES_PLACEMENTS = Object.freeze({
   livretA: "Livret A", ldds: "LDDS", lep: "LEP", livretJeune: "Livret Jeune", livretBancaire: "Livret bancaire", pel: "PEL",
   pea: "PEA", cto: "Compte-titres", comptesEtrangers: "Comptes à l'étranger", scpi: "SCPI", orPhysique: "Or physique", plateformeCrypto: "Crypto (plateforme)", coldWallet: "Crypto (cold wallet)", epargneSalariale: "Épargne salariale",
@@ -426,6 +491,7 @@ const COMPTES_HORS_ACTIFS = Object.freeze(["assuranceVie", "assuranceVieUC", "pe
 
 // Situation familiale réelle du profil. Un concubin en vue « moi » est ramené à « seul » par normaliserFoyer (moteur.js) pour les
 // calculs de budget : le foyer d'origine est alors conservé dans `foyerSuccession`, et c'est lui qui fait foi ici.
+/** @param {Profil} p */
 function situationDeProfil(p) {
   const foyer = p.foyerSuccession ?? p.foyer ?? {};
   const actif = !!foyer.actif;
@@ -445,15 +511,21 @@ function situationDeProfil(p) {
 //  - assuranceVieUC est ajoutée à l'assurance-vie (même contrat, même régime fiscal au décès) ;
 //  - logement : « commun » seulement en mariage hors séparation de biens, sinon quote-part « propre » de l'utilisateur ;
 //  - succession.biensPropres (héritages, donations reçues) : transférés des lignes communes non-RP vers une ligne « propre », pour tout couple.
+/** @param {Profil | null | undefined} profil @param {number} [annee] */
 export function entreeDepuisProfil(profil, annee = 2026) {
-  const p = profil ?? {}, s = p.succession ?? {};
-  const euros = (x) => Math.max(0, Number(x) || 0);
+  /** @type {Profil} */
+  const p = profil ?? {};
+  /** @type {import("./types").SuccessionProfil} */
+  const s = p.succession ?? {};
+  const euros = (/** @type {unknown} */ x) => Math.max(0, Number(x) || 0);
   const { situation, actif: foyerActif, vueMoi } = situationDeProfil(p);
-  const regime = situation === "mariage" && ["separation", "communaute_universelle"].includes(s.regime) ? s.regime : "communaute_legale";
+  const regime = situation === "mariage" ? parmi(["separation", "communaute_universelle", "communaute_legale"], s.regime, "communaute_legale") : "communaute_legale";
   const natureLogement = situation === "mariage" && regime !== "separation" ? "commun" : "propre";
   const naturePlacements = foyerActif && !vueMoi ? "commun" : "propre";
 
+  /** @type {{ libelle: string, valeur: number, nature: string, rp: boolean }[]} */
   const actifs = [];
+  /** @type {import("./types").Logement} */
   const logement = p.logement ?? {};
   if (p.proprietaire) {
     const part = Number(logement.part) > 0 ? Math.min(100, Number(logement.part)) : 100;
@@ -481,6 +553,7 @@ export function entreeDepuisProfil(profil, annee = 2026) {
 
   const valeurAV = euros(p.placements?.assuranceVie) + euros(p.placements?.assuranceVieUC);
   const apres70 = euros(p.assuranceVie?.versementsApres70);
+  /** @type {NonNullable<import("./types").SuccessionProfil["donationAnterieure"]>} */
   const d = s.donationAnterieure ?? {};
   const donations = euros(d.montantParEnfant) > 0 && Number.isFinite(Number(d.annee)) && d.annee != null && d.annee !== ""
     ? [{ annee: Number(d.annee), montant: euros(d.montantParEnfant) }] : [];
@@ -508,15 +581,17 @@ export function entreeDepuisProfil(profil, annee = 2026) {
 
 // ==== Comparateur concubinage / PACS / mariage ========================
 // Pour un couple (foyer actif) : impôt annuel selon le statut et conséquences d'un décès de la personne principale (A), avec ou sans testament.
+/** @param {Profil | null | undefined} profil @param {number} [annee] */
 export function comparerStatutsConjugaux(profil, annee = 2026) {
   const foyer = profil?.foyerSuccession ?? profil?.foyer;
-  if (!foyer?.actif) return null;
+  if (!profil || !foyer?.actif) return null;
   const revenus = revenusImposablesConjoints(profil);
   if (!revenus) return null;
   const impot = impotSelonStatut({ revenuA: revenus.a, revenuB: revenus.b, enfants: Math.max(0, Math.round(Number(profil.enfants) || 0)) });
   const base = entreeDepuisProfil(profil, annee);
   const regimeProfil = profil.succession?.regime ?? "communaute_legale";
   const testamentProfil = !!profil.succession?.testament;
+  /** @type {[string, boolean][]} */
   const variantes = [
     ["concubin", false], ["concubin", true], ["pacs", false], ["pacs", true], ["mariage", testamentProfil],
   ];
@@ -547,6 +622,7 @@ export function comparerStatutsConjugaux(profil, annee = 2026) {
 // Photographie du partage des biens entre A (personne principale) et B (conjoint), à partir de la même entrée que la succession.
 // Mariage en communauté : les biens « commun » (et l'assurance-vie et le PER de A) sont communs ; communauté universelle : tout est mis en commun.
 // Autres cas (séparation de biens, PACS, concubinage) : les biens « commun » sont indivis, partagés selon quotePartA. `null` si seul.
+/** @param {EntreeSuccession | null | undefined} entree @param {{ quotePartA?: number }} [options] */
 export function partageSeparation(entree, { quotePartA = 50 } = {}) {
   const e = normaliser(entree);
   if (e.situation === "seul") return null;
@@ -559,16 +635,19 @@ export function partageSeparation(entree, { quotePartA = 50 } = {}) {
   for (const a of e.actifs) { if (a.nature === "propre") propresA += a.valeur; else communs += a.valeur; }
   for (const d of e.dettes) { if (d.nature === "propre") dettesPropres += d.montant; else dettesCommunes += d.montant; }
   if (communaute) communs += contrats; else propresA += contrats;
-  const R = (x) => Math.round(x);
+  const R = (/** @type {number} */ x) => Math.round(x);
   const hypotheses = [
     communaute
       ? "L'assurance-vie et le PER de la personne principale sont supposés alimentés par des revenus communs : ils entrent dans la communauté."
       : "L'assurance-vie et le PER de la personne principale sont considérés comme ses biens propres.",
   ];
-  let A, B;
+  /** @type {{ propres: number, communs: number, dettes: number, net: number }} */
+  let A;
+  /** @type {typeof A} */
+  let B;
   if (universelle) {
     const pool = propresA + propresB + communs - dettesPropres - dettesCommunes;
-    const mi = (x) => R(x / 2);
+    const mi = (/** @type {number} */ x) => R(x / 2);
     A = { propres: 0, communs: mi(propresA + propresB + communs), dettes: mi(dettesPropres + dettesCommunes), net: mi(pool) };
     B = { propres: 0, communs: R(propresA + propresB + communs) - mi(propresA + propresB + communs), dettes: R(dettesPropres + dettesCommunes) - mi(dettesPropres + dettesCommunes), net: R(pool) - mi(pool) };
     hypotheses.push("Communauté universelle : tous les biens et dettes sont mis en commun puis partagés par moitié.");
@@ -577,10 +656,10 @@ export function partageSeparation(entree, { quotePartA = 50 } = {}) {
     hypotheses.push(communaute
       ? "Communauté : les biens et dettes communs sont partagés par moitié ; les biens propres de chacun sont conservés."
       : `Biens indivis partagés à ${R(part * 100)} % / ${R((1 - part) * 100)} % (quote-part de A / de B) ; les biens propres de chacun sont conservés.`);
-    A = { propres: R(propresA), communs: R(communs * part), dettes: R(dettesPropres + dettesCommunes * part) };
-    B = { propres: R(propresB), communs: R(communs * (1 - part)), dettes: R(dettesCommunes * (1 - part)) };
-    A.net = A.propres + A.communs - A.dettes;
-    B.net = B.propres + B.communs - B.dettes;
+    const a = { propres: R(propresA), communs: R(communs * part), dettes: R(dettesPropres + dettesCommunes * part) };
+    const b = { propres: R(propresB), communs: R(communs * (1 - part)), dettes: R(dettesCommunes * (1 - part)) };
+    A = { ...a, net: a.propres + a.communs - a.dettes };
+    B = { ...b, net: b.propres + b.communs - b.dettes };
   }
   const horsPerimetre = [
     ...(e.situation === "mariage" ? ["Prestation compensatoire, fixée par le juge selon la disparité des niveaux de vie."] : []),
@@ -591,6 +670,7 @@ export function partageSeparation(entree, { quotePartA = 50 } = {}) {
   return { situation: e.situation, regime: e.regime, A, B, ecart: A.net - B.net, hypotheses, horsPerimetre };
 }
 
+/** @param {Profil | null | undefined} profil @param {number} [annee] */
 export function partageDepuisProfil(profil, annee = 2026) {
   const foyer = profil?.foyerSuccession ?? profil?.foyer;
   if (!foyer?.actif) return null;
@@ -599,7 +679,9 @@ export function partageDepuisProfil(profil, annee = 2026) {
 
 // Assurance-vie d'avant 70 ans à garder pour l'abattement de 152 500 € par bénéficiaire (art. 990 I) : utile pour les enfants et un
 // concubin, inutile quand le conjoint ou le partenaire de PACS est bénéficiaire (exonéré dans tous les cas).
+/** @param {Profil | null | undefined} profil */
 export function reserveAVTransmissible(profil) {
+  /** @type {Profil} */
   const p = profil ?? {};
   const { situation } = situationDeProfil(p);
   const clause = p.succession?.clauseAV === "enfants" ? "enfants" : "conjoint_puis_enfants";
@@ -620,17 +702,30 @@ export function reserveAVTransmissible(profil) {
 //    l'âge du conjoint est décalé comme celui du défunt.
 // Retour : droits sur toute la succession (`totalDroits`) et part attribuable aux placements (`droitsPlacements`, différence avec
 // la même succession sans placements : la résidence principale n'est pas imputée aux placements).
+/**
+ * @typedef {{ valeur?: number, primes?: number }} LigneAV
+ * @typedef {{ livrets?: { valeur?: number }, pea?: { valeur?: number, versements?: number }, cto?: { valeur?: number }, per?: { valeur?: number },
+ *   autres?: { id?: string, valeur?: number }[], av?: { avant70?: LigneAV, apres70?: LigneAV } }} Registre
+ */
+/**
+ * @param {Profil | null | undefined} profil @param {Registre | null | undefined} registre
+ * @param {{ annee?: number, ageDefunt?: number, echelle?: number, prelevements?: Prelevements }} [options]
+ */
 export function droitsSurRegistre(profil, registre, { annee = 2026, ageDefunt, echelle = 1, prelevements = PRELEVEMENTS } = {}) {
-  const p = profil ?? {}, reg = registre ?? {};
-  const nb = (x) => Math.max(0, Number(x) || 0);
+  /** @type {Profil} */
+  const p = profil ?? {};
+  /** @type {Registre} */
+  const reg = registre ?? {};
+  const nb = (/** @type {unknown} */ x) => Math.max(0, Number(x) || 0);
   const k = Number(echelle) > 0 ? Number(echelle) : 1;
   const ageFinal = Number(ageDefunt) > 0 ? Number(ageDefunt) : Number(p.agePrincipal ?? p.age) || 0;
   const ageInitial = Number(p.agePrincipal ?? p.age) || 0;
   const decalage = ageFinal - ageInitial;
   const psPEA = nb(prelevements?.PS_CAPITAL) / 100, psAV = nb(prelevements?.PS_PATRIMOINE) / 100;
-  const netAV = (c = {}) => nb(c.valeur) - Math.max(0, nb(c.valeur) - nb(c.primes)) * psAV;
+  const netAV = (/** @type {LigneAV} */ c = {}) => nb(c.valeur) - Math.max(0, nb(c.valeur) - nb(c.primes)) * psAV;
+  /** @type {Record<string, number>} */
   const placements = {};
-  const ajouter = (cle, v) => { if (v > 0) placements[cle] = (placements[cle] ?? 0) + v * k; };
+  const ajouter = (/** @type {string} */ cle, /** @type {number} */ v) => { if (v > 0) placements[cle] = (placements[cle] ?? 0) + v * k; };
   ajouter("livretBancaire", nb(reg.livrets?.valeur));
   ajouter("pea", nb(reg.pea?.valeur) - Math.max(0, nb(reg.pea?.valeur) - nb(reg.pea?.versements)) * psPEA);
   ajouter("cto", nb(reg.cto?.valeur));
@@ -638,6 +733,7 @@ export function droitsSurRegistre(profil, registre, { annee = 2026, ageDefunt, e
   for (const a of Array.isArray(reg.autres) ? reg.autres : []) ajouter(String(a.id ?? "autre"), nb(a.valeur));
   const av70 = netAV(reg.av?.apres70), avAvant = netAV(reg.av?.avant70);
   ajouter("assuranceVie", av70 + avAvant);
+  /** @param {Record<string, number>} pl @param {number} apres70 @returns {Profil} */
   const profilFinal = (pl, apres70) => ({
     ...p,
     age: ageFinal,
