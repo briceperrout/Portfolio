@@ -588,7 +588,7 @@ export function rendreResultats() {
   const mouvementsTries = [...res.mouvements].sort((a, b) => ordreMvt(a) - ordreMvt(b));
   const aRetraits = mouvementsTries.some((m) => m.sens === "retrait");
   const idxVersement = mouvementsTries.findIndex((m) => m.sens === "versement");
-  const mvts = mouvementsTries.map((m, i) => (aRetraits && i === idxVersement ? '<tr><td class="muted small" colspan="2">Puis verser :</td></tr>' : "") + `<tr><td>${texteLie(libMvt(m))}${m.note ? `<div class="note">${texteLie(m.note)}</div>` : ""}</td>
+  const mvts = mouvementsTries.map((m, i) => (aRetraits && i === idxVersement ? '<tr><td class="muted small" colspan="2">Puis verser :</td></tr>' : "") + `<tr><td>${texteLie(libMvt(m))}${m.note ? `<div class="note">${texteLie(m.note)}</div>` : ""}${blocPourquoi(m.pourquoi)}</td>
     <td class="m"><span class="${m.sens === "retrait" ? "ecart-moins" : m.sens === "versement" ? "ecart-plus" : "muted"}">${m.sens === "retrait" ? "−" : m.sens === "versement" ? "+" : "⇄ "}${eur(m.montant)}</span></td></tr>`).join("");
   const sommeMvt = (sens) => res.mouvements.filter((m) => m.sens === sens).reduce((s, m) => s + m.montant, 0);
   const bilanMvts = (() => {
@@ -598,7 +598,7 @@ export function rendreResultats() {
       ? `Tu verses <b>${eur(V)}</b> : tes ${eur(E)} d'épargne du mois et ${eur(R)} retirés ou vendus.`
       : `Épargne du mois ${eur(E)} · retraits et ventes ${eur(R)} · versements ${eur(V)}.`;
   })();
-  const item = (c) => `<li><span>${texteLie(c.texte)}</span>${(c.fiche && FICHES[c.fiche]) || VIDEOS[c.video] ? `<span class="fiche small">${c.fiche && FICHES[c.fiche] ? lienFiche(c.fiche) : ""}${VIDEOS[c.video] ? `${c.fiche ? " · " : ""}<a class="lien-video" href="${VIDEOS[c.video].url}" target="_blank" rel="noopener">▶ Vidéo : ${echapper(VIDEOS[c.video].titre)}</a>` : ""}</span>` : ""}</li>`;
+  const item = (c) => `<li><span>${texteLie(c.texte)}</span>${blocPourquoi(c.pourquoi)}${(c.fiche && FICHES[c.fiche]) || VIDEOS[c.video] ? `<span class="fiche small">${c.fiche && FICHES[c.fiche] ? lienFiche(c.fiche) : ""}${VIDEOS[c.video] ? `${c.fiche ? " · " : ""}<a class="lien-video" href="${VIDEOS[c.video].url}" target="_blank" rel="noopener">▶ Vidéo : ${echapper(VIDEOS[c.video].titre)}</a>` : ""}</span>` : ""}</li>`;
   const parNiveau = (n) => res.consignes.filter((c) => c.niveau === n);
   const aFaire = parNiveau("action"), alertes = parNiveau("alerte"), infos = parNiveau("info");
   const titre = (t, n) => `<h2 class="compte-titre">${t} <span class="compteur">${n}</span></h2>`;
@@ -650,6 +650,20 @@ export function rendreResultats() {
   if (!$("#vue-fiches").hidden) rendreFiches();
   if (!$("#vue-suivi").hidden) rendreSuivi();
   $("#apercu").innerHTML = `<h2>Aperçu en direct</h2><p class="note" style="margin:2px 0 10px">Profil choisi dans « Mon profil » : ${res.profil.age} ans, ${eur(res.capital)} placés.</p>${blocAllocation(res, true)}`;
+}
+
+// « Pourquoi ? » sous une action du plan : la règle pour tous, les chiffres, le calcul et la source dès Intermédiaire.
+// Les montants passent par eur() : le mode discrétion les masque comme le reste de la vue.
+function blocPourquoi(P) {
+  if (!P?.regle) return "";
+  const valeur = (x) => (x.format === "eur" ? eur(x.valeur) : x.format === "pct" ? pct(x.valeur) : x.format === "mois" ? dureeTexte(x.valeur) : String(x.valeur));
+  const S = P.source ?? {};
+  const source = [S.fiche && FICHES[S.fiche] ? lienFiche(S.fiche) : "", S.article ? echapper(S.article) : "", S.reglage ? echapper(S.reglage) : ""].filter(Boolean).join(" · ");
+  const detail = siNiveau("intermediaire", () => `<div class="pourquoi-detail" data-min="intermediaire">`
+    + `<ul>${P.entrees.map((x) => `<li>${echapper(x.libelle)} : <b>${echapper(valeur(x))}</b></li>`).join("")}</ul>`
+    + `<p class="pourquoi-calcul"><b>Calcul :</b> ${echapper(P.calcul)}</p>`
+    + (source ? `<p class="muted">Source : ${source}</p>` : "") + "</div>");
+  return `<details class="pourquoi"><summary>Pourquoi ?</summary><p>${texteLie(P.regle)}</p>${detail}</details>`;
 }
 
 // Vidéos (tutoriels YouTube) liées à certaines actions
