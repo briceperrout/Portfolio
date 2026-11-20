@@ -11,7 +11,7 @@
  * L'ancien cache est alors purgé à l'activation (le SWR garde les modules cohérents d'une visite à l'autre, mais une visite
  * peut mélanger anciennes et nouvelles versions). Les données DVF ont leur propre empreinte : elles ne sont pas re-téléchargées à chaque déploiement de code.
  */
-const CACHE_VERSION = "plan-patrimoine-068d6f209c97";
+const CACHE_VERSION = "plan-patrimoine-2f2adfe27c77";
 const CACHE_SHELL = CACHE_VERSION;
 const CACHE_DONNEES = "plan-patrimoine-dvf-6c843166468a";
 const PREFIXE = "plan-patrimoine-";
@@ -20,7 +20,7 @@ const PREFIXE = "plan-patrimoine-";
 const SHELL = [
   "./",
   "index.html",
-  "app.js", "utilitaires.js", "ui/commun.js", "ui/secours.js", "ui/calcul.js", "ui/saisie.js", "ui/donnees.js", "ui/proches.js", "ui/decouverte.js", "calcul-worker.js", "vues/transmission.js", "vues/suivi.js", "vues/fiches.js", "vues/trajectoire.js", "vues/retraite.js", "vues/projection-commune.js", "assistant.js", "anonymisation.js", "anonymisation.json", "sync.js", "niveaux.js", "discretion.js",
+  "app.js", "utilitaires.js", "ui/commun.js", "ui/secours.js", "ui/calcul.js", "ui/saisie.js", "ui/donnees.js", "ui/proches.js", "ui/decouverte.js", "ui/synchro.js", "calcul-worker.js", "vues/transmission.js", "vues/suivi.js", "vues/fiches.js", "vues/trajectoire.js", "vues/retraite.js", "vues/projection-commune.js", "assistant.js", "anonymisation.js", "anonymisation.json", "sync.js", "niveaux.js", "discretion.js",
   "plan.js", "devises.js", "moteur.js", "fiscal.js", "fiscalite/2026.js", "succession.js", "pension.js", "projection.js", "historique.js", "evolution-fiscale.js",
   "immobilier.js", "locatif.js", "credits.js", "alternatifs.js", "entreprises.js", "calendrier.js", "recap.js", "alertes.js",
   "fiches.js", "lexique.js",
