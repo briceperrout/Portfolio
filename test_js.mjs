@@ -766,6 +766,55 @@ egal(libelleModele(undefined), "", "libellé absent");
     verifier(/Selon le plan : achat seulement si le bitcoin vaut moins de/.test(crypto(resRecent)?.note ?? ""), "formulation : condition bitcoin présentée comme la règle du plan");
   }
 
+  // « Pourquoi ce conseil ? » : chaque action du plan du mois et de « À faire » s'explique, avec les chiffres de l'action
+  {
+    const date = new Date(2026, 10, 19), recent = new Date(2025, 11, 1);
+    const decouv = (r) => profilDepuisDecouverte(PLAN, { age: 35, objectif: "epargne", ...r }, PROFIL_VIDE, date);
+    const debutant = decouv({ salaireNetMensuel: 3200, epargneMensuelle: 500, capital: 40000 });
+    const idsFiches = new Set(FICHES.map((f) => f.id));
+    const cas = [
+      ["exemple", PROFIL_EXEMPLE, date],
+      ["débutant", debutant, date],
+      // Variantes qui déclenchent les autres actions (abondement, intéressement, LEP, Livret Jeune, bitcoin, PEA du conjoint)
+      ["abondement", { ...PROFIL_EXEMPLE, abondement: { ...PROFIL_EXEMPLE.abondement, actif: true, acces: "pee", plan: "pee", taux: 100, plafond: 0, interessement: 1500, placer: true } }, date],
+      ["LEP", { ...PROFIL_EXEMPLE, eligibleLEP: true }, date],
+      ["jeune", { ...decouv({ age: 22, salaireNetMensuel: 1800, epargneMensuelle: 300, capital: 3000 }), jeune: true }, date],
+      ["bitcoin", { ...decouv({ age: 30, salaireNetMensuel: 3000, epargneMensuelle: 1500, capital: 60000 }), profilRisque: "dynamique", placements: { livretA: 15000, pea: 30000, plateformeCrypto: 15000 } }, recent],
+      ["couple", { ...PROFIL_EXEMPLE, foyer: { ...PROFIL_EXEMPLE.foyer, actif: true, statut: "marie" }, conjoint: { ...PROFIL_EXEMPLE.conjoint, salaireNetMensuel: 2400, pea: { ouvert: false } } }, date],
+    ];
+    const valide = (P) => P && typeof P.regle === "string" && P.regle.length > 20 && typeof P.calcul === "string" && P.calcul.length > 5
+      && Array.isArray(P.entrees) && P.entrees.length > 0 && P.entrees.every((x) => x.libelle && (x.format === "texte" ? String(x.valeur ?? "").length > 0 : Number.isFinite(x.valeur)))
+      && P.source && (P.source.fiche || P.source.article || P.source.reglage) && (!P.source.fiche || idsFiches.has(P.source.fiche));
+    const vus = new Set();
+    for (const [nom, p, jour] of cas) {
+      const res = analyser(PLAN, p, { aujourdhui: jour });
+      const actions = res.consignes.filter((c) => c.niveau === "action");
+      verifier(actions.length > 0 && res.mouvements.length > 0, `pourquoi (${nom}) : le profil produit des actions et des mouvements`);
+      for (const c of actions) {
+        const P = c.pourquoi, court = c.texte.slice(0, 50);
+        vus.add(c.texte.slice(0, 18));
+        verifier(valide(P), `pourquoi (${nom}) : explication complète pour « ${court} »`);
+        for (const x of P?.entrees ?? []) if (x.cite) verifier(c.texte.includes(eur(x.valeur)), `pourquoi (${nom}) : « ${x.libelle} » (${eur(x.valeur)}) figure dans « ${court} »`);
+        if (P?.resultat != null) verifier(c.texte.includes(eur(P.resultat)) && P.calcul.includes(eur(P.resultat)), `pourquoi (${nom}) : le montant ${eur(P.resultat)} de « ${court} » est celui du calcul`);
+      }
+      for (const m of res.mouvements) {
+        const P = m.pourquoi, quoi = `${m.sens} ${m.enveloppe}`;
+        verifier(valide(P), `pourquoi (${nom}) : explication complète pour ${quoi}`);
+        verifier(P?.resultat === m.montant && P.calcul.endsWith(eur(m.montant)), `pourquoi (${nom}) : ${quoi}, le calcul aboutit au montant du mouvement (${eur(m.montant)}) — « ${P?.calcul} »`);
+        const total = (P?.etapes ?? []).reduce((t, x) => t + x.montant, 0);
+        verifier(Math.abs(total - m.montant) <= 1, `pourquoi (${nom}) : ${quoi}, la somme des étapes (${eur(total)}) égale le montant (${eur(m.montant)})`);
+      }
+      // Même versement PER dans le plan du mois et dans « À faire »
+      const perM = res.mouvements.find((m) => m.enveloppe === "per"), perC = actions.find((c) => c.pourquoi?.source?.fiche === "per" && c.pourquoi.resultat != null);
+      if (perM || perC) verifier(perM && perC && perM.pourquoi.resultat === perC.pourquoi.resultat, `pourquoi (${nom}) : même montant PER dans le plan du mois et dans « À faire »`);
+      // L'explication reste dans le navigateur : rien n'en part vers le cloud
+      const envoi = JSON.stringify(preparerRequeteCloud("Pourquoi ce versement ?", [], { plan: PLAN, profil: p, resultat: res }).requete);
+      verifier(!envoi.includes(res.mouvements[0].pourquoi.regle) && !/"pourquoi"/.test(envoi), `pourquoi (${nom}) : aucune explication dans la requête vers le cloud`);
+    }
+    for (const debut of ["Abondement : ", "Intéressement et ", "LEP : y transférer", "Livret Jeune : tu ", "Bitcoin : ", "Bitcoin, selon le p", "Ouvrir aussi un PEA", "Ouvrir un PER", "Comptes à réduire p", "Comptes à alimenter"])
+      verifier([...vus].some((v) => debut.startsWith(v) || v.startsWith(debut.slice(0, 18))), `pourquoi : l'action « ${debut}… » est bien couverte par une variante`);
+  }
+
   // contratsApresRepartition : un PEA ou une assurance-vie apparaît ; un contrat déjà ouvert n'est pas touché
   const aujourdhui = new Date(2026, 10, 16);
   const neuf = contratsApresRepartition({ pea: { ouvert: false, versements: 0, etablissement: "" }, assuranceVie: { ouverte: false, type: "" } }, { pea: 26200, assuranceVie: 5000 }, aujourdhui);

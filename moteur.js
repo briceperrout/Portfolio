@@ -865,10 +865,10 @@ export function reequilibrage(plan, profil) {
       if (exces <= tol || manque <= 0) continue;
       const a = transfert ? (m % 12 === 0 ? Math.min(exces, manque) : 0) : Math.min(exces, manque, (exces0[src] > 0 ? exces0[src] : exces) / duree);
       if (a <= 0.5) continue;
-      h[src] -= a; h[dest] += a; arbitrages.push({ de: src, vers: dest, montant: a, transfert });
+      h[src] -= a; h[dest] += a; arbitrages.push({ de: src, vers: dest, montant: a, transfert, exces, manque, rythme: transfert ? null : (exces0[src] > 0 ? exces0[src] : exces) / duree });
     }
 
-    const retraits = {};
+    const retraits = {}, detailRetraits = {};
     for (const e of envs) {
       const exces = h[e] - (c.total[e] ?? 0);
       if (exces <= tol || bloque[e]) continue;
@@ -877,17 +877,21 @@ export function reequilibrage(plan, profil) {
       let r = groupees.has(e)
         ? (m % 12 === 0 ? Math.min(exces, Math.max(venteMin, (exces0[e] > 0 ? exces0[e] : exces) / nbVentesDe(exces0[e] > 0 ? exces0[e] : exces))) : 0)
         : Math.max(0, Math.min(exces, (exces0[e] > 0 ? exces0[e] : exces) / duree - dejaArbitre));
+      const r0 = r, urgence0 = urgence;
       if (urgence > 0) { const u = Math.min(exces - r, urgence); r += u; urgence -= u; }
       if (r <= 0.5) continue;
       retraits[e] = r; h[e] -= r;
+      detailRetraits[e] = { exces, excesDepart: exces0[e] > 0 ? exces0[e] : exces, dejaArbitre, groupe: groupees.has(e), base: r0, urgence: r - r0, urgenceAvant: urgence0 };
     }
     let dispo = S + somme(retraits);
+    const dispoDepart = dispo;
 
-    const versements = {};
+    const versements = {}, prio = {}, prorata = {}, solde = {};
     for (const e of envs) {
       const v = Math.min(dispo, manqueP[e]);
-      if (v > 0) { versements[e] = v; dispo -= v; }
+      if (v > 0) { versements[e] = v; prio[e] = v; dispo -= v; }
     }
+    const dispoApresPrio = dispo;
     // On n'ouvre pas une nouvelle ligne pour quelques euros (cible sous la tolérance)
     const manques = Object.fromEntries(envs.map((e) => {
       const cible = c.total[e] ?? 0;
@@ -897,16 +901,18 @@ export function reequilibrage(plan, profil) {
     const totalManques = somme(manques);
     if (totalManques > 0 && dispo > 0) {
       const part = Math.min(1, dispo / totalManques);
-      for (const e of envs) if (manques[e] > 0) { const v = manques[e] * part; versements[e] = (versements[e] ?? 0) + v; dispo -= v; }
+      for (const e of envs) if (manques[e] > 0) { const v = manques[e] * part; versements[e] = (versements[e] ?? 0) + v; prorata[e] = v; dispo -= v; }
     }
     if (dispo > 0.5) {
       const e = envs.reduce((best, x) => ((c.total[x] ?? 0) - h[x] > (c.total[best] ?? 0) - h[best] ? x : best), envs[0]);
-      versements[e] = (versements[e] ?? 0) + dispo;
+      versements[e] = (versements[e] ?? 0) + dispo; solde[e] = dispo;
     }
     for (const [e, v] of Object.entries(versements)) h[e] += v;
     if (versements.pea) peaVerse += versements.pea;
 
-    if (m === 0) mois1 = { retraits, versements, arbitrages, groupees: [...groupees].filter((e) => retraits[e] > 0), nbVentesPar: Object.fromEntries([...groupees].map((e) => [e, nbVentesDe(exces0[e] ?? 0)])) };
+    if (m === 0) mois1 = { retraits, versements, arbitrages, groupees: [...groupees].filter((e) => retraits[e] > 0), nbVentesPar: Object.fromEntries([...groupees].map((e) => [e, nbVentesDe(exces0[e] ?? 0)])),
+      // Pour expliquer chaque mouvement (« Pourquoi ? ») : les grandeurs que la boucle vient d'utiliser, sans rien recalculer
+      detail: { epargne: S, dispo: dispoDepart, dispoApresPrio, totalManques, part: totalManques > 0 ? Math.min(1, dispoApresPrio / totalManques) : 0, manqueP, manques, prio, prorata, solde, retraits: detailRetraits, duree, cible: { ...c.total } } };
     const ecartMax = Math.max(...envs.map((e) => (bloque[e] ? Math.max(0, (c.total[e] ?? 0) - h[e]) : Math.abs((c.total[e] ?? 0) - h[e]))));
     if (ecartMax <= tol) { moisEquilibre = m + 1; break; }
   }
@@ -959,20 +965,102 @@ const NOTE_RETRAIT = {
 export function mouvementsDuMois(plan, profil, mois1) {
   const seuils = plan.flux.seuilsAchat ?? {};
   const classeDe = (e) => Object.keys(plan.classes).find((c) => entrees(plan, c).some((x) => x.id === e));
+  const D = mois1?.detail;
   const out = [];
-  for (const a of mois1?.arbitrages ?? []) if (a.montant > 0.5) out.push({ sens: "arbitrage", enveloppe: a.de, vers: a.vers, montant: a.montant, transfert: !!a.transfert, note: a.transfert ? "Transfert vers ton propre portefeuille, en une fois : ce n'est pas une vente, donc pas d'impôt ; seulement les frais de retrait de la plateforme" : "Dans le même contrat : sans impôt, l'ancienneté est conservée" });
+  for (const a of mois1?.arbitrages ?? []) if (a.montant > 0.5) out.push({ sens: "arbitrage", enveloppe: a.de, vers: a.vers, montant: a.montant, transfert: !!a.transfert, note: a.transfert ? "Transfert vers ton propre portefeuille, en une fois : ce n'est pas une vente, donc pas d'impôt ; seulement les frais de retrait de la plateforme" : "Dans le même contrat : sans impôt, l'ancienneté est conservée", pourquoi: pourquoiArbitrage(plan, a, D) });
   for (const [e, v] of Object.entries(mois1?.retraits ?? {})) if (v > 0.5) {
     const groupe = mois1.groupees?.includes(e);
     const n = [NOTE_RETRAIT[e], groupe ? `Vente unique pour cette année${(mois1.nbVentesPar?.[e] ?? 1) > 1 ? ", la suivante dans 12 mois" : ""} : pas de petites ventes chaque mois, pour limiter les frais` : ""].filter(Boolean).join(". ");
-    out.push({ sens: "retrait", enveloppe: e, montant: v, note: n, annuel: groupe });
+    out.push({ sens: "retrait", enveloppe: e, montant: v, note: n, annuel: groupe, pourquoi: pourquoiRetrait(plan, e, v, D, mois1.nbVentesPar?.[e] ?? 1) });
   }
   for (const [e, v] of Object.entries(mois1?.versements ?? {})) {
     if (v <= 0.5) continue;
     const c = classeDe(e); let note = "";
     if (seuils[c]) note = v >= seuils[c] ? `Achat possible pour ${eur(v)}` : `Piste : mettre de côté sur le livret jusqu'à ${eur(seuils[c])}, puis acheter`;
-    out.push({ sens: "versement", enveloppe: e, montant: v, note });
+    out.push({ sens: "versement", enveloppe: e, montant: v, note, pourquoi: pourquoiVersement(plan, e, v, D) });
   }
   return out;
+}
+
+// ------------------------------------------------------------- « Pourquoi ce conseil ? »
+// Chaque action du plan du mois et de « À faire » porte `pourquoi` : { regle, entrees, calcul, source }.
+//  regle   : la règle du plan appliquée, en une phrase (visible à tous les niveaux) ;
+//  entrees : les chiffres utilisés [{ libelle, valeur, format: "eur" | "pct" | "mois" | "texte", cite }] ;
+//            `cite: true` : le montant figure tel quel (via eur) dans le texte de la consigne ;
+//  calcul  : le calcul en une ligne ; `resultat` : le montant obtenu (égal au montant du mouvement) ;
+//  source  : { fiche, article, reglage } (au moins un des trois).
+// Construit là où l'action est produite, avec les grandeurs déjà calculées : jamais une seconde estimation.
+const lib = (plan, e) => plan.enveloppes[e]?.libelle?.split(" (")[0] ?? e;
+const entree = (libelle, valeur, format = "eur", cite = false) => ({ libelle, valeur, format, ...(cite ? { cite: true } : {}) });
+const reglage = (titre) => `Réglages du plan › ${titre}`;
+const REGLAGE_REEQ = reglage("Rééquilibrage des placements existants");
+// Une explication de consigne : la règle, les chiffres, le calcul, la source ; `resultat` : montant principal de l'action (cité dans son texte)
+const Q = (regle, entrees, calcul, source, resultat = null) => ({ regle, entrees, calcul, source, ...(resultat != null ? { resultat } : {}) });
+function pourquoiVersement(plan, e, v, D) {
+  const ficheE = plan.enveloppes[e]?.fiche;
+  const source = { ...(ficheE ? { fiche: ficheE } : {}), reglage: reglage("Paliers de capital") };
+  if (!D) return { regle: "L'épargne du mois va aux comptes qui sont sous leur cible.", entrees: [entree("Versement", v)], calcul: `${eur(v)}`, resultat: v, source, etapes: [] };
+  const prio = D.prio[e] ?? 0, prorata = D.prorata[e] ?? 0, solde = D.solde[e] ?? 0;
+  const etapes = [];
+  if (prio > 0.5) etapes.push({ libelle: "manque prioritaire (sécurité, apport)", montant: prio });
+  if (prorata > 0.5) etapes.push({ libelle: D.part < 0.999 ? `${eur(D.manques[e] ?? 0)} manquants × ${eur(D.dispoApresPrio)} disponibles ÷ ${eur(D.totalManques)} de manques en tout` : `son manque de ${eur(D.manques[e] ?? 0)}, comblé en entier`, montant: prorata });
+  if (solde > 0.5) etapes.push({ libelle: "le reste de l'épargne, vers le compte le plus loin de sa cible", montant: solde });
+  const regle = prio > 0.5
+    ? "L'épargne comble d'abord ce qui manque à la sécurité (livrets de précaution) et à l'apport, puis se répartit entre les autres comptes."
+    : D.part < 0.999
+      ? "L'épargne du mois se répartit entre les comptes sous leur cible, au prorata de ce qui manque à chacun."
+      : "L'épargne du mois suffit à amener chaque compte à sa cible ; le reste va au compte le plus loin de la sienne.";
+  const entrees = [
+    entree("Épargne du mois", D.epargne),
+    ...(D.dispo - D.epargne > 0.5 ? [entree("Retraits et ventes du mois", D.dispo - D.epargne)] : []),
+    entree(`Cible de « ${plan.enveloppes[e]?.libelle ?? e} »`, D.cible[e] ?? 0),
+    ...(prio > 0.5 ? [entree("Manque prioritaire", D.manqueP[e] ?? 0)] : []),
+    ...(prorata > 0.5 ? [entree("Manque de ce compte", D.manques[e] ?? 0), entree("Total des manques", D.totalManques), entree("Disponible à répartir", D.dispoApresPrio)] : []),
+  ];
+  return { regle, entrees, calcul: "", resultat: v, source, etapes };
+}
+function pourquoiRetrait(plan, e, v, D, nbVentes) {
+  const R = D?.retraits?.[e];
+  const source = { ...(plan.enveloppes[e]?.fiche ? { fiche: plan.enveloppes[e].fiche } : {}), reglage: REGLAGE_REEQ };
+  if (!R) return { regle: "Ce compte dépasse sa cible.", entrees: [entree("Retrait", v)], calcul: eur(v), resultat: v, source, etapes: [] };
+  const etapes = [];
+  if (R.base > 0.5) etapes.push({ libelle: R.groupe ? `excédent de ${eur(R.excesDepart)} en ${nbVentes} vente${nbVentes > 1 ? "s" : ""} (une par an)` : `excédent de ${eur(R.excesDepart)} réparti sur ${dureeTexte(D.duree)}${R.dejaArbitre > 0.5 ? `, moins ${eur(R.dejaArbitre)} déjà arbitrés` : ""}`, montant: R.base });
+  if (R.urgence > 0.5) etapes.push({ libelle: "avancé pour la sécurité ou l'apport que l'épargne du mois ne couvre pas", montant: R.urgence });
+  return {
+    regle: R.groupe
+      ? "Ce compte dépasse sa cible : l'excédent est vendu en une vente groupée par an, pour limiter les frais."
+      : "Ce compte dépasse sa cible : l'excédent est réduit petit à petit sur la durée du rééquilibrage, pour éviter des mouvements brusques.",
+    entrees: [entree(`Cible de « ${lib(plan, e)} »`, D.cible[e] ?? 0), entree("Excédent au départ", R.excesDepart), entree("Durée du rééquilibrage", D.duree, "mois")],
+    calcul: "", resultat: v, source, etapes,
+  };
+}
+function pourquoiArbitrage(plan, a, D) {
+  const source = { ...(plan.enveloppes[a.vers]?.fiche ? { fiche: plan.enveloppes[a.vers].fiche } : {}), reglage: REGLAGE_REEQ };
+  const etapes = [{ libelle: a.transfert ? `le plus petit de l'excédent (${eur(a.exces)}) et du manque de « ${lib(plan, a.vers)} » (${eur(a.manque)})` : `le plus petit de l'excédent (${eur(a.exces)}), du manque (${eur(a.manque)}) et du rythme mensuel (${eur(a.rythme ?? 0)})`, montant: a.montant }];
+  return {
+    regle: a.transfert
+      ? "Les deux comptes sont de la même classe : on transfère une fois par an au lieu de vendre, donc sans impôt."
+      : "Arbitrage dans le même contrat : on rapproche les deux supports de leur cible sans impôt, au rythme du rééquilibrage.",
+    entrees: [entree("Excédent du compte de départ", a.exces), entree("Manque du compte d'arrivée", a.manque), ...(a.transfert ? [] : [entree("Durée du rééquilibrage", D?.duree ?? 12, "mois")])],
+    calcul: "", resultat: a.montant, source, etapes,
+  };
+}
+// Ajustement d'un mouvement après coup (part prise pour le PER ou l'abondement) : tracé dans ses étapes
+function ajusterPourquoi(m, libelle, delta) {
+  if (m.pourquoi && Math.abs(delta) > 0.5) m.pourquoi.etapes.push({ libelle, montant: delta });
+}
+// Écrit le calcul en une ligne à partir des étapes, et aligne le résultat sur le montant final du mouvement
+function finaliserPourquoi(mouvements) {
+  for (const m of mouvements) {
+    const P = m.pourquoi; if (!P) continue;
+    P.resultat = m.montant;
+    if (P.etapes?.length) {
+      const [t, ...suite] = P.etapes;
+      const ligne = [`${eur(t.montant)} (${t.libelle})`, ...suite.map((x) => `${x.montant < 0 ? "−" : "+"} ${eur(Math.abs(x.montant))} (${x.libelle})`)].join(" ");
+      P.calcul = P.etapes.length > 1 ? `${ligne} = ${eur(m.montant)}` : `${t.libelle[0].toUpperCase()}${t.libelle.slice(1)} : ${eur(t.montant)}`;
+    }
+  }
+  return mouvements;
 }
 
 // Exemple de répartition d'un versement destiné à la bourse (pas un ordre d'achat)
@@ -1129,7 +1217,7 @@ export function conseilPER(plan, profil, mouvements = []) {
   // PER refusé : on n'en verse pas, mais on indique ce qu'il aurait fait gagner
   const eco = economieImpot(profil, mensuel * 12);
   if (profil.refusPER) return { ...base, part, actif: false, raison: "refus", economiePossible: eco.economie, tauxEffectif: eco.tauxEffectif, exact: eco.exact };
-  return { ...base, part, mensuel, annuel: mensuel * 12, economie: eco.economie, tauxEffectif: eco.tauxEffectif, exact: eco.exact, actif: mensuel > 0.5, raison: mensuel > 0.5 ? null : "pas-de-flux-bourse" };
+  return { ...base, part, epargneMensuelle: profil.epargneMensuelle ?? 0, mensuel, annuel: mensuel * 12, economie: eco.economie, tauxEffectif: eco.tauxEffectif, exact: eco.exact, actif: mensuel > 0.5, raison: mensuel > 0.5 ? null : "pas-de-flux-bourse" };
 }
 // Épargne salariale : accès déclaré dans le profil (« ? » = pas encore renseigné)
 export const accesEpargneSalariale = (profil) => profil.abondement?.acces ?? (profil.abondement?.actif ? (profil.abondement.plan === "pee" ? "pee" : "per") : "?");
@@ -1162,13 +1250,33 @@ function appliquerAbondement(mouvements, ab) {
     const m = mouvements.find((x) => x.sens === "versement" && x.enveloppe === e);
     if (!m || reste <= 0) continue;
     const r = Math.min(m.montant, reste); m.montant -= r; reste -= r;
+    ajusterPourquoi(m, "pris pour l'abondement", -r);
   }
   const autres = mouvements.filter((x) => x.sens === "versement" && !LIVRETS.includes(x.enveloppe) && x.montant > 0);
   const total = autres.reduce((t, x) => t + x.montant, 0);
-  if (reste > 0 && total > 0) { const k = Math.min(1, reste / total); for (const x of autres) x.montant -= x.montant * k; }
+  if (reste > 0 && total > 0) { const k = Math.min(1, reste / total); for (const x of autres) { const r = x.montant * k; x.montant -= r; ajusterPourquoi(x, "pris pour l'abondement", -r); } }
   const out = mouvements.filter((m) => m.montant > 0.5);
-  out.unshift({ sens: "versement", enveloppe: "epargneSalariale", montant: ab.mensuel, note: `Ton employeur ajoute environ ${eur(ab.abondementAn / 12)} par mois (abondement de ${ab.taux} %). Choisir des fonds actions monde dans la liste de l'entreprise` });
+  const versementAn = Math.max(0, ab.versementAn);
+  out.unshift({ sens: "versement", enveloppe: "epargneSalariale", montant: ab.mensuel, note: `Ton employeur ajoute environ ${eur(ab.abondementAn / 12)} par mois (abondement de ${ab.taux} %). Choisir des fonds actions monde dans la liste de l'entreprise`,
+    pourquoi: {
+      regle: "L'abondement est de l'argent offert par l'employeur : le plan verse d'abord ce qu'il faut pour le toucher, avant tout autre placement en bourse.",
+      entrees: [entree("Plafond d'abondement", ab.plafond), entree("Taux d'abondement", ab.taux, "pct"), ...(ab.interessement > 0 ? [entree("Intéressement placé", ab.interessement)] : []), entree("Versement annuel nécessaire", versementAn)],
+      calcul: "", resultat: ab.mensuel, source: { fiche: "epargne-salariale", article: "art. L3332-11 du Code du travail" },
+      etapes: [{ libelle: ab.mensuel * 12 >= versementAn - 1 ? `${eur(ab.plafond)} ÷ ${ab.taux} %${ab.interessement > 0 ? ` − ${eur(ab.interessement)} d'intéressement` : ""} = ${eur(versementAn)} par an, ÷ 12` : `limité à l'épargne de long terme du mois (il faudrait ${eur(versementAn / 12)})`, montant: ab.mensuel }],
+    } });
   return out;
+}
+
+// Explication du versement PER (mouvement du mois et consigne « À faire » : mêmes chiffres)
+function pourquoiPER(per, plan, profil = null) {
+  const epargne = per.epargneMensuelle ?? 0, brut = (epargne * (per.part ?? 0)) / 100;
+  const limite = per.mensuel < brut - 0.5 ? (per.mensuel >= per.plafond / 12 - 0.5 ? `limité au plafond de déduction (${eur(per.plafond)} ÷ 12)` : "limité à l'épargne de long terme du mois") : null;
+  return {
+    regle: `Le plan conseille un PER à partir d'une tranche d'imposition à ${plan.per?.tmiMin ?? 30} % : une part de l'épargne y va, selon ta tranche, pour réduire l'impôt.`,
+    entrees: [entree("Tranche marginale d'imposition", per.tmi, "pct"), entree("Part de l'épargne pour le PER", per.part ?? 0, "pct"), entree("Épargne du mois", epargne), entree("Plafond de déduction", per.plafond, "eur", !!profil), entree("Impôt en moins par an", per.economie, "eur", !!profil)],
+    calcul: `${eur(epargne)} × ${pct(per.part ?? 0)}${limite ? `, ${limite}` : ""} = ${eur(per.mensuel)} par mois`, resultat: per.mensuel, source: { fiche: "per", article: "art. 163 quatervicies du CGI" },
+    etapes: profil ? undefined : [{ libelle: `${eur(epargne)} × ${pct(per.part ?? 0)}${limite ? `, ${limite}` : ""}`, montant: per.mensuel }],
+  };
 }
 
 // Prend le versement PER sur l'épargne de long terme : d'abord la bourse (CTO, PEA, AV en unités de compte), puis le reste au prorata
@@ -1181,12 +1289,14 @@ function appliquerPER(mouvements, per, plan) {
     if (!m || reste <= 0) continue;
     const r = Math.min(m.montant, reste);
     m.montant -= r; reste -= r;
+    ajusterPourquoi(m, "pris pour le PER", -r);
   }
   const autres = mouvements.filter((x) => x.sens === "versement" && !LIVRETS.includes(x.enveloppe) && x.enveloppe !== "epargneSalariale" && x.montant > 0);
   const total = autres.reduce((s2, x) => s2 + x.montant, 0);
-  if (reste > 0 && total > 0) { const k = Math.min(1, reste / total); for (const x of autres) x.montant -= x.montant * k; }
+  if (reste > 0 && total > 0) { const k = Math.min(1, reste / total); for (const x of autres) { const r = x.montant * k; x.montant -= r; ajusterPourquoi(x, "pris pour le PER", -r); } }
   const out = mouvements.filter((m) => m.montant > 0.5);
-  out.push({ sens: "versement", enveloppe: "per", montant: per.mensuel, note: `Déductible : environ ${eur(per.economie)} d'impôt en moins par an (${per.exact ? `soit ${Math.round(per.tauxEffectif)} % du versement` : `tranche à ${per.tmi} %`})` });
+  out.push({ sens: "versement", enveloppe: "per", montant: per.mensuel, note: `Déductible : environ ${eur(per.economie)} d'impôt en moins par an (${per.exact ? `soit ${Math.round(per.tauxEffectif)} % du versement` : `tranche à ${per.tmi} %`})`,
+    pourquoi: pourquoiPER(per, plan) });
   return out;
 }
 
@@ -1203,15 +1313,15 @@ export function consignes(plan, profil, { alloc, lignes, reeq, achat, per, abond
     const tete = abondement.mensuel > 0.5
       ? `Abondement : verse ${eur(abondement.mensuel)} par mois sur ${ou}. Ton employeur ajoute ${eur(abondement.abondementAn / 12)} par mois, soit ${eur(abondement.abondementAn)} par an`
       : `Abondement : en plaçant ton intéressement sur ${ou}, ton employeur ajoute ${eur(abondement.abondementAn)} par an`;
-    out.push({ niveau: "action", fiche: "epargne-salariale", texte: `${tete} (${eur(abondement.net)} après CSG et CRDS, sans impôt sur le revenu). C'est de l'argent offert : un rendement immédiat de ${Math.round(abondement.taux)} % avant même d'investir.${abondement.mensuel > 0.5 ? " À faire avant tout autre placement en bourse." : " Ton intéressement suffit à le toucher en entier : pas besoin de verser en plus."}${parInter}${abondement.complet ? "" : ` Pour toucher tout l'abondement (${eur(abondement.plafond)} par an), il faudrait verser ${eur(abondement.versementAn / 12)} par mois.`}${abondement.surPER ? " Tes versements volontaires y sont aussi déductibles de ton revenu, comme sur un PER individuel." : " L'argent est bloqué 5 ans (sauf achat de la résidence principale et quelques autres cas)."} Choisis le fonds d'actions monde aux frais les plus bas.` });
+    out.push({ niveau: "action", fiche: "epargne-salariale", texte: `${tete} (${eur(abondement.net)} après CSG et CRDS, sans impôt sur le revenu). C'est de l'argent offert : un rendement immédiat de ${Math.round(abondement.taux)} % avant même d'investir.${abondement.mensuel > 0.5 ? " À faire avant tout autre placement en bourse." : " Ton intéressement suffit à le toucher en entier : pas besoin de verser en plus."}${parInter}${abondement.complet ? "" : ` Pour toucher tout l'abondement (${eur(abondement.plafond)} par an), il faudrait verser ${eur(abondement.versementAn / 12)} par mois.`}${abondement.surPER ? " Tes versements volontaires y sont aussi déductibles de ton revenu, comme sur un PER individuel." : " L'argent est bloqué 5 ans (sauf achat de la résidence principale et quelques autres cas)."} Choisis le fonds d'actions monde aux frais les plus bas.`, pourquoi: Q("L'abondement est de l'argent offert par l'employeur : le plan le place avant tout autre placement en bourse, jusqu'à toucher son plafond.", [entree("Versement mensuel", abondement.mensuel, "eur", abondement.mensuel > 0.5), entree("Taux d'abondement", abondement.taux, "pct"), entree("Abondement par an", abondement.abondementAn, "eur", true), entree("Après CSG et CRDS", abondement.net, "eur", true), entree("Plafond", abondement.plafond)], `(${eur(abondement.mensuel)} × 12${abondement.interessement > 0 ? ` + ${eur(abondement.interessement)} d'intéressement` : ""}) × ${Math.round(abondement.taux)} % = ${eur(abondement.abondementAn)} par an, au plus ${eur(abondement.plafond)}`, { fiche: "epargne-salariale", article: "art. L3332-11 du Code du travail" }, abondement.abondementAn) });
   }
   const inter = Math.max(0, Number(A.interessement) || 0);
   if (acces === "?" && !["independant", "etudiant", "retraite"].includes(profil.statutPro)) {
-    out.push({ niveau: "action", fiche: "epargne-salariale", texte: "Épargne salariale : vérifie si ton entreprise propose un PEE ou un PER d'entreprise (ex-PERCO), et si elle ajoute de l'argent à tes versements (abondement). C'est souvent le meilleur placement auquel tu as droit, et c'est obligatoire dans les entreprises d'au moins 50 salariés. Regarde ton livret d'épargne salariale, ta fiche de paie ou demande aux RH, puis indique-le dans « Mon profil », bloc « Ton employeur »." });
+    out.push({ niveau: "action", fiche: "epargne-salariale", texte: "Épargne salariale : vérifie si ton entreprise propose un PEE ou un PER d'entreprise (ex-PERCO), et si elle ajoute de l'argent à tes versements (abondement). C'est souvent le meilleur placement auquel tu as droit, et c'est obligatoire dans les entreprises d'au moins 50 salariés. Regarde ton livret d'épargne salariale, ta fiche de paie ou demande aux RH, puis indique-le dans « Mon profil », bloc « Ton employeur ».", pourquoi: Q("Le plan ne sait pas encore si ton employeur propose une épargne salariale : c'est souvent le placement le plus rentable quand il y a un abondement, d'où cette vérification en tête.", [entree("Accès à l'épargne salariale", "non renseigné", "texte")], "Aucun calcul : il manque une information du profil (bloc « Ton employeur »).", { fiche: "epargne-salariale", article: "art. L3322-2 du Code du travail (participation obligatoire dès 50 salariés)" }) });
   } else if (acces !== "non" && acces !== "?" && inter > 0) {
     const gainI = economieInteressement(profil, inter), gain = gainI.economie;
     out.push(A.placer !== false
-      ? { niveau: "action", fiche: "epargne-salariale", texte: `Intéressement et participation (environ ${eur(inter)} par an) : à chaque avis, tu as 15 jours pour choisir. Place-les sur ${abondement?.interessement > 0 ? (abondement.surPER ? "ton PER d'entreprise" : "ton PEE") : lieuES}${gain > 0.5 ? ` : environ ${eur(gain)} d'impôt sur le revenu en moins chaque année (${gainI.exact ? `soit ${Math.round(gainI.tauxEffectif)} % de ce montant` : `estimation à ta tranche de ${tmiN} %`})` : " : pas d'impôt sur le revenu"}, seulement 9,7 % de CSG et CRDS. Sans réponse, l'intéressement part sur le PEE et la moitié de la participation sur le PER d'entreprise.` }
+      ? { niveau: "action", fiche: "epargne-salariale", texte: `Intéressement et participation (environ ${eur(inter)} par an) : à chaque avis, tu as 15 jours pour choisir. Place-les sur ${abondement?.interessement > 0 ? (abondement.surPER ? "ton PER d'entreprise" : "ton PEE") : lieuES}${gain > 0.5 ? ` : environ ${eur(gain)} d'impôt sur le revenu en moins chaque année (${gainI.exact ? `soit ${Math.round(gainI.tauxEffectif)} % de ce montant` : `estimation à ta tranche de ${tmiN} %`})` : " : pas d'impôt sur le revenu"}, seulement 9,7 % de CSG et CRDS. Sans réponse, l'intéressement part sur le PEE et la moitié de la participation sur le PER d'entreprise.`, pourquoi: Q("Placés sur le plan d'épargne de l'entreprise, l'intéressement et la participation échappent à l'impôt sur le revenu ; perçus, ils sont imposés comme le salaire.", [entree("Intéressement et participation par an", inter, "eur", true), entree("Part imposable si perçu (après 10 %)", 0.9 * inter), ...(gain > 0.5 ? [entree("Impôt évité par an", gain, "eur", true)] : [])], gain > 0.5 ? `Impôt sur ${eur(inter)} − 10 % = ${eur(0.9 * inter)} ajoutés au revenu imposable : environ ${eur(gain)} par an` : "Ta tranche d'imposition est nulle : pas d'impôt évité, seulement la CSG et la CRDS.", { fiche: "epargne-salariale", article: "art. 163 bis AA du CGI" }, inter) }
       : { niveau: "info", fiche: "epargne-salariale", texte: `Tu reçois ton intéressement et ta participation (environ ${eur(inter)} par an) : ils sont imposés comme ton salaire.${gain > 0.5 ? ` Les placer sur ${lieuES} t'éviterait environ ${eur(gain)} d'impôt par an.` : ""} Le plan ne les compte pas dans ton épargne.` });
   }
   if ((acces === "per" || acces === "les2") && per?.actif) {
@@ -1234,7 +1344,7 @@ export function consignes(plan, profil, { alloc, lignes, reeq, achat, per, abond
     if (P.equivalents) out.push({ niveau: "info", fiche: "etranger", texte: `Équivalents locaux à étudier : ${P.equivalents}.` });
   }
   if (alloc.bourse > 0.5 && (plan.investissementBourse ?? []).length) {
-    out.push({ niveau: "action", fiche: "pea", texte: `Part bourse, exemple du plan : ${plan.investissementBourse.map((x) => `${pct(x.part)} ${x.nom}`).join(" et ")}, chaque mois, sur ${France ? "le PEA en priorité" : "le compte-titres ou l'assurance-vie"}.` });
+    out.push({ niveau: "action", fiche: "pea", texte: `Part bourse, exemple du plan : ${plan.investissementBourse.map((x) => `${pct(x.part)} ${x.nom}`).join(" et ")}, chaque mois, sur ${France ? "le PEA en priorité" : "le compte-titres ou l'assurance-vie"}.`, pourquoi: Q("La part bourse du plan suit une répartition d'ETF à bas frais, fixée dans les réglages ; le PEA passe en premier pour son avantage fiscal après 5 ans.", plan.investissementBourse.map((x) => entree(x.nom, x.part, "pct")), `${plan.investissementBourse.map((x) => pct(x.part)).join(" + ")} de chaque versement destiné à la bourse`, { fiche: "pea", reglage: reglage("Bourse : ce qu'on achète") }) });
   }
   const lep = plan.lep;
   const LE = France && lep && (profil.salaireNetMensuel ?? 0) > 0 ? lepEstime(plan, profil) : null;
@@ -1249,13 +1359,13 @@ export function consignes(plan, profil, { alloc, lignes, reeq, achat, per, abond
     const sources = ["livretBancaire", "ldds", "livretA"].filter((e) => (profil.placements?.[e] ?? 0) > 0);
     const dispo = sources.reduce((t, e) => t + (profil.placements?.[e] ?? 0), 0);
     const m = Math.min(place, dispo);
-    if (m > 0.5) out.push({ niveau: "action", fiche: "lep", texte: `LEP : y transférer ${eur(m)} depuis ${sources.map((e) => plan.enveloppes[e].libelle.split(" (")[0]).join(", ")} (dans cet ordre). Il rapporte plus que les autres livrets, sans impôt, et reste disponible à tout moment.` });
+    if (m > 0.5) out.push({ niveau: "action", fiche: "lep", texte: `LEP : y transférer ${eur(m)} depuis ${sources.map((e) => plan.enveloppes[e].libelle.split(" (")[0]).join(", ")} (dans cet ordre). Il rapporte plus que les autres livrets, sans impôt, et reste disponible à tout moment.`, pourquoi: Q("Le LEP rapporte plus que les autres livrets : le plan le remplit d'abord avec l'argent des livrets les moins rémunérés.", [entree("Plafond du LEP du foyer", plan.enveloppes.lep.plafond * n), entree("Déjà sur le LEP", profil.placements?.lep ?? 0), entree("Disponible sur les autres livrets", dispo)], `Le plus petit de la place restante (${eur(place)}) et des livrets disponibles (${eur(dispo)}) : ${eur(m)}`, { fiche: "lep", article: "art. L221-13 du Code monétaire et financier" }, m) });
   }
   // Livret Jeune (12 à 25 ans)
   if (France && plan.enveloppes.livretJeune) {
     const lj = profil.placements?.livretJeune ?? 0;
     const agePers = profil.agePrincipal ?? profil.age;
-    if (profil.jeune && lj <= 0) out.push({ niveau: "action", fiche: "livret-jeune", texte: `Livret Jeune : tu y as droit jusqu'à 25 ans. L'ouvrir et le remplir avant le Livret A : ${eur(plan.enveloppes.livretJeune.plafond)} au plus, sans impôt, à un taux jamais inférieur à celui du Livret A (souvent 2 à 4 % selon la banque).` });
+    if (profil.jeune && lj <= 0) out.push({ niveau: "action", fiche: "livret-jeune", texte: `Livret Jeune : tu y as droit jusqu'à 25 ans. L'ouvrir et le remplir avant le Livret A : ${eur(plan.enveloppes.livretJeune.plafond)} au plus, sans impôt, à un taux jamais inférieur à celui du Livret A (souvent 2 à 4 % selon la banque).`, pourquoi: Q("Le Livret Jeune rapporte au moins autant que le Livret A, sans impôt : le plan le remplit en premier tant que tu y as droit.", [entree("Âge", agePers, "texte"), entree("Plafond du Livret Jeune", plan.enveloppes.livretJeune.plafond, "eur", true)], "Aucun calcul : tu y as droit et tu n'en as pas encore.", { fiche: "livret-jeune", article: "art. L221-24 du Code monétaire et financier" }) });
     if (lj > 0 && agePers >= 25) out.push({ niveau: "info", fiche: "livret-jeune", texte: `Livret Jeune : il est fermé au plus tard à la fin de l'année de tes 25 ans. L'argent revient alors sur ton compte : le placer sur le Livret A ou le LDDS.` });
   }
   // Plafonds de garantie (faillite d'une banque ou d'un assureur)
@@ -1280,14 +1390,14 @@ export function consignes(plan, profil, { alloc, lignes, reeq, achat, per, abond
     const reco = E.pea?.recommande;
     const peaP = profil.peaPrincipal ?? profil.pea;
     if (!peaP?.ouvert) {
-      out.push({ niveau: "action", fiche: "pea", video: reco === "Trade Republic" ? "ouverture" : null, texte: `Ouvrir un PEA${profil.couple ? " à ton nom" : ""}${reco ? ` chez ${reco}` : ""} dès maintenant, même avec un petit versement : le délai de 5 ans de l'avantage fiscal démarre à l'ouverture.` });
+      out.push({ niveau: "action", fiche: "pea", video: reco === "Trade Republic" ? "ouverture" : null, texte: `Ouvrir un PEA${profil.couple ? " à ton nom" : ""}${reco ? ` chez ${reco}` : ""} dès maintenant, même avec un petit versement : le délai de 5 ans de l'avantage fiscal démarre à l'ouverture.`, pourquoi: Q("Le délai de 5 ans du PEA court à partir de l'ouverture : l'ouvrir tôt, même avec peu, avance la date de l'avantage fiscal.", [entree("Part bourse visée", alloc.bourse), entree("Plafond de versements", peaPlafond)], "Aucun calcul : la date d'ouverture compte, pas le montant.", { fiche: "pea", article: "art. 157, 5° bis du CGI" }) });
     } else {
       const etab = peaP.etablissement;
       const ou = etab === "Banque traditionnelle" ? "dans une banque traditionnelle" : etab === "Autre courtier en ligne" ? "chez un autre courtier en ligne" : `chez ${etab}`;
       if (!etab) out.push({ niveau: "info", fiche: "pea", texte: "Indique dans quel établissement est ton PEA pour savoir s'il faut le garder ou le transférer." });
       else if (reco && !(E.pea.aConserver ?? []).includes(etab)) {
-        out.push({ niveau: "action", fiche: "pea", video: reco === "Trade Republic" ? "transfert" : null, texte: `PEA ${ou} : le transférer chez ${reco}. L'ancienneté est conservée ; pendant le transfert (souvent 1 à 4 mois), laisser l'épargne prévue pour la bourse sur le livret.` });
-        if (etab === "Banque traditionnelle") out.push({ niveau: "action", fiche: "pea", texte: "Avant le transfert, vendre dans le PEA les fonds « maison » de la banque (non transférables) : aucun impôt tant que l'argent reste dans le PEA." });
+        out.push({ niveau: "action", fiche: "pea", video: reco === "Trade Republic" ? "transfert" : null, texte: `PEA ${ou} : le transférer chez ${reco}. L'ancienneté est conservée ; pendant le transfert (souvent 1 à 4 mois), laisser l'épargne prévue pour la bourse sur le livret.`, pourquoi: Q("Le plan recommande un établissement aux frais bas ; un transfert garde la date d'ouverture, donc l'avantage fiscal.", [entree("Établissement actuel", etab, "texte"), entree("Établissement recommandé", reco, "texte")], "Aucun calcul : comparaison des frais (fiche « Frais »).", { fiche: "pea", reglage: reglage("Établissements") }) });
+        if (etab === "Banque traditionnelle") out.push({ niveau: "action", fiche: "pea", texte: "Avant le transfert, vendre dans le PEA les fonds « maison » de la banque (non transférables) : aucun impôt tant que l'argent reste dans le PEA.", pourquoi: Q("Les fonds « maison » d'une banque ne se transfèrent pas : les vendre dans le PEA ne coûte aucun impôt tant que l'argent y reste.", [entree("Établissement actuel", etab, "texte")], "Aucun calcul.", { fiche: "pea", article: "art. 157, 5° bis du CGI" }) });
       } else out.push({ niveau: "info", fiche: "pea", texte: `PEA ${ou} : à conserver.` });
       const v = peaP.versements ?? 0;
       const taux = (100 * v) / peaPlafond;
@@ -1307,10 +1417,10 @@ export function consignes(plan, profil, { alloc, lignes, reeq, achat, per, abond
     const c = profil.conjoint ?? {}, nom = c.prenom || "ton conjoint";
     const reco = E.pea?.recommande;
     if (bourseCible && peaPlafond && France) {
-      if (!c.pea?.ouvert) out.push({ niveau: "action", fiche: "pea", texte: `Ouvrir aussi un PEA au nom de ${nom}${reco ? ` chez ${reco}` : ""} : le plafond du foyer passe à 2 × ${eur(peaPlafond)} et son délai de 5 ans commence.` });
+      if (!c.pea?.ouvert) out.push({ niveau: "action", fiche: "pea", texte: `Ouvrir aussi un PEA au nom de ${nom}${reco ? ` chez ${reco}` : ""} : le plafond du foyer passe à 2 × ${eur(peaPlafond)} et son délai de 5 ans commence.`, pourquoi: Q("Un PEA est personnel : en couple, un second PEA double le plafond du foyer et lance son propre délai de 5 ans.", [entree("Plafond par PEA", peaPlafond, "eur", true)], `2 × ${eur(peaPlafond)} = ${eur(2 * peaPlafond)} pour le foyer`, { fiche: "pea", article: "art. L221-30 du Code monétaire et financier" }) });
       else {
         const etab = c.pea.etablissement;
-        if (etab && reco && !(E.pea.aConserver ?? []).includes(etab)) out.push({ niveau: "action", fiche: "pea", texte: `PEA de ${nom} ${etab === "Banque traditionnelle" ? "dans une banque traditionnelle" : `chez ${etab}`} : le transférer chez ${reco} (l'ancienneté est conservée).` });
+        if (etab && reco && !(E.pea.aConserver ?? []).includes(etab)) out.push({ niveau: "action", fiche: "pea", texte: `PEA de ${nom} ${etab === "Banque traditionnelle" ? "dans une banque traditionnelle" : `chez ${etab}`} : le transférer chez ${reco} (l'ancienneté est conservée).`, pourquoi: Q("Le plan recommande un établissement aux frais bas ; un transfert garde la date d'ouverture, donc l'avantage fiscal.", [entree("Établissement actuel", etab, "texte"), entree("Établissement recommandé", reco, "texte")], "Aucun calcul : comparaison des frais (fiche « Frais »).", { fiche: "pea", reglage: reglage("Établissements") }) });
         const a = anneesDepuis(c.pea.dateOuverture);
         if (a != null && a < 5) out.push({ niveau: "info", fiche: "pea", texte: `PEA de ${nom} : aucun retrait avant ses 5 ans.` });
       }
@@ -1324,12 +1434,12 @@ export function consignes(plan, profil, { alloc, lignes, reeq, achat, per, abond
   const avCible = lignes.some((l) => (l.enveloppe === "assuranceVie" || l.enveloppe === "assuranceVieUC") && l.montant > 0.5);
   const recoAV = E.assuranceVie?.recommande;
   if (!avDetenue && avCible) {
-    out.push({ niveau: "action", fiche: "assurance-vie", texte: `Ouvrir une assurance-vie en ligne en gestion libre${recoAV ? ` (par exemple ${recoAV})` : ""} : 0 % de frais sur versement et des frais de gestion autour de 0,5 % par an.` });
+    out.push({ niveau: "action", fiche: "assurance-vie", texte: `Ouvrir une assurance-vie en ligne en gestion libre${recoAV ? ` (par exemple ${recoAV})` : ""} : 0 % de frais sur versement et des frais de gestion autour de 0,5 % par an.`, pourquoi: Q("Le plan prévoit une part en assurance-vie et tu n'en as pas : un contrat en ligne sans frais sur versement coûte le moins cher.", [entree("Montant visé en assurance-vie", lignes.filter((l) => l.enveloppe === "assuranceVie" || l.enveloppe === "assuranceVieUC").reduce((t, l) => t + l.montant, 0))], "Aucun calcul : ouverture du contrat avant le premier versement.", { fiche: "assurance-vie", reglage: reglage("Établissements") }) });
   } else if (avDetenue) {
     const type = profil.assuranceVie?.type;
     if (!type) out.push({ niveau: "info", fiche: "assurance-vie", texte: "Indique le type de ton contrat d'assurance-vie pour vérifier ses frais." });
     else if (type === "Gestion pilotée en ligne") out.push({ niveau: "info", fiche: "assurance-vie", texte: "Gestion pilotée : c'est le gestionnaire qui choisit la répartition, pas ton plan, et les frais sont plus élevés. Pour suivre le plan, préférer la gestion libre." });
-    else if (!(E.assuranceVie?.aConserver ?? []).includes(type)) out.push({ niveau: "action", fiche: "assurance-vie", texte: `Ton assurance-vie actuelle (${type.toLowerCase()}) : la garder pour son ancienneté, mais ne plus l'alimenter s'il prend des frais sur versement. Ouvrir un contrat en ligne${recoAV ? ` (par exemple ${recoAV})` : ""} pour les nouveaux versements.` });
+    else if (!(E.assuranceVie?.aConserver ?? []).includes(type)) out.push({ niveau: "action", fiche: "assurance-vie", texte: `Ton assurance-vie actuelle (${type.toLowerCase()}) : la garder pour son ancienneté, mais ne plus l'alimenter s'il prend des frais sur versement. Ouvrir un contrat en ligne${recoAV ? ` (par exemple ${recoAV})` : ""} pour les nouveaux versements.`, pourquoi: Q("L'ancienneté d'une assurance-vie compte (fiscalité après 8 ans) : on la garde, mais les nouveaux versements vont vers un contrat sans frais sur versement.", [entree("Type de contrat", type, "texte")], "Aucun calcul : comparaison des frais (fiche « Frais »).", { fiche: "assurance-vie", article: "art. 125-0 A du CGI" }) });
   }
   if (avDetenue && profil.assuranceVie?.dateOuverture) {
     const age = anneesDepuis(profil.assuranceVie.dateOuverture);
@@ -1342,14 +1452,14 @@ export function consignes(plan, profil, { alloc, lignes, reeq, achat, per, abond
   // Ne transférer que le bitcoin que le plan garde (le reste sera vendu par le rééquilibrage)
   const aTransferer = etape ? Math.min(surPlateforme, alloc.bitcoin ?? 0) - etape.max : 0;
   if (etape && aTransferer > 0.5) {
-    out.push({ niveau: "action", fiche: "bitcoin", texte: `Bitcoin : ${eur(surPlateforme)} sur la plateforme. En garder au plus ${eur(etape.max)} et transférer ${eur(aTransferer)} sur un portefeuille matériel (cold wallet).` });
+    out.push({ niveau: "action", fiche: "bitcoin", texte: `Bitcoin : ${eur(surPlateforme)} sur la plateforme. En garder au plus ${eur(etape.max)} et transférer ${eur(aTransferer)} sur un portefeuille matériel (cold wallet).`, pourquoi: Q("Au-delà d'un certain montant, le plan sort les bitcoins de la plateforme vers un portefeuille à toi, pour ne pas dépendre de sa solidité.", [entree("Sur la plateforme", surPlateforme, "eur", true), entree("Maximum sur la plateforme", etape.max, "eur", true), entree("Cible bitcoin du plan", alloc.bitcoin ?? 0)], `Le plus petit de ${eur(surPlateforme)} et de la cible (${eur(alloc.bitcoin ?? 0)}), moins ${eur(etape.max)} : ${eur(aTransferer)}`, { fiche: "bitcoin", reglage: reglage("Bitcoin, or et SCPI") }, aTransferer) });
   }
 
   const seuilBtc = seuilAchatBitcoin(plan);
   if (seuilBtc && (alloc.bitcoin ?? 0) > 0.5) {
     const b = plan.bitcoin;
     if (recordBitcoinPerime(plan, aujourdhui)) out.push({ niveau: "alerte", fiche: "bitcoin", texte: `Bitcoin : le record utilisé par le plan (${usd(b.recordDollars)}${dateRecordTexte(b)}) n'a pas été vérifié depuis plus de ${b.validiteRecordMois ?? 6} mois. La condition « acheter seulement ${b.baisseMinPourAcheter} % sous le record » est suspendue : mets à jour le record et sa date dans les réglages du plan (« Bitcoin : quand acheter »).` });
-    else out.push({ niveau: "action", fiche: "bitcoin", texte: `Bitcoin, selon le plan : un petit montant chaque mois (DCA), seulement quand son cours est au moins ${b.baisseMinPourAcheter} % sous son record (${usd(b.recordDollars)}${dateRecordTexte(b)}), soit sous ${usd(seuilBtc)}. Au-dessus, l'argent prévu pour le bitcoin peut attendre sur le livret. Vérifie le cours en dollars avant chaque achat (ton appli l'affiche souvent en euros : regarde aussi le cours BTC/USD).` });
+    else out.push({ niveau: "action", fiche: "bitcoin", texte: `Bitcoin, selon le plan : un petit montant chaque mois (DCA), seulement quand son cours est au moins ${b.baisseMinPourAcheter} % sous son record (${usd(b.recordDollars)}${dateRecordTexte(b)}), soit sous ${usd(seuilBtc)}. Au-dessus, l'argent prévu pour le bitcoin peut attendre sur le livret. Vérifie le cours en dollars avant chaque achat (ton appli l'affiche souvent en euros : regarde aussi le cours BTC/USD).`, pourquoi: Q(`Le plan n'achète du bitcoin que quand il est au moins ${b.baisseMinPourAcheter} % sous son record, pour éviter d'acheter au plus haut.`, [entree("Record retenu", `${usd(b.recordDollars)}${dateRecordTexte(b)}`, "texte"), entree("Baisse minimale", b.baisseMinPourAcheter, "pct")], `${usd(b.recordDollars)} × (1 − ${b.baisseMinPourAcheter} %) = ${usd(seuilBtc)}`, { fiche: "bitcoin", reglage: reglage("Bitcoin : quand acheter") }) });
   }
   for (const [c, seuil] of Object.entries(plan.flux.seuilsAchat ?? {})) {
     if (alloc[c] > 0) out.push({ niveau: "info", fiche: c, texte: `${plan.classes[c].libelle} : l'épargne destinée à cette classe s'accumule sur le livret et on achète par tranche de ${eur(seuil)}.` });
@@ -1361,8 +1471,8 @@ export function consignes(plan, profil, { alloc, lignes, reeq, achat, per, abond
     const reduire = reeq.comptes.filter((x) => x.statut === "reduire");
     const alimenter = reeq.comptes.filter((x) => x.statut === "alimenter");
     const garder = reeq.comptes.filter((x) => x.statut === "garder");
-    if (reduire.length) out.push({ niveau: "action", texte: `Comptes à réduire progressivement sur ${dureeTexte(duree)} : ${reduire.map((x) => `${lib(x.enveloppe)} (−${eur(-x.ecart)}, environ ${eur(-x.ecart / duree)} par mois)`).join(" ; ")}.` });
-    if (alimenter.length) out.push({ niveau: "action", texte: `Comptes à alimenter avec l'épargne du mois : ${alimenter.map((x) => `${lib(x.enveloppe)} (+${eur(x.ecart)})`).join(" ; ")}.` });
+    if (reduire.length) out.push({ niveau: "action", texte: `Comptes à réduire progressivement sur ${dureeTexte(duree)} : ${reduire.map((x) => `${lib(x.enveloppe)} (−${eur(-x.ecart)}, environ ${eur(-x.ecart / duree)} par mois)`).join(" ; ")}.`, pourquoi: Q("Les comptes au-dessus de leur cible sont réduits petit à petit, sur la durée du rééquilibrage, pour éviter des ventes brusques.", [...reduire.map((x) => entree(`Excédent de « ${lib(x.enveloppe)} »`, -x.ecart, "eur", true)), entree("Durée du rééquilibrage", duree, "mois")], reduire.map((x) => `${eur(-x.ecart)} ÷ ${duree} mois = ${eur(-x.ecart / duree)}`).join(" ; "), { reglage: REGLAGE_REEQ }) });
+    if (alimenter.length) out.push({ niveau: "action", texte: `Comptes à alimenter avec l'épargne du mois : ${alimenter.map((x) => `${lib(x.enveloppe)} (+${eur(x.ecart)})`).join(" ; ")}.`, pourquoi: Q("Les comptes sous leur cible reçoivent l'épargne du mois, au prorata de ce qui leur manque, jusqu'à l'équilibre.", alimenter.map((x) => entree(`Manque de « ${lib(x.enveloppe)} »`, x.ecart, "eur", true)), alimenter.map((x) => `${eur(x.cible)} visés − ${eur(x.actuel)} actuels = ${eur(x.ecart)}`).join(" ; "), { reglage: reglage("Paliers de capital") }) });
     if (garder.length) out.push({ niveau: "info", texte: `Comptes au-dessus de leur cible mais conservés : ${garder.map((x) => `${lib(x.enveloppe)} (${RAISON_BLOCAGE[x.enveloppe] ?? "retrait impossible"})`).join(" ; ")}. On arrête simplement de les alimenter.` });
   }
 
@@ -1378,7 +1488,7 @@ export function consignes(plan, profil, { alloc, lignes, reeq, achat, per, abond
   if (achat?.imperatif && achat.horizon) {
     const hz = achat.horizon;
     if (hz.manque > 0.5) out.push({ niveau: "alerte", texte: `Achat impératif dans ${hz.annees} an(s) : même en mettant tous les placements mobilisables à l'abri, il manquera environ ${eur(hz.manque)} d'apport. Prix finançable à cette date : ${eur(hz.prixMax)}.` });
-    else if (hz.prisSurPlacements > 0.5) out.push({ niveau: "action", fiche: "livrets", texte: `Achat impératif dans ${hz.annees} an(s) : mettre ${eur(hz.prisSurPlacements)} de placements à l'abri en plus des livrets. Le reste de l'apport viendra de l'épargne.` });
+    else if (hz.prisSurPlacements > 0.5) out.push({ niveau: "action", fiche: "livrets", texte: `Achat impératif dans ${hz.annees} an(s) : mettre ${eur(hz.prisSurPlacements)} de placements à l'abri en plus des livrets. Le reste de l'apport viendra de l'épargne.`, pourquoi: Q("Un achat impératif à court terme ne doit pas dépendre de la bourse : la part de l'apport que l'épargne à venir ne couvrira pas est mise à l'abri dès maintenant.", [entree("Années avant l'achat", hz.annees, "texte"), entree("À mettre à l'abri", hz.prisSurPlacements, "eur", true)], `Apport nécessaire − livrets − épargne à venir = ${eur(hz.prisSurPlacements)}`, { fiche: "livrets", reglage: reglage("Protection de l'apport") }, hz.prisSurPlacements) });
     else out.push({ niveau: "info", fiche: "livrets", texte: `Achat impératif dans ${hz.annees} an(s) : les livrets et l'épargne à venir suffisent pour l'apport.` });
     if (hz.bloqueTotal > 0.5) out.push({ niveau: "info", fiche: "pea", texte: `${eur(hz.bloqueTotal)} sur le PEA ne sont pas comptés dans l'apport : un retrait avant 5 ans clôturerait le PEA.` });
   }
@@ -1393,7 +1503,7 @@ export function consignes(plan, profil, { alloc, lignes, reeq, achat, per, abond
     else if (per.raison === "refus") out.push({ niveau: "info", fiche: "per", texte: `Pas de PER, comme tu l'as choisi : l'épargne qui y serait allée reste en bourse (PEA, compte-titres, assurance-vie), disponible.${per.economiePossible > 0.5 ? ` Pour information, avec ta tranche à ${per.tmi} %, un PER ferait économiser environ ${eur(per.economiePossible)} d'impôt par an, en échange d'un argent bloqué jusqu'à la retraite (sauf achat de la résidence principale).` : ""}${aUnPER ? " Ton PER actuel est conservé, sans nouveaux versements." : ""}` });
     else if (per.raison === "tmi-faible") out.push({ niveau: "info", fiche: "per", texte: `Tranche d'imposition à ${per.tmi} % : l'avantage du PER est faible${aUnPER ? ", ne pas l'alimenter en priorité" : ", pas de PER pour l'instant"}.` });
     else if (per.raison === "age") out.push({ niveau: "info", fiche: "per", texte: "À partir de 70 ans, les versements sur un PER ne sont plus déductibles." });
-    else if (per.actif) out.push({ niveau: "action", fiche: "per", texte: `${aUnPER ? "Verser" : `Ouvrir un PER${reco ? ` (par exemple ${reco})` : ""} et verser`} ${eur(per.mensuel)} par mois, soit ${eur(per.annuel)} par an : environ ${eur(per.economie)} d'impôt en moins chaque année. Plafond de déduction${per.plafondEstime ? " estimé" : ""}${profil.couple && profil.marie ? " du foyer" : ""} : ${eur(per.plafond)} par an. C'est comme si l'État payait ${Math.round(per.tauxEffectif ?? per.tmi)} % de chaque versement${per.exact ? "" : " (estimation à ta tranche)"}.` });
+    else if (per.actif) out.push({ niveau: "action", fiche: "per", texte: `${aUnPER ? "Verser" : `Ouvrir un PER${reco ? ` (par exemple ${reco})` : ""} et verser`} ${eur(per.mensuel)} par mois, soit ${eur(per.annuel)} par an : environ ${eur(per.economie)} d'impôt en moins chaque année. Plafond de déduction${per.plafondEstime ? " estimé" : ""}${profil.couple && profil.marie ? " du foyer" : ""} : ${eur(per.plafond)} par an. C'est comme si l'État payait ${Math.round(per.tauxEffectif ?? per.tmi)} % de chaque versement${per.exact ? "" : " (estimation à ta tranche)"}.`, pourquoi: pourquoiPER(per, plan, profil) });
     else if (per.raison === "pas-de-flux-bourse") out.push({ niveau: "info", fiche: "per", texte: "PER intéressant pour ta tranche d'imposition, mais ce mois-ci l'épargne va d'abord à la sécurité et à l'apport : on commencera ensuite." });
   }
 
@@ -1417,7 +1527,7 @@ export function analyser(plan, profilSaisi, { aujourdhui = new Date() } = {}) {
   const per0 = conseilPER(plan, profil, base0);
   // L'abondement voyage avec le conseil PER jusqu'à la projection
   const per = per0 ? { ...per0, abondement } : abondement ? { actif: false, abondement } : null;
-  const mouvements = noterBitcoin(plan, noterETF(plan, appliquerPER(base0, per0, plan)), aujourdhui);
+  const mouvements = finaliserPourquoi(noterBitcoin(plan, noterETF(plan, appliquerPER(base0, per0, plan)), aujourdhui));
   const cons = consignes(plan, profil, { alloc, lignes, reeq, achat, per: per0, abondement, aujourdhui });
   return { profil, capital: C, alloc, etapes, lignes, actuel, reeq, mouvements, achat, per, abondement, consignes: cons };
 }
