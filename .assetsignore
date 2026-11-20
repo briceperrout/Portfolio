@@ -17,6 +17,9 @@ outils
 serveur.py
 wrangler.toml
 .assetsignore
+# Vérification de types JSDoc (CI) : jamais chargés par le navigateur
+jsconfig.json
+types.d.ts
 __pycache__
 .mypy_cache
 .wrangler

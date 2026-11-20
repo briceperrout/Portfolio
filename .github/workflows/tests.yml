@@ -20,6 +20,8 @@ jobs:
           for f in *.js *.mjs ui/*.js vues/*.js outils/*.mjs; do
             node --check "$f"
           done
+      - name: Types JSDoc (modules marqués // @ts-check, voir jsconfig.json)
+        run: npx -y -p typescript@7.0.2 tsc -p jsconfig.json --noEmit
       - name: Suites JavaScript
         run: node --test test_*.mjs
       - name: Syntaxe Python

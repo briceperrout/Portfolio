@@ -90,6 +90,26 @@ verifier("cmp contient", ["quart_pp", "usufruit", "communaute_universelle"].ever
 verifier("cmp trié", cmp.every((l, i) => i === 0 || cmp[i - 1].total <= l.total), true);
 const premiereReelle = cmp.find((l) => l.option !== "communaute_universelle");
 verifier("auto = meilleure option", simulerSuccession({ ...cas7, optionConjoint: "auto" }).optionRetenue, premiereReelle.option);
+// « auto » doit tenir compte de l'assurance-vie, du PER et des biens propres du conjoint, comme le comparateur affiché
+// (l'entrée était normalisée deux fois : ces trois champs tombaient à 0 et l'option choisie pouvait coûter plus cher).
+{
+  const avecAV = { situation: "mariage", enfants: 4, ageConjoint: 90, ageDefunt: 85, donationDernierVivant: true, optionConjoint: "auto",
+    actifs: [{ valeur: 400000, nature: "commun" }], assuranceVie: { avant70: 200000 }, clauseAV: "enfants", patrimoineConjoint: { propre: 300000 } };
+  const moinsChere = comparerOptionsConjoint(avecAV).find((l) => l.option !== "communaute_universelle");
+  verifier("auto = meilleure option avec AV et biens propres du conjoint", simulerSuccession(avecAV).optionRetenue, moinsChere.option);
+  let ecarts = 0, graine = 7;
+  const tirer = (liste) => liste[Math.floor((graine = (graine * 1103515245 + 12345) % 2147483648) / 2147483648 * liste.length)];
+  for (let i = 0; i < 300; i++) {
+    const age = tirer([45, 62, 72, 85, 92]);
+    const e = { situation: "mariage", enfants: tirer([1, 2, 3, 4]), ageDefunt: age, ageConjoint: age + tirer([-10, 0, 5]), donationDernierVivant: tirer([true, false]),
+      optionConjoint: "auto", actifs: [{ valeur: tirer([100000, 900000, 3000000]), nature: "commun" }, { valeur: tirer([0, 1500000]), nature: "propre" }],
+      assuranceVie: { avant70: tirer([0, 1500000]), apres70Primes: tirer([0, 100000]) }, per: { valeur: tirer([0, 300000]) },
+      clauseAV: tirer(["conjoint_puis_enfants", "enfants"]), patrimoineConjoint: { propre: tirer([0, 1000000, 4000000]) } };
+    const m = comparerOptionsConjoint(e).find((l) => l.option !== "communaute_universelle");
+    if (simulerSuccession(e).optionRetenue !== m.option) ecarts++;
+  }
+  verifier("auto = meilleure option sur 300 entrées tirées (graine fixe)", ecarts, 0, 0);
+}
 verifier("cmp hors mariage", comparerOptionsConjoint({ situation: "seul", enfants: 1 }), []);
 // 16. Pureté
 const entree = JSON.parse(JSON.stringify({ ...cas7, optionConjoint: "auto", donations: [{ annee: 2018, montant: 50000 }], assuranceVie: { avant70: 100000 } }));

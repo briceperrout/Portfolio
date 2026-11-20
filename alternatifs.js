@@ -1,3 +1,4 @@
+// @ts-check
 // =====================================================================
 //  PLACEMENTS ALTERNATIFS : SCPI (fiscalité réelle, SCPI européennes, délai de jouissance) et nue-propriété temporaire
 //  Pur, aucun DOM, aucun accès au stockage. Les taux réglementaires viennent de fiscal.js (PRELEVEMENTS) ; les valeurs du foyer
@@ -16,13 +17,20 @@
 import { impotBareme, PRELEVEMENTS } from "./fiscal.js";
 import { triAnnuel } from "./locatif.js";
 
+/** @typedef {import("./types").HypothesesPlan} HypothesesPlan */
+/** Valeur saisie : nombre, texte d'un champ de formulaire, ou vide ("" et null valent « non renseigné »).
+ * @typedef {number | string | null | undefined} Saisie */
+/** Foyer fiscal vu par la SCPI (adaptateur foyerScpiDe de moteur.js).
+ * @typedef {{ revenuImposable?: Saisie, parts?: Saisie, partsBase?: Saisie, tmi?: Saisie }} FoyerScpi */
+/** @typedef {{ partEtrangere?: Saisie, impotEtranger?: Saisie }} OptionsScpi */
+
 // Hypothèse (non réglementaire) quand la tranche marginale est inconnue : tranche courante des épargnants qui investissent en SCPI
 export const TMI_PAR_DEFAUT = 30;
 // Revenu de référence (en euros) pour exprimer la fiscalité en pourcentage
 const REVENU_REFERENCE = 1000;
 
-const nombre = (x) => (x === "" || x == null ? NaN : Number(x));
-const positif = (x) => { const n = nombre(x); return Number.isFinite(n) && n > 0 ? n : 0; };
+const nombre = (/** @type {unknown} */ x) => (x === "" || x == null ? NaN : Number(x));
+const positif = (/** @type {unknown} */ x) => { const n = nombre(x); return Number.isFinite(n) && n > 0 ? n : 0; };
 
 /**
  * Fiscalité des revenus d'une SCPI pour un foyer.
@@ -31,6 +39,7 @@ const positif = (x) => { const n = nombre(x); return Number.isFinite(n) && n > 0
  * options : partEtrangere (% des revenus de source européenne), impotEtranger (% retenu à l'étranger sur ces revenus).
  * Retour : { tauxGlobal (%), irFrance, psFrance, impotEtranger, surcoutTauxEffectif, mode: "exact"|"approche", tmiEstimee }.
  */
+/** @param {FoyerScpi | null | undefined} foyer @param {Saisie} revenuScpi @param {OptionsScpi} [options] */
 export function fiscaliteScpi(foyer, revenuScpi, { partEtrangere = 0, impotEtranger = 0 } = {}) {
   const revenu = positif(revenuScpi);
   const pe = Math.min(100, positif(partEtrangere)), taxeEtr = positif(impotEtranger);
@@ -40,8 +49,8 @@ export function fiscaliteScpi(foyer, revenuScpi, { partEtrangere = 0, impotEtran
   const impotEtrangerEuros = (Re * taxeEtr) / 100;
   let irFrance, surcout = 0, tmiEstimee = false;
   if (exact) {
-    const base = positif(foyer.partsBase) > 0 ? positif(foyer.partsBase) : parts;
-    const impot = (r) => impotBareme(r, parts, base).impot;
+    const base = positif(foyer?.partsBase) > 0 ? positif(foyer?.partsBase) : parts;
+    const impot = (/** @type {number} */ r) => impotBareme(r, parts, base).impot;
     irFrance = impot(R0 + Rfr) - impot(R0);
     // Taux effectif : les revenus étrangers, exonérés en France, relèvent le taux appliqué aux revenus français
     const total = R0 + Rfr + Re;
@@ -57,24 +66,29 @@ export function fiscaliteScpi(foyer, revenuScpi, { partEtrangere = 0, impotEtran
   return { tauxGlobal, irFrance, psFrance, impotEtranger: impotEtrangerEuros, surcoutTauxEffectif: surcout, mode: exact ? "exact" : "approche", tmiEstimee };
 }
 
-/** Taux global d'imposition (%) des revenus d'une SCPI pour ce foyer, sur 1 000 € de revenus (voir fiscaliteScpi). */
+/** Taux global d'imposition (%) des revenus d'une SCPI pour ce foyer, sur 1 000 € de revenus (voir fiscaliteScpi).
+ * @param {FoyerScpi | null | undefined} foyer @param {OptionsScpi} [options] */
 export const tauxFiscalScpi = (foyer, options) => fiscaliteScpi(foyer, REVENU_REFERENCE, options).tauxGlobal;
 
-/** Part (%) du versement perdue pendant le délai de jouissance (les parts ne rapportent rien tant que le délai court). */
+/** Part (%) du versement perdue pendant le délai de jouissance (les parts ne rapportent rien tant que le délai court).
+ * @param {Saisie} tauxDistribution @param {Saisie} delaiMois */
 export const coutJouissance = (tauxDistribution, delaiMois) => (positif(tauxDistribution) * positif(delaiMois)) / 12;
 
-/** Délai de jouissance retenu (mois) : celui du profil s'il est renseigné, sinon l'hypothèse du plan (plan.hypotheses.scpi). */
+/** Délai de jouissance retenu (mois) : celui du profil s'il est renseigné, sinon l'hypothèse du plan (plan.hypotheses.scpi).
+ * @param {HypothesesPlan | null | undefined} hypotheses @param {Saisie} [delaiProfil] */
 export function delaiJouissance(hypotheses, delaiProfil = null) {
   const saisi = nombre(delaiProfil);
   return Number.isFinite(saisi) && saisi >= 0 ? saisi : positif(hypotheses?.scpi?.delaiJouissanceMois);
 }
 
-/** Frais d'entrée effectifs (%) d'une souscription de SCPI : frais de souscription + manque à gagner du délai de jouissance. */
+/** Frais d'entrée effectifs (%) d'une souscription de SCPI : frais de souscription + manque à gagner du délai de jouissance.
+ * @param {HypothesesPlan | null | undefined} hypotheses @param {Saisie} [delaiProfil] */
 export function fraisEntreeScpiEffectifs(hypotheses, delaiProfil = null) {
   return positif(hypotheses?.fraisEntree?.scpi) + coutJouissance(hypotheses?.rendements?.scpi, delaiJouissance(hypotheses, delaiProfil));
 }
 
-/** Décote (%) de la nue-propriété sur une durée : valeur actualisée des revenus abandonnés (estimation économique, pas un barème). */
+/** Décote (%) de la nue-propriété sur une durée : valeur actualisée des revenus abandonnés (estimation économique, pas un barème).
+ * @param {Saisie} tauxDistribution @param {Saisie} dureeAns */
 export function decoteNuePropriete(tauxDistribution, dureeAns) {
   const d = positif(tauxDistribution), n = positif(dureeAns);
   return d > 0 && n > 0 ? (1 - Math.pow(1 + d / 100, -n)) * 100 : 0;
@@ -85,6 +99,8 @@ export function decoteNuePropriete(tauxDistribution, dureeAns) {
  * La pleine propriété verse chaque année un revenu net d'impôt (tauxFiscal : taux global de fiscaliteScpi), la première année réduite
  * par le délai de jouissance ; la nue-propriété ne verse rien mais s'achète avec une décote et se retrouve en pleine propriété à l'échéance.
  * Retour : { decote, decoteEstimee, valeurFinaleNP, triNP, triPP (%), ecart (points), revenusNetsPP (total), fluxPP, avertissements }, ou null si les entrées sont inexploitables.
+ * @param {{ montant?: Saisie, dureeAns?: Saisie, tauxDistribution?: Saisie, revalorisation?: Saisie, decote?: Saisie, fraisEntree?: Saisie,
+ *   delaiJouissanceMois?: Saisie, tauxFiscal?: Saisie }} [entree]
  */
 export function comparerNuePropriete({ montant, dureeAns, tauxDistribution, revalorisation = 0, decote = null, fraisEntree = 0, delaiJouissanceMois = 0, tauxFiscal = 0 } = {}) {
   const M = positif(montant), n = Math.round(positif(dureeAns));
