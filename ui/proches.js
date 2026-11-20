@@ -3,7 +3,8 @@
 import { $, clone, memo, fusion, etat, proches, cle, docCourant, horsSauvegarde, echapper, PROFIL_VIDE, PROFIL_EXEMPLE, validerProfil } from "./commun.js";
 import { rendreSuivi, reinitialiserBrouillonReleve } from "../vues/suivi.js";
 import { planifierTrajectoire } from "../vues/trajectoire.js";
-import { signalerCorrections, completerProfil, remplirProfil, rendreResultats, majCtaDecouverte, majBandeauScenario, retirerParamPartage } from "../app.js";
+import { majCtaDecouverte } from "./decouverte.js";
+import { signalerCorrections, completerProfil, remplirProfil, rendreResultats, majBandeauScenario, retirerParamPartage } from "../app.js";
 // ---------------------------------------------------------------- profils des proches
 // profils/{id}      : profils créés par l'auteur du plan (lus et modifiés par lui seul)
 // situations/{id}   : la situation qu'un proche enregistre lui-même (lue par lui et par l'auteur)
