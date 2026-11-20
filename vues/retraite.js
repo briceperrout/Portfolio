@@ -11,7 +11,8 @@ import { estimerPension, ageEnTexte } from "../pension.js";
 import { projectionCourante, projectionEnCache, obtenirProjection, marquerCalculEnCours, finCalcul, graphiqueEventail, blocObjectifs } from "./projection-commune.js";
 import { calculer } from "../ui/calcul.js";
 import { planifierTrajectoire, programmerRendu } from "./trajectoire.js";
-import { niveauCourant, normaliserProfil, texteLie, profilPourMoteur, planifierSauvegardeProfil, syncRetraite0, choisirAgeDepart } from "../app.js";
+import { niveauCourant, normaliserProfil, texteLie, profilPourMoteur, syncRetraite0, choisirAgeDepart } from "../app.js";
+import { planifierSauvegardeProfil } from "../ui/proches.js";
 import { lireSaisieNumerique } from "../ui/saisie.js";
 
 // Liberté financière : capital qui suffit (règle des 4 %), et âge « Coast FIRE » à partir duquel

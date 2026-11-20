@@ -7,7 +7,8 @@ import { releveDepuisImport, lireReleveColle, eur, pct, COMPTES_PRU, TAILLE_MAX_
 import { nomVue } from "../niveaux.js";
 import { lierTermes } from "../lexique.js";
 import { versCSV, echeancesProfil, echeancesGenerales } from "../calendrier.js";
-import { normaliserProfil, profilPourMoteur, lienFiche, ecrireDoc, remplirProfil, rendreResultats, texteLie, niveauCourant, telechargerFichier, echelle, colonnesSurvol } from "../app.js";
+import { normaliserProfil, profilPourMoteur, lienFiche, remplirProfil, rendreResultats, texteLie, niveauCourant, telechargerFichier, echelle, colonnesSurvol } from "../app.js";
+import { ecrireDoc } from "../ui/proches.js";
 import { lireSaisieNumerique } from "../ui/saisie.js";
 import { planifierTrajectoire } from "./trajectoire.js";
 
