@@ -252,7 +252,7 @@ function blocAllocation(res, compact = false) {
   }).join("");
   const ecart = (v) => (Math.abs(v) < 0.5 ? '<span class="muted">0 €</span>' : `<span class="${v > 0 ? "ecart-plus" : "ecart-moins"}">${v > 0 ? "+" : "−"}${eur(Math.abs(v))}</span>`);
   const lignes = classes.map((c) => `<tr><td><span class="pastille" style="background:var(${COULEUR[c]})"></span>${plan.classes[c].libelle}</td>
-    <td class="m">${eur(res.actuel[c])}</td><td class="m">${eur(res.alloc[c])}</td><td class="m">${pct((100 * res.alloc[c]) / C)}</td><td class="m">${ecart(res.alloc[c] - res.actuel[c])}</td></tr>`).join("");
+    <td class="m" data-label="Actuel">${eur(res.actuel[c])}</td><td class="m" data-label="Cible">${eur(res.alloc[c])}</td><td class="m" data-label="Part">${pct((100 * res.alloc[c]) / C)}</td><td class="m" data-label="Écart">${ecart(res.alloc[c] - res.actuel[c])}</td></tr>`).join("");
   return `
     <div class="chiffres">
       <div><b class="num">${eur(res.capital)}</b><span>capital</span></div>
@@ -262,7 +262,7 @@ function blocAllocation(res, compact = false) {
     <div class="barre" role="group" aria-label="Répartition cible">${segs}</div>
     ${compact
       ? `<div class="legende">${classes.filter((c) => res.alloc[c] > 0.5).map((c) => `<span><span class="pastille" style="background:var(${COULEUR[c]})"></span>${plan.classes[c].libelle} <b class="num">${eur(res.alloc[c])}</b></span>`).join("")}</div>`
-      : `<div class="table-wrap"><table><thead><tr><th>Classe</th><th class="m">Actuel</th><th class="m">Cible</th><th class="m">Part</th><th class="m">Écart</th></tr></thead><tbody>${lignes}</tbody></table></div>
+      : `<div class="table-wrap"><table class="table-cartes"><thead><tr><th>Classe</th><th class="m">Actuel</th><th class="m">Cible</th><th class="m">Part</th><th class="m">Écart</th></tr></thead><tbody>${lignes}</tbody></table></div>
          <ol class="etapes">${res.etapes.map((e) => `<li>${texteLie(e)}</li>`).join("")}</ol>`}`;
 }
 
@@ -580,7 +580,7 @@ export function rendreResultats() {
   const signe = (v) => (Math.abs(v) < 0.5 ? '<span class="muted">0 €</span>' : `<span class="${v > 0 ? "ecart-plus" : "ecart-moins"}">${v > 0 ? "+" : "−"}${eur(Math.abs(v))}</span>`);
 
   const comptes = res.reeq.comptes.map((l) => `<tr><td>${lienFiche(plan.enveloppes[l.enveloppe]?.fiche, env(l.enveloppe)) || env(l.enveloppe)}<div class="statut-compte">${texteLie(l.texte, plan.enveloppes[l.enveloppe]?.fiche)}</div></td>
-    <td class="m">${eur(l.actuel)}</td><td class="m">${eur(l.cible)}</td><td class="m">${signe(l.ecart)}</td></tr>`).join("");
+    <td class="m" data-label="Actuel">${eur(l.actuel)}</td><td class="m" data-label="Cible">${eur(l.cible)}</td><td class="m" data-label="Écart">${signe(l.ecart)}</td></tr>`).join("");
   const eq = res.reeq.moisEquilibre;
   const toutOk = res.reeq.comptes.every((l) => l.statut === "ok");
   const eqTexte = toutOk ? "Les placements sont à l'équilibre." : eq == null ? "Équilibre non atteint en 10 ans avec ces réglages." : eq <= 1 ? "Équilibre atteint dès ce mois-ci." : `Équilibre atteint en environ ${eq} mois.`;
@@ -640,7 +640,7 @@ export function rendreResultats() {
           <div class="table-wrap" style="margin-top:8px"><table><tbody>${mvts || '<tr><td class="muted">Aucun mouvement ce mois-ci.</td></tr>'}</tbody></table></div>${bilanMvts ? `<p class="note" id="res-bilan-mvts" style="margin:8px 0 0">${bilanMvts}</p>` : ""}</section>
         ${siNiveau("intermediaire", () => `<section class="panneau" id="res-montants" data-min="intermediaire"><h2>Montant visé sur chaque compte</h2><p class="note" style="margin:4px 0 8px">${eqTexte} L'argent déjà placé reste sur son compte quand le plan l'autorise ; l'épargne du mois comble les manques et les excédents sont déplacés petit à petit.</p>
           ${rythme ? `<div id="res-rythme" data-min="avance">${rythme}</div>` : ""}
-          <div class="table-wrap"><table><thead><tr><th>Compte</th><th class="m">Actuel</th><th class="m">Cible</th><th class="m">Écart</th></tr></thead><tbody>${comptes}</tbody></table></div></section>`)}
+          <div class="table-wrap"><table class="table-cartes"><thead><tr><th>Compte</th><th class="m">Actuel</th><th class="m">Cible</th><th class="m">Écart</th></tr></thead><tbody>${comptes}</tbody></table></div></section>`)}
         <section class="panneau" id="res-repartition"><h2>Répartition cible</h2><p class="note" style="margin:4px 0 0">${deb ? "Comment le plan répartit ton capital en trois familles : l'argent à l'abri pour les imprévus et tes projets, une part prudente qui bouge peu, et une part dynamique pour le long terme." : "Comment le plan répartit ton capital entre les grandes familles de placements."}</p>${deb ? blocFamilles(res) : blocAllocation(res)}</section>
         ${siNiveau("avance", () => blocExpositionChange())}
         ${deb ? ligneBourseDebutant : siNiveau("intermediaire", () => blocPocheBourse(res))}
@@ -1269,7 +1269,7 @@ function rendreReglages() {
           <td><input type="text" class="texte" id="pays-${k}-eq" data-chemin="residence.pays.${k}.equivalents" data-texte="1" aria-label="Équivalents locaux, ${x.libelle}" value="${echapper(x.equivalents ?? "")}"></td></tr>`).join("")}
         </tbody></table></div>`;
     } else if (g.special === "rendements") {
-      corps = `<div class="table-wrap"><table><thead><tr><th>Classe</th><th>Rendement</th><th>Volatilité</th></tr></thead><tbody>
+      corps = `<div class="table-wrap"><table class="table-cartes"><thead><tr><th>Classe</th><th>Rendement</th><th>Volatilité</th></tr></thead><tbody>
         ${Object.keys(plan.classes).map((c) => `<tr><td>${plan.classes[c].libelle}</td>
           <td>${saisie(`id="rd-${c}" data-chemin="hypotheses.rendements.${c}" step="0.1" ${attrsBornes(`hypotheses.rendements.${c}`, "%")} aria-label="Rendement ${plan.classes[c].libelle}"`, "%", plan.hypotheses.rendements[c])}</td>
           <td>${saisie(`id="vol-${c}" data-chemin="hypotheses.volatilites.${c}" step="1" ${attrsBornes(`hypotheses.volatilites.${c}`, "%")} aria-label="Volatilité ${plan.classes[c].libelle}"`, "%", plan.hypotheses.volatilites?.[c])}</td></tr>`).join("")}
@@ -1654,7 +1654,26 @@ majReseau();
 // Service worker : HTTPS ou localhost uniquement (contrainte du navigateur). Un échec d'enregistrement n'est jamais bloquant.
 if ("serviceWorker" in navigator && (location.protocol === "https:" || ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname))) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("service-worker.js").catch((e) => console.warn("PWA : service worker non enregistré", e));
+    navigator.serviceWorker.register("service-worker.js").then(surveillerMiseAJour).catch((e) => console.warn("PWA : service worker non enregistré", e));
+  });
+}
+
+// Nouvelle version installée pendant qu'un ancien worker contrôle la page : bandeau « Recharger » au lieu d'un remplacement silencieux.
+function surveillerMiseAJour(registration) {
+  const bandeau = $("#bandeau-maj");
+  if (!bandeau || !navigator.serviceWorker.controller) return; // premier chargement : rien à mettre à jour
+  const proposer = (worker) => {
+    bandeau.hidden = false;
+    $("#bandeau-maj-recharger").onclick = () => {
+      let recharge = false;
+      navigator.serviceWorker.addEventListener("controllerchange", () => { if (!recharge) { recharge = true; location.reload(); } });
+      worker.postMessage("passer-a-la-nouvelle-version");
+    };
+  };
+  if (registration.waiting) proposer(registration.waiting);
+  registration.addEventListener("updatefound", () => {
+    const worker = registration.installing;
+    worker?.addEventListener("statechange", () => { if (worker.state === "installed") proposer(worker); });
   });
 }
 
