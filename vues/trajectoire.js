@@ -10,7 +10,8 @@ import { NEUTRE, SCENARIOS_FISCAUX, optionFiscale, comparerTaux } from "../evolu
 import { projectionCourante, projectionEnCache, obtenirProjection, marquerCalculEnCours, finCalcul, graphiqueEventail, cleProjectionActuelle, blocObjectifs } from "./projection-commune.js";
 import { calculer } from "../ui/calcul.js";
 import { rendreRetraite } from "./retraite.js";
-import { echelle, cadre, colonnesSurvol, niveauCourant, profilPourMoteur, siNiveau, blocAchat, normaliserProfil, texteLie, rendreResultats, planifierSauvegardeProfil, A_MAX } from "../app.js";
+import { echelle, cadre, colonnesSurvol, niveauCourant, profilPourMoteur, siNiveau, blocAchat, normaliserProfil, texteLie, rendreResultats, A_MAX } from "../app.js";
+import { planifierSauvegardeProfil } from "../ui/proches.js";
 
 function graphiqueComposition(central, defl, achat) {
   const plan = etat.brouillon;

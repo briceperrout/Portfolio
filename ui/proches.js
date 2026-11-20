@@ -1,0 +1,214 @@
+// Profils des proches : sélecteur, stockage (base partagée ou ce navigateur), enregistrement automatique du profil courant.
+// Aucun effet de bord au niveau du module : les écouteurs sont posés par monterProches(), appelée une fois par app.js.
+import { $, clone, memo, fusion, etat, proches, cle, docCourant, horsSauvegarde, echapper, PROFIL_VIDE, PROFIL_EXEMPLE, validerProfil } from "./commun.js";
+import { rendreSuivi, reinitialiserBrouillonReleve } from "../vues/suivi.js";
+import { planifierTrajectoire } from "../vues/trajectoire.js";
+import { signalerCorrections, completerProfil, remplirProfil, rendreResultats, majCtaDecouverte, majBandeauScenario, retirerParamPartage } from "../app.js";
+// ---------------------------------------------------------------- profils des proches
+// profils/{id}      : profils créés par l'auteur du plan (lus et modifiés par lui seul)
+// situations/{id}   : la situation qu'un proche enregistre lui-même (lue par lui et par l'auteur)
+export function profilModifie() { return !horsSauvegarde() && proches.courant.col !== "exemple" && proches.reference && JSON.stringify(etat.profil) !== JSON.stringify(proches.reference); }
+export function nouvelId() { return etat.db ? etat.db.collection("profils").doc().id : `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`; }
+
+// Stockage : base partagée si disponible, sinon ce navigateur
+export async function ecrireDoc(col, id, data) {
+  if (etat.db) return etat.db.doc(`${col}/${id}`).set(data);
+  const tout = memo.get(`local-${col}`) ?? {}; tout[id] = data; memo.set(`local-${col}`, tout); chargerLocal();
+}
+async function effacerDoc(col, id) {
+  if (etat.db) return etat.db.doc(`${col}/${id}`).delete();
+  const tout = memo.get(`local-${col}`) ?? {}; delete tout[id]; memo.set(`local-${col}`, tout); chargerLocal();
+}
+export function chargerLocal() {
+  for (const col of ["profils", "situations"]) {
+    const tout = memo.get(`local-${col}`) ?? {};
+    proches[col === "profils" ? "liste" : "situations"] = Object.entries(tout).map(([id, d]) => ({ id, ...d }));
+  }
+  apresChangementListes();
+}
+
+function apresChangementListes() {
+  proches.liste.sort((a, b) => (a.nom ?? "").localeCompare(b.nom ?? "", "fr"));
+  proches.situations.sort((a, b) => (a.nom ?? "").localeCompare(b.nom ?? "", "fr"));
+  const d = docCourant();
+  if (proches.courant.col !== "exemple" && !d && proches.pret && !etat.partage) { choisirProfil({ col: "exemple", id: "exemple" }); return; }
+  if (d && !horsSauvegarde()) { // scénario partagé ou simulation : une mise à jour distante ne doit pas les écraser
+    const distant = fusion(PROFIL_VIDE, d.profil);
+    if (!proches.reference) { proches.reference = distant; if (JSON.stringify(etat.profil) !== JSON.stringify(distant) && !memo.get("profil-v2")) chargerDansFormulaire(distant); }
+    else if (!profilModifie() && JSON.stringify(distant) !== JSON.stringify(proches.reference)) { proches.reference = distant; chargerDansFormulaire(distant); }
+  }
+  rendreProches();
+  if (!$("#vue-suivi").hidden) rendreSuivi();
+}
+
+export function chargerDansFormulaire(p) {
+  const avait = !!etat.simulation;
+  etat.simulation = null; // un profil chargé remplace toute simulation en cours
+  // Profil enregistré, reçu par synchro ou brouillon : validé sans base (les appelants ont déjà complété avec la leur)
+  const { profil, corrections } = validerProfil(p);
+  etat.profil = completerProfil(profil);
+  memo.set("profil-v2", etat.profil);
+  signalerCorrections(corrections);
+  remplirProfil(); rendreResultats(); planifierTrajectoire();
+  majBandeauScenario();
+  if (avait) document.dispatchEvent(new CustomEvent("simulation:change", { detail: { active: false } }));
+}
+
+export function choisirProfil(c) {
+  // Choisir un profil enregistré quitte le scénario partagé et toute simulation
+  etat.partage = null; etat.simulation = null;
+  retirerParamPartage();
+  proches.courant = c; memo.set("profil-courant", c);
+  reinitialiserBrouillonReleve();
+  proches.zone = null;
+  if (c.col === "exemple") { proches.reference = null; chargerDansFormulaire(clone(PROFIL_EXEMPLE)); }
+  else { const d = docCourant(); proches.reference = fusion(PROFIL_VIDE, d?.profil); chargerDansFormulaire(proches.reference); }
+  proches.statut = "";
+  rendreProches();
+  document.dispatchEvent(new CustomEvent("profil:change")); // l'assistant recharge l'historique de ce profil
+}
+
+export function planifierSauvegardeProfil() {
+  if (proches.courant.col === "exemple" || proches.mode === "lecture" || horsSauvegarde()) { rendreEtatProfil(); return; }
+  proches.statut = "Modifications en cours…"; rendreEtatProfil();
+  clearTimeout(proches.minuteur);
+  proches.minuteur = setTimeout(sauverProfilCourant, 1200);
+}
+export async function sauverProfilCourant() {
+  if (proches.enCours) { proches.minuteur = setTimeout(sauverProfilCourant, 600); return; }
+  const d = docCourant(); if (!d || !profilModifie()) { proches.statut = ""; rendreEtatProfil(); return; }
+  proches.enCours = true; proches.statut = "Enregistrement…"; rendreEtatProfil();
+  const instantane = clone(etat.profil);
+  try {
+    await ecrireDoc(proches.courant.col, proches.courant.id, { nom: d.nom, profil: instantane, suivi: d.suivi ?? null, majLe: new Date().toISOString() });
+    proches.reference = instantane; proches.statut = "Enregistré";
+  } catch (err) {
+    proches.statut = `Échec de l'enregistrement (${err?.code ?? "erreur"}). Les modifications sont gardées dans ce navigateur ; elles seront renvoyées à la prochaine modification.`;
+  }
+  proches.enCours = false; rendreEtatProfil();
+}
+
+export function rendreEtatProfil() {
+  majCtaDecouverte();
+  const el = $("#etat-profil"); if (!el) return;
+  const d = docCourant();
+  let t;
+  if (etat.partage) t = "Scénario partagé : rien n'est enregistré.";
+  else if (etat.simulation) t = "Simulation What-If en cours : rien n'est enregistré.";
+  else if (proches.courant.col === "exemple") t = "Profil d'exemple : tes modifications restent dans ce navigateur (jamais synchronisées) ; choisir à nouveau « Exemple » les efface.";
+  else if (proches.statut) t = proches.statut;
+  else t = d?.majLe ? `Enregistré automatiquement · mis à jour le ${new Date(d.majLe).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}` : "Enregistré automatiquement.";
+  if (!etat.partage && !etat.simulation) {
+    if (proches.courant.col === "profils" && proches.mode === "partage") t += " Visible par toi seul.";
+    if (proches.courant.col === "situations" && proches.mode === "partage") t += proches.auteur ? " Situation envoyée par ce proche." : " Visible par toi et l'auteur du plan.";
+    if (proches.mode === "local" && proches.courant.col !== "exemple") t += " (dans ce navigateur uniquement)";
+  }
+  el.textContent = t;
+}
+
+export function rendreProches() {
+  const sel = $("#sel-profil"); if (!sel) return;
+  const opt = (c, nom) => `<option value="${echapper(cle(c))}">${echapper(nom || "Sans nom")}</option>`;
+  let html = opt({ col: "exemple", id: "exemple" }, "Exemple");
+  if (proches.auteur && proches.liste.length) html += `<optgroup label="Mes proches">${proches.liste.map((d) => opt({ col: "profils", id: d.id }, d.nom)).join("")}</optgroup>`;
+  if (proches.situations.length) html += `<optgroup label="${proches.auteur ? "Situations envoyées par tes proches" : "Ma situation"}">${proches.situations.map((d) => opt({ col: "situations", id: d.id }, d.nom)).join("")}</optgroup>`;
+  if (etat.partage) html = `<option value="partage:lien">🔗 Scénario partagé</option>` + html;
+  sel.innerHTML = html;
+  sel.value = etat.partage ? "partage:lien" : cle(proches.courant);
+
+  const z = $("#actions-proches");
+  const d = docCourant();
+  if (etat.partage) {
+    z.innerHTML = ""; // renommer, supprimer, créer : ces actions visent le profil enregistré, pas le scénario partagé
+  } else if (proches.zone?.type === "nom") {
+    z.innerHTML = `<label for="nom-profil" class="small">${proches.zone.libelle}</label>
+      <div class="ligne-actions"><input id="nom-profil" class="texte" type="text" maxlength="60" value="${echapper(proches.zone.valeur ?? "")}" placeholder="Prénom">
+      <button type="button" class="principal" id="nom-ok">${proches.zone.bouton}</button><button type="button" class="lien" id="nom-annuler">Annuler</button></div>`;
+    setTimeout(() => $("#nom-profil")?.focus(), 0);
+  } else if (proches.zone?.type === "supprimer") {
+    z.innerHTML = `<p class="small" style="margin:0">Supprimer « ${echapper(d?.nom ?? "")} » ? C'est définitif.</p>
+      <div class="ligne-actions"><button type="button" id="suppr-oui">Oui, supprimer</button><button type="button" class="lien" id="suppr-non">Non</button></div>`;
+  } else {
+    const boutons = [];
+    if (proches.mode !== "lecture" && proches.auteur) boutons.push(`<button type="button" id="act-nouveau">Nouveau proche</button>`);
+    if (proches.mode !== "lecture" && !proches.auteur && !proches.situations.length) boutons.push(`<button type="button" class="principal" id="act-ma-situation">Enregistrer ma situation</button>`);
+    if (d && proches.mode !== "lecture") boutons.push(`<button type="button" class="lien" id="act-renommer">Renommer</button>`, `<button type="button" class="lien" id="act-supprimer">Supprimer</button>`);
+    z.innerHTML = boutons.length ? `<div class="ligne-actions">${boutons.join("")}</div>` : "";
+  }
+  rendreEtatProfil();
+}
+
+async function validerNom() {
+  const nom = $("#nom-profil")?.value.trim();
+  if (!nom) { $("#nom-profil")?.focus(); return; }
+  const z = proches.zone; const maj = new Date().toISOString();
+  try {
+    if (z.action === "nouveau") {
+      const id = nouvelId();
+      await ecrireDoc("profils", id, { nom, profil: clone(PROFIL_VIDE), majLe: maj });
+      if (!proches.liste.some((x) => x.id === id)) proches.liste.push({ id, nom, profil: clone(PROFIL_VIDE), majLe: maj });
+      choisirProfil({ col: "profils", id });
+    } else if (z.action === "situation") {
+      const id = etat.db ? proches.moi : "moi";
+      const profil = clone(etat.profil);
+      await ecrireDoc("situations", id, { nom, profil, majLe: maj });
+      if (!proches.situations.some((x) => x.id === id)) proches.situations.push({ id, nom, profil, majLe: maj });
+      proches.courant = { col: "situations", id }; memo.set("profil-courant", proches.courant);
+      proches.reference = fusion(PROFIL_VIDE, profil); proches.zone = null; proches.statut = "Enregistré"; rendreProches();
+    } else if (z.action === "renommer") {
+      const d = docCourant();
+      await ecrireDoc(proches.courant.col, proches.courant.id, { nom, profil: clone(etat.profil), suivi: d?.suivi ?? null, majLe: maj });
+      if (d) d.nom = nom; proches.reference = clone(etat.profil); proches.zone = null; rendreProches();
+    }
+  } catch (err) {
+    proches.zone = null; proches.statut = `Action impossible (${err?.code ?? "erreur"}). Réessaie dans un instant.`; rendreProches();
+  }
+}
+
+export async function brancherProches(db, user, auteur) {
+  if (!db) { proches.mode = "local"; proches.auteur = true; proches.pret = true; chargerLocal(); return; }
+  proches.auteur = auteur;
+  proches.moi = (await user?.id?.()) ?? null;
+  proches.mode = auteur || proches.moi ? "partage" : "lecture";
+  let attendus = auteur ? 2 : proches.moi ? 1 : 0;
+  const pret = () => { if (--attendus <= 0) proches.pret = true; };
+  if (attendus === 0) proches.pret = true;
+  const surErreur = (err) => { proches.statut = `Profils enregistrés inaccessibles (${err.code}).`; pret(); rendreProches(); };
+  if (auteur) {
+    db.collection("profils").onSnapshot((qs) => { proches.liste = qs.docs.map((s) => ({ id: s.id, ...s.data() })); if (!qs.metadata.fromCache) pret(); apresChangementListes(); }, surErreur);
+    db.collection("situations").onSnapshot((qs) => { proches.situations = qs.docs.map((s) => ({ id: s.id, ...s.data() })); if (!qs.metadata.fromCache) pret(); apresChangementListes(); }, surErreur);
+  } else if (proches.moi) {
+    db.doc(`situations/${proches.moi}`).onSnapshot((s) => { proches.situations = s.exists ? [{ id: s.id, ...s.data() }] : []; if (!s.metadata.fromCache) pret(); apresChangementListes(); }, surErreur);
+  }
+  rendreProches();
+}
+
+export function monterProches() {
+  $("#sel-profil").addEventListener("change", (e) => {
+    const [col, ...reste] = e.target.value.split(":");
+    if (col === "partage") return; // option d'affichage du scénario partagé : rien à charger
+    if (profilModifie()) sauverProfilCourant();
+    choisirProfil({ col, id: reste.join(":") });
+  });
+  $("#actions-proches").addEventListener("click", async (e) => {
+    const id = e.target.id;
+    const d = docCourant();
+    if (id === "act-nouveau") proches.zone = { type: "nom", action: "nouveau", libelle: "Prénom du proche (le profil part de zéro)", bouton: "Créer" };
+    else if (id === "act-ma-situation") proches.zone = { type: "nom", action: "situation", libelle: "Ton prénom, pour que l'auteur du plan te reconnaisse", bouton: "Enregistrer" };
+    else if (id === "act-renommer") proches.zone = { type: "nom", action: "renommer", libelle: "Nouveau nom", bouton: "Renommer", valeur: d?.nom };
+    else if (id === "act-supprimer") proches.zone = { type: "supprimer" };
+    else if (id === "nom-annuler" || id === "suppr-non") proches.zone = null;
+    else if (id === "suppr-oui" && d) {
+      try {
+        await effacerDoc(proches.courant.col, proches.courant.id);
+        try { localStorage.removeItem(`chat-hist:${cle(proches.courant)}`); } catch { /* stockage indisponible */ } // l'historique de l'assistant suit le profil
+        choisirProfil({ col: "exemple", id: "exemple" });
+      }
+      catch (err) { proches.statut = `Suppression impossible (${err?.code ?? "erreur"}).`; proches.zone = null; }
+    } else if (id === "nom-ok") { await validerNom(); return; }
+    else return;
+    rendreProches();
+  });
+  $("#actions-proches").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.id === "nom-profil") { e.preventDefault(); validerNom(); } });
+
+}
