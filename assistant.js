@@ -870,7 +870,7 @@ const ecrireReglages = (r) => { try { localStorage.setItem(CLE_REGLAGES, JSON.st
 
 const MESSAGES_ERREUR = {
   no_key: "clé OpenAI absente côté serveur", reseau: "serveur injoignable", origine_refusee: "origine refusée", turnstile: "vérification anti-robot refusée", trop_de_requetes: "trop de requêtes, patiente une minute",
-  openai_401: "clé OpenAI refusée", openai_429: "quota OpenAI atteint", quota_journalier: "quota gratuit du jour préservé", vide: "réponse vide", flux: "flux interrompu", delai: "délai dépassé",
+  openai_401: "clé OpenAI refusée", openai_429: "quota OpenAI atteint", quota_journalier: "quota gratuit du jour préservé", quota_ip: "ta limite du jour est atteinte, l'IA en ligne reprendra demain", vide: "réponse vide", flux: "flux interrompu", delai: "délai dépassé",
 };
 const TEXTE_WHATIF = "**Simulation What-If**\n- Voici le scénario que je peux appliquer à ton profil : un clic recalcule tes résultats et ta trajectoire.\n- Rien n'est enregistré, tu peux annuler à tout moment.";
 
