@@ -4,7 +4,7 @@
 import { $, etat, memo, echapper, keur, cleProfilCourant, GEOM, ORDRE, COULEUR, TYPES_EV } from "../ui/commun.js";
 import { eurArrondi, eurEnviron, arrondiLisible, pourcentChances } from "../utilitaires.js";
 import { eur, pct, diagnosticAchat, carriereDe, tauxGains, profilRisque } from "../moteur.js";
-import { libertePatrimoine, moisPrecaution, CRISES, simulerCrise, backtesterHistorique, scenarioInflation, SCENARIO_INFLATION } from "../projection.js";
+import { libertePatrimoine, moisPrecaution, CRISES, simulerCrise, backtesterHistorique, scenarioInflation, SCENARIO_INFLATION, resumerScenario, ECARTS_SENSIBILITE } from "../projection.js";
 import { HISTORIQUE } from "../historique.js";
 import { NEUTRE, SCENARIOS_FISCAUX, optionFiscale, comparerTaux } from "../evolution-fiscale.js";
 import { projectionCourante, projectionEnCache, obtenirProjection, marquerCalculEnCours, finCalcul, graphiqueEventail, cleProjectionActuelle, blocObjectifs } from "./projection-commune.js";
@@ -260,12 +260,15 @@ export function rendreTrajectoire() {
     </section>`)}
     ${siNiveau("intermediaire", panneauRapporte)}
     ${siNiveau("avance", panneauApresImpots)}
-    ${siNiveau("avance", () => `<section class="panneau" id="bloc-ab" data-min="avance">${blocScenarios(r, reel)}</section>`)}
+    ${siNiveau("intermediaire", () => `<section class="panneau" id="tr-sensibilite" data-min="intermediaire"></section>`)}
+    ${siNiveau("intermediaire", () => `<section class="panneau" id="bloc-ab" data-min="intermediaire">${blocScenarios(r, reel)}</section>`)}
     ${siNiveau("avance", () => `<section class="panneau" id="bloc-fiscal" data-min="avance"></section>`)}`;
   rendreCrise();
   rendreHistorique();
   rendreInflation();
   rendreFiscal();
+  rendreSensibilite();
+  completerAgeActuel();
   try { performance.measure(`rendreTrajectoire:${niveauCourant()}`, { start: t0 }); } catch {} // mesure lisible via performance.getEntriesByType("measure")
 }
 
@@ -378,7 +381,9 @@ function afficherFiscal(out, base, r, h) {
 }
 // ---------------------------------------------------------------- comparer des scénarios
 // Jusqu'à 3 scénarios figés (mémorisés dans ce navigateur et dans l'export), comparés au profil actuel.
-const MAX_SCENARIOS = 3, COULEURS_SC = ["--s2", "--s5", "--s7"];
+const MAX_SCENARIOS = 3, COULEURS_SC = ["--s2", "--s5", "--s7"], TIRETS_SC = ["6 4", "2 3", "10 3 2 3"];
+// Trait de légende : même couleur et même motif de tirets que la courbe (lisible sans distinguer les couleurs)
+const traitLegende = (couleur, tirets = "") => `<svg width="24" height="6" aria-hidden="true" focusable="false" style="vertical-align:middle"><line x1="0" x2="24" y1="3" y2="3" stroke="var(${couleur})" stroke-width="${tirets ? 2 : 2.5}"${tirets ? ` stroke-dasharray="${tirets}"` : ""}/></svg>`;
 // Rangés par profil : chaque profil (l'exemple, le tien, ceux des proches) a ses propres scénarios
 const cleScenarios = () => `scenarios:${cleProfilCourant()}`;
 export function scenariosGardes() {
@@ -398,9 +403,9 @@ function blocScenarios(r, reel) {
   const S = scenariosGardes();
   const lettre = (k) => String.fromCharCode(65 + k);
   const intro = `<h2>Comparer des scénarios</h2>
-    <p class="note" style="margin:4px 0 8px">Par exemple « locataire, 100 % ETF », « achat de ma résidence », « investissement locatif » ou « départ à 55 ans ». Fige le scénario actuel sous un nom, change ton profil, fige le suivant (3 au plus) : chaque courbe se superpose au profil actuel (patrimoine net, scénario central). Survole le graphique pour lire les écarts année par année.</p>
+    <p class="note" style="margin:4px 0 8px">Par exemple « locataire, 100 % ETF », « achat de ma résidence », « investissement locatif » ou « départ à 55 ans ». Fige le scénario actuel sous un nom, change ton profil, fige le suivant (3 au plus) : ses indicateurs clés sont gardés et sa courbe se superpose au profil actuel (patrimoine net, scénario central). Survole le graphique pour lire les écarts année par année.</p>
     <div class="ligne-actions"><input id="ab-nom" type="text" class="texte" maxlength="40" placeholder="Nom du scénario (ex. Locataire, 100 % ETF)" style="max-width:280px"><button type="button" class="principal" id="ab-figer" ${S.length >= MAX_SCENARIOS ? "disabled" : ""}>Figer le scénario actuel${S.length ? ` (${lettre(S.length)})` : " (A)"}</button>${S.length >= MAX_SCENARIOS ? `<span class="small muted">3 scénarios au plus : supprimes-en un pour en figer un autre.</span>` : ""}</div>
-    ${S.length ? `<ul class="points" style="margin:8px 0 0">${S.map((x, k) => `<li><span class="trait" style="display:inline-block;width:18px;height:3px;vertical-align:middle;background:var(${COULEURS_SC[k]})"></span> <b>${lettre(k)} : ${echapper(x.nom || "sans nom")}</b> <span class="small muted">figé le ${new Date(x.date).toLocaleDateString("fr-FR")}</span> <button type="button" class="lien" data-suppr-sc="${k}">Supprimer</button></li>`).join("")}</ul>` : ""}`;
+    ${S.length ? `<ul class="points" style="margin:8px 0 0">${S.map((x, k) => `<li>${traitLegende(COULEURS_SC[k], TIRETS_SC[k])} <b>${lettre(k)} : ${echapper(x.nom || "sans nom")}</b> <span class="small muted">figé le ${new Date(x.date).toLocaleDateString("fr-FR")}</span> <button type="button" class="lien" data-suppr-sc="${k}">Supprimer</button></li>`).join("")}</ul>` : ""}`;
   if (!S.length) return intro;
   const B = r.central.map((p, i) => ({ age: p.age, v: p.net, i }));
   const val = (x) => (reel ? x.v / Math.pow(1 + infl, x.i) : x.v);
@@ -417,7 +422,7 @@ function blocScenarios(r, reel) {
   for (let k = 0; k <= 4; k++) { const v = ymin + ((ymax - ymin) * k) / 4; svg += `<line class="grille-l" x1="${g}" x2="${W - d}" y1="${y(v)}" y2="${y(v)}"/><text x="${g - 8}" y="${y(v) + 4}" text-anchor="end">${keur(v)}</text>`; }
   ages.forEach((a, i) => { if (i % 5 === 0 || i === ages.length - 1) svg += `<text x="${x(i)}" y="${Hh - 9}" text-anchor="middle">${a} ans</text>`; });
   svg += `<line class="axe" x1="${g}" x2="${W - d}" y1="${Hh - b}" y2="${Hh - b}"/>`;
-  series.forEach((se, k) => { svg += `<polyline points="${chemin(se)}" fill="none" stroke="var(${COULEURS_SC[k]})" stroke-width="2" stroke-dasharray="6 4"/>`; });
+  series.forEach((se, k) => { svg += `<polyline points="${chemin(se)}" fill="none" stroke="var(${COULEURS_SC[k]})" stroke-width="2" stroke-dasharray="${TIRETS_SC[k]}"/>`; });
   svg += `<polyline points="${chemin(B)}" fill="none" stroke="var(--s1)" stroke-width="2.5"/>`;
   svg += colonnesSurvol(ages, x, (i) => {
     const vb = val(B[i]);
@@ -426,10 +431,138 @@ function blocScenarios(r, reel) {
   svg += `</svg>`;
   const idx = ages.map((a, i) => i).filter((i) => i % 5 === 0 || i === ages.length - 1);
   const lignes = idx.map((i) => `<tr><td>${ages[i]} ans</td><td class="m"><b>${eur(val(B[i]))}</b></td>${series.map((se) => { if (!se[i]) return '<td class="m muted">—</td>'; const dd = val(B[i]) - val(se[i]); return `<td class="m">${eur(val(se[i]))}<div class="small"><span class="${dd >= 0 ? "ecart-plus" : "ecart-moins"}">actuel ${dd >= 0 ? "+" : "−"}${eur(Math.abs(dd))}</span></div></td>`; }).join("")}</tr>`).join("");
-  return intro + `<div style="margin-top:10px">${svg}</div>
-    <div class="legende-g"><span><span class="trait" style="background:var(--s1)"></span>Profil actuel</span>${S.map((sc, k) => `<span><span class="trait" style="background:var(${COULEURS_SC[k]})"></span>${lettre(k)} : ${echapper(sc.nom || "sans nom")}</span>`).join("")}</div>
+  return intro + tableauIndicateurs(r, S, lettre) + `<div style="margin-top:10px">${svg}</div>
+    <ul class="legende-g" aria-label="Légende du graphique" style="list-style:none;padding:0"><li>${traitLegende("--s1")} Profil actuel (trait plein)</li>${S.map((sc, k) => `<li>${traitLegende(COULEURS_SC[k], TIRETS_SC[k])} ${lettre(k)} : ${echapper(sc.nom || "sans nom")}</li>`).join("")}</ul>
     <div class="table-wrap" style="margin-top:8px"><table><thead><tr><th>Âge</th><th class="m">Actuel</th>${S.map((sc, k) => `<th class="m">${lettre(k)} : ${echapper(sc.nom || "sans nom")}</th>`).join("")}</tr></thead><tbody>${lignes}</tbody></table></div>
     <p class="note" style="margin:8px 0 0">Patrimoine net (placements + immobilier − crédits), scénario central, ${reel ? "en euros d'aujourd'hui" : "en euros de l'époque"}. Les scénarios sont gardés dans ce navigateur et dans l'export de tes données.</p>`;
+}
+
+// Indicateurs clés comparés (euros d'aujourd'hui, scénario central ; chances sur les tirages). Ceux d'un scénario figé sont
+// calculés au moment où il est figé (figerScenario) ; les scénarios figés avant cette version n'en ont pas (« — »).
+function tableauIndicateurs(r, S, lettre) {
+  const actuel = resumerScenario(r, { inflation: etat.brouillon.hypotheses.inflation });
+  const cols = [actuel, ...S.map((x) => x.indicateurs ?? null)];
+  const vide = '<span class="muted">—</span>';
+  const agePossible = (ind, k) => {
+    if (k === 0) {
+      const c = cacheAgeActuel.cle === cleAgeActuel() ? cacheAgeActuel : null;
+      return `<span id="ab-age-actuel">${c ? texteAgePossible(c.age, ind.ageLegal) : '<span class="muted small" role="status">calcul…</span>'}</span>`;
+    }
+    return ind.ageCalcule ? texteAgePossible(ind.agePossible, ind.ageLegal) : vide;
+  };
+  const lignes = [
+    ["Âge de départ", (i) => `${i.ageDepart} ans`],
+    ["Placements à l'âge de départ", (i) => eur(i.patrimoineRetraite)],
+    ["Chances que l'argent dure jusqu'au bout", (i) => (i.probaDure == null ? vide : pourcentChances(i.probaDure))],
+    ["Départ possible au plus tôt (capital intact dans 9 cas sur 10)", agePossible],
+    ["Impôts cumulés (retraits pendant la retraite, puis au décès)", (i) => eur(i.impotCumule)],
+  ];
+  return `<h3 style="margin:14px 0 6px">Indicateurs clés</h3>
+    <div class="table-wrap"><table><thead><tr><th scope="col">Indicateur</th><th scope="col" class="m">Actuel</th>${S.map((sc, k) => `<th scope="col" class="m">${lettre(k)} : ${echapper(sc.nom || "sans nom")}</th>`).join("")}</tr></thead>
+    <tbody>${lignes.map(([lib, f]) => `<tr><th scope="row" style="${TH_LIGNE}">${lib}</th>${cols.map((ind, k) => `<td class="m">${ind ? f(ind, k) : vide}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+    <p class="note" style="margin:6px 0 0">Montants en euros d'aujourd'hui, scénario central (rendements moyens). Les chances viennent des scénarios tirés au hasard. Les impôts cumulés comptent ceux des retraits sur tes placements et ceux dus au décès : l'impôt sur tes salaires et tes pensions n'est pas modélisé. Chaque scénario garde les indicateurs du jour où il a été figé.</p>`;
+}
+// En-tête de ligne (accessibilité : scope="row") avec l'apparence d'une cellule ordinaire
+const TH_LIGNE = "font-weight:normal;text-transform:none;letter-spacing:0;font-size:inherit;color:inherit";
+const texteAgePossible = (age, ageLegal) => (age != null ? `${age} ans` : `pas avant ${ageLegal} ans`);
+// Âge de départ possible du profil actuel (même recherche que l'onglet Retraite, dans le Worker), affiché dès qu'il est prêt
+let cacheAgeActuel = { cle: null, age: null };
+const cleAgeActuel = () => cleProjectionActuelle(true); // retraitePessimiste inclut toujours le projet d'achat
+function completerAgeActuel() {
+  if (!$("#ab-age-actuel") || cacheAgeActuel.cle === cleAgeActuel()) return;
+  const cle = cleAgeActuel();
+  calculer("comparaison-age", cle, { fn: "retraitePessimiste", args: [etat.brouillon, profilPourMoteur(), { etape: "age", scenarios: 200 }] })
+    .then((age) => {
+      if (cleAgeActuel() !== cle) return;
+      cacheAgeActuel = { cle, age };
+      const el = $("#ab-age-actuel"); if (!el) return;
+      const ind = resumerScenario(projectionCourante(achatInclus(), { central: true }), { inflation: etat.brouillon.hypotheses.inflation });
+      el.textContent = texteAgePossible(age, ind?.ageLegal ?? etat.brouillon.hypotheses.ageRetraite ?? 64);
+    })
+    .catch((e) => { if (e.message !== "annulé") { console.error(e); const el = $("#ab-age-actuel"); if (el) el.textContent = "—"; } });
+}
+function rafraichirScenarios() {
+  const el = $("#bloc-ab"); if (!el) return;
+  let r; try { r = projectionEnCache(achatInclus()) ?? projectionCourante(achatInclus(), { central: true }); } catch { return; }
+  el.innerHTML = blocScenarios(r, montantsReels());
+  completerAgeActuel();
+}
+// Figer : la courbe (patrimoine net du scénario central) et les indicateurs clés, calculés dans le Worker sur l'état du clic
+async function figerScenario(bouton) {
+  if (scenariosGardes().length >= MAX_SCENARIOS) return;
+  const nom = $("#ab-nom")?.value?.trim() || "";
+  const plan = etat.brouillon, profil = profilPourMoteur(), inclureAchat = achatInclus(), inflation = plan.hypotheses.inflation;
+  const cle = cleProjectionActuelle(inclureAchat), deja = projectionEnCache(inclureAchat);
+  bouton.disabled = true; bouton.setAttribute("aria-busy", "true"); bouton.textContent = "Calcul des indicateurs…";
+  try {
+    const demandes = [{ fn: "retraitePessimiste", args: [plan, profil, { etape: "age", scenarios: 200 }] }];
+    if (!deja) demandes.push({ fn: "projeter", args: [plan, profil, { inclureAchat }] });
+    const [age, calcule] = await calculer("figer-scenario", cle, { fn: "lot", args: [demandes] });
+    const r = deja ?? calcule, S = scenariosGardes();
+    if (S.length < MAX_SCENARIOS) {
+      const ind = resumerScenario(r, { inflation, agePossible: age });
+      S.push({ nom, date: new Date().toISOString(), points: r.central.map((p, i) => ({ age: p.age, net: p.net, i })), indicateurs: ind ? { ...ind, ageCalcule: true } : null });
+      garderScenarios(S);
+    }
+  } catch (e) { if (e.message !== "annulé") console.error(e); }
+  rafraichirScenarios();
+}
+
+// ---------------------------------------------------------------- sensibilité (« tornade »)
+// Chaque levier déplacé seul (sensibilite de projection.js, dans le Worker) : effet sur les placements à l'âge de départ.
+let cacheSensibilite = { cle: null, s: null };
+const cleSensibilite = () => cleProjectionActuelle(achatInclus());
+const signe = (v) => (v >= 0 ? "+" : "−");
+function enteteSensibilite() {
+  const E = ECARTS_SENSIBILITE;
+  return `<h2>Qu'est-ce qui pèse le plus sur ta retraite ?</h2>
+    <p class="note" style="margin:4px 0 8px">Chaque levier est déplacé seul, le reste ne bouge pas : rendement de tous tes placements ±${E.rendement} point par an, inflation ±${E.inflation} point, épargne mensuelle ±${Math.round(E.epargne * 100)} %, départ ${E.age} an plus tôt ou plus tard. On mesure tes placements à l'âge de départ (scénario central, en euros d'aujourd'hui). Le levier du haut est celui qui compte le plus.</p>`;
+}
+function rendreSensibilite() {
+  const el = $("#tr-sensibilite"); if (!el) return;
+  const cle = cleSensibilite();
+  if (cacheSensibilite.cle === cle) { el.removeAttribute("aria-busy"); el.innerHTML = enteteSensibilite() + tornade(cacheSensibilite.s); return; }
+  el.setAttribute("aria-busy", "true");
+  el.innerHTML = enteteSensibilite() + '<p class="muted small" role="status">Calcul en cours…</p>';
+  calculer("sensibilite", cle, { fn: "sensibilite", args: [etat.brouillon, profilPourMoteur(), { inclureAchat: achatInclus() }] })
+    .then((s) => {
+      if (cleSensibilite() !== cle) return;
+      cacheSensibilite = { cle, s };
+      const out = $("#tr-sensibilite"); if (!out) return;
+      out.removeAttribute("aria-busy"); out.innerHTML = enteteSensibilite() + tornade(s);
+    })
+    .catch((e) => {
+      if (e.message === "annulé") return;
+      console.error(e);
+      const out = $("#tr-sensibilite"); if (out) { out.removeAttribute("aria-busy"); out.innerHTML = enteteSensibilite() + `<p class="erreur">Calcul impossible : ${echapper(e.message)}</p>`; }
+    });
+}
+function tornade(s) {
+  if (!s?.leviers?.length) return '<p class="muted small">La retraite est hors de la période projetée : rien à comparer.</p>';
+  const E = s.ecarts, pc = Math.round(E.epargne * 100);
+  const cotes = { rendement: [`−${E.rendement} pt`, `+${E.rendement} pt`], inflation: [`−${E.inflation} pt`, `+${E.inflation} pt`], epargne: [`−${pc} %`, `+${pc} %`], age: [`${E.age} an plus tôt`, `${E.age} an plus tard`] };
+  const W = GEOM.W, gauche = 190, droite = 16, pas = 40, haut = 26, Hh = haut + s.leviers.length * pas + 6;
+  const m = Math.max(1, ...s.leviers.flatMap((l) => [Math.abs(l.bas.ecart), Math.abs(l.haut.ecart)]));
+  const cx = gauche + (W - gauche - droite) / 2, demi = (W - gauche - droite) / 2 - 56; // place pour les étiquettes
+  const lx = (v) => cx + (v / m) * demi;
+  let svg = `<svg class="graphe" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Effet de chaque levier sur tes placements à l'âge de départ ; détail dans le tableau qui suit">`;
+  svg += `<text x="${cx}" y="${haut - 12}" text-anchor="middle">Base : ${keur(s.base)}</text>`;
+  s.leviers.forEach((l, k) => {
+    const y0 = haut + k * pas;
+    svg += `<text x="${gauche - 10}" y="${y0 + pas / 2 + 3}" text-anchor="end">${echapper(l.libelle)}</text>`;
+    [[l.haut, "--s1", 0], [l.bas, "--s2", 1]].forEach(([c, couleur, j]) => {
+      const x1 = lx(Math.min(0, c.ecart)), x2 = lx(Math.max(0, c.ecart)), y = y0 + 6 + j * 14;
+      svg += `<rect x="${x1.toFixed(1)}" y="${y}" width="${Math.max(1, x2 - x1).toFixed(1)}" height="12" rx="2" fill="var(${couleur})"/>`;
+      svg += `<text x="${(c.ecart >= 0 ? x2 + 4 : x1 - 4).toFixed(1)}" y="${y + 10}" text-anchor="${c.ecart >= 0 ? "start" : "end"}">${signe(c.ecart)}${keur(Math.abs(c.ecart))}</text>`;
+    });
+  });
+  svg += `<line class="axe" x1="${cx}" x2="${cx}" y1="${haut - 6}" y2="${Hh - 2}"/></svg>`;
+  const cellule = (c, lib) => `<td class="m">${lib} : <b>${eur(c.valeur)}</b><div class="small"><span class="${c.ecart >= 0 ? "ecart-plus" : "ecart-moins"}">${signe(c.ecart)}${eur(Math.abs(c.ecart))}</span></div></td>`;
+  return `<div style="margin-top:6px">${svg}</div>
+    <ul class="legende-g" aria-label="Légende du graphique" style="list-style:none;padding:0"><li><span class="pastille" style="background:var(--s1)"></span> Levier augmenté</li><li><span class="pastille" style="background:var(--s2)"></span> Levier diminué</li></ul>
+    <div class="table-wrap" style="margin-top:8px"><table><thead><tr><th scope="col">Levier (base : ${eur(s.base)})</th><th scope="col" class="m">Diminué</th><th scope="col" class="m">Augmenté</th></tr></thead>
+    <tbody>${s.leviers.map((l) => `<tr><th scope="row" style="${TH_LIGNE}">${echapper(l.libelle)}</th>${cellule(l.bas, cotes[l.cle]?.[0] ?? "−")}${cellule(l.haut, cotes[l.cle]?.[1] ?? "+")}</tr>`).join("")}</tbody></table></div>
+    <p class="note" style="margin:8px 0 0">Plus d'inflation fait baisser le montant en euros d'aujourd'hui, même si le montant affiché sur ton relevé est plus élevé. Ce sont des ordres de grandeur sur des hypothèses, pas des prévisions.</p>`;
 }
 
 // Crise rejouée : trois trajectoires (sans crise, en gardant le cap, en paniquant)
@@ -669,13 +802,12 @@ export function monterTrajectoire() {
   });
   $("#trajectoire").addEventListener("click", (e) => {
     const t = e.target;
-    if (t.id !== "ab-figer" && !t.dataset?.supprSc) return;
-    let r; try { r = projectionCourante(achatInclus(), { central: true }); } catch { return; } // seul r.central est gardé
+    if (t.id === "ab-figer") { figerScenario(t); return; }
+    if (!t.dataset?.supprSc) return;
     const S = scenariosGardes();
-    if (t.id === "ab-figer" && S.length < MAX_SCENARIOS) S.push({ nom: $("#ab-nom")?.value?.trim() || "", date: new Date().toISOString(), points: r.central.map((p, i) => ({ age: p.age, net: p.net, i })) });
-    else if (t.dataset.supprSc) S.splice(Number(t.dataset.supprSc), 1);
+    S.splice(Number(t.dataset.supprSc), 1);
     garderScenarios(S);
-    $("#bloc-ab").innerHTML = blocScenarios(r, montantsReels());
+    rafraichirScenarios();
   });
   $("#t-reel").addEventListener("change", rendreTrajectoire);
   $("#trajectoire").addEventListener("change", (e) => {

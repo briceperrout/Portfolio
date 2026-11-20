@@ -20,7 +20,7 @@ import { eur, capitalDe, repartirEnEnveloppes, accepteArgentNeuf, consequencesDe
 import { optionFiscale } from "./evolution-fiscale.js";
 import { encoderProfilPartage, decoderProfilPartage } from "./recap.js";
 import { validerProfil, migrerProfil, VERSION_SCHEMA_PROFIL, SCHEMA_PROFIL, BORNES_PROFIL, PROFIL_EXEMPLE, PROFIL_VIDE, fusion, decrireCorrections, verifierNombre, verifierChamp, bornesDuChemin, incoherencesProfil } from "./ui/commun.js";
-import { BITCOIN_DEBUT, comparerFrais, FRAIS_CHARGE, FRAIS_OPTIMISE, RENDEMENT_BRUT_FRAIS, projeter, projeterCentral, libertePatrimoine, moisPrecaution, capitalNecessaire, generateur, fenetresHistoriques, backtesterHistorique, MATRICES_CORRELATION, REGIMES, cholesky, etalonnerRegimes, preparerCorrelations, rendementsCorreles, SCENARIO_INFLATION, scenarioInflation, executerCalcul, retraitePessimiste, contexteRetraite, evaluerRetraite } from "./projection.js";
+import { BITCOIN_DEBUT, comparerFrais, FRAIS_CHARGE, FRAIS_OPTIMISE, RENDEMENT_BRUT_FRAIS, projeter, projeterCentral, libertePatrimoine, moisPrecaution, capitalNecessaire, generateur, fenetresHistoriques, backtesterHistorique, MATRICES_CORRELATION, REGIMES, cholesky, etalonnerRegimes, preparerCorrelations, rendementsCorreles, SCENARIO_INFLATION, scenarioInflation, executerCalcul, retraitePessimiste, contexteRetraite, evaluerRetraite, resumerScenario, sensibilite, ECARTS_SENSIBILITE } from "./projection.js";
 import { calculer, definirFabriqueWorker } from "./ui/calcul.js";
 
 export const resultats = { ok: 0, echecs: [] };
@@ -1557,6 +1557,43 @@ for (const [libelle, texte] of [["forme brute", "Les frais d'entrée sont variab
     const chercher = (critere) => { let bas = 0, haut = 20000; for (let k = 0; k < 13; k++) { const m = (bas + haut) / 2; if (ok(PR.age, m, critere)) bas = m; else haut = m; } return bas; };
     egal([viaClone({ fn: "retraitePessimiste", args: [PLAN, prof, { etape: "age", scenarios: N }] }), viaClone({ fn: "retraitePessimiste", args: [PLAN, prof, { etape: "preserve", scenarios: N }] }), viaClone({ fn: "retraitePessimiste", args: [PLAN, prof, { etape: "dure", scenarios: N }] })],
       [age, chercher("preserve"), chercher("dure")], `retraitePessimiste (${prof.age} ans) : mêmes résultats que la recherche d'origine`);
+  }
+
+  // Comparaison de scénarios : indicateurs lus dans la projection, sans nouveau calcul
+  {
+    const pE = structuredClone(PROFIL_EXEMPLE), r = projeter(PLAN, pE, { tirages: 60 }), infl = PLAN.hypotheses.inflation;
+    const ind = resumerScenario(r, { inflation: infl, agePossible: 60 }), iR = r.retraite.iR;
+    egal(ind.ageDepart, r.retraite.age, "resumerScenario : âge de départ de la projection");
+    verifier(Math.abs(ind.patrimoineRetraite - r.central[iR].financier / Math.pow(1 + infl / 100, r.central[iR].annees)) < 1e-6, "resumerScenario : placements à l'âge de départ, en euros d'aujourd'hui");
+    egal(ind.probaDure, r.retraite.probaDure, "resumerScenario : probabilité de tenir reprise des tirages");
+    verifier(Number.isFinite(ind.impotCumule) && ind.impotCumule >= 0, "resumerScenario : impôt cumulé fini et positif");
+    egal(ind.agePossible, 60, "resumerScenario : âge possible injecté");
+    const c = resumerScenario(projeterCentral(PLAN, pE, {}), { inflation: infl });
+    egal([c.probaDure, c.agePossible, c.patrimoineRetraite], [null, null, ind.patrimoineRetraite], "resumerScenario : central seul, même patrimoine, sans probabilité");
+    verifier(resumerScenario(projeter(PLAN, pE, { tirages: 60 }), { inflation: 0 }).impotCumule >= ind.impotCumule, "resumerScenario : sans déflation, impôt cumulé au moins égal");
+    egal(resumerScenario(null), null, "resumerScenario : résultat absent → null");
+    egal(resumerScenario({ central: r.central, retraite: null }), null, "resumerScenario : sans phase de retraite → null");
+
+    // Sensibilité « tornade »
+    const avant = JSON.stringify([PLAN, pE]);
+    const s = sensibilite(PLAN, pE);
+    egal(JSON.stringify([PLAN, pE]), avant, "sensibilite : plan et profil intacts");
+    verifier(Math.abs(s.base - c.patrimoineRetraite) < 1e-6, "sensibilite : base = patrimoine du scénario central");
+    egal(s.leviers.map((l) => l.cle).sort(), ["age", "epargne", "inflation", "rendement"], "sensibilite : quatre leviers");
+    egal(s.ecarts, { ...ECARTS_SENSIBILITE }, "sensibilite : écarts par défaut");
+    const amp = s.leviers.map((l) => Math.abs(l.haut.valeur - l.bas.valeur));
+    verifier(amp.every((a, k) => k === 0 || amp[k - 1] >= a), "sensibilite : leviers triés par amplitude décroissante");
+    const L = Object.fromEntries(s.leviers.map((l) => [l.cle, l]));
+    for (const k of ["rendement", "epargne", "age"]) verifier(L[k].haut.valeur > s.base && s.base > L[k].bas.valeur, `sensibilite : ${k} monotone (− < base < +)`);
+    verifier(L.inflation.haut.valeur < s.base, "sensibilite : plus d'inflation, moins de patrimoine en euros d'aujourd'hui");
+    for (const l of s.leviers) for (const cote of [l.bas, l.haut]) verifier(Math.abs(cote.ecart - (cote.valeur - s.base)) < 1e-6, `sensibilite : écart ${l.cle} = valeur − base`);
+    const nul = sensibilite(PLAN, pE, { ecarts: { rendement: 0, inflation: 0, epargne: 0, age: 0 } });
+    verifier(nul.leviers.every((l) => Math.abs(l.bas.ecart) < 1e-6 && Math.abs(l.haut.ecart) < 1e-6), "sensibilite : écart nul → base");
+    // Au-delà de l'âge légal : départ un an plus tard, même fin de projection
+    const H = PLAN.hypotheses, legal = H.ageRetraite ?? 64;
+    const plus = sensibilite(PLAN, { ...pE, retraite: { ...(pE.retraite ?? {}), ageDepart: legal } }, { ecarts: { age: 1 } });
+    verifier(plus.leviers.find((l) => l.cle === "age").haut.valeur > plus.base, "sensibilite : départ après l'âge légal possible (+1 an)");
+    egal(JSON.stringify(viaClone({ fn: "sensibilite", args: [PLAN, pE, {}] })), JSON.stringify(s), "executerCalcul sensibilite : identique à l'appel direct après clonage");
   }
 
   // Adaptateur ui/calcul.js avec un faux Worker : messages clonés, réponse asynchrone, terminate compté
