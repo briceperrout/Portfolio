@@ -16,6 +16,71 @@
 
 </div>
 
+**En une phrase :** une application web installable qui chiffre, avec les barèmes fiscaux français en vigueur, les arbitrages d'un épargnant (PEA, assurance-vie, PER, immobilier, retraite), **sans que ses données patrimoniales quittent son navigateur**.
+
+<!-- Démo en ligne : décommenter et renseigner l'URL Cloudflare une fois connue.
+**▶ Démo en ligne : <https://URL-A-RENSEIGNER>** -->
+<!-- GIF de démonstration (15 s) : déposer le fichier dans docs/demo.gif, puis décommenter la ligne ci-dessous. 
+![Démonstration de Plan Patrimoine](docs/demo.gif) -->
+
+> **English summary.** *Plan Patrimoine* is a local-first progressive web app for French savers: asset allocation, French tax simulation
+> (income tax, capital gains, inheritance), rental real estate, Monte-Carlo retirement projections and an optional AI assistant.
+> Everything is computed in the browser with plain ES modules: **no framework, no bundler, no runtime dependency**.
+> Interesting parts: a strict CSP with no inline script, end-to-end encrypted multi-device sync (AES-GCM + PBKDF2, the server only
+> sees opaque blobs), amount tokenisation and a double anonymisation layer before any LLM call, versioned yearly tax tables
+> checked by tests, and a Cloudflare Worker with an atomic daily token quota. The user interface and the tax rules are in French.
+
+## Architecture en un coup d'œil
+
+```mermaid
+flowchart LR
+  subgraph Navigateur["Navigateur (local-first)"]
+    direction TB
+    UI["app.js · vues/ · ui/<br/>(seuls modules qui touchent au DOM)"]
+    PURS["Modules purs : moteur · fiscal · projection ·<br/>pension · succession · locatif · credits…"]
+    FISC["fiscalite/2026.js<br/>(barèmes, un millésime par an)"]
+    WRK["calcul-worker.js<br/>(Monte-Carlo hors du fil principal)"]
+    ANO["anonymisation.js + anonymisation.json<br/>(jetons de montants)"]
+    SW["service-worker.js<br/>(hors-ligne, cache DVF)"]
+    LS[("localStorage<br/>profil, scénarios")]
+    UI --> PURS --> FISC
+    UI --> WRK
+    UI --> ANO
+    UI <--> LS
+    SW -. cache .- UI
+  end
+  subgraph Cloudflare["Cloudflare (même origine, /api/*)"]
+    direction TB
+    W["worker.js"]
+    DO[("Durable Object QuotaIA<br/>quota de tokens atomique")]
+    KV[("KV SYNC_KV<br/>blobs chiffrés")]
+    W --> DO
+    W --> KV
+  end
+  OAI["OpenAI<br/>(requête anonymisée)"]
+  ANO -- "/api/chat (montants → jetons)" --> W
+  W -- "2e anonymisation stricte" --> OAI
+  UI -- "/api/sync (chiffré AES-GCM)" --> W
+```
+
+Les décisions structurantes sont documentées dans [`docs/adr/`](docs/adr) :
+[JS natif sans bundler](docs/adr/0001-vanilla-js-sans-bundler.md) ·
+[local-first et synchro chiffrée](docs/adr/0002-local-first-et-synchro-chiffree.md) ·
+[anonymisation par jetons](docs/adr/0003-anonymisation-par-jetons.md) ·
+[versionnement annuel des barèmes](docs/adr/0004-versionnement-annuel-des-baremes.md).
+
+## Ce qui est intéressant techniquement
+
+- **Content Security Policy stricte, sans script inline** : `default-src 'self'`, `script-src 'self'`, aucun CDN, polices hébergées dans `vendor/fonts/`. `test_niveaux.mjs` échoue si `index.html` ou la CSP référencent un hôte externe, et `serveur.py` applique `_headers` en local pour qu'une violation se voie avant la production. (Limite assumée : `style-src` autorise `'unsafe-inline'`, le CSS étant inline dans `index.html`.)
+- **Zéro dépendance d'exécution** : pas de `package.json`, pas de `node_modules`, pas d'étape de build. Environ 19 000 lignes de JavaScript natif (hors tests) ; le shell du service worker (49 fichiers : modules, HTML, icônes, polices) pèse 1,6 Mo non compressé.
+- **Synchronisation chiffrée de bout en bout** : AES-GCM 256 bits, clé dérivée par PBKDF2-SHA-256 (600 000 itérations) dans le navigateur ; le serveur ne stocke qu'un blob opaque, et le code de synchro voyage dans le fragment d'URL, jamais transmis.
+- **Anonymisation avant le LLM, en deux lignes de défense** : les montants deviennent des jetons `{Mn}` résolus localement, puis `worker.js` et `serveur.py` réappliquent les mêmes règles en mode strict. Règles uniques dans `anonymisation.json`, corpus de 75 cas (fuites et phrases neutres) rejoué en JS et en Python, limites connues documentées.
+- **Millésimes fiscaux** : un fichier de barèmes figé par année (`fiscalite/2026.js`), un outil qui compare deux millésimes (`outils/comparer-millesimes.mjs`), et des tests qui vérifient la cohérence millésime / loi de finances / année de revenus (les taux ne sont pas recodés ailleurs, règle de relecture du dépôt).
+- **Service worker vérifié en CI** : les empreintes `CACHE_VERSION` / `CACHE_DONNEES` sont calculées par `node outils/empreinte-shell.mjs` et vérifiées par la CI (`--verifier`) ; un test parcourt le graphe d'imports pour s'assurer que chaque module chargé est dans le shell hors-ligne.
+- **Monte-Carlo hors du fil principal** : les tirages tournent dans un Web Worker module avec repli synchrone et annulation des calculs périmés ; `projection.js` reste pur.
+- **Quota OpenAI strict côté Worker** : Durable Object `QuotaIA` qui réserve un majorant de tokens avant chaque appel puis régularise, limite de débit par IP et budget journalier par empreinte salée du réseau.
+- **Tests** : 3 070 vérifications automatisées (2 998 en JavaScript sur 11 suites, 72 en Python), plus un test de fumée navigateur (Playwright + axe-core : onglets par niveau, hors-ligne, import piégé, mobile 375 px). Couverture de lignes mesurée par `node --test --experimental-test-coverage` : environ 92 % des lignes (15 692 sur 17 041, tests et outils exclus) sur les modules que les tests chargent ; le moins couvert est `assistant.js` (45 %), dont l'interface est exercée par le test de fumée ; `app.js` et `vues/` ne sont couverts que par le test de fumée.
+
 ---
 
 ## Présentation & vision
@@ -67,38 +132,27 @@ Trois niveaux règlent la quantité de détails affichés. Ils ne changent que l
 
 ```text
 Portfolio_Project/
-├── index.html            # Structure, onglets, styles (clair/sombre) et point d'entrée
-├── favicon.svg           # Icône de l'application
-├── manifest.json         # Manifeste PWA (nom, couleurs, icônes)
-├── service-worker.js     # Cache hors-ligne (SWR), /api/* jamais intercepté
-├── icons/                # Icônes PWA (SVG, 192/512, maskable, apple-touch)
-├── app.js                # UI : état global, événements, rendu DOM, exports, mode discrétion
+├── index.html · favicon.svg · manifest.json · icons/   # Interface (CSS inline), PWA
+├── service-worker.js     # Cache hors-ligne ; empreintes calculées par outils/empreinte-shell.mjs
+├── app.js                # Orchestrateur UI : état initial, formulaire Profil, routeur, exports, mode discrétion
+├── ui/                   # commun.js (état, validation du profil), calcul.js (client Worker), secours.js
+├── vues/                 # Onglets : trajectoire, retraite, suivi, transmission, fiches…
+├── calcul-worker.js      # Web Worker module : tirages Monte-Carlo hors du fil principal
 │
-├── moteur.js             # Cœur de calcul : capacité d'épargne, prêts, PTZ, enveloppes
-├── fiscal.js             # IR 2026, décote, quotient familial, décomposition salariale
-├── evolution-fiscale.js  # Scénarios de réforme fiscale
-├── plan.js               # Paramètres du plan : paliers et allocation cible
-├── projection.js         # Monte-Carlo, crises historiques, trajectoire
-├── pension.js            # Droits à la retraite (base + complémentaire)
-├── locatif.js            # Cash-flow locatif, emprunt, régimes fiscaux
-├── immobilier.js         # Recherche de communes et estimation DVF
-├── entreprises.js        # Abondement PEE / PERECO
-├── calendrier.js         # Échéancier et export CSV
-├── recap.js              # Génération du bilan
-├── fiches.js · lexique.js# Contenu pédagogique et infobulles
+├── moteur.js · plan.js · projection.js · pension.js      # Calculs purs (aucun DOM)
+├── fiscal.js · fiscalite/2026.js · evolution-fiscale.js  # Fiscalité : un millésime de barèmes par an
+├── succession.js · locatif.js · immobilier.js · credits.js · alternatifs.js · devises.js
+├── entreprises.js · calendrier.js · alertes.js · recap.js · historique.js · niveaux.js · discretion.js
+├── fiches.js · lexique.js · utilitaires.js
+├── dvf/                  # Prix et loyers au m² (~35 000 communes), un fichier par département
 │
-├── prix-m2.json          # Références DVF et loyers (~35 000 communes)
-├── assistant.js          # Assistant : RAG léger sur les fiches, profil anonymisé, repli local, widget
-├── anonymisation.js      # Anonymisation avant envoi au cloud (règles uniques : anonymisation.json)
-├── serveur.py            # Serveur local (stdlib Python) : fichiers statiques + relais /api/chat vers OpenAI
-├── worker.js             # Relais équivalent pour Cloudflare Workers (production) + route /api/sync (KV)
-├── sync.js               # Synchronisation multi-appareils chiffrée de bout en bout (WebCrypto AES-GCM + PBKDF2)
-├── wrangler.toml         # Déploiement Cloudflare (Worker + fichiers statiques)
-├── _headers              # Content Security Policy et en-têtes de sécurité (production)
-├── .assetsignore         # Fichiers jamais publiés (secrets, sources serveur, tests)
-├── .env.example          # Variables d'environnement documentées (aucun secret)
-├── LICENSE               # MIT
-└── CLAUDE.md             # Conventions techniques du dépôt
+├── assistant.js · anonymisation.js · anonymisation.json  # Assistant, anonymisation (règles uniques)
+├── sync.js               # Synchronisation chiffrée de bout en bout (WebCrypto)
+├── serveur.py · worker.js · config-ia.json               # Serveur local et Worker Cloudflare, routage des modèles
+├── wrangler.toml · _headers · .assetsignore              # Déploiement, CSP, fichiers jamais publiés
+├── test_*.mjs · test_routage.py · e2e_fumee.mjs · outils/ # Tests et scripts de maintenance (non publiés)
+├── docs/adr/             # Décisions d'architecture
+└── CLAUDE.md             # Conventions techniques et cartographie détaillée des modules
 ```
 
 **Pourquoi « zéro dépendance / Vanilla JS ES Modules » ?**
@@ -132,7 +186,7 @@ Pour activer les réponses OpenAI : copiez `.env.example` vers `.env` (ignoré p
 
 Servie en HTTPS (Cloudflare Pages) ou sur `localhost`, l'application est installable : Dock (Safari/Chrome sur macOS), écran d'accueil (iOS : Partager → « Sur l'écran d'accueil »), Android et Windows. Après la première visite, les simulateurs, graphiques et fiches fonctionnent **sans réseau** ; seul l'assistant IA en ligne est suspendu (un bandeau l'indique et l'assistant répond alors en mode local). `prix-m2.json` est mis en cache à la première estimation immobilière.
 
-> **À chaque déploiement** qui modifie un fichier du shell (HTML, JS, icônes), incrémentez `CACHE_VERSION` dans `service-worker.js` : l'ancien cache est purgé à l'activation.
+> **À chaque déploiement** qui modifie un fichier du shell (HTML, JS, icônes, polices) ou de `dvf/`, lancez `node outils/empreinte-shell.mjs` : il réécrit `CACHE_VERSION` et `CACHE_DONNEES` dans `service-worker.js` (ne les incrémentez jamais à la main). L'ancien cache est purgé à l'activation, et la CI vérifie les empreintes.
 
 ### Déploiement permanent (Cloudflare) et synchronisation
 
@@ -144,10 +198,9 @@ npx wrangler secret put OPENAI_API_KEY        # la clé reste chez Cloudflare, j
 npx wrangler deploy                           # → https://plan-patrimoine.<votre-sous-domaine>.workers.dev
 ```
 
-- `.assetsignore` exclut du déploiement `.env`, `worker.js`, `serveur.py`, les tests, `Prompt/` et `CLAUDE.md` : **tout ce qui n'y figure pas est public**.
-- `_headers` applique une CSP stricte (`default-src 'self'`) ; seules les polices Google Fonts (`fonts.googleapis.com`, `fonts.gstatic.com`) sont autorisées en dehors de l'origine.
+- `.assetsignore` exclut du déploiement `.env`, `worker.js`, `serveur.py`, `config-ia.json`, `outils/`, les tests, les fichiers Markdown (dont `docs/`), `Prompt/` et `CLAUDE.md` : **tout ce qui n'y figure pas est public**.
+- `_headers` applique une CSP stricte (`default-src 'self'`) : aucun hôte externe n'est autorisé, les polices Inter et Manrope sont hébergées dans `vendor/fonts/`.
 - Facultatif : `TURNSTILE_SECRET_KEY` (`wrangler secret put`) et, pour deux domaines distincts, `ALLOWED_ORIGIN` dans `wrangler.toml`.
-- Après chaque déploiement qui modifie le shell, incrémentez `CACHE_VERSION` (`service-worker.js`).
 
 **Synchronisation entre appareils (facultative)** : panneau « Synchroniser mes appareils » (onglet Mon profil). Les profils enregistrés, relevés de suivi et scénarios sont **chiffrés dans le navigateur** (AES-GCM 256 bits, clé dérivée par PBKDF2 de `code + PIN`) avant l'envoi : le serveur ne stocke qu'un blob illisible, rangé sous un hash du code. Le lien `…/#sync=CODE` met le code dans le fragment d'URL (jamais transmis au serveur ; retiré de la barre d'adresse à l'ouverture). Pour l'activer en production :
 
@@ -166,12 +219,14 @@ Sans ce namespace, `/api/sync` répond 503 et l'application reste 100 % locale. 
 
 ## Feuille de route
 
-| Version | Objectif |
-|---|---|
-| **v0.1.0** *(actuelle)* | Simulateur complet : allocation, fiscalité 2026, immobilier, Monte-Carlo, retraite, fiches |
-| **v0.2** | **Assistant IA contextuel** : questions en langage naturel sur votre plan, avec anonymisation stricte avant tout appel cloud (pourcentages, tickers et types d'enveloppes uniquement) |
-| **v0.3** | **Partage de scénarios par URL** : un scénario encodé et compressé dans le lien, sans serveur |
-| **v0.4** | **Déploiement Cloudflare** : Pages + Worker, PWA installable, Content Security Policy stricte et bibliothèques hébergées localement |
+| Version | Objectif | État |
+|---|---|---|
+| **v0.1** | Simulateur complet : allocation, fiscalité 2026, immobilier, Monte-Carlo, retraite, fiches | ✅ |
+| **v0.2** | Assistant IA contextuel, avec anonymisation stricte avant tout appel cloud | ✅ |
+| **v0.3** | Partage de scénarios par URL, sans serveur | ✅ |
+| **v0.4** | Déploiement Cloudflare : Worker + assets, PWA installable, CSP stricte, bibliothèques hébergées localement | ✅ *(actuelle)* |
+
+Pistes suivantes : comparaison de scénarios et analyse de sensibilité, import local de relevés CSV, explication de chaque conseil du plan.
 
 ## Licence
 
