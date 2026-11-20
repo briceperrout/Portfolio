@@ -325,6 +325,55 @@ try {
     await ctx.close();
   }
 
+  // Import d'un relevé (ui/import-releve.js) : Suivi (fichier OFX, libellé à rattacher, mois du relevé) puis Profil (CSV de néobanque,
+  // réglage mémorisé, application puis annulation). Le fichier ne quitte pas le navigateur : aucune requête pendant l'import.
+  {
+    const c = "import de relevé";
+    const { ctx, page } = await nouvellePage(browser, "intermediaire", c);
+    const requetes = [];
+    await page.goto(`${BASE}/`, { waitUntil: "load" });
+    await page.waitForSelector('a[id^="lien-"]', { state: "visible" });
+    await page.click("#lien-suivi");
+    await page.waitForSelector("#import-suivi-fichier", { state: "attached" });
+    page.on("request", (rq) => requetes.push(rq.url()));
+    const OFX = "OFXHEADER:100\nDATA:OFXSGML\n\n<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><CURDEF>EUR<BANKACCTFROM><ACCTID>00098765432<ACCTTYPE>SAVINGS</BANKACCTFROM>" +
+      "<LEDGERBAL><BALAMT>12000,00<DTASOF>20261031</LEDGERBAL></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>";
+    await page.setInputFiles("#import-suivi-fichier", { name: "releve.ofx", mimeType: "application/x-ofx", buffer: Buffer.from(OFX) });
+    await page.waitForSelector("#import-suivi-panneau select[data-imp-libelle]");
+    const texteOfx = await page.innerText("#import-suivi-panneau");
+    verifier(/OFX/.test(texteOfx) && /Épargne ••5432/.test(texteOfx) && !/00098765432/.test(texteOfx), c, `OFX lu, numéro de compte tronqué (« ${texteOfx.slice(0, 160)} »)`);
+    await controlerAxe(page, `${c} / réglage des colonnes`);
+    await page.selectOption("#import-suivi-panneau select[data-imp-libelle]", "livretA");
+    await page.click('#import-suivi-panneau [data-imp-action="appliquer"]');
+    await pause(300);
+    const suivi = await page.evaluate(() => ({ mois: document.querySelector("#suivi-mois")?.value, livretA: document.querySelector('[data-releve="livretA"]')?.value, message: document.querySelector("#import-suivi-panneau")?.innerText ?? "" }));
+    verifier(suivi.mois === "2026-10" && Number(suivi.livretA) === 12000, c, `Suivi : relevé pré-rempli depuis l'OFX (${JSON.stringify(suivi)})`);
+
+    await page.click("#lien-profil");
+    await page.waitForSelector("#import-profil-fichier", { state: "attached" });
+    const NEO = "Account,Balance,Currency,Date\nMain,-12.50,EUR,2026-10-30\nCoffre Vacances,1500.00,EUR,2026-10-31\nUSD Pocket,300.00,USD,2026-10-31";
+    const avant = await page.evaluate(async () => (await import(new URL("ui/commun.js", document.baseURI).href)).etat.profil.placements?.livretBancaire ?? null);
+    await page.setInputFiles("#import-profil-fichier", { name: "neobanque.csv", mimeType: "text/csv", buffer: Buffer.from(NEO) });
+    await page.waitForSelector('#import-profil-panneau select[data-imp-libelle="coffre vacances"]');
+    await page.selectOption('#import-profil-panneau select[data-imp-libelle="coffre vacances"]', "livretBancaire");
+    verifier(/USD écartées/.test(await page.innerText("#import-profil-panneau")), c, "Profil : ligne en dollars écartée et signalée");
+    await page.setInputFiles("#import-profil-fichier", { name: "neobanque-2.csv", mimeType: "text/csv", buffer: Buffer.from(NEO.replace("1500.00", "1600.00")) });
+    await pause(300);
+    verifier(/réglage mémorisé/.test(await page.innerText("#import-profil-panneau")), c, "Profil : réglage du format mémorisé au fichier suivant");
+    await page.click('#import-profil-panneau [data-imp-action="appliquer"]');
+    await pause(300);
+    const lire = () => page.evaluate(async () => (await import(new URL("ui/commun.js", document.baseURI).href)).etat.profil.placements?.livretBancaire ?? null);
+    const applique = await lire();
+    verifier(applique === 1600 && Number(await page.inputValue("#pl-livretBancaire")) === 1600, c, `Profil : placements mis à jour (${applique})`);
+    await page.click('#import-profil-panneau [data-imp-action="defaire"]');
+    await pause(300);
+    verifier((await lire()) === avant, c, `Profil : import annulé, montant d'avant rétabli (${await lire()} au lieu de ${avant})`);
+    const stockage = await page.evaluate(() => ({ reglages: JSON.stringify(Object.values(JSON.parse(localStorage.getItem("import-formats") ?? "{}")).map((f) => f.c)), profil: localStorage.getItem("profil-v2") ?? "" }));
+    verifier(!/Coffre/i.test(stockage.profil) && !/1600|1500/.test(stockage.reglages), c, `aucun libellé du fichier dans le profil, aucun montant dans le réglage mémorisé (${stockage.reglages.slice(0, 200)})`);
+    verifier(!requetes.some((u) => /\/api\//.test(u)), c, `aucun appel à l'API pendant l'import (${requetes.filter((u) => /\/api\//.test(u)).join(", ")})`);
+    await ctx.close();
+  }
+
   // Stockage piégé : un profil mal formé ne doit jamais empêcher le démarrage (validerProfil, via entrerProfil de app.js)
   const PIEGES = {
     "brouillon profil-v2 (retraite: 42)": {
