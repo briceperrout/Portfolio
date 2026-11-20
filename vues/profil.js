@@ -11,12 +11,13 @@ import { LEXIQUE } from "../lexique.js";
 import { DEPARTEMENTS, chargerPrix, chargerDepartement, departementCharge, departementDe, prixCharges, estimer, estimerLoyer, libelleCommune, chercherCommunes, codeCommune } from "../immobilier.js";
 import { estimerPension, ageEnTexte } from "../pension.js";
 import { decomposerSalaire, foyerFiscal, impotBareme, tauxMarginalEffectif, BAREME, PLAFONDS, PLUS_VALUES_IMMO, LOCATIF } from "../fiscal.js";
-import { plafondPEREstime, revenuImposableDe, economieInteressement, lepEstime, simulerIndependant } from "../moteur.js";
+import { plafondPEREstime, revenuImposableDe, economieInteressement, lepEstime, simulerIndependant, releveDepuisImport } from "../moteur.js";
 import { TYPES_CREDIT, creditsDuProfil, mensualitesConso, prioriserCredits, arbitrerRemboursement } from "../credits.js";
 import { $, lire, ecrire, memo, etat, echapper, cle, verifierNombre, verifierChamp, bornesDuChemin, incoherencesProfil, marquerChamp, BORNES_PROFIL } from "../ui/commun.js";
 import { saisieNumerique, valeurSaisie, brutDe, uniteDe, erreurSaisie, oublierErreurSaisie } from "../ui/saisie.js";
 import { majCtaDecouverte } from "../ui/decouverte.js";
 import { planifierSauvegardeProfil } from "../ui/proches.js";
+import { monterImportReleve, libelleCompte } from "../ui/import-releve.js";
 import { planifierTrajectoire } from "../vues/trajectoire.js";
 import { titreFiche, lienFiche, profilPourMoteur, texteTauxLoyers, planifierEndettement, normaliserProfil, rendreResultats, cadre, comparerPERPEA, rendreEvenements, majAideFrais } from "../app.js";
 // ---------------------------------------------------------------- profil
@@ -933,7 +934,46 @@ export function rendreEquilibre() {
     <tr><td>${echapper(prenom)}</td><td class="m">${eur(r.theoriqueB)}</td><td class="m">${eur(r.payeB)}</td></tr></tbody></table></div>
     <p class="small" style="margin:8px 0 0">${texte}</p>`;
 }
+// « Placements actuels » rempli depuis un fichier (ui/import-releve.js) : seuls les comptes reconnus changent, bornés comme une saisie.
+// L'annulation remet ces seuls comptes (et la part en fonds euros) à leur valeur d'avant, sans toucher aux autres saisies.
+function appliquerImportProfil(resultat) {
+  const { montants } = releveDepuisImport(resultat.comptes);
+  const enveloppes = etat.brouillon.enveloppes ?? {};
+  const placements = (etat.profil.placements ??= {});
+  const avant = { placements: {}, avPartEuros: etat.profil.avPartEuros };
+  const repris = [], ecartes = [];
+  for (const [id, v] of Object.entries(montants)) {
+    if (!Object.hasOwn(enveloppes, id) || id === "comptesEtrangers") { ecartes.push(libelleCompte(id)); continue; }
+    avant.placements[id] = Object.hasOwn(placements, id) ? placements[id] : undefined;
+    placements[id] = Math.min(BORNES_PROFIL.capitalMax, Math.max(0, Math.round((Number(v) || 0) * 100) / 100));
+    repris.push(`${libelleCompte(id)} ${eur(placements[id])}`);
+  }
+  const majPartEuros = () => {
+    const e = Number(placements.assuranceVie) || 0, t = e + (Number(placements.assuranceVieUC) || 0);
+    if (t > 0) etat.profil.avPartEuros = Math.round((100 * e) / t);
+  };
+  if ("assuranceVie" in avant.placements || "assuranceVieUC" in avant.placements) majPartEuros();
+  remplirProfil();
+  apresSaisieProfil();
+  if (!repris.length) return { message: "Aucun compte de « Placements actuels » dans ce fichier." };
+  return {
+    message: `${repris.length} compte(s) mis à jour : ${repris.join(", ")}.${ecartes.length ? ` Non repris ici : ${ecartes.join(", ")}.` : ""}`,
+    annuler: () => {
+      const pl = (etat.profil.placements ??= {});
+      for (const [id, v] of Object.entries(avant.placements)) { if (v === undefined) delete pl[id]; else pl[id] = v; }
+      if (avant.avPartEuros === undefined) delete etat.profil.avPartEuros; else etat.profil.avPartEuros = avant.avPartEuros;
+      remplirProfil();
+      apresSaisieProfil();
+      return "Import annulé : les placements sont revenus à leurs montants d'avant.";
+    },
+  };
+}
+
 export function monterProfil() {
+  monterImportReleve("profil", {
+    racine: () => $("#profil"), conteneur: () => $("#import-profil"), libelleAppliquer: "Appliquer à mes placements", appliquer: appliquerImportProfil,
+    zone: { titre: "Remplir depuis un fichier", aide: "Export des soldes de ta banque, de ton courtier ou de ton assurance-vie : l'aperçu s'affiche avant tout changement, et l'import s'annule d'un clic." },
+  });
   $("#bloc-comptes-etrangers").addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return;
     if (b.id === "ajout-compte-etranger") {
