@@ -20,6 +20,7 @@ import { NIVEAUX, INFOS_NIVEAUX, visible, reglagesAvancesActifs, niveauLePlusBas
 import { genererCode, extraireCode, formaterCode, creerLien, estCleSynchronisable, synchroniser, effacerDistant, oublierCles } from "./sync.js";
 
 import { $, clone, lire, ecrire, fusion, memo, crochets, cleProfilCourant, horsSauvegarde, keur, etat, echapper, DEPART_DEFAUT, PTZ_DEFAUT, SUCCESSION_DEFAUT, PROFIL_EXEMPLE, PROFIL_VIDE, proches, cle, docCourant, GEOM, ORDRE, COULEUR, TYPES_EV, validerProfil, decrireCorrections, verifierNombre, verifierChamp, bornesDuChemin, incoherencesProfil, marquerChamp, BORNES_PROFIL } from "./ui/commun.js";
+import { monterSaisie, lireSaisieNumerique, saisieNumerique, valeurSaisie, brutDe, uniteDe, bornesDe, erreurSaisie, oublierErreurSaisie } from "./ui/saisie.js";
 import { rendreTransmission, monterTransmission } from "./vues/transmission.js";
 import { rendreSuivi, monterSuivi, suiviCourant, ecrireSuivi, suivisTest, reinitialiserBrouillonReleve, ouvrirSuivi } from "./vues/suivi.js";
 import { rendreFiches, rendreEpargneIdeale, monterFiches } from "./vues/fiches.js";
@@ -42,9 +43,6 @@ export function lienFiche(id, texte) { return FICHES[id] ? `<a class="lien-fiche
 // ---------------------------------------------------------------- état
 const INDEPENDANT_VIDE = { forme: "", ca: 0, resultat: 0, remunerationNette: 0, capital: 0, distribution: 100, vl: false };
 const COURANT_INITIAL = memo.get("profil-courant") ?? { col: "exemple", id: "exemple" };
-// Erreur de saisie en cours par champ numérique ({ message, differe }) : la valeur refusée n'est écrite ni dans le profil ni dans le plan.
-// differe : minimum non atteint par un nombre positif, signalé seulement en quittant le champ (« 4 » quand on tape « 45 »).
-const erreursSaisie = new WeakMap();
 
 // Point d'entrée unique d'un profil venu de l'extérieur (stockage local, import, synchro, lien de partage) :
 // validé (types, bornes, clés interdites : validerProfil), complété par `base`, puis par completerProfil.
@@ -1957,7 +1955,7 @@ export function remplirProfil() {
   document.querySelectorAll("#profil [data-p]").forEach((el) => {
     const v = lire(etat.profil, el.dataset.p);
     if (el.type === "checkbox") el.checked = !!v; else el.value = v ?? "";
-    erreursSaisie.delete(el); // la valeur affichée redevient celle du profil
+    oublierErreurSaisie(el); // la valeur affichée redevient celle du profil
   });
   remplirAV();
   remplirPlacementsDebutant();
@@ -2186,23 +2184,6 @@ export function apresSaisieProfil() {
   planifierSauvegardeProfil();
 }
 // ---------------------------------------------------------------- saisie des champs numériques : bornes et messages en ligne
-// saisie illisible : le navigateur renvoie "" avec validity.badInput
-function brutDe(el) { return el.validity?.badInput ? NaN : el.value; }
-function uniteDe(el) { return el.closest(".saisie")?.querySelector(":scope > span")?.textContent.trim() ?? ""; }
-function bornesDe(el) { return { min: el.min === "" ? -Infinity : Number(el.min), max: el.max === "" ? Infinity : Number(el.max) }; }
-// Mémorise le résultat de verifierNombre / verifierChamp et l'affiche ; renvoie la valeur à écrire, ou undefined si la saisie est refusée
-function saisieNumerique(el, r) {
-  if (!el) return r.ok ? r.valeur : undefined;
-  if (r.ok) erreursSaisie.delete(el); else erreursSaisie.set(el, { message: r.message, differe: r.differe });
-  marquerChamp(el, r.ok || r.differe ? "" : r.message);
-  return r.ok ? r.valeur : undefined;
-}
-// Lecture validée d'un champ numérique (Profil, vues) : valeur à écrire, ou undefined si la saisie est refusée (message sous le champ).
-// chemin : bornes du schéma du profil ; sinon attributs min / max du champ. vide : valeur d'un champ vidé (défaut : null si placeholder, sinon 0).
-export function lireSaisieNumerique(el, { chemin, vide } = {}) {
-  const options = { unite: uniteDe(el), vide: vide !== undefined ? vide : el.placeholder ? null : 0 };
-  return saisieNumerique(el, chemin ? verifierChamp(chemin, brutDe(el), options) : verifierNombre(brutDe(el), bornesDe(el), options));
-}
 // Formulaire Profil : bornes max du schéma posées sur les champs data-p (index.html ne porte que les min), erreurs de saisie
 // en cours, puis règles croisées (incoherencesProfil : avertissements, la valeur reste enregistrée)
 function afficherEtatsProfil() {
@@ -2211,33 +2192,11 @@ function afficherEtatsProfil() {
   document.querySelectorAll('#profil input[type="number"]').forEach((el) => {
     const ch = el.dataset.p;
     if (ch && !el.hasAttribute("max")) { const b = bornesDuChemin(ch); if (b) { if (!el.hasAttribute("min")) el.min = b.min; el.max = b.max; } }
-    const err = erreursSaisie.get(el);
+    const err = erreurSaisie(el);
     marquerChamp(el, err ? (err.differe ? "" : err.message) : (ch && incoherences.get(ch)?.join(" ")) || "");
   });
 }
-// Garde de tous les champs numériques, en phase de capture (avant tout écouteur de l'app ou des vues) : une saisie hors des
-// attributs min / max ou illisible est signalée et l'événement arrêté, donc aucun gestionnaire (Profil, Réglages, simulateurs
-// des vues) ne la lit ni ne recalcule avec. Une saisie valide continue vers son gestionnaire, qui peut être plus strict
-// (schéma du profil : nombre entier…). « change » (champ quitté) affiche aussi les erreurs différées.
-function garderSaisieNumerique(e) {
-  const el = e.target;
-  if (!(el instanceof HTMLInputElement) || el.type !== "number") return;
-  const r = verifierNombre(brutDe(el), bornesDe(el), { unite: uniteDe(el) });
-  if (r.ok) {
-    if (erreursSaisie.has(el)) saisieNumerique(el, r);
-    return;
-  }
-  saisieNumerique(el, e.type === "change" ? { ...r, differe: false } : r);
-  e.stopImmediatePropagation();
-}
-document.addEventListener("input", garderSaisieNumerique, true);
-document.addEventListener("change", garderSaisieNumerique, true);
-// Valeur d'un champ numérique relu dans le DOM par un simulateur : null si vide ou refusé (même règle que la garde)
-function valeurSaisie(el) {
-  if (!el || el.value === "") return null;
-  const r = verifierNombre(brutDe(el), bornesDe(el), { vide: null });
-  return r.ok ? r.valeur : null;
-}
+monterSaisie(); // garde des champs numériques (ui/saisie.js), posée à cet endroit comme avant le découpage
 // Retraite publique estimée en un clic depuis « Mon profil »
 function estimerPensionProfil() {
   const plan = etat.brouillon, p0 = normaliserProfil(etat.profil), rr = p0.retraite ?? {};
