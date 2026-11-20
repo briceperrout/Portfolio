@@ -36,7 +36,11 @@
 //  QuotaIA (liaison QUOTA_IA, strict). Chaque appel y réserve d'abord un majorant (entrée estimée + maxCompletion,
 //  voir majorantTokens) : refusé si consommé + réservé + majorant dépasse le plafond du pool, régularisé au réel
 //  après la réponse, libéré si OpenAI refuse la requête, compté au majorant si l'usage reste inconnu (flux coupé ou
-//  annulé, erreur réseau) ou si la réservation expire. La limite de débit par IP est celle de la liaison Cloudflare
+//  annulé, erreur réseau) ou si la réservation expire. Chaque réseau d'origine (CF-Connecting-IP ; IPv6 : préfixe /64)
+//  a en plus un budget journalier par pool (config-ia.json « parIp » ; surcharges OPENAI_QUOTA_IP_RAPIDE_MAX et
+//  OPENAI_QUOTA_IP_RAISONNEMENT_MAX) : au-delà, o3 passe au modèle rapide en effort « high », puis 429 « quota_ip ».
+//  Les adresses ne sont jamais stockées : empreinte SHA-256 salée par un sel tiré chaque jour, effacée le lendemain.
+//  La limite de débit par IP est celle de la liaison Cloudflare
 //  Rate Limiting LIMITE_CHAT (30 requêtes par minute). Sans ces liaisons (développement, tests), repli sur le même
 //  registre en mémoire, « au mieux » (par isolat). POST /api/chat exige un en-tête Origin (même origine ou ALLOWED_ORIGIN).
 // =====================================================================
@@ -75,6 +79,8 @@ const MAX_TOTAL_MESSAGES = 12000;
 const MAX_REQUETES_PAR_MINUTE = 30;
 // Réservation du quota avant chaque appel (voir majorantTokens et le registre ci-dessous).
 const RESERVATION = CONFIG_IA.reservation;
+// Budget journalier par adresse IP (IPv6 : par préfixe /64), dans chaque pool.
+const PAR_IP = CONFIG_IA.parIp;
 
 // ---------------------------------------------------------------- anonymisation
 const echapperRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -203,30 +209,68 @@ export function majorantTokens(d, maxCompletion) {
 
 const plafondPool = (env, pool) => (pool === "raisonnement" ? entierEnv(env.OPENAI_QUOTA_RAISONNEMENT_MAX, PLAFOND_RAISONNEMENT) : entierEnv(env.OPENAI_QUOTA_RAPIDE_MAX, PLAFOND_RAPIDE));
 const seuilAlerte = (env, pool) => (pool === "raisonnement" ? entierEnv(env.OPENAI_DAILY_TOKEN_ALERT_REASONING, ALERTE_RAISONNEMENT) : entierEnv(env.OPENAI_DAILY_TOKEN_ALERT, ALERTE_RAPIDE));
+const plafondIp = (env, pool) => (pool === "raisonnement" ? entierEnv(env.OPENAI_QUOTA_IP_RAISONNEMENT_MAX, PAR_IP.raisonnement) : entierEnv(env.OPENAI_QUOTA_IP_RAPIDE_MAX, PAR_IP.rapide));
 const estPool = (p) => p === "rapide" || p === "raisonnement";
 const compteurs = () => ({ rapide: 0, raisonnement: 0 });
+const hex = (octets) => [...octets].map((o) => o.toString(16).padStart(2, "0")).join("");
+const selAleatoire = () => hex(crypto.getRandomValues(new Uint8Array(16)));
 
 /**
- * Registre du jour (UTC) { jour, tokens, alertes, reservations: { id: { pool, tokens, expire } } }, mis à jour en place.
- * Minuit passé : les compteurs repartent de zéro, les réservations en vol sont gardées (elles seront soldées le nouveau
+ * Réseau d'origine compté par le budget par IP : l'adresse IPv4 telle quelle (y compris sous la forme ::ffff:a.b.c.d),
+ * le préfixe /64 pour IPv6 (un abonné en reçoit souvent un entier et peut changer d'adresse à volonté à l'intérieur).
+ */
+export function prefixeReseau(ip) {
+  const brut = String(ip || "").trim().toLowerCase();
+  if (!brut.includes(":")) return brut;
+  const v4 = brut.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/);
+  if (v4) return v4[1];
+  const [tete, queue] = brut.split("::");
+  const debut = tete ? tete.split(":") : [];
+  const fin = queue === undefined ? [] : (queue ? queue.split(":") : []);
+  const groupes = queue === undefined ? debut : [...debut, ...Array(Math.max(0, 8 - debut.length - fin.length)).fill("0"), ...fin];
+  return groupes.slice(0, 4).map((g) => (parseInt(g, 16) || 0).toString(16)).join(":") + "::/64";
+}
+/** Empreinte du réseau d'origine, salée par un sel tiré chaque jour : aucune adresse n'est conservée en clair. */
+async function empreinteReseau(sel, ip) {
+  const octets = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${sel}|${prefixeReseau(ip)}`));
+  return hex(new Uint8Array(octets)).slice(0, 32);
+}
+
+/**
+ * Registre du jour (UTC) { jour, sel, tokens, alertes, reservations: { id: { pool, tokens, expire, jour, cle? } } },
+ * mis à jour en place. Minuit passé : les compteurs repartent de zéro et un nouveau sel est tiré (les empreintes d'IP
+ * de la veille ne correspondent plus à rien), les réservations en vol sont gardées (elles seront soldées le nouveau
  * jour). Une réservation expirée (isolat arrêté en plein appel) compte pour son majorant. Retourne les pools dont le
- * seuil d'alerte vient d'être franchi et `modifie`.
+ * seuil d'alerte vient d'être franchi, les réservations expirées (`expirees`, pour le budget par IP), `nouveauJour`
+ * et `modifie`.
  */
 export function tenirRegistre(etat, maintenant, env = {}) {
   const jour = new Date(maintenant).toISOString().slice(0, 10);
-  let modifie = false;
+  let modifie = false, nouveauJour = false;
   if (!etat.reservations || typeof etat.reservations !== "object") { etat.reservations = {}; modifie = true; } // ancien format
-  if (etat.jour !== jour) { Object.assign(etat, { jour, tokens: compteurs(), alertes: { rapide: false, raisonnement: false } }); modifie = true; }
-  const alertes = [];
+  if (etat.jour !== jour || !etat.sel) {
+    Object.assign(etat, { jour, sel: selAleatoire(), tokens: compteurs(), alertes: { rapide: false, raisonnement: false } });
+    modifie = nouveauJour = true;
+  }
+  const alertes = [], expirees = [];
   for (const [id, r] of Object.entries(etat.reservations)) {
     if (r.expire > maintenant) continue;
     delete etat.reservations[id];
     modifie = true;
+    expirees.push(r);
     const a = crediter(etat, r.pool, r.tokens, env);
     if (a) alertes.push(a);
   }
-  return { alertes, modifie };
+  return { alertes, expirees, nouveauJour, modifie };
 }
+/** Tokens réservés et non soldés par un même réseau d'origine (empreinte `cle`), par pool. */
+function reservesDeCle(etat, cle) {
+  const t = compteurs();
+  for (const r of Object.values(etat.reservations || {})) if (r.cle === cle) t[r.pool] += r.tokens;
+  return t;
+}
+/** Une réservation compte au budget par IP du jour courant seulement (les compteurs de la veille sont effacés). */
+const compteAuJour = (etat, r) => !!r.cle && r.jour === etat.jour;
 /** Tokens réservés et non encore soldés, par pool. */
 export function reservesDe(etat) {
   const t = compteurs();
@@ -239,24 +283,38 @@ function crediter(etat, pool, n, env) {
   if (etat.tokens[pool] >= seuilAlerte(env, pool) && !etat.alertes[pool]) { etat.alertes[pool] = true; return pool; }
   return null;
 }
-/** Réserve `n` tokens si consommé + réservé + n ≤ plafond du pool. */
-export function reserverDans(etat, pool, n, env, maintenant, id) {
-  if (etat.tokens[pool] + reservesDe(etat)[pool] + n > plafondPool(env, pool)) return false;
-  etat.reservations[id] = { pool, tokens: n, expire: maintenant + RESERVATION.expirationSecondes * 1000 };
-  return true;
+/**
+ * Réserve `n` tokens si consommé + réservé + n ≤ plafond du pool et, si `ip` = { cle, consomme } est donné, si le
+ * consommé + réservé de ce réseau d'origine + n ≤ son budget du jour. Retourne { accepte, motif: "global" | "ip" }.
+ */
+export function reserverDans(etat, pool, n, env, maintenant, id, ip = null) {
+  if (etat.tokens[pool] + reservesDe(etat)[pool] + n > plafondPool(env, pool)) return { accepte: false, motif: "global" };
+  if (ip && (ip.consomme[pool] || 0) + reservesDeCle(etat, ip.cle)[pool] + n > plafondIp(env, pool)) return { accepte: false, motif: "ip" };
+  etat.reservations[id] = { pool, tokens: n, expire: maintenant + RESERVATION.expirationSecondes * 1000, jour: etat.jour, ...(ip ? { cle: ip.cle } : {}) };
+  return { accepte: true };
 }
-/** Solde une réservation : `reel` tokens comptés (0 : simple libération). Identifiant inconnu (déjà soldée ou expirée) : ignoré. */
+/**
+ * Solde une réservation : `reel` tokens comptés (0 : simple libération). Identifiant inconnu (déjà soldée ou expirée) :
+ * ignoré. `cle` est rendue quand le budget par IP du jour doit aussi être crédité de `reel`.
+ */
 export function solderDans(etat, id, reel, env) {
   const r = etat.reservations[id];
   if (!r) return { connu: false, alerte: null };
   delete etat.reservations[id];
-  return { connu: true, pool: r.pool, alerte: reel > 0 ? crediter(etat, r.pool, reel, env) : null };
+  return { connu: true, pool: r.pool, cle: reel > 0 && compteAuJour(etat, r) ? r.cle : null, alerte: reel > 0 ? crediter(etat, r.pool, reel, env) : null };
 }
 
 // ---------------------------------------------------------------- quota et débit (par isolat)
-const suivi = { jour: "", tokens: compteurs(), alertes: { rapide: false, raisonnement: false }, reservations: {}, recentes: [] };
+const suivi = { jour: "", tokens: compteurs(), alertes: { rapide: false, raisonnement: false }, reservations: {}, parIp: {}, recentes: [] };
 function roulement(env = {}) { // minuit UTC passé : les compteurs repartent de zéro ; réservations expirées comptées
-  for (const pool of tenirRegistre(suivi, Date.now(), env).alertes) alerterMemoire(env, pool);
+  const { alertes, expirees, nouveauJour } = tenirRegistre(suivi, Date.now(), env);
+  if (nouveauJour) suivi.parIp = {};
+  for (const r of expirees) if (compteAuJour(suivi, r)) crediterIpMemoire(r.cle, r.pool, r.tokens);
+  for (const pool of alertes) alerterMemoire(env, pool);
+}
+function crediterIpMemoire(cle, pool, n) {
+  const c = (suivi.parIp[cle] ||= compteurs());
+  c[pool] += n;
 }
 const alerterMemoire = (env, pool) => console.warn(`ALERTE QUOTA (${pool}) : ${suivi.tokens[pool]} tokens aujourd'hui sur cet isolat (seuil ${seuilAlerte(env, pool)}).`);
 function compterMemoire(n, env, pool) {
@@ -276,9 +334,12 @@ export function tokensDuJour(pool) {
  * implicites de la plateforme). Routes internes (POST) :
  *   /lire                         → { jour, tokens, reserves }
  *   /ajouter     { pool, tokens } → crédite directement (outillage et tests)
- *   /reserver    { pool, tokens } → { accepte, id? } : accepté si consommé + réservé + tokens ≤ plafond du pool
+ *   /reserver    { pool, tokens, ip? } → { accepte, id?, motif? } : accepté si consommé + réservé + tokens ≤ plafond du
+ *                                  pool et, avec `ip`, ≤ budget du jour de ce réseau d'origine (motif « global » ou « ip »)
  *   /regulariser { id, reel }     → solde la réservation au réel
  *   /liberer     { id }           → solde la réservation sans rien compter
+ * Budget par IP : un compteur par empreinte salée du réseau (clé « ip:<empreinte> » : chaque valeur reste petite, loin
+ * de la limite de taille d'une valeur), jamais l'adresse en clair ; compteurs de la veille effacés au changement de jour.
  */
 export class QuotaIA {
   constructor(state, env) {
@@ -305,27 +366,50 @@ export class QuotaIA {
     if ((chemin === "/ajouter" || chemin === "/reserver") && (!estPool(corps.pool) || !entierPositif(corps.tokens))) return invalide();
     if ((chemin === "/regulariser" || chemin === "/liberer") && (typeof corps.id !== "string" || corps.id.length > 64)) return invalide();
     if (chemin === "/regulariser" && !entierPositif(corps.reel)) return invalide();
+    if (chemin === "/reserver" && corps.ip !== undefined && (typeof corps.ip !== "string" || !corps.ip || corps.ip.length > 64)) return invalide();
 
     const maintenant = this.maintenant();
     const etat = (await this.storage.get("etat")) || { jour: "" };
-    const { alertes, modifie } = tenirRegistre(etat, maintenant, this.env);
+    const { alertes, expirees, nouveauJour, modifie } = tenirRegistre(etat, maintenant, this.env);
+    if (nouveauJour) await this.effacerCompteursIp();
+    for (const r of expirees) if (compteAuJour(etat, r)) await this.crediterIp(etat, r.cle, r.pool, r.tokens);
     for (const pool of alertes) console.warn(`ALERTE QUOTA (${pool}) : ${etat.tokens[pool]} tokens aujourd'hui (seuil ${seuilAlerte(this.env, pool)}).`);
     let reponse, ecrire = modifie, alerte = null;
     if (chemin === "/lire") reponse = {};
     else if (chemin === "/ajouter") { alerte = crediter(etat, corps.pool, corps.tokens, this.env); ecrire = true; reponse = { alerte }; }
     else if (chemin === "/reserver") {
       const id = crypto.randomUUID();
-      const accepte = reserverDans(etat, corps.pool, Math.min(corps.tokens, 1e7), this.env, maintenant, id);
+      let ip = null;
+      if (corps.ip) {
+        const cle = await empreinteReseau(etat.sel, corps.ip);
+        ip = { cle, consomme: await this.compteurIp(etat, cle) };
+      }
+      const { accepte, motif } = reserverDans(etat, corps.pool, Math.min(corps.tokens, 1e7), this.env, maintenant, id, ip);
       ecrire ||= accepte;
-      reponse = accepte ? { accepte, id } : { accepte };
+      reponse = accepte ? { accepte, id } : { accepte, motif };
     } else {
       const solde = solderDans(etat, corps.id, chemin === "/regulariser" ? corps.reel : 0, this.env);
+      if (solde.cle) await this.crediterIp(etat, solde.cle, solde.pool, Math.min(corps.reel, 1e7));
       ecrire ||= solde.connu;
       alerte = solde.alerte;
       reponse = { connu: solde.connu, alerte };
     }
     if (ecrire) await this.storage.put("etat", etat);
     return json(200, { jour: etat.jour, tokens: etat.tokens, reserves: reservesDe(etat), ...reponse });
+  }
+  async compteurIp(etat, cle) {
+    const c = await this.storage.get("ip:" + cle);
+    return c && c.jour === etat.jour ? c : { jour: etat.jour, ...compteurs() };
+  }
+  async crediterIp(etat, cle, pool, n) {
+    const c = await this.compteurIp(etat, cle);
+    c[pool] += n;
+    await this.storage.put("ip:" + cle, c);
+  }
+  async effacerCompteursIp() { // compteurs de la veille : leur sel a changé, ils ne servent plus
+    if (typeof this.storage.list !== "function") return;
+    const cles = [...(await this.storage.list({ prefix: "ip:" })).keys()];
+    for (let i = 0; i < cles.length; i += 128) await this.storage.delete(cles.slice(i, i + 128)); // 128 clés au plus par appel
   }
 }
 
@@ -341,25 +425,31 @@ async function lireQuota(env) {
   roulement(env);
   return additionner(suivi.tokens, reservesDe(suivi));
 }
-/** Réserve `n` tokens du pool avant l'appel : Durable Object si lié (strict, partagé), sinon registre de l'isolat. null si refusé. */
-async function reserver(env, pool, n) {
+/**
+ * Réserve `n` tokens du pool avant l'appel, au nom du réseau d'origine `ip` (budget par IP ; null : plafond global
+ * seul). Durable Object si lié (strict, partagé), sinon registre de l'isolat. Retourne { resa } ou { resa: null, motif }.
+ */
+async function reserver(env, pool, n, ip = null) {
   const s = souche(env);
   if (s) {
     try {
-      const r = await appelDO(s, "reserver", { pool, tokens: n });
-      if (r.accepte === true) return { id: r.id, pool, tokens: n, ou: "do" };
-      if (r.accepte === false) return null;
+      const r = await appelDO(s, "reserver", ip ? { pool, tokens: n, ip } : { pool, tokens: n });
+      if (r.accepte === true) return { resa: { id: r.id, pool, tokens: n, ou: "do" } };
+      if (r.accepte === false) return { resa: null, motif: r.motif };
     } catch { /* repli mémoire */ }
   }
   roulement(env);
+  const cle = ip ? await empreinteReseau(suivi.sel, ip) : null;
   const id = crypto.randomUUID();
-  return reserverDans(suivi, pool, n, env, Date.now(), id) ? { id, pool, tokens: n, ou: "memoire" } : null;
+  const { accepte, motif } = reserverDans(suivi, pool, n, env, Date.now(), id, cle ? { cle, consomme: suivi.parIp[cle] || compteurs() } : null);
+  return accepte ? { resa: { id, pool, tokens: n, ou: "memoire" } } : { resa: null, motif };
 }
 /** Solde la réservation : `reel` tokens comptés (0 : libérée). Le registre mémoire suit toujours l'usage réel. */
 async function solder(env, resa, reel) {
   if (resa.ou === "memoire") {
     roulement(env);
-    const { alerte } = solderDans(suivi, resa.id, reel, env);
+    const { alerte, cle, pool } = solderDans(suivi, resa.id, reel, env);
+    if (cle) crediterIpMemoire(cle, pool, reel);
     if (alerte) alerterMemoire(env, alerte);
     return;
   }
@@ -500,13 +590,16 @@ async function chat(request, env, ctx) {
 
   // Réservation atomique avant l'appel : consommé + réservé + majorant ≤ plafond, même pour des requêtes simultanées.
   const quota = await lireQuota(env); // réservations en vol comprises ; le repli réutilise la même lecture
+  // Budget par IP : CF-Connecting-IP est posé par Cloudflare (le client ne peut pas le choisir) ; absent (dev, tests),
+  // seul le plafond global s'applique.
+  const ip = request.headers.get("CF-Connecting-IP") || null;
   let choix = choisirModele(donnees, env, quota);
-  let resa = await reserver(env, choix.pool, majorantTokens(donnees, choix.maxCompletion));
-  if (!resa && choix.pool === "raisonnement") { // le majorant ne tient plus dans le pool o3 : modèle rapide en effort « high »
+  let { resa, motif } = await reserver(env, choix.pool, majorantTokens(donnees, choix.maxCompletion), ip);
+  if (!resa && choix.pool === "raisonnement") { // pool o3 (global ou de l'IP) sans place pour le majorant : modèle rapide en effort « high »
     choix = choisirModele(donnees, env, { ...quota, raisonnement: Infinity });
-    resa = await reserver(env, choix.pool, majorantTokens(donnees, choix.maxCompletion));
+    ({ resa, motif } = await reserver(env, choix.pool, majorantTokens(donnees, choix.maxCompletion), ip));
   }
-  if (!resa) throw new ErreurAPI(429, "quota_journalier");
+  if (!resa) throw new ErreurAPI(429, motif === "ip" ? "quota_ip" : "quota_journalier");
 
   let amont, corps, modele, libelle;
   try {
@@ -530,7 +623,7 @@ async function chat(request, env, ctx) {
       const refusee = resa; resa = null;
       await solder(env, refusee, 0); // requête refusée : rien de consommé
       let repli = tentative === 1 ? choixRepli(choix, amont.status, env, quota) : null;
-      if (repli) resa = await reserver(env, repli.pool, majorantTokens(donnees, repli.maxCompletion));
+      if (repli) ({ resa } = await reserver(env, repli.pool, majorantTokens(donnees, repli.maxCompletion), ip));
       if (!resa) repli = null;
       if (!repli) throw new ErreurAPI(amont.status === 429 ? 429 : 502, `openai_${amont.status}`);
       console.warn(`Repli : ${repli.modele} en effort « ${repli.effort} » à la place de ${modele}.`);

@@ -370,6 +370,83 @@ try {
     await Promise.all(attentesA);
     l = await lire(instA);
     egal([l.tokens?.rapide, l.reserves?.rapide], [mRapide, 0], "flux annulé : majorant compté, réservation soldée");
+
+    // Quota journalier par IP : une seule adresse (ou un seul préfixe IPv6 /64) ne peut pas vider le pool partagé.
+    const CFG = JSON.parse(readFileSync(new URL("./config-ia.json", import.meta.url), "utf8"));
+    egal(CFG.parIp, { rapide: 250000, raisonnement: 50000 }, "par IP : budgets de config-ia.json");
+    const { prefixeReseau } = await import("./worker.js");
+    const pref = typeof prefixeReseau === "function" ? prefixeReseau : () => undefined;
+    egal([pref("203.0.113.7"), pref("::ffff:203.0.113.7"), pref("2001:DB8::1"), pref("2001:db8:1:2:aaaa::1"), pref("2001:db8:1:2:bbbb:cccc:dddd:eeee")],
+      ["203.0.113.7", "203.0.113.7", "2001:db8:0:0::/64", "2001:db8:1:2::/64", "2001:db8:1:2::/64"], "par IP : IPv4 telle quelle, IPv6 ramenée à son préfixe /64");
+    const pileComplete = () => { // stockage factice avec list et delete, comme le stockage d'un Durable Object
+      const m = new Map();
+      return {
+        m,
+        get: async (k) => m.get(k),
+        put: async (k, v) => { m.set(k, JSON.parse(JSON.stringify(v))); },
+        delete: async (k) => { for (const x of [].concat(k)) m.delete(x); },
+        list: async ({ prefix = "" } = {}) => new Map([...m].filter(([k]) => k.startsWith(prefix))),
+      };
+    };
+    {
+      const pile = pileComplete();
+      const instI = new QuotaIA({ storage: pile }, { OPENAI_QUOTA_IP_RAPIDE_MAX: "3000" });
+      let t = Date.UTC(2026, 5, 1, 12); instI.maintenant = () => t;
+      const resA = [];
+      for (let i = 0; i < 3; i++) resA.push(await (await post(instI, "/reserver", { pool: "rapide", tokens: 1000, ip: "203.0.113.7" })).json());
+      egal(resA.map((x) => x.accepte), [true, true, true], "par IP : 3 × 1 000 acceptés pour un budget de 3 000");
+      let x = await (await post(instI, "/reserver", { pool: "rapide", tokens: 1000, ip: "203.0.113.7" })).json();
+      egal([x.accepte, x.motif], [false, "ip"], "par IP : budget de l'IP atteint par ses réservations → refus motif « ip »");
+      x = await (await post(instI, "/reserver", { pool: "rapide", tokens: 1000, ip: "198.51.100.4" })).json();
+      egal(x.accepte, true, "par IP : une autre IP n'est pas touchée");
+      x = await (await post(instI, "/reserver", { pool: "rapide", tokens: 1000 })).json();
+      egal(x.accepte, true, "par IP : sans IP connue, seul le plafond global s'applique");
+      await Promise.all(resA.map((r) => post(instI, "/regulariser", { id: r.id, reel: 500 })));
+      x = await (await post(instI, "/reserver", { pool: "rapide", tokens: 1000, ip: "203.0.113.7" })).json();
+      egal(x.accepte, true, "par IP : régularisé au réel (1 500 consommés), 1 000 de plus tiennent");
+      x = await (await post(instI, "/reserver", { pool: "rapide", tokens: 1000, ip: "203.0.113.7" })).json();
+      egal([x.accepte, x.motif], [false, "ip"], "par IP : consommé + réservé de l'IP comptés ensemble");
+      const v6 = await Promise.all(["2001:db8:1:2::a", "2001:db8:1:2::b", "2001:db8:1:2::c", "2001:db8:1:2::d"].map((ip) => post(instI, "/reserver", { pool: "rapide", tokens: 1000, ip }).then((r) => r.json())));
+      egal(v6.map((r) => r.accepte), [true, true, true, false], "par IP : 4 adresses d'un même /64 partagent un budget");
+      const stocke = JSON.stringify([...pile.m]);
+      verifier(!stocke.includes("203.0.113") && !stocke.includes("198.51.100") && !stocke.includes("2001:db8"), "par IP : aucune adresse en clair dans le stockage");
+      verifier([...pile.m.keys()].some((k) => k.startsWith("ip:")), "par IP : un compteur par empreinte (clé « ip:… »)");
+      t = Date.UTC(2026, 5, 2, 0, 0, 1);
+      x = await (await post(instI, "/reserver", { pool: "rapide", tokens: 1000, ip: "203.0.113.7" })).json();
+      egal(x.accepte, true, "par IP : nouveau jour, budget de l'IP remis à zéro");
+      await post(instI, "/regulariser", { id: x.id, reel: 10 }); // le compteur du jour est écrit au solde
+      const cles = [...pile.m.keys()].filter((k) => k.startsWith("ip:"));
+      egal(cles.length, 1, "par IP : compteurs de la veille effacés (seul celui du jour reste)");
+    }
+
+    // Worker + Durable Object : la 3e question d'une même IP dépasse son budget → 429 « quota_ip » ; une autre IP passe.
+    {
+      const envIp = { ...ENVL, OPENAI_QUOTA_IP_RAPIDE_MAX: String(Math.floor(2.5 * mRapide)) };
+      const instW = new QuotaIA({ storage: pileComplete() }, envIp);
+      const depuis = (ip, extra) => worker.fetch(requeteChat({ ...ENTETES_CHAT, "CF-Connecting-IP": ip }, extra), { ...envIp, QUOTA_IA: espaceDO(instW) });
+      fauxAmont({ prompt_tokens: mRapide, completion_tokens: 0 }); // chaque question consomme environ un majorant
+      const statuts = [];
+      for (let i = 0; i < 3; i++) { const rep = await depuis("203.0.113.7"); statuts.push([rep.status, rep.status === 200 ? (await rep.text(), "ok") : (await rep.json()).erreur]); }
+      egal(statuts, [[200, "ok"], [200, "ok"], [429, "quota_ip"]], "par IP (DO) : 2 questions, puis 429 quota_ip");
+      r = await depuis("198.51.100.4"); await r.text();
+      egal(r.status, 200, "par IP (DO) : une autre IP passe");
+      // Budget o3 de l'IP épuisé : modèle rapide en effort « high », comme pour le pool o3 global.
+      const envO3 = { ...ENVL, OPENAI_QUOTA_IP_RAISONNEMENT_MAX: "100" };
+      const instO = new QuotaIA({ storage: pileComplete() }, envO3);
+      fauxAmont({ prompt_tokens: 10, completion_tokens: 5 });
+      r = await worker.fetch(requeteChat({ ...ENTETES_CHAT, "CF-Connecting-IP": "203.0.113.7" }, { modeApprofondi: true }), { ...envO3, QUOTA_IA: espaceDO(instO) });
+      const evO = (await r.text()).split("\n\n").filter((b) => b.startsWith("data:")).map((b) => JSON.parse(b.slice(5)));
+      egal([appels, recu?.reasoning_effort, evO[0]?.modele], [["gpt-5.4-mini"], "high", "gpt-5.4-mini (raisonnement élevé · quota o3 préservé)"], "par IP : budget o3 de l'IP épuisé → modèle rapide");
+    }
+
+    // Sans Durable Object : même règle dans le registre mémoire de l'isolat.
+    {
+      const envMemIp = { ...ENVL, OPENAI_QUOTA_RAPIDE_MAX: "1000000000", OPENAI_QUOTA_IP_RAPIDE_MAX: String(Math.floor(2.5 * mRapide)) }; // plafond global hors sujet ici
+      fauxAmont({ prompt_tokens: mRapide, completion_tokens: 0 });
+      const st = [];
+      for (let i = 0; i < 3; i++) { const rep = await worker.fetch(requeteChat({ ...ENTETES_CHAT, "CF-Connecting-IP": "192.0.2.55" }), envMemIp); st.push(rep.status); await rep.text(); }
+      egal(st, [200, 200, 429], "par IP (mémoire) : 2 questions, puis 429");
+    }
   }
 } finally {
   globalThis.fetch = fetchReel;
