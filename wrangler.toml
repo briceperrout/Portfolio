@@ -45,3 +45,11 @@ new_sqlite_classes = ["QuotaIA"]
 name = "LIMITE_CHAT"
 namespace_id = "1001"
 simple = { limit = 30, period = 60 }
+
+# Limite de débit de /api/sync par réseau d'origine (CF-Connecting-IP, IPv6 ramenée à son /64) : 60 requêtes par minute.
+# S'ajoute au quota de 300 écritures par jour et par identifiant et aux 10 créations de groupe par jour et par réseau
+# (Durable Object QuotaIA ci-dessus). Sans cette liaison, repli sur un compteur mémoire par isolat.
+[[ratelimits]]
+name = "LIMITE_SYNC"
+namespace_id = "1002"
+simple = { limit = 60, period = 60 }

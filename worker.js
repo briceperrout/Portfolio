@@ -13,6 +13,9 @@
 //    GET | PUT | DELETE /api/sync/:id → synchronisation multi-appareils : enveloppe chiffrée de bout en bout (voir sync.js),
 //                        stockée dans Cloudflare KV (liaison SYNC_KV). Le serveur ne peut pas la lire ; PUT exige la révision
 //                        courante (verrou optimiste, 409 « conflit » sinon) ; 256 Ko max ; expiration 400 jours sans écriture.
+//                        Débit : liaison LIMITE_SYNC (60 requêtes / 60 s par réseau d'origine, repli mémoire par isolat) ;
+//                        300 écritures par jour et par identifiant (compteur dans les métadonnées KV, 429 « quota_ecritures ») ;
+//                        10 créations de groupe par jour et par réseau (QuotaIA, empreinte salée, 429 « creations_excessives »).
 //    GET  /api/taux    → taux de change du jour de la BCE (USD, CAD, CHF, GBP ; 1 EUR = x devise) :
 //                        { date, source: "BCE", base: "EUR", taux }. Donnée publique, aucune donnée utilisateur transmise,
 //                        pas de Turnstile ; mis en cache 6 h. Échec amont : 502 « taux indisponibles ».
@@ -28,7 +31,9 @@
 //    OPENAI_QUOTA_RAISONNEMENT_MAX  défaut 225000 (pool gratuit 250 k d'o3 ; au-delà : gpt-5.4-mini en effort « high »)
 //    OPENAI_DAILY_TOKEN_ALERT défaut 2200000
 //    ALLOWED_ORIGIN           ex. https://plan-patrimoine.pages.dev (sinon : même origine seulement)
-//  Liaisons (optionnelles) : QUOTA_IA (Durable Object QuotaIA) et LIMITE_CHAT (rate limiting) : voir ci-dessous ;
+//    SYNC_ECRITURES_MAX       défaut 300 (écritures /api/sync par jour et par identifiant)
+//    SYNC_CREATIONS_IP_MAX    défaut 10 (créations de groupe /api/sync par jour et par réseau d'origine)
+//  Liaisons (optionnelles) : QUOTA_IA (Durable Object QuotaIA), LIMITE_CHAT et LIMITE_SYNC (rate limiting) : voir ci-dessous ;
 //  ASSETS pour servir aussi les fichiers statiques ; SYNC_KV (namespace KV) pour la synchronisation
 //  (absente : /api/sync répond 503 « sync_indisponible » et l'application reste 100 % locale).
 //
@@ -212,6 +217,14 @@ const seuilAlerte = (env, pool) => (pool === "raisonnement" ? entierEnv(env.OPEN
 const plafondIp = (env, pool) => (pool === "raisonnement" ? entierEnv(env.OPENAI_QUOTA_IP_RAISONNEMENT_MAX, PAR_IP.raisonnement) : entierEnv(env.OPENAI_QUOTA_IP_RAPIDE_MAX, PAR_IP.rapide));
 const estPool = (p) => p === "rapide" || p === "raisonnement";
 const compteurs = () => ({ rapide: 0, raisonnement: 0 });
+const plafondCreations = (env) => entierEnv(env.SYNC_CREATIONS_IP_MAX, MAX_CREATIONS_SYNC);
+/** Compte une création de groupe de synchro dans le compteur du jour d'un réseau ; false (rien compté) au-delà de `max`. */
+export function compterCreation(compteur, max) {
+  const n = Number.isInteger(compteur.creations) ? compteur.creations : 0;
+  if (n >= max) return false;
+  compteur.creations = n + 1;
+  return true;
+}
 const hex = (octets) => [...octets].map((o) => o.toString(16).padStart(2, "0")).join("");
 const selAleatoire = () => hex(crypto.getRandomValues(new Uint8Array(16)));
 
@@ -338,6 +351,8 @@ export function tokensDuJour(pool) {
  *                                  pool et, avec `ip`, ≤ budget du jour de ce réseau d'origine (motif « global » ou « ip »)
  *   /regulariser { id, reel }     → solde la réservation au réel
  *   /liberer     { id }           → solde la réservation sans rien compter
+ *   /creation    { ip }           → { accepte } : compte une création de groupe /api/sync pour ce réseau d'origine
+ *                                  (au plus SYNC_CREATIONS_IP_MAX par jour, champ « creations » du même compteur par IP)
  * Budget par IP : un compteur par empreinte salée du réseau (clé « ip:<empreinte> » : chaque valeur reste petite, loin
  * de la limite de taille d'une valeur), jamais l'adresse en clair ; compteurs de la veille effacés au changement de jour.
  */
@@ -355,7 +370,7 @@ export class QuotaIA {
   }
   async traiter(request) {
     const chemin = new URL(request.url).pathname;
-    if (request.method !== "POST" || !["/lire", "/ajouter", "/reserver", "/regulariser", "/liberer"].includes(chemin)) return json(404, { erreur: "introuvable" });
+    if (request.method !== "POST" || !["/lire", "/ajouter", "/reserver", "/regulariser", "/liberer", "/creation"].includes(chemin)) return json(404, { erreur: "introuvable" });
     let corps = null;
     if (chemin !== "/lire") {
       try { corps = await request.json(); } catch { return json(400, { erreur: "requete_invalide" }); }
@@ -367,6 +382,7 @@ export class QuotaIA {
     if ((chemin === "/regulariser" || chemin === "/liberer") && (typeof corps.id !== "string" || corps.id.length > 64)) return invalide();
     if (chemin === "/regulariser" && !entierPositif(corps.reel)) return invalide();
     if (chemin === "/reserver" && corps.ip !== undefined && (typeof corps.ip !== "string" || !corps.ip || corps.ip.length > 64)) return invalide();
+    if (chemin === "/creation" && (typeof corps.ip !== "string" || !corps.ip || corps.ip.length > 64)) return invalide();
 
     const maintenant = this.maintenant();
     const etat = (await this.storage.get("etat")) || { jour: "" };
@@ -376,7 +392,13 @@ export class QuotaIA {
     for (const pool of alertes) console.warn(`ALERTE QUOTA (${pool}) : ${etat.tokens[pool]} tokens aujourd'hui (seuil ${seuilAlerte(this.env, pool)}).`);
     let reponse, ecrire = modifie, alerte = null;
     if (chemin === "/lire") reponse = {};
-    else if (chemin === "/ajouter") { alerte = crediter(etat, corps.pool, corps.tokens, this.env); ecrire = true; reponse = { alerte }; }
+    else if (chemin === "/creation") {
+      const cle = await empreinteReseau(etat.sel, corps.ip);
+      const c = await this.compteurIp(etat, cle);
+      const accepte = compterCreation(c, plafondCreations(this.env));
+      if (accepte) await this.storage.put("ip:" + cle, c);
+      reponse = { accepte };
+    } else if (chemin === "/ajouter") { alerte = crediter(etat, corps.pool, corps.tokens, this.env); ecrire = true; reponse = { alerte }; }
     else if (chemin === "/reserver") {
       const id = crypto.randomUUID();
       let ip = null;
@@ -506,15 +528,15 @@ async function turnstileOk(request, env) {
   } catch { return false; }
 }
 
-/** Limite de débit par IP : liaison Cloudflare Rate Limiting si présente, sinon compteur mémoire par isolat. */
-async function debitDepasse(request, env) {
-  if (env.LIMITE_CHAT?.limit) {
+/** Limite de débit sous la clé `cle` : liaison Cloudflare Rate Limiting si présente, sinon `repli()` (compteur mémoire par isolat). */
+async function debitDepasse(liaison, cle, repli) {
+  if (liaison?.limit) {
     try {
-      const { success } = await env.LIMITE_CHAT.limit({ key: request.headers.get("CF-Connecting-IP") || "inconnu" });
+      const { success } = await liaison.limit({ key: cle || "inconnu" });
       return !success;
     } catch { /* liaison défaillante : repli mémoire */ }
   }
-  return limiteAtteinte();
+  return repli();
 }
 
 // Flux OpenAI → flux normalisé { modele } puis { delta } … puis { fin, modele, masques }.
@@ -584,7 +606,7 @@ async function chat(request, env, ctx) {
 
   const cle = cleValide(env);
   if (!cle) throw new ErreurAPI(503, "no_key");
-  if (await debitDepasse(request, env)) throw new ErreurAPI(429, "trop_de_requetes");
+  if (await debitDepasse(env.LIMITE_CHAT, request.headers.get("CF-Connecting-IP"), limiteAtteinte)) throw new ErreurAPI(429, "trop_de_requetes");
   if (!(await turnstileOk(request, env))) throw new ErreurAPI(403, "turnstile");
   const donnees = validerRequete(payload);
 
@@ -654,7 +676,9 @@ const RE_ID_SYNC = /^[A-Za-z0-9_-]{43}$/;
 const RE_B64URL = /^[A-Za-z0-9_-]+$/;
 const MAX_SYNC = 256 * 1024;                  // taille maximale de l'enveloppe (octets)
 const TTL_SYNC = 400 * 24 * 3600;             // expiration : 400 jours sans écriture (renouvelée à chaque envoi)
-const MAX_SYNC_PAR_MINUTE = 60;
+const MAX_SYNC_PAR_MINUTE = 60;              // repli mémoire de la liaison LIMITE_SYNC (même seuil, mais par isolat et toutes IP confondues)
+const MAX_ECRITURES_SYNC = 300;               // écritures par jour (UTC) et par identifiant (surcharge SYNC_ECRITURES_MAX)
+const MAX_CREATIONS_SYNC = 10;                // créations de groupe par jour et par réseau d'origine (surcharge SYNC_CREATIONS_IP_MAX)
 const recentesSync = [];
 function limiteSync() {
   const t = Date.now();
@@ -662,6 +686,21 @@ function limiteSync() {
   if (recentesSync.length >= MAX_SYNC_PAR_MINUTE) return true;
   recentesSync.push(t);
   return false;
+}
+
+/**
+ * Création d'un groupe (PUT sur un identifiant inconnu) au nom du réseau `ip` : Durable Object QuotaIA si lié (partagé
+ * entre isolats), sinon compteur mémoire de l'isolat. Sans CF-Connecting-IP (dev, tests), aucune limite.
+ */
+async function creationAutorisee(env, ip) {
+  if (!ip) return true;
+  const s = souche(env);
+  if (s) {
+    try { const r = await appelDO(s, "creation", { ip }); if (typeof r.accepte === "boolean") return r.accepte; } catch { /* repli mémoire */ }
+  }
+  roulement(env);
+  const cle = await empreinteReseau(suivi.sel, ip);
+  return compterCreation((suivi.parIp[cle] ||= compteurs()), plafondCreations(env));
 }
 
 /** Valide et normalise l'enveloppe reçue : seuls les champs attendus sont conservés. Retourne { enveloppe, base }. */
@@ -682,7 +721,8 @@ async function sync(request, env, id) {
   if (!env.SYNC_KV) throw new ErreurAPI(503, "sync_indisponible");
   if (!RE_ID_SYNC.test(id)) throw new ErreurAPI(400, "identifiant_invalide");
   if (!["GET", "PUT", "DELETE"].includes(request.method)) throw new ErreurAPI(405, "methode_refusee");
-  if (limiteSync()) throw new ErreurAPI(429, "trop_de_requetes");
+  const ip = request.headers.get("CF-Connecting-IP");
+  if (await debitDepasse(env.LIMITE_SYNC, ip ? prefixeReseau(ip) : null, limiteSync)) throw new ErreurAPI(429, "trop_de_requetes");
   const cle = `sync:${id}`;
   if (request.method === "GET") {
     const brut = await env.SYNC_KV.get(cle);
@@ -703,11 +743,17 @@ async function sync(request, env, id) {
   const { enveloppe, base } = validerEnveloppeSync(corps);
   // Verrou optimiste : l'écriture n'est acceptée que si elle part de la révision actuelle (KV n'a pas de transaction :
   // la protection est « au mieux » entre deux écritures simultanées ; la fusion côté client rattrape le reste).
-  const actuel = await env.SYNC_KV.get(cle);
+  // Le compteur d'écritures du jour voyage dans les métadonnées KV du blob ({ jour, ecritures } : rien de l'utilisateur),
+  // lu par le même appel : « au mieux » lui aussi (cohérence à terme de KV entre points de présence).
+  const { value: actuel, metadata } = await env.SYNC_KV.getWithMetadata(cle);
   let revActuelle = 0;
   if (actuel !== null) { try { revActuelle = Number(JSON.parse(actuel).rev) || 0; } catch { revActuelle = 0; } }
   if (revActuelle !== base) return json(409, { erreur: "conflit", rev: revActuelle });
-  await env.SYNC_KV.put(cle, JSON.stringify(enveloppe), { expirationTtl: TTL_SYNC });
+  const jour = new Date().toISOString().slice(0, 10);
+  const ecritures = metadata?.jour === jour && Number.isInteger(metadata.ecritures) ? metadata.ecritures : 0;
+  if (ecritures >= entierEnv(env.SYNC_ECRITURES_MAX, MAX_ECRITURES_SYNC)) throw new ErreurAPI(429, "quota_ecritures");
+  if (actuel === null && !(await creationAutorisee(env, ip))) throw new ErreurAPI(429, "creations_excessives");
+  await env.SYNC_KV.put(cle, JSON.stringify(enveloppe), { expirationTtl: TTL_SYNC, metadata: { jour, ecritures: ecritures + 1 } });
   return json(200, { ok: true, rev: enveloppe.rev });
 }
 
