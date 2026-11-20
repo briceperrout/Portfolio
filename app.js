@@ -21,10 +21,11 @@ import { genererCode, extraireCode, formaterCode, creerLien, estCleSynchronisabl
 
 import { $, clone, lire, ecrire, fusion, memo, crochets, cleProfilCourant, horsSauvegarde, keur, etat, echapper, DEPART_DEFAUT, PTZ_DEFAUT, SUCCESSION_DEFAUT, PROFIL_EXEMPLE, PROFIL_VIDE, proches, cle, docCourant, GEOM, ORDRE, COULEUR, TYPES_EV, validerProfil, decrireCorrections, verifierNombre, verifierChamp, bornesDuChemin, incoherencesProfil, marquerChamp, BORNES_PROFIL } from "./ui/commun.js";
 import { monterSaisie, lireSaisieNumerique, saisieNumerique, valeurSaisie, brutDe, uniteDe, bornesDe, erreurSaisie, oublierErreurSaisie } from "./ui/saisie.js";
+import { monterDonnees } from "./ui/donnees.js";
 import { rendreTransmission, monterTransmission } from "./vues/transmission.js";
-import { rendreSuivi, monterSuivi, suiviCourant, ecrireSuivi, suivisTest, reinitialiserBrouillonReleve, ouvrirSuivi } from "./vues/suivi.js";
+import { rendreSuivi, monterSuivi, suiviCourant, reinitialiserBrouillonReleve, ouvrirSuivi } from "./vues/suivi.js";
 import { rendreFiches, rendreEpargneIdeale, monterFiches } from "./vues/fiches.js";
-import { rendreTrajectoire, planifierTrajectoire, scenariosGardes, garderScenarios, monterTrajectoire } from "./vues/trajectoire.js";
+import { rendreTrajectoire, planifierTrajectoire, monterTrajectoire } from "./vues/trajectoire.js";
 import { rendreRetraite, monterRetraite } from "./vues/retraite.js";
 
 // ---------------------------------------------------------------- outils
@@ -47,14 +48,14 @@ const COURANT_INITIAL = memo.get("profil-courant") ?? { col: "exemple", id: "exe
 // Point d'entrée unique d'un profil venu de l'extérieur (stockage local, import, synchro, lien de partage) :
 // validé (types, bornes, clés interdites : validerProfil), complété par `base`, puis par completerProfil.
 // brut absent : le profil de base tel quel. Retourne { profil, corrections }.
-function entrerProfil(brut, { base = PROFIL_VIDE, version } = {}) {
+export function entrerProfil(brut, { base = PROFIL_VIDE, version } = {}) {
   if (brut === undefined || brut === null) return { profil: completerProfil(clone(base)), corrections: [] };
   const { profil, corrections } = validerProfil(brut, version === undefined ? {} : { version });
   return { profil: completerProfil(fusion(base, profil)), corrections };
 }
 // Bandeau discret « N champ(s) corrigé(s) », détail repliable ; vide = bandeau masqué. Texte posé en textContent
 // (les valeurs viennent de données non fiables) ; les montants portent « € », donc le mode discrétion les masque.
-function signalerCorrections(corrections) {
+export function signalerCorrections(corrections) {
   const b = $("#bandeau-corrections");
   if (!b) return;
   const lignes = decrireCorrections(corrections);
@@ -702,7 +703,7 @@ export async function telechargerFichier(fichier, blob) {
 }
 // Récapitulatif téléchargeable
 let recapMessage = "";
-const slug = (s) => (s || "profil").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+export function slug(s) { return (s || "profil").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); }
 $("#resultats").addEventListener("click", async (e) => {
   if (e.target.id !== "btn-recap") return;
   const bouton = e.target; bouton.disabled = true; bouton.textContent = "Préparation…";
@@ -810,63 +811,7 @@ export function comparerPERPEA(tmi, tret, n = 20, tauxEffectif = tmi) {
   const capE = 100 * F, pea = capE - (capE - 1200 * n) * (PRELEVEMENTS.PS_CAPITAL / 100);
   return { per, pea, gain: 100 * (per / pea - 1) };
 }
-// ---------------------------------------------------------------- export / import des données (.json)
-let importEnAttente = null;
-// `format` de l'export = version du schéma du profil (VERSION_SCHEMA_PROFIL) ; absent ou illisible : version courante
-function versionImport(data) { return Number.isInteger(data?.format) ? { version: data.format } : {}; }
-async function exporterDonnees() {
-  // Scénario partagé : on n'exporte que lui, jamais les relevés ni les scénarios du profil enregistré
-  const { suivi } = etat.partage ? { suivi: null } : suiviCourant();
-  const nom = etat.partage ? "scenario-partage" : docCourant()?.nom ?? (proches.courant.col === "exemple" ? "exemple" : "profil");
-  const data = { app: "plan-patrimoine", format: 2, exporteLe: new Date().toISOString(), nom, profil: clone(etat.profil), suivi: suivi ? clone(suivi) : null, scenarios: etat.partage ? [] : scenariosGardes() };
-  const d = new Date(), fichier = `plan-patrimoine-${slug(nom)}-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}.json`;
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-  try {
-    await telechargerFichier(fichier, blob);
-    $("#msg-donnees").textContent = `Fichier « ${fichier} » prêt (${(data.suivi?.releves ?? []).length} relevé(s)).`;
-  } catch (e) { $("#msg-donnees").textContent = e?.code === "dismissed" || e?.code === "declined" ? "Export annulé." : `Export impossible (${e?.code ?? e?.message ?? "erreur"}).`; }
-}
-// Suivi d'un fichier importé : un objet dont les relevés, s'il y en a, forment un tableau d'objets ; sinon il est ignoré
-function suiviImportable(suivi) {
-  const objet = (x) => !!x && typeof x === "object" && !Array.isArray(x);
-  return objet(suivi) && (suivi.releves === undefined || (Array.isArray(suivi.releves) && suivi.releves.every(objet)));
-}
-$("#btn-export-json").addEventListener("click", exporterDonnees);
-$("#btn-import-json").addEventListener("click", () => $("#fichier-import").click());
-$("#fichier-import").addEventListener("change", async (e) => {
-  const f = e.target.files?.[0]; e.target.value = "";
-  if (!f) return;
-  if (etat.partage || etat.simulation) retourMonProfil(); // l'import vise toujours le profil enregistré, pas un scénario temporaire
-  try {
-    const data = JSON.parse(await f.text());
-    if (data?.app !== "plan-patrimoine" || !data.profil || typeof data.profil !== "object") throw new Error("ce fichier ne vient pas de Plan Patrimoine");
-    importEnAttente = data;
-    const nCorr = validerProfil(data.profil, versionImport(data)).corrections.length, sC = nCorr > 1 ? "s" : "";
-    const exporteLe = new Date(data.exporteLe), dateExport = Number.isNaN(exporteLe.getTime()) ? "à une date inconnue" : `le ${exporteLe.toLocaleDateString("fr-FR")}`;
-    const suiviIllisible = data.suivi !== undefined && !suiviImportable(data.suivi);
-    const nReleves = suiviIllisible ? 0 : (data.suivi?.releves?.length ?? 0);
-    $("#msg-donnees").innerHTML = `Fichier de « ${echapper(String(data.nom ?? "profil"))} », exporté ${dateExport} : ${nReleves} relevé(s).${suiviIllisible ? " Son Suivi est illisible : il sera ignoré." : ""}${nCorr ? ` ${nCorr} champ${sC} invalide${sC} y ser${nCorr > 1 ? "ont" : "a"} corrigé${sC}.` : ""} Il remplacera le profil affiché${proches.courant.col === "exemple" ? " (l'Exemple, sans rien enregistrer)" : ""} et ses relevés. <button type="button" class="principal" id="btn-import-ok">Remplacer par ce fichier</button> <button type="button" class="lien" id="btn-import-annuler">Annuler</button>`;
-  } catch (err) { importEnAttente = null; $("#msg-donnees").textContent = `Import impossible : ${err.message}.`; }
-});
-$("#msg-donnees").addEventListener("click", async (e) => {
-  if (e.target.id === "btn-import-annuler") { importEnAttente = null; $("#msg-donnees").textContent = "Import annulé."; return; }
-  if (e.target.id !== "btn-import-ok" || !importEnAttente) return;
-  const data = importEnAttente; importEnAttente = null;
-  const entree = entrerProfil(data.profil, versionImport(data));
-  etat.profil = entree.profil;
-  memo.set("profil-v2", etat.profil);
-  signalerCorrections(entree.corrections);
-  if (Array.isArray(data.scenarios)) garderScenarios(data.scenarios);
-  else if (data.scenarioA) garderScenarios([data.scenarioA]);
-  if (data.suivi && suiviImportable(data.suivi)) {
-    const { test, doc: d } = suiviCourant();
-    try { if (test) suivisTest.set(cle(proches.courant), clone(data.suivi)); else await ecrireSuivi(d, clone(data.suivi)); }
-    catch (err) { console.error(err); }
-  }
-  rendreChampsPlacements(); remplirProfil(); apresSaisieProfil();
-  $("#msg-donnees").textContent = "Données importées : profil, relevés et scénarios remplacés.";
-});
-
+monterDonnees(); // export et import .json (ui/donnees.js), posés à cet endroit comme avant le découpage
 // ---------------------------------------------------------------- synchronisation multi-appareils (chiffrée de bout en bout, voir sync.js)
 // Le navigateur chiffre profils, relevés de suivi et scénarios avant l'envoi (AES-GCM) : le serveur ne stocke qu'un blob illisible.
 // Réglage de cet appareil (jamais synchronisé) : « sync-config » = { code, pin, rev, modifieLe, derniere }.
@@ -1409,7 +1354,7 @@ function rendreChoixProfil() {
     ? `Soit ${pct((Math.pow(s10 / sal, 0.1) - 1) * 100)} de hausse par an pendant 10 ans (inflation comprise), puis ton profil de carrière. L'épargne suit la même hausse ; l'achat, la trajectoire et la retraite en tiennent compte.`
     : `Laissé vide : ton profil de carrière donne environ ${eur(estime)} dans 10 ans (montant de l'époque, inflation comprise). Si tu as une idée plus précise, indique-la ici.`;
 }
-function rendreChampsPlacements() {
+export function rendreChampsPlacements() {
   rendreChoixEtablissements();
   rendreChoixProfil();
   const plan = etat.brouillon;
@@ -3098,7 +3043,7 @@ function ouvrirLienPartage() {
   return true;
 }
 /** Quitte le scénario partagé et/ou la simulation : retour au profil enregistré (avec son brouillon). */
-function retourMonProfil() {
+export function retourMonProfil() {
   if (!etat.partage && !etat.simulation) return;
   const avait = !!etat.simulation, c = proches.courant, d = docCourant();
   const de = memo.get("profil-v2-de");
