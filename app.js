@@ -1,6 +1,6 @@
 import { PLAN } from "./plan.js";
 import { analyserTaux, DEVISES, NOM_DEVISE, devisesParDefaut, DEVISES_COMPTES, TYPES_COMPTES_ETRANGERS, tauxEffectifs, consoliderEtrangers, avecComptesEtrangers, expositionChange } from "./devises.js";
-import { analyser, foyerScpiDe, capitalDe, GROUPES_PLACEMENTS, grouperAllocation, totalGroupe, groupePersonnalise, repartirGroupe, contratsApresRepartition, profilDepuisDecouverte, eur, pct, pretTauxZero, profilRisque, dureeTexte, diagnosticAchat, facteurSalaire, normaliserFoyer, equilibreContributions } from "./moteur.js";
+import { analyser, foyerScpiDe, GROUPES_PLACEMENTS, grouperAllocation, totalGroupe, groupePersonnalise, repartirGroupe, contratsApresRepartition, eur, pct, pretTauxZero, profilRisque, dureeTexte, diagnosticAchat, facteurSalaire, normaliserFoyer, equilibreContributions } from "./moteur.js";
 import { projetLocatifDe, analyseLocatif, mensualitePret } from "./locatif.js";
 import { fiscaliteScpi, comparerNuePropriete, delaiJouissance, TMI_PAR_DEFAUT } from "./alternatifs.js";
 import { achatPourProjection, comparaisonAchatLocation, projeter, situationFuture, fluxLocatif } from "./projection.js";
@@ -22,7 +22,8 @@ import { genererCode, extraireCode, formaterCode, creerLien, estCleSynchronisabl
 import { $, clone, lire, ecrire, fusion, memo, crochets, cleProfilCourant, horsSauvegarde, keur, etat, echapper, DEPART_DEFAUT, PTZ_DEFAUT, SUCCESSION_DEFAUT, PROFIL_EXEMPLE, PROFIL_VIDE, proches, cle, docCourant, GEOM, ORDRE, COULEUR, TYPES_EV, validerProfil, decrireCorrections, verifierNombre, verifierChamp, bornesDuChemin, incoherencesProfil, marquerChamp, BORNES_PROFIL } from "./ui/commun.js";
 import { monterSaisie, lireSaisieNumerique, saisieNumerique, valeurSaisie, brutDe, uniteDe, bornesDe, erreurSaisie, oublierErreurSaisie } from "./ui/saisie.js";
 import { monterDonnees } from "./ui/donnees.js";
-import { monterProches, profilModifie, nouvelId, ecrireDoc, chargerLocal, chargerDansFormulaire, choisirProfil, planifierSauvegardeProfil, sauverProfilCourant, rendreEtatProfil, rendreProches, brancherProches } from "./ui/proches.js";
+import { monterDecouverte, profilEstVierge, majCtaDecouverte, ouvrirDecouverte } from "./ui/decouverte.js";
+import { monterProches, chargerLocal, profilModifie, chargerDansFormulaire, planifierSauvegardeProfil, sauverProfilCourant, rendreEtatProfil, rendreProches, brancherProches } from "./ui/proches.js";
 import { rendreTransmission, monterTransmission } from "./vues/transmission.js";
 import { rendreSuivi, monterSuivi, suiviCourant, ouvrirSuivi } from "./vues/suivi.js";
 import { rendreFiches, rendreEpargneIdeale, monterFiches } from "./vues/fiches.js";
@@ -1082,7 +1083,7 @@ function majBadgeAvances() {
   el.title = L.map((r) => `• ${r.libelle}`).join("\n");
   el.dataset.niveauCible = niveauLePlusBas(L);
 }
-function appliquerNiveau(n, { memoriser = true } = {}) {
+export function appliquerNiveau(n, { memoriser = true } = {}) {
   if (!NIVEAUX.includes(n)) return;
   document.documentElement.dataset.niveau = n;
   if (memoriser) memo.set("niveau", n);
@@ -2242,117 +2243,7 @@ $("#profil").addEventListener("input", (e) => {
 $("#profil").addEventListener("submit", (e) => e.preventDefault());
 
 monterProches(); // sélecteur des proches (ui/proches.js), posé à cet endroit comme avant le découpage
-// ---------------------------------------------------------------- parcours « Découverte en 60 s »
-// 5 questions → un nouveau profil « Découverte » pré-rempli avec des hypothèses prudentes (les autres profils ne sont jamais modifiés).
-const OBJECTIFS_DECOUVERTE = [
-  { id: "rp", libelle: "Acheter ma résidence principale", detail: "Le plan met de côté l'apport et vérifie si l'achat est finançable (prix de départ prudent, modifiable ensuite)." },
-  { id: "epargne", libelle: "Faire fructifier mon épargne", detail: "Le plan répartit ton capital et ton épargne mensuelle selon ton âge et ton capital, sans projet particulier." },
-  { id: "retraite", libelle: "Préparer ma retraite / mon indépendance financière", detail: "Le plan vise un revenu égal à tes dépenses actuelles, avec un départ à 60 ans si ton âge le permet ; la retraite publique est estimée automatiquement (modifiable dans l'onglet Retraite)." },
-];
-const ETAPES_DECOUVERTE = [
-  { cle: "age", titre: "Quel âge as-tu ?", unite: "ans", min: 18, max: 80, pas: 1, aide: "Il sert à fixer la part de risque : plus on est jeune, plus le plan en accepte." },
-  { cle: "salaireNetMensuel", titre: "Quel est ton salaire net mensuel ?", unite: "€ par mois", min: 1, max: 100000, pas: 50, aide: "Net après impôt si possible (même approximatif). Il sert à estimer tes dépenses, ton impôt et ce que la banque te prêterait." },
-  { cle: "epargneMensuelle", titre: "Combien mets-tu de côté chaque mois ?", unite: "€ par mois", min: 0, max: 100000, pas: 50, aide: "Ce que tu peux épargner sans te priver. 0 est une réponse valable : le reste de ton salaire est compté comme dépenses." },
-  { cle: "capital", titre: "Quel capital financier as-tu aujourd'hui ?", unite: "€", min: 0, max: 100000000, pas: 500, aide: "Livrets, placements, assurance-vie… hors immobilier. Il sera réparti prudemment : ton épargne de précaution sur des livrets (6 mois de dépenses, 10 000 € au moins, la moitié de ton capital au plus), le reste en PEA. Le plan part d'un profil de risque Prudent, modifiable dans « Mon profil »." },
-  { cle: "objectif", titre: "Quel est ton objectif principal ?", choix: true },
-];
-const decouverte = { etape: 0, rep: {} };
-
-function profilEstVierge(p) { return !(Number(p.salaireNetMensuel) > 0) && capitalDe(p) === 0; } // fonction (et non const) : appelée dès le premier rendu du profil
-export function majCtaDecouverte() { const el = $("#cta-decouverte"); if (el) el.hidden = !profilEstVierge(etat.profil); }
-
-function rendreDecouverte() {
-  const E = ETAPES_DECOUVERTE[decouverte.etape], n = ETAPES_DECOUVERTE.length, derniere = decouverte.etape === n - 1;
-  $("#decouverte-progres").innerHTML = ETAPES_DECOUVERTE.map((_, i) => `<span class="${i <= decouverte.etape ? "fait" : ""}"></span>`).join("");
-  let corps = `<p class="small muted" style="margin:0">Question ${decouverte.etape + 1} sur ${n}</p><h3>${echapper(E.titre)}</h3>`;
-  if (E.choix) {
-    corps += `<div class="dec-choix" role="radiogroup" aria-label="${echapper(E.titre)}">${OBJECTIFS_DECOUVERTE.map((o) => `<label><input type="radio" name="dec-objectif" value="${o.id}"${decouverte.rep.objectif === o.id ? " checked" : ""}><span><b>${echapper(o.libelle)}</b><br><span class="small muted">${echapper(o.detail)}</span></span></label>`).join("")}</div>`;
-  } else {
-    const v = decouverte.rep[E.cle];
-    corps += `<div><label for="dec-champ" class="small muted">${echapper(E.unite)}</label><input id="dec-champ" type="number" inputmode="decimal" min="${E.min}" max="${E.max}" step="${E.pas}" value="${v ?? ""}" placeholder="0"></div><p class="note" style="margin:0">${echapper(E.aide)}</p>`;
-  }
-  corps += `<p class="dec-erreur" id="dec-erreur" role="alert"></p>`;
-  $("#decouverte-corps").innerHTML = corps;
-  $("#decouverte-retour").style.visibility = decouverte.etape === 0 ? "hidden" : "visible";
-  $("#decouverte-suivant").textContent = derniere ? "Voir mon plan ✓" : "Suivant →";
-  setTimeout(() => ($("#dec-champ") ?? $("#decouverte-corps input:checked") ?? $("#decouverte-corps input"))?.focus(), 0);
-}
-
-// Lit et contrôle la réponse de l'étape courante ; renvoie un message d'erreur ou null
-function lireEtapeDecouverte() {
-  const E = ETAPES_DECOUVERTE[decouverte.etape];
-  if (E.choix) {
-    const v = $("#decouverte-corps input:checked")?.value;
-    if (!v) return "Choisis un objectif pour continuer.";
-    decouverte.rep.objectif = v; return null;
-  }
-  const brut = $("#dec-champ").value.trim().replace(",", ".");
-  if (brut === "" || !Number.isFinite(Number(brut))) return "Indique un nombre.";
-  const v = Number(brut);
-  if (v < E.min || v > E.max) return `Indique une valeur entre ${E.min.toLocaleString("fr-FR")} et ${E.max.toLocaleString("fr-FR")}.`;
-  if (E.cle === "epargneMensuelle" && v > decouverte.rep.salaireNetMensuel) return "Ton épargne mensuelle ne peut pas dépasser ton salaire.";
-  decouverte.rep[E.cle] = E.cle === "age" ? Math.round(v) : v;
-  return null;
-}
-
-function ouvrirDecouverte() {
-  decouverte.etape = 0; decouverte.rep = {};
-  rendreDecouverte();
-  const d = $("#decouverte");
-  if (typeof d.showModal === "function") { if (!d.open) d.showModal(); } else d.setAttribute("open", "");
-}
-const fermerDecouverte = () => { const d = $("#decouverte"); if (typeof d.close === "function") d.close(); else d.removeAttribute("open"); };
-
-async function validerDecouverte() {
-  const p = profilDepuisDecouverte(PLAN, decouverte.rep, PROFIL_VIDE);
-  const premierChoix = !NIVEAUX.includes(memo.get("niveau")); // niveau jamais choisi : la Découverte vaut choix du niveau Débutant
-  let message;
-  if (proches.auteur && proches.mode !== "lecture") {
-    if (profilModifie()) sauverProfilCourant(); // les modifications en cours du profil actuel sont enregistrées avant de le quitter
-    let nom = "Découverte", i = 2;
-    while (proches.liste.some((x) => x.nom === nom)) nom = `Découverte ${i++}`;
-    const id = nouvelId(), maj = new Date().toISOString();
-    try {
-      await ecrireDoc("profils", id, { nom, profil: clone(p), majLe: maj });
-      if (!proches.liste.some((x) => x.id === id)) proches.liste.push({ id, nom, profil: clone(p), majLe: maj });
-      choisirProfil({ col: "profils", id });
-      message = `Profil « ${nom} » créé : tes autres profils n'ont pas changé. Ajuste-le dans « ${libelleOnglet("profil", premierChoix ? "debutant" : niveauCourant())} ».`;
-    } catch (err) {
-      $("#dec-erreur").textContent = `Création impossible (${err?.code ?? "erreur"}). Réessaie dans un instant.`;
-      return;
-    }
-  } else {
-    // Pas de sauvegarde possible (mode lecture) : on passe par le profil Exemple, qui n'est jamais enregistré
-    choisirProfil({ col: "exemple", id: "exemple" });
-    chargerDansFormulaire(p);
-    message = "Profil de découverte chargé, non enregistré : il disparaîtra si tu changes de profil.";
-  }
-  if (premierChoix) {
-    appliquerNiveau("debutant");
-    message += " Tu es en mode Débutant : change de niveau à tout moment en haut de la page.";
-  }
-  proches.statut = message; rendreEtatProfil();
-  fermerDecouverte();
-  if (location.hash === "#reequilibrage") rendreVue(); else location.hash = "#reequilibrage";
-}
-
-$("#decouverte-form").addEventListener("submit", (e) => {
-  e.preventDefault();
-  const erreur = lireEtapeDecouverte();
-  if (erreur) { $("#dec-erreur").textContent = erreur; return; }
-  if (decouverte.etape < ETAPES_DECOUVERTE.length - 1) { decouverte.etape++; rendreDecouverte(); }
-  else validerDecouverte();
-});
-$("#decouverte-retour").addEventListener("click", () => {
-  const E = ETAPES_DECOUVERTE[decouverte.etape];
-  if (!E.choix) { const v = $("#dec-champ").value.trim().replace(",", "."); if (v !== "" && Number.isFinite(Number(v))) decouverte.rep[E.cle] = Number(v); } // garde la saisie en cours
-  if (decouverte.etape > 0) { decouverte.etape--; rendreDecouverte(); }
-});
-$("#decouverte-fermer").addEventListener("click", fermerDecouverte);
-$("#decouverte").addEventListener("click", (e) => { if (e.target.id === "decouverte") fermerDecouverte(); }); // clic sur le fond
-$("#btn-decouverte").addEventListener("click", ouvrirDecouverte);
-$("#cta-decouverte-bouton").addEventListener("click", ouvrirDecouverte);
-
+monterDecouverte(); // parcours Découverte (ui/decouverte.js), posé à cet endroit comme avant le découpage
 monterSuivi(); // écouteurs de la vue Suivi et du calendrier (vues/suivi.js), attachés à cet endroit comme avant le découpage
 
 // ---------------------------------------------------------------- réglages du plan
@@ -2669,7 +2560,7 @@ monterFiches(); // écouteurs des vues Fiches / Épargne idéale (vues/fiches.js
 monterTransmission(); // écouteurs de la vue Transmission (vues/transmission.js), attachés à cet endroit comme avant le découpage
 
 // ---------------------------------------------------------------- onglets
-function rendreVue() {
+export function rendreVue() {
   const vues = { "#epargne-ideale": "ideale", "#mon-profil": "profil", "#simulation": "profil", "#reequilibrage": "reequilibrage", "#trajectoire": "trajectoire", "#retraite": "retraite", "#transmission": "transmission", "#suivi": "suivi", "#fiches": "fiches", "#mon-plan": "plan" };
   const chemin = location.hash.split("?")[0]; // « #mon-profil?p=… » : seule la partie avant « ? » désigne l'onglet
   let vue = chemin.startsWith("#fiche-") ? "fiches" : vues[chemin] ?? "profil";
