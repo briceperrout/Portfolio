@@ -57,6 +57,18 @@ async function nouvellePage(browser, niveau, contexte, viewport, stockage = {}) 
   return { ctx, page };
 }
 
+// Attente d'une condition dans la page. Pas de page.waitForFunction : Playwright y évalue le prédicat comme une chaîne dans la
+// page, ce que la CSP stricte appliquée par serveur.py (script-src 'self', sans 'unsafe-eval') refuse. page.evaluate passe par
+// le protocole de débogage, hors CSP : la CSP reste active pour l'app, et ses violations restent signalées (console.error).
+async function attendre(page, predicat, arg, { timeout = 20000, pas = 100 } = {}) {
+  const fin = Date.now() + timeout;
+  for (;;) {
+    try { if (await page.evaluate(predicat, arg)) return true; } catch { /* navigation en cours : nouvel essai */ }
+    if (Date.now() >= fin) return false;
+    await new Promise((r) => setTimeout(r, pas));
+  }
+}
+
 async function onglets(page) {
   const ids = await page.$$eval('a[id^="lien-"]', (els) => els.filter((e) => e.offsetParent !== null).map((e) => ({ id: e.id, href: e.getAttribute("href") })));
   return ids;
@@ -121,8 +133,8 @@ async function parcourir(page, niveau, ctx, mobile, { axe = false } = {}) {
     await pause(400);
     const vue = vueDe(id);
     // Trajectoire et Retraite : les tirages Monte-Carlo tournent dans le Worker ; on attend la fin du calcul (aria-busy)
-    await page.waitForFunction((v) => !document.querySelector(`${v} [aria-busy="true"]`), vue, { timeout: 20000 })
-      .catch(() => verifier(false, ctx, `${id} : le calcul en cours (aria-busy) ne se termine pas en 20 s`));
+    if (!(await attendre(page, (v) => !document.querySelector(`${v} [aria-busy="true"]`), vue)))
+      verifier(false, ctx, `${id} : le calcul en cours (aria-busy) ne se termine pas en 20 s`);
     const visible = await page.isVisible(vue);
     verifier(visible, ctx, `${id} : la section ${vue} est visible`);
     if (visible && !mobile) {
@@ -238,7 +250,7 @@ try {
     const { ctx, page } = await nouvellePage(browser, "avance", c);
     await page.goto(`${BASE}/`, { waitUntil: "load" });
     await page.waitForSelector('a[id^="lien-"]', { state: "visible" });
-    const actif = await page.waitForFunction(() => navigator.serviceWorker?.controller?.state === "activated", null, { timeout: 20000 }).then(() => true, () => false);
+    const actif = await attendre(page, () => navigator.serviceWorker?.controller?.state === "activated");
     verifier(actif, c, "le service worker est actif et contrôle la page");
     const enLigne = await estimerParis(page);
     verifier(enLigne.dvf75 === 200 && /€/.test(enLigne.est), c, `Paris consulté en ligne (dvf/75.json : ${enLigne.dvf75}, « ${enLigne.est.slice(0, 80)} »)`);
@@ -251,7 +263,7 @@ try {
       const reseau = await page.evaluate(() => ({ etat: document.documentElement.dataset.reseau, pastille: document.querySelector("#indicateur-horsligne")?.checkVisibility() ?? null }));
       verifier(reseau.etat === "hors-ligne" && reseau.pastille !== false, c, `indicateur hors ligne affiché (${JSON.stringify(reseau)})`);
       await page.click("#lien-trajectoire");
-      const calcule = await page.waitForFunction(() => !document.querySelector('#vue-trajectoire [aria-busy="true"]'), null, { timeout: 20000 }).then(() => true, () => false);
+      const calcule = await attendre(page, () => !document.querySelector('#vue-trajectoire [aria-busy="true"]'));
       const n = (await page.innerText("#vue-trajectoire")).trim().length;
       verifier(calcule && n > 200, c, `Trajectoire calculée hors ligne (${calcule ? "calcul terminé" : "calcul bloqué"}, ${n} caractères)`);
       const horsLigne = await estimerParis(page, 3000);
