@@ -3,7 +3,7 @@
 // fonctions (jamais de const/let) d'app.js : import circulaire sûr car ces fonctions sont hissées.
 import { $, clone, fusion, memo, etat, echapper, keur, proches, cle, docCourant, GEOM, PROFIL_VIDE, PROFIL_EXEMPLE } from "../ui/commun.js";
 import { referenceSuivi, moisEntre, prevuA } from "../projection.js";
-import { releveDepuisImport, lireReleveColle, eur, pct, COMPTES_PRU, TAILLE_MAX_FICHIER, lireFichierReleve, analyser, comparerReleve, etatReleve, calculerPRU } from "../moteur.js";
+import { releveDepuisImport, lireReleveColle, eur, pct, COMPTES_PRU, analyser, comparerReleve, etatReleve, calculerPRU } from "../moteur.js";
 import { nomVue } from "../niveaux.js";
 import { lierTermes } from "../lexique.js";
 import { versCSV, echeancesProfil, echeancesGenerales } from "../calendrier.js";
@@ -12,6 +12,7 @@ import { remplirProfil } from "./profil.js";
 import { ecrireDoc } from "../ui/proches.js";
 import { lireSaisieNumerique } from "../ui/saisie.js";
 import { planifierTrajectoire } from "./trajectoire.js";
+import { zoneImportReleve, rendreImportReleve, monterImportReleve, oublierImportReleve } from "../ui/import-releve.js";
 
 // ---------------------------------------------------------------- calendrier des échéances
 const calendrier = { vue: "profil", complet: false, message: "" };
@@ -131,7 +132,6 @@ let tousLesComptes = false;
 let brouillonReleve = null;
 let moisReleve = null; // montants en cours de saisie dans « Noter un relevé »
 let brouillonPRU = null; // capital versé (et solde du PEA-PME) lus dans un fichier importé, en attente du relevé
-let importFichier = null; // { nom, resultat } : fichier CSV / Excel lu, en attente de validation par l'utilisateur
 let minuterieApercu = null;
 
 // Montants du profil, remplacés par ceux du brouillon de relevé en cours de saisie
@@ -159,21 +159,9 @@ async function actionSuivi(e) {
   if (t.id === "btn-exemple-reset") {
     etat.profil.placements = clone(PROFIL_EXEMPLE.placements);
     suivisTest.delete(cle(proches.courant));
-    brouillonReleve = null; brouillonPRU = null; importFichier = null;
+    brouillonReleve = null; brouillonPRU = null; oublierImportReleve("suivi");
     appliquerPlacements(etat.profil.placements);
     messageSuivi = "Exemple remis à zéro.";
-    rendreSuivi(); return;
-  }
-  if (t.id === "btn-fichier-annuler") { importFichier = null; messageSuivi = ""; rendreSuivi(); return; }
-  if (t.id === "btn-fichier-ok") {
-    if (!importFichier) return;
-    const { montants, pru } = releveDepuisImport(importFichier.resultat.comptes);
-    brouillonReleve = { ...(brouillonReleve ?? {}), ...montants };
-    brouillonPRU = { ...(brouillonPRU ?? {}), ...pru };
-    if (montants.pea !== undefined && !pru.peaPme) delete brouillonPRU.peaPme; // le solde du PEA importé ne contient plus de PEA-PME
-    if (Object.keys(montants).some((k) => !((Number(etat.profil.placements?.[k]) || 0) > 0))) tousLesComptes = true;
-    messageSuivi = `${Object.keys(montants).length} compte(s) rempli(s) depuis le fichier${Object.keys(pru).length ? " (capital versé inclus)" : ""}. Vérifie l'aperçu ci-dessous puis note le relevé.`;
-    importFichier = null;
     rendreSuivi(); return;
   }
   if (t.id === "btn-coller") {
@@ -203,7 +191,7 @@ async function actionSuivi(e) {
       }
       suivi.releves = suivi.releves.filter((r) => r.date !== date).concat([{ date, placements, total: totalPlacements(placements), ...(Object.keys(pru).length ? { pru } : {}), ...(note ? { note } : {}) }]).sort((a, b) => a.date.localeCompare(b.date));
       if (!suivi.reference) suivi.reference = { date: suivi.releves[0].date, points: referenceDepuis(suivi.releves[0].placements) };
-      brouillonReleve = null; moisReleve = null; brouillonPRU = null; importFichier = null;
+      brouillonReleve = null; moisReleve = null; brouillonPRU = null; oublierImportReleve("suivi");
       if (plusRecent) appliquerPlacements(placements);
       messageSuivi = `Relevé de ${libMois(date)} noté${test ? " (test, non enregistré)" : ""}.${plusRecent ? " Tes montants de « Mon profil » sont mis à jour : les versements du mois prochain sont recalculés ci-dessous." : ""}`;
     } else if (t.dataset.supprReleve) {
@@ -224,61 +212,18 @@ async function actionSuivi(e) {
   rendreSuivi();
 }
 
-// Import d'un fichier CSV / Excel : lu dans le navigateur (FileReader), 2 Mo maximum, jamais envoyé au serveur
-async function lireFichierDepose(fichier) {
-  if (!fichier) return;
-  importFichier = null;
-  try {
-    if (fichier.size > TAILLE_MAX_FICHIER) throw new Error(`Fichier trop volumineux (${(fichier.size / 1048576).toFixed(1).replace(".", ",")} Mo) : 2 Mo maximum.`);
-    const buffer = await new Promise((ok, ko) => {
-      const lecteur = new FileReader();
-      lecteur.onload = () => ok(lecteur.result);
-      lecteur.onerror = () => ko(new Error("Lecture du fichier impossible."));
-      lecteur.readAsArrayBuffer(fichier);
-    });
-    importFichier = { nom: String(fichier.name).slice(0, 120), resultat: await lireFichierReleve(fichier.name, new Uint8Array(buffer)) };
-    messageSuivi = "";
-  } catch (err) {
-    messageSuivi = err instanceof Error && err.message ? err.message : "Fichier illisible.";
-  }
+// Fichier importé (ui/import-releve.js) : les montants reconnus remplissent le brouillon du relevé, à vérifier avant de le noter
+function appliquerImportSuivi(resultat) {
+  const { montants, pru } = releveDepuisImport(resultat.comptes);
+  brouillonReleve = { ...(brouillonReleve ?? {}), ...montants };
+  brouillonPRU = { ...(brouillonPRU ?? {}), ...pru };
+  if (montants.pea !== undefined && !pru.peaPme) delete brouillonPRU.peaPme; // le solde du PEA importé ne contient plus de PEA-PME
+  if (Object.keys(montants).some((k) => !((Number(etat.profil.placements?.[k]) || 0) > 0))) tousLesComptes = true;
+  if (resultat.dateReleve) moisReleve = resultat.dateReleve.slice(0, 7);
+  messageSuivi = "";
   rendreSuivi();
-}
-const zoneDepot = (e) => e.target.closest?.("#depot-releve");
-
-// Aperçu du fichier lu : construit en DOM avec textContent (les libellés viennent du fichier, jamais d'innerHTML)
-function monterApercuImport() {
-  const cible = $("#import-apercu"); if (!cible) return;
-  cible.replaceChildren();
-  if (!importFichier) return;
-  const { nom, resultat: r } = importFichier;
-  const el = (balise, texte, classe) => { const n = document.createElement(balise); if (texte != null) n.textContent = texte; if (classe) n.className = classe; return n; };
-  cible.append(el("p", `Fichier lu : ${nom}`, "small"));
-  cible.append(el("p", `Colonnes ${r.devine ? "devinées (aucun en-tête reconnu)" : "détectées"} : libellé « ${r.colonnes.libelle} », solde « ${r.colonnes.solde} », ${r.colonnes.verse ? `versements cumulés « ${r.colonnes.verse} »` : "pas de colonne de versements cumulés (le capital versé sera estimé)"}.`, "small muted"));
-  const ids = Object.keys(r.comptes);
-  if (ids.length) {
-    const table = el("table"), tete = el("tr"), corps = el("tbody");
-    for (const [titre, classe] of [["Compte reconnu"], ["Solde", "m"], ["Capital versé", "m"]]) tete.append(el("th", titre, classe));
-    table.append(el("thead")); table.firstChild.append(tete);
-    for (const id of ids) {
-      const ligne = el("tr");
-      ligne.append(el("td", id === "peaPme" ? "PEA-PME" : (etat.brouillon.enveloppes[id]?.libelle ?? id)));
-      ligne.append(el("td", eur(r.comptes[id].solde), "m"));
-      ligne.append(el("td", r.comptes[id].verse == null ? "—" : eur(r.comptes[id].verse), "m"));
-      corps.append(ligne);
-    }
-    table.append(corps);
-    const enveloppe = el("div", null, "table-wrap"); enveloppe.append(table); cible.append(enveloppe);
-  } else cible.append(el("p", "Aucun compte reconnu dans ce fichier : vérifie que les libellés contiennent le nom du compte (PEA, compte-titres, assurance vie, PER…).", "small"));
-  if (r.ignores.length) {
-    const detail = el("details"), liste = el("ul", null, "small muted");
-    detail.append(el("summary", `${r.ignores.length}${r.ignores.length >= 50 ? " ou plus" : ""} ligne(s) non reconnue(s), ignorée(s)`, "small"));
-    for (const l of r.ignores.slice(0, 8)) liste.append(el("li", l.slice(0, 80)));
-    detail.append(liste); cible.append(detail);
-  }
-  const actions = el("div", null, "ligne-actions");
-  if (ids.length) { const ok = el("button", "Utiliser ces montants", "principal"); ok.type = "button"; ok.id = "btn-fichier-ok"; actions.append(ok); }
-  const annuler = el("button", "Annuler", "lien"); annuler.type = "button"; annuler.id = "btn-fichier-annuler"; actions.append(annuler);
-  cible.append(actions);
+  const mois = resultat.dateReleve ? ` Mois du relevé réglé sur ${libMois(moisReleve)}.` : "";
+  return { message: `${Object.keys(montants).length} compte(s) rempli(s) depuis le fichier${Object.keys(pru).length ? " (capital versé inclus)" : ""}.${mois} Vérifie l'aperçu ci-dessous puis note le relevé.` };
 }
 
 function planifierApercuSuivi() {
@@ -429,12 +374,7 @@ export function rendreSuivi() {
       <tbody>${lignesSaisie || '<tr><td colspan="3" class="muted">Aucun compte avec un montant : affiche tous les comptes.</td></tr>'}</tbody>
       <tfoot><tr><td><b>Total</b></td><td class="m muted">${der ? eur(der.total) : "—"}</td><td class="m"><b class="num" id="releve-total">${eur(totalPlacements(montants))}</b></td></tr></tfoot></table></div>
     <div class="champ" style="margin-top:10px"><label for="releve-note">Note (facultatif) : ce qui explique un saut</label><input id="releve-note" type="text" class="texte" maxlength="140" placeholder="Ex. prime d'intéressement versée, achat d'une voiture 8 000 €, baisse des marchés"></div>
-    <div id="depot-releve" class="depot">
-      <p style="margin:0 0 6px"><b>Importer un fichier</b> (CSV ou Excel .xlsx, 2 Mo maximum) : glisse-le ici ou choisis-le.</p>
-      <input type="file" id="releve-fichier" accept=".csv,.tsv,.txt,.xlsx" aria-label="Choisir un fichier de relevé (CSV ou Excel)">
-      <p class="small muted" style="margin:6px 0 0">Export de BoursoBank, Trade Republic, Fortuneo, Linxea… Colonnes reconnues : libellé du compte, solde (valorisation) et, si elles existent, versements cumulés (capital investi). Le fichier est lu dans ton navigateur et n'est jamais envoyé. Ancien format .xls : enregistre-le d'abord en .xlsx ou en .csv.</p>
-      <div id="import-apercu"></div>
-    </div>
+    ${zoneImportReleve("suivi", { aide: "Export de BoursoBank, Trade Republic, Fortuneo, Linxea, d'une banque de réseau ou d'une néobanque… Colonnes reconnues : libellé du compte, solde (valorisation) et, si elles existent, versements cumulés (capital investi) et date. Une colonne mal reconnue se règle à la main." })}
     <details style="margin-top:10px"><summary class="small"><b>Coller un relevé</b> (texte, Excel ou export CSV : une ligne par compte)</summary>
       <textarea id="releve-colle" rows="5" style="width:100%;margin-top:6px" placeholder="Livret A ; 12 345,67&#10;LDDS ; 8 100&#10;PEA Trade Republic ; 31 250,40 €&#10;Assurance vie fonds euros ; 25 000"></textarea>
       <div class="ligne-actions" style="margin-top:6px"><button type="button" id="btn-coller">Remplir les montants</button><span class="small muted">Le nom du compte est reconnu par mots-clés (Livret A, LDDS, PEA, compte-titres, assurance vie, PER, SCPI, bitcoin…).</span></div>
@@ -523,11 +463,11 @@ export function rendreSuivi() {
     html += `<section class="panneau"><p class="muted" style="margin:0">Aucun relevé pour l'instant. Le premier relevé fixe le point de départ de la prévision ; les suivants montrent si ton patrimoine avance comme prévu.</p></section>`;
   }
   $("#suivi").innerHTML = html + blocCalendrier();
-  monterApercuImport();
+  rendreImportReleve("suivi");
 }
 
 // Appelées par app.js : le brouillon de relevé est de l'état de module, jamais écrit depuis l'extérieur.
-export function reinitialiserBrouillonReleve() { brouillonReleve = null; moisReleve = null; }
+export function reinitialiserBrouillonReleve() { brouillonReleve = null; moisReleve = null; brouillonPRU = null; oublierImportReleve("suivi"); }
 export function ouvrirSuivi() { messageSuivi = ""; rendreSuivi(); }
 
 // Écouteurs de l'onglet Suivi (relevés, fichier déposé, calendrier), attachés une seule fois au démarrage par app.js
@@ -546,21 +486,7 @@ export function monterSuivi() {
     }
   });
   $("#suivi").addEventListener("change", (e) => { if (e.target.id === "suivi-mois") { moisReleve = e.target.value || null; planifierApercuSuivi(); } });
-  $("#suivi").addEventListener("change", (e) => {
-    if (e.target.id !== "releve-fichier") return;
-    const fichier = e.target.files?.[0];
-    e.target.value = "";
-    lireFichierDepose(fichier);
-  });
-  $("#suivi").addEventListener("dragover", (e) => { const z = zoneDepot(e); if (z) { e.preventDefault(); z.classList.add("survol"); } });
-  $("#suivi").addEventListener("dragleave", (e) => zoneDepot(e)?.classList.remove("survol"));
-  $("#suivi").addEventListener("drop", (e) => {
-    const z = zoneDepot(e); if (!z) return;
-    e.preventDefault(); z.classList.remove("survol");
-    lireFichierDepose(e.dataTransfer?.files?.[0]);
-  });
-  // Un fichier lâché à côté de la zone ferait quitter l'appli : on l'ignore sur l'onglet Suivi
-  for (const ev of ["dragover", "drop"]) window.addEventListener(ev, (e) => { if (!$("#vue-suivi").hidden && e.dataTransfer?.types?.includes("Files") && !zoneDepot(e)) e.preventDefault(); });
+  monterImportReleve("suivi", { racine: () => $("#suivi"), libelleAppliquer: "Utiliser ces montants", appliquer: appliquerImportSuivi });
   $("#suivi").addEventListener("input", (e) => {
     const id = e.target.dataset?.releve; if (!id) return;
     const v = lireSaisieNumerique(e.target, { vide: 0 });

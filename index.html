@@ -387,6 +387,12 @@ ol.mode { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; max-widt
 .depot { margin-top: 10px; padding: 12px; border: 2px dashed var(--line); border-radius: 10px; }
 .depot.survol { border-color: var(--accent); background: var(--accent-soft); }
 .depot input[type="file"] { max-width: 100%; }
+.depot .reglage-import, .depot .libelles-import { margin-top: 10px; }
+.depot .libelles-import { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.depot .champ { grid-template-columns: minmax(0, 1fr) minmax(0, 15em); }
+@media (max-width: 480px) { .depot .champ { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
+.depot .apercu-brut td, .depot .apercu-brut th { white-space: nowrap; max-width: 14em; overflow: hidden; text-overflow: ellipsis; }
+html.discret .apercu-brut td.nombre { filter: blur(6px); }
 .mode-test { display: inline-flex; gap: 6px; align-items: center; font-size: 0.85rem; padding: 4px 10px; border-radius: 999px; background: var(--act-soft); color: var(--act); font-weight: 600; }
 @media (prefers-reduced-motion: no-preference) { .seg { transition: flex-grow .25s ease; } }
 /* Épargne idéale */
