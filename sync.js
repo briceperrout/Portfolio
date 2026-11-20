@@ -8,6 +8,8 @@
 //    identifiant serveur      : SHA-256("plan-patrimoine/sync/id/v1:" + code) → 43 caractères base64url
 //    clé de chiffrement       : PBKDF2-SHA-256 (600 000 itérations, sel aléatoire) sur « code:PIN » → AES-GCM 256 bits
 //    lien                     : https://…/#sync=<code> (le fragment n'est jamais transmis au serveur)
+//    PIN                      : jamais stocké. La clé AES dérivée (non exportable) est rendue par `synchroniser` / `deriverCle`
+//                               et peut être gardée par l'appelant (IndexedDB : ui/synchro.js) ; elle ne vaut que pour un sel.
 //
 //  Ce module ne touche pas au DOM : il reçoit un « stockage » (interface localStorage) et un `fetch`,
 //  ce qui le rend testable sous Node (test_sync.mjs). Aucune dépendance, aucune bibliothèque tierce.
@@ -87,14 +89,25 @@ async function cleAES(code, pin, sel, iterations) {
 }
 
 /**
+ * Clé du groupe { sel, iter, key } : `key` est une CryptoKey AES-GCM non exportable (`extractable: false`), utilisable
+ * sans le PIN tant que le sel du groupe ne change pas. Sans `sel`, un sel neuf est tiré (création d'un groupe).
+ */
+export async function deriverCle(code, pin = "", { sel, iterations = ITERATIONS } = {}) {
+  const selB64 = sel ?? versB64(crypto.getRandomValues(new Uint8Array(16)));
+  return { sel: selB64, iter: iterations, key: await cleAES(code, pin, depuisB64(selB64), iterations) };
+}
+
+/**
  * Chiffre un objet JSON. `sel` et `iterations` peuvent être repris d'une enveloppe existante : la même clé
  * sert alors à tous les appareils du groupe (le vecteur d'initialisation, lui, est toujours neuf).
+ * `cle` (CryptoKey déjà dérivée pour ce `sel` et ces `iterations`) évite la dérivation : le PIN n'est alors pas lu.
  * Retourne l'enveloppe { v, kdf, iter, sel, iv, ct } — seule chose que le serveur voit.
  */
-export async function chiffrer(valeur, code, pin = "", { sel, iterations = ITERATIONS } = {}) {
+export async function chiffrer(valeur, code, pin = "", { sel, iterations = ITERATIONS, cle: cleFournie } = {}) {
+  if (cleFournie && !sel) throw new ErreurSync("sel_manquant"); // une clé ne vaut que pour le sel qui l'a produite
   const selOctets = sel ? depuisB64(sel) : crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const cle = await cleAES(code, pin, selOctets, iterations);
+  const cle = cleFournie ?? await cleAES(code, pin, selOctets, iterations);
   const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: AAD }, cle, ENC.encode(JSON.stringify(valeur)));
   return { v: FORMAT, kdf: KDF, iter: iterations, sel: versB64(selOctets), iv: versB64(iv), ct: versB64(new Uint8Array(ct)) };
 }
@@ -107,10 +120,11 @@ export function enveloppeValide(e) {
     && e.sel.length >= 16 && e.sel.length <= 64 && e.iv.length === 16 && e.ct.length >= 22;
 }
 
-export async function dechiffrer(enveloppe, code, pin = "") {
+/** `cle` : CryptoKey déjà dérivée pour le sel et les itérations de cette enveloppe (le PIN n'est alors pas lu). */
+export async function dechiffrer(enveloppe, code, pin = "", { cle: cleFournie } = {}) {
   if (!enveloppeValide(enveloppe)) throw new ErreurSync("enveloppe_invalide");
   try {
-    const cle = await cleAES(code, pin, depuisB64(enveloppe.sel), enveloppe.iter);
+    const cle = cleFournie ?? await cleAES(code, pin, depuisB64(enveloppe.sel), enveloppe.iter);
     const clair = await crypto.subtle.decrypt({ name: "AES-GCM", iv: depuisB64(enveloppe.iv), additionalData: AAD }, cle, depuisB64(enveloppe.ct));
     return JSON.parse(DEC.decode(clair));
   } catch (e) {
@@ -232,28 +246,41 @@ export async function effacerDistant(code, { fetch: f = globalThis.fetch, base =
 
 /**
  * Un cycle complet : lire le distant, fusionner avec le local, appliquer en local, republier si besoin.
- * `config` : { code, pin, modifieLe } — modifieLe = date de la dernière modification locale (départage les scénarios).
+ * `config` : { code, pin, modifieLe, cle } — modifieLe = date de la dernière modification locale (départage les scénarios) ;
+ * cle = { sel, iter, key } (de `deriverCle` ou d'un cycle précédent) : utilisée telle quelle si elle correspond au sel du
+ * groupe (ou pour le créer). `pin: null` = PIN inconnu : sans clé utilisable, « pin_requis » est levée avant tout déchiffrement.
  * `options` : { fetch, base, sansCreation } — sansCreation (rejoindre) lève « introuvable » plutôt que de créer le groupe.
- * Retourne { rev, changeLocal, publie, cles, majLe } ; lève ErreurSync (reseau, code_ou_pin_incorrect, conflit, taille_excessive…).
+ * Retourne { rev, changeLocal, publie, cles, majLe, cle } (cle : clé du groupe, null tant que rien n'est publié) ;
+ * lève ErreurSync (reseau, code_ou_pin_incorrect, pin_requis, conflit, taille_excessive…).
  */
-export async function synchroniser({ code, pin = "", modifieLe = "" }, stockage, options = {}) {
+export async function synchroniser({ code, pin = "", modifieLe = "", cle = null }, stockage, options = {}) {
+  const pinConnu = typeof pin === "string";
+  const cleValable = (sel, iter) => !!cle?.key && cle.sel === sel && cle.iter === iter;
   for (let tentative = 0; tentative < 3; tentative++) {
     const env = await lireDistant(code, options);
     const local = extraireInstantane(stockage, modifieLe);
-    let fusion, revDistante = 0, sel, iterations;
+    let fusion, revDistante = 0, groupe = null;
     if (env) {
-      const distant = await dechiffrer(env, code, pin);
+      if (!enveloppeValide(env)) throw new ErreurSync("enveloppe_invalide");
+      if (cleValable(env.sel, env.iter)) groupe = cle;
+      else if (pinConnu) groupe = await deriverCle(code, pin, { sel: env.sel, iterations: env.iter });
+      else throw new ErreurSync("pin_requis"); // clé absente, ou groupe recréé ailleurs avec un autre sel
+      const distant = await dechiffrer(env, code, pin, { cle: groupe.key });
       fusion = fusionnerInstantanes(local, distant);
       revDistante = Number.isInteger(env.rev) ? env.rev : 0;
-      sel = env.sel; iterations = env.iter;
     } else if (options.sansCreation) throw new ErreurSync("introuvable", 404); // rejoindre un groupe : jamais de création implicite
-    else fusion = { instantane: local, changeLocal: false, changeDistant: Object.keys(local.donnees).length > 0 };
+    else {
+      if (cle?.key) groupe = cle; // groupe expiré ou effacé : recréé avec la même clé
+      else if (!pinConnu) throw new ErreurSync("pin_requis");
+      fusion = { instantane: local, changeLocal: false, changeDistant: Object.keys(local.donnees).length > 0 };
+    }
     const cles = fusion.changeLocal ? appliquerInstantane(stockage, fusion.instantane) : [];
-    if (!fusion.changeDistant) return { rev: revDistante, changeLocal: cles.length > 0, publie: false, cles, majLe: fusion.instantane.majLe };
-    const nouvelle = { ...(await chiffrer(fusion.instantane, code, pin, { sel, iterations })), rev: revDistante + 1 };
+    if (!fusion.changeDistant) return { rev: revDistante, changeLocal: cles.length > 0, publie: false, cles, majLe: fusion.instantane.majLe, cle: groupe };
+    groupe ??= await deriverCle(code, pin);
+    const nouvelle = { ...(await chiffrer(fusion.instantane, code, pin, { sel: groupe.sel, iterations: groupe.iter, cle: groupe.key })), rev: revDistante + 1 };
     try {
       await ecrireDistant(code, nouvelle, options);
-      return { rev: nouvelle.rev, changeLocal: cles.length > 0, publie: true, cles, majLe: fusion.instantane.majLe };
+      return { rev: nouvelle.rev, changeLocal: cles.length > 0, publie: true, cles, majLe: fusion.instantane.majLe, cle: groupe };
     } catch (e) {
       if (e.code !== "conflit") throw e; // un autre appareil a écrit entre la lecture et l'écriture : on relit et on fusionne
     }

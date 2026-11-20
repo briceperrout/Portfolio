@@ -436,6 +436,60 @@ try {
     await ctx.close();
   }
 
+  // Synchro avec PIN (audit 4.7) : le PIN n'est jamais écrit dans localStorage ; la clé dérivée, non exportable et gardée
+  // dans IndexedDB, suffit après un rechargement ; un ancien réglage { code, pin } perd son PIN à la première synchro réussie
+  {
+    const c = "synchro : PIN jamais stocké";
+    const msgSync = () => document.querySelector("#msg-synchro")?.textContent || "";
+    const finie = () => /Synchronisé|impossible|incorrect|PIN|Trop|Limite|Serveur/.test(document.querySelector("#msg-synchro")?.textContent || "");
+    const { ctx, page } = await nouvellePage(browser, "intermediaire", c, null, { "local-profils": { e2e: { nom: "E2E synchro", profil: { age: 40 }, majLe: "2026-11-01T00:00:00Z" } } });
+    await page.goto(`${BASE}/#mon-profil`, { waitUntil: "load" });
+    const pret = await page.waitForSelector("#sync-pin", { state: "visible", timeout: 10000 }).then(() => true, () => false);
+    verifier(pret, c, "bloc Synchronisation affiché");
+    let code = null;
+    if (pret) {
+      await page.fill("#sync-pin", "2468");
+      await page.click("#btn-sync-activer");
+      await attendre(page, finie);
+      verifier(/Synchronisé/.test(await page.evaluate(msgSync)), c, `activation avec PIN (message : « ${await page.evaluate(msgSync)} »)`);
+      const etatSync = await page.evaluate(async () => {
+        const brut = localStorage.getItem("sync-config") || "";
+        const entree = await new Promise((ok) => {
+          const r = indexedDB.open("plan-patrimoine-sync");
+          r.onsuccess = () => { const g = r.result.transaction("cles").objectStore("cles").get("groupe"); g.onsuccess = () => { ok(g.result); r.result.close(); }; g.onerror = () => ok(null); };
+          r.onerror = () => ok(null);
+        });
+        return { brut, cfg: JSON.parse(brut || "null"), extractable: entree?.key?.extractable, alg: entree?.key?.algorithm?.name, champs: entree ? Object.keys(entree).sort().join(",") : "" };
+      });
+      code = etatSync.cfg?.code ?? null;
+      verifier(etatSync.cfg?.avecPin === true && !("pin" in (etatSync.cfg || {})) && !etatSync.brut.includes("2468"), c, "sync-config ne contient pas le PIN");
+      verifier(etatSync.alg === "AES-GCM" && etatSync.extractable === false, c, `IndexedDB : clé AES-GCM non exportable (obtenu ${etatSync.alg}/${etatSync.extractable})`);
+      verifier(etatSync.champs === "id,iter,key,sel", c, `IndexedDB : ni code ni PIN dans l'entrée (champs ${etatSync.champs})`);
+      await page.reload({ waitUntil: "load" });
+      await page.waitForSelector("#btn-sync-maintenant", { state: "visible", timeout: 10000 }).catch(() => {});
+      await pause(2500); // synchro automatique du démarrage
+      verifier(!(await page.isVisible("#sync-pin3")), c, "après rechargement : aucun PIN demandé");
+      await page.click("#btn-sync-maintenant");
+      await attendre(page, finie);
+      verifier(/Synchronisé/.test(await page.evaluate(msgSync)), c, `après rechargement : synchro avec la clé gardée (message : « ${await page.evaluate(msgSync)} »)`);
+    }
+    await ctx.close();
+    if (code) {
+      const c2 = "synchro : migration de l'ancien réglage";
+      const { ctx: ctx2, page: p2 } = await nouvellePage(browser, "intermediaire", c2, null, { "sync-config": { code, pin: "2468", rev: 0, modifieLe: "", derniere: null } });
+      await p2.goto(`${BASE}/#mon-profil`, { waitUntil: "load" });
+      await attendre(p2, finie);
+      verifier(/Synchronisé/.test(await p2.evaluate(msgSync)), c2, `synchro automatique avec l'ancien PIN (message : « ${await p2.evaluate(msgSync)} »)`);
+      const cfg2 = await p2.evaluate(() => localStorage.getItem("sync-config") || "");
+      verifier(!cfg2.includes("2468") && /"avecPin":true/.test(cfg2), c2, "l'ancien PIN en clair a disparu de sync-config");
+      verifier(await p2.evaluate(() => !!JSON.parse(localStorage.getItem("local-profils") || "{}").e2e), c2, "profil reçu depuis le groupe");
+      p2.once("dialog", (d) => d.accept());
+      await p2.click("#btn-sync-effacer"); // nettoyage : rien ne reste dans .sync_local/
+      await attendre(p2, () => /effacées/.test(document.querySelector("#msg-synchro")?.textContent || ""), undefined, { timeout: 5000 });
+      await ctx2.close();
+    }
+  }
+
   // Écran de secours : app.js remplacé par un module qui lève une exception au chargement
   {
     const c = "écran de secours";

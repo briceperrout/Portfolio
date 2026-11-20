@@ -4,8 +4,9 @@ import { readFileSync } from "node:fs";
 import {
   ErreurSync, assainirInstantane, chiffrer, creerLien, dechiffrer, effacerDistant, enveloppeValide, estCleSynchronisable, extraireCode,
   extraireInstantane, formaterCode, fusionnerInstantanes, genererCode, identifiant, lireDistant, normaliserCode, synchroniser, appliquerInstantane,
+  deriverCle,
 } from "./sync.js";
-import worker, { validerEnveloppeSync } from "./worker.js";
+import worker, { validerEnveloppeSync, QuotaIA, compterCreation } from "./worker.js";
 
 export const resultats = { ok: 0, echecs: [] };
 const verifier = (condition, message) => { if (condition) resultats.ok++; else resultats.echecs.push(message); };
@@ -23,8 +24,14 @@ class Stockage { // interface localStorage
   setItem(k, v) { this.m.set(k, String(v)); }
 }
 const faireKV = () => {
-  const m = new Map();
-  return { m, get: async (k) => m.get(k) ?? null, put: async (k, v) => { m.set(k, v); }, delete: async (k) => { m.delete(k); } };
+  const m = new Map(), meta = new Map();
+  return {
+    m, meta,
+    get: async (k) => m.get(k) ?? null,
+    getWithMetadata: async (k) => ({ value: m.get(k) ?? null, metadata: meta.get(k) ?? null }),
+    put: async (k, v, o = {}) => { m.set(k, v); if (o.metadata === undefined) meta.delete(k); else meta.set(k, JSON.parse(JSON.stringify(o.metadata))); },
+    delete: async (k) => { m.delete(k); meta.delete(k); },
+  };
 };
 const env = { SYNC_KV: faireKV() };
 // fetch du navigateur → Worker (même contrat que la production)
@@ -196,6 +203,140 @@ try { validerEnveloppeSync(null); verifier(false, "enveloppe nulle refusée"); }
   let dernier = 0;
   for (let i = 0; i < 70; i++) dernier = (await pour(e2)(`/api/sync/${ID}`)).status;
   egal(dernier, 429, "limite de débit : 429 au-delà de 60 requêtes/minute");
+}
+
+// ---------------------------------------------------------------- PIN jamais stocké : clé du groupe non exportable (audit 4.7)
+// Les tests suivants passent par une liaison LIMITE_SYNC factice : le compteur mémoire vient d'être saturé ci-dessus.
+const libre = { limit: async () => ({ success: true }) };
+const corpsPut = (corps, ip) => ({ method: "PUT", headers: { "Content-Type": "application/json", ...(ip ? { "CF-Connecting-IP": ip } : {}) }, body: JSON.stringify(corps) });
+{
+  const envK = { SYNC_KV: faireKV(), LIMITE_SYNC: libre };
+  const optK = { fetch: vers(envK) };
+  const codeK = genererCode();
+  const cleK = await deriverCle(codeK, "9753");
+  verifier(cleK.key.extractable === false && cleK.key.algorithm.name === "AES-GCM", "clé du groupe : AES-GCM non exportable");
+  let exportee = true;
+  try { await crypto.subtle.exportKey("raw", cleK.key); } catch { exportee = false; }
+  verifier(!exportee, "clé du groupe : exportKey refusé (le PIN ne peut pas être reconstitué depuis la page)");
+  verifier(/^[A-Za-z0-9_-]{22}$/.test(cleK.sel), "clé du groupe : sel neuf de 16 octets");
+
+  const dev1 = new Stockage({ "local-profils": { p1: { nom: "Bob", majLe: "2026-04-01T08:00:00Z" } } });
+  const k1 = await synchroniser({ code: codeK, pin: null, modifieLe: "2026-04-01T08:00:00Z", cle: cleK }, dev1, optK);
+  verifier(k1.publie && k1.rev === 1 && k1.cle === cleK, "création du groupe avec la clé seule (PIN inconnu)");
+  const blob = [...envK.SYNC_KV.m.values()][0];
+  egal(JSON.parse(blob).sel, cleK.sel, "l'enveloppe reprend le sel de la clé gardée");
+  verifier(!blob.includes("9753") && !blob.includes(codeK), "KV : ni PIN ni code");
+
+  const dev2 = new Stockage();
+  const k2 = await synchroniser({ code: codeK, pin: "9753", modifieLe: "" }, dev2, { ...optK, sansCreation: true });
+  verifier(k2.changeLocal && k2.cle.sel === cleK.sel && k2.cle.iter === cleK.iter && k2.cle.key.extractable === false, "rejoindre avec le PIN rend la clé du groupe (même sel, non exportable)");
+  const p2 = JSON.parse(dev2.getItem("local-profils")); p2.p2 = { nom: "Proche", majLe: "2026-04-02T08:00:00Z" };
+  dev2.setItem("local-profils", JSON.stringify(p2));
+  const k3 = await synchroniser({ code: codeK, pin: null, modifieLe: "2026-04-02T08:00:00Z", cle: k2.cle }, dev2, optK);
+  verifier(k3.publie && k3.rev === 2 && k3.cle === k2.cle, "cycle suivant sans PIN : la clé gardée suffit");
+  const k4 = await synchroniser({ code: codeK, pin: null, modifieLe: "2026-04-01T08:00:00Z", cle: cleK }, dev1, optK);
+  verifier(k4.changeLocal && !!JSON.parse(dev1.getItem("local-profils")).p2, "l'appareil d'origine reçoit la modification avec sa clé");
+
+  const vierge = new Stockage();
+  await refuse(synchroniser({ code: codeK, pin: null }, vierge, optK), "pin_requis", "groupe existant, ni PIN ni clé : pin_requis");
+  await refuse(synchroniser({ code: codeK, pin: null, cle: await deriverCle(codeK, "9753") }, vierge, optK), "pin_requis", "clé d'un autre sel (groupe recréé ailleurs) : pin_requis");
+  await refuse(synchroniser({ code: codeK, pin: null, cle: await deriverCle(codeK, "0000", { sel: cleK.sel, iterations: cleK.iter }) }, vierge, optK), "code_ou_pin_incorrect", "clé dérivée d'un mauvais PIN : refusée");
+  await refuse(synchroniser({ code: genererCode(), pin: null }, dev1, optK), "pin_requis", "nouveau groupe sans PIN ni clé : pin_requis");
+  verifier(vierge.getItem("local-profils") === null, "rien écrit sans clé valable");
+  const vide = await synchroniser({ code: genererCode(), pin: "1111" }, new Stockage(), optK);
+  verifier(!vide.publie && vide.cle === null, "groupe vide : aucune clé tant que rien n'est publié");
+}
+
+// ---------------------------------------------------------------- /api/sync : liaison LIMITE_SYNC
+{
+  const vues = [];
+  const lim = { limit: async ({ key }) => { vues.push(key); return { success: vues.length <= 2 }; } };
+  const e3 = { SYNC_KV: faireKV(), LIMITE_SYNC: lim };
+  const lire = (ip) => pour(e3)(`/api/sync/${ID}`, { headers: { "CF-Connecting-IP": ip } });
+  egal((await lire("2001:db8:1:2:aaaa::1")).status, 404, "LIMITE_SYNC : requête acceptée par la liaison");
+  egal((await lire("2001:db8:1:2:bbbb::2")).status, 404, "LIMITE_SYNC : deuxième requête acceptée");
+  egal((await lire("203.0.113.7")).status, 429, "LIMITE_SYNC : 429 quand la liaison refuse");
+  egal(vues, ["2001:db8:1:2::/64", "2001:db8:1:2::/64", "203.0.113.7"], "LIMITE_SYNC : clé = réseau d'origine (IPv6 ramenée au /64)");
+  const e4 = { SYNC_KV: faireKV(), LIMITE_SYNC: { limit: async () => { throw new Error("panne"); } } };
+  egal((await pour(e4)(`/api/sync/${ID}`)).status, 429, "liaison défaillante : repli sur le compteur mémoire (saturé)");
+  const wr = readFileSync(new URL("wrangler.toml", import.meta.url), "utf8");
+  verifier(/\[\[ratelimits\]\]\s*name = "LIMITE_SYNC"\s*namespace_id = "1002"\s*simple = \{ limit = 60, period = 60 \}/.test(wr), "wrangler.toml : liaison LIMITE_SYNC (60 requêtes / 60 s)");
+}
+
+// ---------------------------------------------------------------- /api/sync : quota d'écritures par identifiant
+{
+  const aujourdhui = new Date().toISOString().slice(0, 10);
+  const e5 = { SYNC_KV: faireKV(), LIMITE_SYNC: libre, SYNC_ECRITURES_MAX: "5" };
+  const IDQ = await identifiant(genererCode());
+  const putQ = (rev, e = e5, idq = IDQ) => pour(e)(`/api/sync/${idq}`, corpsPut({ ...bonne, rev, base: rev - 1 }));
+  const st = [];
+  for (let r = 1; r <= 6; r++) st.push((await putQ(r)).status);
+  egal(st, [200, 200, 200, 200, 200, 429], "quota d'écritures (5 ici) : 429 au-delà");
+  egal((await (await putQ(6)).json()).erreur, "quota_ecritures", "quota d'écritures : code « quota_ecritures »");
+  egal(e5.SYNC_KV.meta.get(`sync:${IDQ}`), { jour: aujourdhui, ecritures: 5 }, "métadonnées KV : seulement le jour et le compteur");
+  egal((await putQ(3)).status, 409, "un conflit n'écrit rien…");
+  egal(e5.SYNC_KV.meta.get(`sync:${IDQ}`).ecritures, 5, "…et ne compte pas");
+  e5.SYNC_KV.meta.set(`sync:${IDQ}`, { jour: "2000-01-01", ecritures: 5 });
+  egal((await putQ(6)).status, 200, "nouveau jour : compteur remis à zéro");
+  egal(e5.SYNC_KV.meta.get(`sync:${IDQ}`), { jour: aujourdhui, ecritures: 1 }, "nouveau jour : première écriture comptée");
+  e5.SYNC_KV.meta.set(`sync:${IDQ}`, { jour: aujourdhui, ecritures: "beaucoup" });
+  egal((await putQ(7)).status, 200, "métadonnées illisibles : compteur repris à zéro");
+  const e6 = { SYNC_KV: faireKV(), LIMITE_SYNC: libre };
+  const IDD = await identifiant(genererCode());
+  let dernier = 0, n200 = 0;
+  for (let r = 1; r <= 301; r++) { dernier = (await putQ(r, e6, IDD)).status; if (dernier === 200) n200++; }
+  verifier(n200 === 300 && dernier === 429, `quota d'écritures par défaut : 300 par jour et par identifiant (${n200} acceptées)`);
+}
+
+// ---------------------------------------------------------------- /api/sync : créations de groupe par réseau d'origine
+{
+  const e7 = { SYNC_KV: faireKV(), LIMITE_SYNC: libre };
+  const ids = [];
+  const creer = async (ip, e = e7) => { const idc = await identifiant(genererCode()); ids.push(idc); return (await pour(e)(`/api/sync/${idc}`, corpsPut(bonne, ip))).status; };
+  const st = [];
+  for (let i = 0; i < 11; i++) st.push(await creer("198.51.100.20"));
+  egal(st, [...Array(10).fill(200), 429], "10 créations de groupe par jour et par réseau, puis 429");
+  const refus = await pour(e7)(`/api/sync/${await identifiant(genererCode())}`, corpsPut(bonne, "198.51.100.20"));
+  egal(await refus.json(), { erreur: "creations_excessives" }, "création refusée : code « creations_excessives »");
+  egal((await pour(e7)(`/api/sync/${ids[0]}`, corpsPut({ ...bonne, rev: 2, base: 1 }, "198.51.100.20"))).status, 200, "écrire dans un groupe existant n'est pas une création");
+  egal(await creer("198.51.100.21"), 200, "autre réseau : non concerné");
+  egal(await creer(null), 200, "sans CF-Connecting-IP (dev, tests) : pas de limite de création");
+  const st6 = [];
+  for (let i = 1; i <= 11; i++) st6.push(await creer(`2001:db8:9:9:${i.toString(16)}::1`));
+  egal(st6.at(-1), 429, "IPv6 : les adresses d'un même /64 partagent le compteur");
+  verifier(compterCreation({}, 1) && !compterCreation({ creations: 1 }, 1), "compterCreation : plafond respecté");
+}
+
+// ---------------------------------------------------------------- Durable Object QuotaIA : route /creation
+{
+  const pile = () => {
+    const m = new Map();
+    return {
+      m,
+      get: async (k) => (m.has(k) ? structuredClone(m.get(k)) : undefined),
+      put: async (k, v) => { m.set(k, structuredClone(v)); },
+      delete: async (k) => { for (const x of [].concat(k)) m.delete(x); },
+      list: async ({ prefix }) => new Map([...m].filter(([k]) => k.startsWith(prefix))),
+    };
+  };
+  const stock = pile();
+  const inst = new QuotaIA({ storage: stock }, { SYNC_CREATIONS_IP_MAX: "2" });
+  let t = Date.parse("2026-06-01T10:00:00Z");
+  inst.maintenant = () => t;
+  const poster = async (corps) => inst.fetch(new Request("https://quota/creation", { method: "POST", body: JSON.stringify(corps) }));
+  const acc = [];
+  for (let i = 0; i < 3; i++) acc.push((await (await poster({ ip: "192.0.2.50" })).json()).accepte);
+  egal(acc, [true, true, false], "QuotaIA /creation : plafond par réseau (2 ici)");
+  egal((await (await poster({ ip: "192.0.2.51" })).json()).accepte, true, "QuotaIA /creation : autre réseau indépendant");
+  egal((await poster({})).status, 400, "QuotaIA /creation : ip manquante → 400");
+  egal((await poster({ ip: "x".repeat(65) })).status, 400, "QuotaIA /creation : ip trop longue → 400");
+  verifier(![...stock.m.keys(), JSON.stringify([...stock.m.values()])].some((x) => String(x).includes("192.0.2")), "QuotaIA /creation : aucune adresse stockée en clair");
+  t = Date.parse("2026-06-02T00:00:01Z");
+  egal((await (await poster({ ip: "192.0.2.50" })).json()).accepte, true, "QuotaIA /creation : compteur remis à zéro le lendemain");
+  const ns = { idFromName: () => "global", get: () => ({ fetch: (u, o) => inst.fetch(new Request(u, o)) }) };
+  const e8 = { SYNC_KV: faireKV(), LIMITE_SYNC: libre, QUOTA_IA: ns };
+  const creerDO = async () => (await pour(e8)(`/api/sync/${await identifiant(genererCode())}`, corpsPut(bonne, "192.0.2.60"))).status;
+  egal([await creerDO(), await creerDO(), await creerDO()], [200, 200, 429], "Worker : créations comptées par le Durable Object (partagé entre isolats)");
 }
 
 // ---------------------------------------------------------------- déploiement et non-régression
