@@ -367,5 +367,104 @@ verifier("barème indexé 1,1", impotBaremeIndexe(33000, 2, 2, 1.1).impot, impot
   verifier("comparerMillesimes : clé supprimée", par("marche")?.type, "supprime");
 }
 
+// ==== Tests de propriétés (générateur à graine fixe de projection.js, 500 cas par propriété) ====
+// En cas d'échec, on affiche le plus petit contre-exemple trouvé (selon `taille`) sans corriger le code.
+{
+  const { generateur } = await import("./projection.js");
+  const N = 500;
+  const propriete = (nom, graine, tirer, tester, taille = (c) => c.R ?? 0) => {
+    const u = generateur(graine).uniforme;
+    const echecs = [];
+    for (let i = 0; i < N; i++) { const c = tirer(u); const r = tester(c); if (r !== true) echecs.push({ cas: c, detail: r }); }
+    if (!echecs.length) { ok++; return; }
+    ko++;
+    const min = echecs.reduce((a, b) => (taille(b.cas) < taille(a.cas) ? b : a));
+    console.log(`ÉCHEC propriété « ${nom} » : ${echecs.length}/${N} cas. Plus petit contre-exemple : ${JSON.stringify(min.cas, (k, v) => (typeof v === "number" && !Number.isFinite(v) ? String(v) : v === undefined ? "undefined" : v))} → ${min.detail}`);
+  };
+  // Revenu imposable : moitié uniforme sur 0–200 000 €, moitié log-uniforme sur 100 € – 3 M€ ; foyer de 1 ou 2 parts, 0 à 5 enfants
+  const revenu = (u) => Math.round(u() < 0.5 ? u() * 200000 : 10 ** (2 + u() * 4.5));
+  const foyer = (u) => { const partsBase = u() < 0.5 ? 1 : 2, enfants = Math.floor(u() * 6); return { partsBase, enfants, parts: partsBase + partsEnfants(enfants) }; };
+  const ir = (R, f) => impotBareme(R, f.parts, f.partsBase);
+  const fmt = (x) => Math.round(x * 100) / 100;
+
+  propriete("IR croissant avec le revenu", 101, (u) => ({ R: revenu(u), d: Math.round(1 + u() * 20000), ...foyer(u) }), (c) => {
+    const a = ir(c.R, c).impot, b = ir(c.R + c.d, c).impot;
+    return b >= a - 1e-9 || `impôt(${c.R}) = ${fmt(a)} > impôt(${c.R + c.d}) = ${fmt(b)}`;
+  });
+
+  // Seuils : bornes de tranche (en revenu : borne × parts, avec et sans enfants), fin de décote, bascule du plafonnement
+  const seuilsDe = (f) => {
+    const s = [];
+    for (const [haut] of BAREME) if (Number.isFinite(haut)) { s.push(haut * f.parts, haut * f.partsBase); }
+    const seuilDecote = (f.partsBase >= 2 ? DECOTE.couple : DECOTE.seul) / (DECOTE.taux / 100);
+    // revenu où l'impôt brut atteint la fin de la décote, et où l'avantage enfants atteint le plafond : par dichotomie
+    const dicho = (g) => { let lo = 0, hi = 5e6; if (g(lo) === g(hi)) return null; for (let k = 0; k < 60; k++) { const m = (lo + hi) / 2; if (g(m) === g(lo)) lo = m; else hi = m; } return lo; };
+    const brut = (R, p) => { let bas = 0, t = 0; const q = R / p; for (const [haut, taux] of BAREME) { if (q > bas) t += ((Math.min(q, haut) - bas) * taux) / 100; bas = haut; } return t * p; };
+    const plafond = PLAFOND_DEMI_PART * (f.parts - f.partsBase) * 2;
+    const x1 = dicho((R) => ir(R, f).impot > 0); if (x1 !== null) s.push(x1);
+    const x2 = dicho((R) => Math.min(brut(R, f.parts), Math.max(0, brut(R, f.partsBase) - plafond)) >= seuilDecote); if (x2 !== null) s.push(x2);
+    if (f.parts > f.partsBase) { const x3 = dicho((R) => brut(R, f.partsBase) - brut(R, f.parts) > plafond); if (x3 !== null) s.push(x3); }
+    return s;
+  };
+  propriete("IR continu aux seuils (saut ≤ 1 € autour de chaque seuil, ± 0,50 €)", 102, (u) => { const f = foyer(u); const s = seuilsDe(f); return { ...f, R: s[Math.floor(u() * s.length)] }; }, (c) => {
+    const a = ir(Math.max(0, c.R - 0.5), c).impot, b = ir(c.R + 0.5, c).impot;
+    return Math.abs(b - a) <= 1 || `saut de ${fmt(b - a)} € entre ${fmt(c.R - 0.5)} et ${fmt(c.R + 0.5)}`;
+  });
+  propriete("IR sans saut : +1 € de revenu ne coûte jamais plus de 1 €", 103, (u) => ({ R: revenu(u), ...foyer(u) }), (c) => {
+    const d = ir(c.R + 1, c).impot - ir(c.R, c).impot;
+    return (d >= -1e-9 && d <= 1) || `impôt(${c.R + 1}) − impôt(${c.R}) = ${fmt(d)}`;
+  });
+
+  propriete("taux moyen ≤ taux marginal", 104, (u) => ({ R: revenu(u), ...foyer(u) }), (c) => {
+    const r = ir(c.R, c);
+    const moyenSurImposable = c.R > 0 ? (100 * r.impot) / c.R : 0;
+    if (r.tauxMoyen > r.tmi + 1e-9) return `tauxMoyen ${fmt(r.tauxMoyen)} % > tmi ${r.tmi} %`;
+    if (moyenSurImposable > r.tmi + 1e-9) return `impôt / revenu imposable = ${fmt(moyenSurImposable)} % > tmi ${r.tmi} %`;
+    return true;
+  });
+  propriete("la décote ne rend jamais l'impôt négatif (ni non fini)", 105, (u) => ({ R: u() < 0.7 ? Math.round(u() * 60000) : revenu(u), ...foyer(u) }), (c) => {
+    const r = ir(c.R, c);
+    return (Number.isFinite(r.impot) && r.impot >= 0) || `impôt = ${r.impot}`;
+  });
+
+  // Un enfant de plus : l'impôt ne monte jamais, et ne baisse pas de plus que le plafond par demi-part ajoutée
+  // (le 1er et le 2e enfant ajoutent 1 demi-part, le 3e et les suivants 2).
+  propriete("QF : un enfant de plus ne fait jamais baisser l'impôt de plus que le plafond par demi-part", 106,
+    (u) => ({ R: revenu(u), partsBase: u() < 0.5 ? 1 : 2, enfants: Math.floor(u() * 5) }), (c) => {
+      const p0 = c.partsBase + partsEnfants(c.enfants), p1 = c.partsBase + partsEnfants(c.enfants + 1);
+      const demiParts = (p1 - p0) * 2;
+      const baisse = impotBareme(c.R, p0, c.partsBase).impot - impotBareme(c.R, p1, c.partsBase).impot;
+      if (baisse < -1e-9) return `l'enfant n° ${c.enfants + 1} augmente l'impôt de ${fmt(-baisse)} €`;
+      return baisse <= PLAFOND_DEMI_PART * demiParts + 1e-6 || `baisse ${fmt(baisse)} € > ${demiParts} × ${PLAFOND_DEMI_PART} € (enfant n° ${c.enfants + 1}, parts ${p0} → ${p1})`;
+    });
+
+  // Rééquilibrage (moteur.js) : au premier mois, épargne + retraits = versements (les arbitrages internes se compensent)
+  const { analyser } = await import("./moteur.js");
+  const { PROFIL_EXEMPLE, validerProfil } = await import("./ui/commun.js");
+  const envs = Object.keys(PLAN.enveloppes);
+  const aujourdhui = new Date("2026-11-19T12:00:00Z");
+  const sommeDe = (o) => Object.values(o ?? {}).reduce((s, x) => s + x, 0);
+  propriete("rééquilibrage : retraits + épargne = versements (à 1 € près)", 107, (u) => {
+    const placements = Object.fromEntries(envs.map((e) => [e, u() < 0.45 ? 0 : Math.round(10 ** (2 + u() * 3.7))]));
+    const salaire = Math.round(1200 + u() * 8000);
+    return {
+      age: 20 + Math.floor(u() * 45), salaireNetMensuel: salaire, epargneMensuelle: Math.round(u() * salaire * 0.6),
+      depensesMensuelles: Math.round(800 + u() * 3000), projetRP: u() < 0.3, rythme: u() < 0.3 ? String(6 * (1 + Math.floor(u() * 10))) : "",
+      peaAns: Math.floor(u() * 10), placements,
+    };
+  }, (c) => {
+    const brut = structuredClone(PROFIL_EXEMPLE);
+    Object.assign(brut, { age: c.age, salaireNetMensuel: c.salaireNetMensuel, epargneMensuelle: c.epargneMensuelle, depensesMensuelles: c.depensesMensuelles, placements: c.placements, rythmeReequilibrage: c.rythme });
+    brut.projetRP.actif = c.projetRP;
+    brut.pea = { ...brut.pea, ouvert: c.placements.pea > 0, dateOuverture: `${2026 - c.peaAns}-01`, versements: c.placements.pea };
+    const { profil } = validerProfil(brut);
+    const m1 = analyser(PLAN, profil, { aujourdhui }).reeq.mois1;
+    const S = profil.epargneMensuelle, R = sommeDe(m1.retraits), V = sommeDe(m1.versements);
+    const negatif = [...Object.entries(m1.retraits), ...Object.entries(m1.versements)].find(([, x]) => !(x >= 0));
+    if (negatif) return `montant négatif ou non fini : ${negatif[0]} = ${negatif[1]}`;
+    return Math.abs(S + R - V) <= 1 || `épargne ${S} + retraits ${fmt(R)} = ${fmt(S + R)} ≠ versements ${fmt(V)}`;
+  }, (c) => sommeDe(c.placements) + c.epargneMensuelle);
+}
+
 console.log(`${ok} vérifications réussies, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

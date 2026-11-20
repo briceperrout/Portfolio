@@ -54,7 +54,8 @@ export function droitsBareme(base, dejaTaxe = 0, bareme = DMTG.BAREME_LIGNE_DIRE
 // Art. 669 CGI : valeur de l'usufruit et de la nue-propriété (en %) selon l'âge de l'usufruitier.
 export function valeurUsufruit(age) {
   const a = Number(age) || 0;
-  const [, us] = BAREME_USUFRUIT.find(([plafond]) => a < plafond);
+  // Au-delà de la dernière borne (âge infini), la dernière ligne s'applique : 91 ans et plus → usufruit 10 %
+  const [, us] = BAREME_USUFRUIT.find(([plafond]) => a < plafond) ?? BAREME_USUFRUIT.at(-1);
   return { usufruit: us, nuePropriete: 100 - us };
 }
 

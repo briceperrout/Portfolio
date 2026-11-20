@@ -21,6 +21,8 @@ verifier("us 62", valeurUsufruit(62).nuePropriete, 60);
 verifier("us 72", valeurUsufruit(72).nuePropriete, 70);
 verifier("us 90", valeurUsufruit(90).usufruit, 20);
 verifier("us 91", valeurUsufruit(91).usufruit, 10);
+verifier("us Infinity (dernière ligne)", valeurUsufruit(Infinity).usufruit, 10);
+verifier("us Infinity : donation NP sans exception", Number.isFinite(simulerDonationNP({ valeur: 100000, ageDonateur: Infinity, enfants: 1 }).droitsDonation), true);
 // 3. 990 I
 verifier("990I 400k", droitsAV990I(400000, "enfant"), 49500);
 verifier("990I 1M", droitsAV990I(1000000, "enfant"), 186093.75);
@@ -220,6 +222,62 @@ verifier("réserve AV : seul sans enfant", resA({ actif: false }, "enfants", 0),
   verifier("conjoint propre : droits du 2e décès en hausse", c200.some((l) => l.droits2eDeces > (c0.find((x) => x.option === l.option)?.droits2eDeces ?? Infinity)), true);
   verifier("conjoint propre : défaut 0", entreeDepuisProfil(profilMarie, 2026).patrimoineConjoint.propre, 0);
   verifier("conjoint propre : négatif borné", entreeDepuisProfil({ ...profilMarie, succession: { ...profilMarie.succession, patrimoineConjointPropre: -5 } }, 2026).patrimoineConjoint.propre, 0);
+}
+
+// ==== Tests de propriétés (générateur à graine fixe de projection.js, 500 cas par propriété) ====
+// En cas d'échec, on affiche le plus petit contre-exemple trouvé (selon `taille`) sans corriger le code.
+{
+  const { generateur } = await import("./projection.js");
+  const { DMTG } = await import("./fiscal.js");
+  const N = 500;
+  const propriete = (nom, graine, tirer, tester, taille = (c) => c.A ?? 0) => {
+    const u = generateur(graine).uniforme;
+    const echecs = [];
+    for (let i = 0; i < N; i++) { const c = tirer(u); const r = tester(c); if (r !== true) echecs.push({ cas: c, detail: r }); }
+    if (!echecs.length) { ok++; return; }
+    ko++;
+    const min = echecs.reduce((a, b) => (taille(b.cas) < taille(a.cas) ? b : a));
+    console.log(`ÉCHEC propriété « ${nom} » : ${echecs.length}/${N} cas. Plus petit contre-exemple : ${JSON.stringify(min.cas, (k, v) => (typeof v === "number" && !Number.isFinite(v) ? String(v) : v === undefined ? "undefined" : v))} → ${min.detail}`);
+  };
+  // Actif : moitié uniforme sur 0–600 000 €, moitié log-uniforme sur 1 000 € – 10 M€
+  const actif = (u) => Math.round(u() < 0.5 ? u() * 600000 : 10 ** (3 + u() * 4));
+  const ecart = (u) => Math.round(1 + u() * 50000);
+  const donations = (u) => (u() < 0.4 ? [] : Array.from({ length: 1 + Math.floor(u() * 3) }, () => ({ annee: 2000 + Math.floor(u() * 27), montant: Math.round(u() * 150000) })));
+  const croissant = (f, c) => { const a = f(c.A), b = f(c.A + c.d); return b >= a - 1e-9 || `f(${c.A}) = ${a} > f(${c.A + c.d}) = ${b}`; };
+  const totalEnfants = (r) => r.heritiers.filter((h) => h.lien === "enfant").reduce((s, h) => s + h.droitsTotal, 0);
+
+  propriete("droitsEnfant croissant avec la part (donations rappelées comprises)", 201, (u) => ({ A: actif(u), d: ecart(u), donations: donations(u) }),
+    (c) => croissant((x) => droitsEnfant(x, { donations: c.donations, annee: 2026 }).droits, c));
+  propriete("droitsEnfant nul sous l'abattement restant", 202, (u) => { const dons = donations(u); const reste = rappelFiscal(dons, 2026).abattement; return { A: Math.round(u() * reste), donations: dons, reste }; },
+    (c) => { const d = droitsEnfant(c.A, { donations: c.donations, annee: 2026 }).droits; return d === 0 || `part ${c.A} ≤ abattement restant ${c.reste} mais droits = ${d}`; });
+
+  propriete("succession (seul, n enfants) : droits croissants avec l'actif", 203, (u) => ({ A: actif(u), d: ecart(u), enfants: 1 + Math.floor(u() * 4), rp: u() < 0.4, mineur: u() < 0.3 }),
+    (c) => croissant((x) => simulerSuccession({ situation: "seul", enfants: c.enfants, enfantMineurAuFoyer: c.mineur, actifs: [{ valeur: x, nature: "propre", rp: c.rp }] }).totalDroits, c));
+  propriete("succession (seul, n enfants) : droits nuls sous l'abattement", 204, (u) => { const enfants = 1 + Math.floor(u() * 4); return { A: Math.round(u() * (enfants * DMTG.ABATTEMENT_ENFANT + DMTG.FORFAIT_FUNERAIRE)), enfants }; },
+    (c) => { const t = simulerSuccession({ situation: "seul", enfants: c.enfants, actifs: [{ valeur: c.A, nature: "propre" }] }).totalDroits; return t === 0 || `actif ${c.A} pour ${c.enfants} enfant(s), droits = ${t}`; });
+  propriete("succession (mariage, option fixée) : droits des enfants croissants avec l'actif", 205,
+    (u) => ({ A: actif(u), d: ecart(u), enfants: 1 + Math.floor(u() * 3), option: u() < 0.5 ? "usufruit" : "quart_pp", nature: u() < 0.6 ? "commun" : "propre", ageConjoint: 40 + Math.floor(u() * 50) }),
+    (c) => croissant((x) => totalEnfants(simulerSuccession({ annee: 2026, ageDefunt: 70, situation: "mariage", regime: "communaute_legale", ageConjoint: c.ageConjoint, enfants: c.enfants, optionConjoint: c.option, actifs: [{ valeur: x, nature: c.nature }] })), c));
+  propriete("990 I : droits croissants, nuls sous l'abattement par bénéficiaire", 206, (u) => ({ A: actif(u), d: ecart(u) }), (c) => {
+    if (c.A <= ABATTEMENT_AV_DECES && droitsAV990I(c.A, "enfant") !== 0) return `capital ${c.A} ≤ ${ABATTEMENT_AV_DECES} mais droits = ${droitsAV990I(c.A, "enfant")}`;
+    return croissant((x) => droitsAV990I(x, "enfant"), c);
+  });
+  propriete("concubin : droits croissants, nuls sous l'abattement", 207, (u) => ({ A: actif(u), d: ecart(u) }), (c) => {
+    if (c.A <= DMTG.CONCUBIN.abattement && droitsConcubin(c.A) !== 0) return `part ${c.A} mais droits = ${droitsConcubin(c.A)}`;
+    return croissant(droitsConcubin, c);
+  });
+
+  // Art. 669 : usufruit + nue-propriété = 100 % pour tout âge, même hors bornes ou mal typé ; usufruit décroissant avec l'âge
+  const ageQuelconque = (u) => { const t = u(); return t < 0.7 ? u() * 110 : t < 0.8 ? -u() * 50 : t < 0.9 ? 110 + u() * 1e6 : [NaN, null, undefined, "", "72", "abc", Infinity, -Infinity][Math.floor(u() * 8)]; };
+  propriete("usufruit + nue-propriété = 100 %", 208, (u) => ({ age: ageQuelconque(u) }), (c) => {
+    let v;
+    try { v = valeurUsufruit(c.age); } catch (err) { return `exception : ${err.message}`; }
+    return (Number.isFinite(v.usufruit) && Number.isFinite(v.nuePropriete) && v.usufruit + v.nuePropriete === 100 && v.usufruit >= 0 && v.nuePropriete >= 0) || `usufruit ${v.usufruit} + nue-propriété ${v.nuePropriete}`;
+  }, (c) => (typeof c.age === "number" && Number.isFinite(c.age) ? Math.abs(c.age) : 0));
+  propriete("usufruit décroissant avec l'âge", 209, (u) => ({ A: u() * 100, d: u() * 30 }), (c) => {
+    const a = valeurUsufruit(c.A).usufruit, b = valeurUsufruit(c.A + c.d).usufruit;
+    return b <= a || `usufruit(${c.A}) = ${a} < usufruit(${c.A + c.d}) = ${b}`;
+  });
 }
 
 console.log(`${ok} vérifications réussies, ${ko} échec(s)`);
