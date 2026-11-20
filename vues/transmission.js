@@ -6,7 +6,8 @@ import { eur, pct, consequencesDepart, NOTE_CONSEQUENCES_DEPART } from "../moteu
 import { tauxEffectifs, consoliderEtrangers } from "../devises.js";
 import { entreeDepuisProfil, comparerStatutsConjugaux, partageDepuisProfil, simulerSuccession, comparerOptionsConjoint, simulerDonationNP, optionsPossibles } from "../succession.js";
 import { exitTax } from "../fiscal.js";
-import { creerChampCE, lienFiche, planifierSauvegardeProfil, profilDeCalcul, profilPourMoteur, lireSaisieNumerique } from "../app.js";
+import { creerChampCE, lienFiche, planifierSauvegardeProfil, profilDeCalcul, profilPourMoteur } from "../app.js";
+import { lireSaisieNumerique } from "../ui/saisie.js";
 
 // ---------------------------------------------------------------- Transmission : succession et donation (calculs dans succession.js)
 // Les champs « succession.* » sont liés au profil par data-p ; les montants en euros passent par eur(), donc par le mode discrétion (Alt+H).
