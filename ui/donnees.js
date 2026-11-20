@@ -3,7 +3,8 @@
 import { $, clone, memo, cle, etat, echapper, proches, docCourant, validerProfil } from "./commun.js";
 import { suiviCourant, ecrireSuivi, suivisTest } from "../vues/suivi.js";
 import { scenariosGardes, garderScenarios } from "../vues/trajectoire.js";
-import { entrerProfil, signalerCorrections, telechargerFichier, slug, retourMonProfil, rendreChampsPlacements, remplirProfil, apresSaisieProfil } from "../app.js";
+import { entrerProfil, signalerCorrections, telechargerFichier, slug, retourMonProfil } from "../app.js";
+import { rendreChampsPlacements, remplirProfil, apresSaisieProfil } from "../vues/profil.js";
 // ---------------------------------------------------------------- export / import des données (.json)
 let importEnAttente = null;
 // `format` de l'export = version du schéma du profil (VERSION_SCHEMA_PROFIL) ; absent ou illisible : version courante

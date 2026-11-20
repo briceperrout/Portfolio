@@ -7,7 +7,8 @@ import { PFU, PRELEVEMENTS, foyerFiscal, decomposerSalaire, PLAFONDS } from "../
 import { OFFRES_ACTIONS, PRIMES, ENTREPRISES } from "../entreprises.js";
 import { FRAIS_CHARGE, FRAIS_OPTIMISE, comparerFrais } from "../projection.js";
 import { FICHES as CONTENU_FICHES, VERIFIE_LE, PARCOURS_DEBUTANT } from "../fiches.js";
-import { texteLie, normaliserProfil, lienFiche, comparerPERPEA, remplirProfil, apresSaisieProfil, profilDeCalcul, niveauCourant } from "../app.js";
+import { texteLie, normaliserProfil, lienFiche, comparerPERPEA, profilDeCalcul, niveauCourant } from "../app.js";
+import { remplirProfil, apresSaisieProfil } from "./profil.js";
 
 // ---------------------------------------------------------------- fiches mémo
 // Fiche risques : chaque famille de comptes du profil face à sa garantie

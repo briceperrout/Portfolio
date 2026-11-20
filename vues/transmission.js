@@ -6,7 +6,8 @@ import { eur, pct, consequencesDepart, NOTE_CONSEQUENCES_DEPART } from "../moteu
 import { tauxEffectifs, consoliderEtrangers } from "../devises.js";
 import { entreeDepuisProfil, comparerStatutsConjugaux, partageDepuisProfil, simulerSuccession, comparerOptionsConjoint, simulerDonationNP, optionsPossibles } from "../succession.js";
 import { exitTax } from "../fiscal.js";
-import { creerChampCE, lienFiche, profilDeCalcul, profilPourMoteur } from "../app.js";
+import { lienFiche, profilDeCalcul, profilPourMoteur } from "../app.js";
+import { creerChampCE } from "./profil.js";
 import { planifierSauvegardeProfil } from "../ui/proches.js";
 import { lireSaisieNumerique } from "../ui/saisie.js";
 
