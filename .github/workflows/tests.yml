@@ -35,7 +35,10 @@ jobs:
 
   fumee:
     needs: tests
-    runs-on: ubuntu-latest
+    # Playwright 1.49 ne connaît pas Ubuntu 26 (ubuntu-latest depuis oct. 2026) :
+    # environnement figé, et un blocage échoue en 15 min au lieu de 6 h.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
