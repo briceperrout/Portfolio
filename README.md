@@ -18,8 +18,7 @@
 
 **En une phrase :** une application web installable qui chiffre, avec les barèmes fiscaux français en vigueur, les arbitrages d'un épargnant (PEA, assurance-vie, PER, immobilier, retraite), **sans que ses données patrimoniales quittent son navigateur**.
 
-<!-- Démo en ligne : décommenter et renseigner l'URL Cloudflare une fois connue.
-**▶ Démo en ligne : <https://URL-A-RENSEIGNER>** -->
+**▶ Démo en ligne : <https://briceperrout.github.io/Portfolio/>** (site statique : tous les simulateurs fonctionnent, l'assistant IA y répond en mode local, sans serveur)
 <!-- GIF de démonstration (15 s) : déposer le fichier dans docs/demo.gif, puis décommenter la ligne ci-dessous. 
 ![Démonstration de Plan Patrimoine](docs/demo.gif) -->
 
