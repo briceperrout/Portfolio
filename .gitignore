@@ -39,8 +39,9 @@ package-lock.json
 *.swo
 
 # ── Claude Code (config locale) ──────────────────────
-.claude/settings.local.json
-.claude/worktrees/
+# Fichiers de travail avec Claude Code : gardés en local, pas publiés
+.claude/
+CLAUDE.md
 
 # ── Exports & sauvegardes personnels des utilisateurs ─
 # Les JSON de sauvegarde (profil, scénarios) ne doivent jamais être versionnés.
@@ -52,7 +53,6 @@ package-lock.json
 !test_anonymisation.json
 !anonymisation.json
 !dvf/*.json
-!.claude/launch.json
 !jsconfig.json
 plan-patrimoine-*.csv
 plan-patrimoine-*.html
