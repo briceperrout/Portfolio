@@ -35,7 +35,7 @@ jobs:
 
   fumee:
     needs: tests
-    # Playwright 1.49 ne connaît pas Ubuntu 26 (ubuntu-latest depuis oct. 2026) :
+    # Environnement figé (ubuntu-latest change de version sans prévenir) ;
     # environnement figé, et un blocage échoue en 15 min au lieu de 6 h.
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -49,7 +49,7 @@ jobs:
           python-version: '3.12'
       - name: Installer Playwright et axe-core (hors suivi Git, jamais de package.json)
         run: |
-          npm install --no-save --no-package-lock playwright@1.49.1 axe-core@4.10.2
+          npm install --no-save --no-package-lock playwright@1.52.0 axe-core@4.10.2
           npx playwright install --with-deps chromium
       - name: Démarrer le serveur local
         run: |
