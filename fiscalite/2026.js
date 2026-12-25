@@ -48,6 +48,10 @@ export const FISCALITE_2026 = deepFreeze({
     VERIFIE_LE: "2026-11-16",
   },
 
+  // Or et métaux précieux : taxe forfaitaire (11 % + CRDS 0,5 %) ou, sur option, plus-value sur biens meubles
+  // (19 % + prélèvements sociaux, abattement par an au-delà de la 2e année) — art. 150 VI, 150 VL, 150 VC et 200 B CGI
+  metauxPrecieux: { taxeForfaitaire: 11.5, IR_PLUS_VALUE: 19, abattementParAnApres2Ans: 5 },
+
   // Assurance-vie, rachats — art. 125-0 A CGI, non indexé
   assuranceVie: {
     abattement: { seul: 4600, couple: 9200 },

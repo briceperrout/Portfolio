@@ -11,10 +11,10 @@
 //     à remplacer par la tienne.
 // =====================================================================
 
-import { PRELEVEMENTS, PFU, PLAFONDS } from "./fiscal.js";
+import { PRELEVEMENTS, PFU, PLAFONDS, TAUX_PEL, TAUX_AV_8ANS, OR_PHYSIQUE } from "./fiscal.js";
 
-const PEL = PRELEVEMENTS.IR_PFU + PRELEVEMENTS.PS_PATRIMOINE; // 30 % : les intérêts du PEL gardent 17,2 % de prélèvements sociaux
-const AV_8ANS = Math.round((PRELEVEMENTS.IR_AV_8ANS + PRELEVEMENTS.PS_PATRIMOINE) * 10) / 10; // 24,7 %
+const PEL = TAUX_PEL; // 30 % : les intérêts du PEL gardent 17,2 % de prélèvements sociaux
+const AV_8ANS = TAUX_AV_8ANS; // 24,7 %
 
 export const PLAN = {
   version: 12,
@@ -421,7 +421,7 @@ export const PLAN = {
       scpi: null /* null : suit la tranche d'imposition réelle du foyer (moteur.js, tauxGains) ; un nombre saisi dans les réglages la remplace */, per: PFU,
     },
     // Or : le moins cher des deux régimes
-    or: { taxeForfaitaire: 11.5, plusValue: 37.6, abattementParAnApres2Ans: 5 },
+    or: { ...OR_PHYSIQUE },
   },
 
   // -------------------------------------------------------------------

@@ -39,7 +39,7 @@ class_name = "QuotaIA"
 tag = "v1"
 new_sqlite_classes = ["QuotaIA"]
 
-# Limite de débit de /api/chat par adresse IP : 30 requêtes par minute (Cloudflare Rate Limiting).
+# Limite de débit de /api/chat par réseau d'origine (IPv6 ramenée à son /64) : 30 requêtes par minute (Cloudflare Rate Limiting).
 # Sans cette liaison, repli sur un compteur mémoire par isolat.
 [[ratelimits]]
 name = "LIMITE_CHAT"

@@ -7,6 +7,7 @@ import { eur, pct, diagnosticAchat, carriereDe, tauxGains, profilRisque } from "
 import { libertePatrimoine, moisPrecaution, CRISES, simulerCrise, backtesterHistorique, scenarioInflation, SCENARIO_INFLATION, resumerScenario, ECARTS_SENSIBILITE } from "../projection.js";
 import { HISTORIQUE } from "../historique.js";
 import { NEUTRE, SCENARIOS_FISCAUX, optionFiscale, comparerTaux } from "../evolution-fiscale.js";
+import { PRELEVEMENTS, enTaux } from "../fiscal.js";
 import { projectionCourante, projectionEnCache, obtenirProjection, marquerCalculEnCours, finCalcul, graphiqueEventail, cleProjectionActuelle, blocObjectifs } from "./projection-commune.js";
 import { calculer } from "../ui/calcul.js";
 import { rendreRetraite } from "./retraite.js";
@@ -303,8 +304,8 @@ function rendreFiscal() {
     ${S ? `<p class="small" style="margin:6px 0 0">${echapper(S.texte)}</p>` : ""}
     <details id="fs-perso" style="margin-top:8px" ${simFiscale.scenario === "perso" ? "open" : ""}><summary class="small"><b>Construire mon propre scénario</b></summary>
       <div class="champs" style="max-width:640px;margin-top:8px">
-        ${nb("dPS", "Prélèvements sociaux : variation (18,6 % aujourd'hui)", P.dPS, "points", 0.1, -5, 10)}
-        ${nb("dIR", "Part impôt de la flat tax : variation (12,8 % aujourd'hui)", P.dIR, "points", 0.1, -5, 20)}
+        ${nb("dPS", `Prélèvements sociaux : variation (${enTaux(PRELEVEMENTS.PS_CAPITAL)} aujourd'hui)`, P.dPS, "points", 0.1, -5, 10)}
+        ${nb("dIR", `Part impôt de la flat tax : variation (${enTaux(PRELEVEMENTS.IR_PFU)} aujourd'hui)`, P.dIR, "points", 0.1, -5, 20)}
         ${ch("peaIR", "Le PEA de plus de 5 ans paie aussi l'impôt sur le revenu", P.peaIR)}
         ${ch("avFin", "L'assurance-vie de plus de 8 ans perd son taux réduit", P.avFin)}
         ${ch("livrets", "Les intérêts du Livret A, du LDDS et du LEP deviennent imposés", P.livrets)}

@@ -606,7 +606,8 @@ async function chat(request, env, ctx) {
 
   const cle = cleValide(env);
   if (!cle) throw new ErreurAPI(503, "no_key");
-  if (await debitDepasse(env.LIMITE_CHAT, request.headers.get("CF-Connecting-IP"), limiteAtteinte)) throw new ErreurAPI(429, "trop_de_requetes");
+  const ip = request.headers.get("CF-Connecting-IP") || null;
+  if (await debitDepasse(env.LIMITE_CHAT, ip ? prefixeReseau(ip) : null, limiteAtteinte)) throw new ErreurAPI(429, "trop_de_requetes");
   if (!(await turnstileOk(request, env))) throw new ErreurAPI(403, "turnstile");
   const donnees = validerRequete(payload);
 
@@ -614,7 +615,6 @@ async function chat(request, env, ctx) {
   const quota = await lireQuota(env); // réservations en vol comprises ; le repli réutilise la même lecture
   // Budget par IP : CF-Connecting-IP est posé par Cloudflare (le client ne peut pas le choisir) ; absent (dev, tests),
   // seul le plafond global s'applique.
-  const ip = request.headers.get("CF-Connecting-IP") || null;
   let choix = choisirModele(donnees, env, quota);
   let { resa, motif } = await reserver(env, choix.pool, majorantTokens(donnees, choix.maxCompletion), ip);
   if (!resa && choix.pool === "raisonnement") { // pool o3 (global ou de l'IP) sans place pour le majorant : modèle rapide en effort « high »

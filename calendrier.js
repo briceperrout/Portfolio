@@ -6,7 +6,7 @@
 // =====================================================================
 import { analyser, eur, profilRisque } from "./moteur.js";
 import { dernierJourCession } from "./alertes.js";
-import { MARCHE } from "./fiscal.js";
+import { ABATTEMENT_AV, MARCHE } from "./fiscal.js";
 
 const debutMois = (d) => new Date(d.getFullYear(), d.getMonth(), 1);
 const plusMois = (d, n) => new Date(d.getFullYear(), d.getMonth() + n, 1);
@@ -64,7 +64,7 @@ export function echeancesProfil(plan, profil, { releves = null, aujourdhui = new
   // Assurance-vie
   const av = (profil.placements?.assuranceVie ?? 0) + (profil.placements?.assuranceVieUC ?? 0);
   if (av > 0 && profil.assuranceVie?.dateOuverture) {
-    ajouter(plusMois(depuisAAAAMM(profil.assuranceVie.dateOuverture), 96), "Assurance-vie : 8 ans", "Abattement annuel de 4 600 € (9 200 € pour un couple) sur les gains retirés.", "fiscal", "assurance-vie");
+    ajouter(plusMois(depuisAAAAMM(profil.assuranceVie.dateOuverture), 96), "Assurance-vie : 8 ans", `Abattement annuel de ${ABATTEMENT_AV.seul.toLocaleString("fr-FR")} € (${ABATTEMENT_AV.couple.toLocaleString("fr-FR")} € pour un couple) sur les gains retirés.`, "fiscal", "assurance-vie");
   }
 
   // Résidence principale

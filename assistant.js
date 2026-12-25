@@ -31,7 +31,7 @@ import { FICHES, VERIFIE_LE } from "./fiches.js";
 import { LEXIQUE, lierTermes } from "./lexique.js";
 import { eur, pct, endettementBancaire, seuilAchatBitcoin, recordBitcoinPerime, revenuImposableDe } from "./moteur.js";
 import { echapper } from "./utilitaires.js";
-import { tauxMarginalEffectif } from "./fiscal.js";
+import { tauxMarginalEffectif, PRELEVEMENTS, PFU, TAUX_PEL, TAUX_AV_8ANS, OR_PHYSIQUE, ABATTEMENT_AV, enTaux } from "./fiscal.js";
 import { tauxEffectifs, consoliderEtrangers, expositionChange } from "./devises.js";
 import { texteAuNiveau } from "./niveaux.js";
 import { anonymiser } from "./anonymisation.js";
@@ -488,10 +488,10 @@ export function memoFiscal(plan) {
   const baisse = plan?.bitcoin?.baisseMinPourAcheter ?? 30;
   const fmt = (v) => Math.round(v).toLocaleString("fr-FR").replace(/ /g, " ");
   return [
-    "- CTO : PFU 31,4 %.",
-    "- PEA : au-delà de 5 ans, 18,6 % de prélèvements sociaux sur les gains ; avant 5 ans, un retrait clôture le plan et les gains sont taxés au PFU 31,4 %.",
-    "- Assurance-vie : prélèvements sociaux 17,2 % (fonds euros) ; au rachat, PFU 30 % avant 8 ans, 24,7 % après 8 ans, au-delà de l'abattement annuel de 4 600 € (seul) / 9 200 € (couple).",
-    "- Or physique : aucun intérêt ; à la vente, taxe forfaitaire de 11,5 % du prix total, ou 37,6 % sur la plus-value (option).",
+    `- CTO : PFU ${enTaux(PFU)}.`,
+    `- PEA : au-delà de 5 ans, ${enTaux(PRELEVEMENTS.PS_CAPITAL)} de prélèvements sociaux sur les gains ; avant 5 ans, un retrait clôture le plan et les gains sont taxés au PFU ${enTaux(PFU)}.`,
+    `- Assurance-vie : prélèvements sociaux ${enTaux(PRELEVEMENTS.PS_PATRIMOINE)} (fonds euros) ; au rachat, PFU ${enTaux(TAUX_PEL)} avant 8 ans, ${enTaux(TAUX_AV_8ANS)} après 8 ans, au-delà de l'abattement annuel de ${fmt(ABATTEMENT_AV.seul)} € (seul) / ${fmt(ABATTEMENT_AV.couple)} € (couple).`,
+    `- Or physique : aucun intérêt ; à la vente, taxe forfaitaire de ${enTaux(OR_PHYSIQUE.taxeForfaitaire)} du prix total, ou ${enTaux(OR_PHYSIQUE.plusValue)} sur la plus-value (option).`,
     `- Bitcoin : achat uniquement si le cours est au moins ${baisse} % sous le record de ${fmt(rec)} $ (soit ≤ ${fmt(seuil ?? rec * (1 - baisse / 100))} $) ; 5 000 € maximum sur une plateforme.${plan?.bitcoin && recordBitcoinPerime(plan) ? ` Ce record date du ${plan.bitcoin.dateRecord || "?"} et n'a pas été revérifié : la condition est suspendue, invite à le mettre à jour dans les réglages.` : ""}`,
     "- Pinel : dispositif fermé depuis fin 2024.",
   ].join("\n");
@@ -724,9 +724,9 @@ function lignesPelOr(ctx) {
   const L = [];
   if (!pel && !or) return ["Dans ton profil, ton PEL et ton or sont à **0 €** : il n'y a ni PEL à casser, ni or à vendre pour ton apport."];
   if (!pel) L.push("Ton PEL est à **0 €** : il n'existe pas dans ton profil.");
-  else L.push(`**PEL (${eur(pel)})** : fait pour l'achat immobilier, il se ferme au moment d'acheter et compte dans l'apport. Fermé avant 2 ans, il perd son taux ; ses intérêts sont taxés à 30 %.`);
+  else L.push(`**PEL (${eur(pel)})** : fait pour l'achat immobilier, il se ferme au moment d'acheter et compte dans l'apport. Fermé avant 2 ans, il perd son taux ; ses intérêts sont taxés à ${enTaux(TAUX_PEL)}.`);
   if (!or) L.push("Ton or est à **0 €** : tu n'en as pas dans ton profil.");
-  else L.push(`**Or (${eur(or)})** : à la vente, **11,5 %** du prix (≈ ${eur(or * 0.115)}) ou **37,6 %** de la plus-value, avec abattement de 5 % par an après 2 ans. Dans le plan, l'or n'est jamais vendu pour rééquilibrer.`);
+  else L.push(`**Or (${eur(or)})** : à la vente, **${enTaux(OR_PHYSIQUE.taxeForfaitaire)}** du prix (≈ ${eur((or * OR_PHYSIQUE.taxeForfaitaire) / 100)}) ou **${enTaux(OR_PHYSIQUE.plusValue)}** de la plus-value, avec abattement de ${enTaux(OR_PHYSIQUE.abattementParAnApres2Ans)} par an après 2 ans. Dans le plan, l'or n'est jamais vendu pour rééquilibrer.`);
   if (pel && or) L.push("**Ordre logique** : commence par le PEL (prévu pour ça, sans taxe de vente), garde l'or comme dernière réserve.");
   return L;
 }
