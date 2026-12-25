@@ -1,4 +1,4 @@
-// Parcours « Découverte en 60 s » : 5 questions, puis un nouveau profil pré-rempli (profilDepuisDecouverte, moteur.js).
+// Parcours « Mon plan en 5 questions » : 5 questions, puis un nouveau profil pré-rempli (profilDepuisDecouverte, moteur.js).
 // Aucun effet de bord au niveau du module : les écouteurs sont posés par monterDecouverte(), appelée une fois par app.js.
 import { PLAN } from "../plan.js";
 import { capitalDe, profilDepuisDecouverte } from "../moteur.js";
@@ -6,7 +6,7 @@ import { NIVEAUX, libelleOnglet } from "../niveaux.js";
 import { $, clone, memo, etat, proches, echapper, PROFIL_VIDE, estExempleIntact } from "./commun.js";
 import { profilModifie, sauverProfilCourant, nouvelId, ecrireDoc, choisirProfil, chargerDansFormulaire, rendreEtatProfil } from "./proches.js";
 import { niveauCourant, appliquerNiveau, rendreVue } from "../app.js";
-// ---------------------------------------------------------------- parcours « Découverte en 60 s »
+// ---------------------------------------------------------------- parcours « Mon plan en 5 questions »
 // 5 questions → un nouveau profil « Découverte » pré-rempli avec des hypothèses prudentes (les autres profils ne sont jamais modifiés).
 const OBJECTIFS_DECOUVERTE = [
   { id: "rp", libelle: "Acheter ma résidence principale", detail: "Le plan met de côté l'apport et vérifie si l'achat est finançable (prix de départ prudent, modifiable ensuite)." },
@@ -103,11 +103,11 @@ async function validerDecouverte() {
   }
   if (premierChoix) {
     appliquerNiveau("debutant");
-    message += " Tu es en mode Débutant : change de niveau à tout moment en haut de la page.";
+    message += " Tu es en mode Débutant : change de niveau à tout moment en haut de la page (dans « Plus » sur téléphone).";
   }
   proches.statut = message; rendreEtatProfil();
   fermerDecouverte();
-  if (location.hash === "#reequilibrage") rendreVue(); else location.hash = "#reequilibrage";
+  if (location.hash === "#accueil") rendreVue(); else location.hash = "#accueil";
 }
 
 export function monterDecouverte() {
@@ -124,7 +124,7 @@ export function monterDecouverte() {
     if (decouverte.etape > 0) { decouverte.etape--; rendreDecouverte(); }
   });
   $("#decouverte-fermer").addEventListener("click", fermerDecouverte);
-  $("#decouverte-exemple").addEventListener("click", () => { fermerDecouverte(); location.hash = "#reequilibrage"; });
+  $("#decouverte-exemple").addEventListener("click", () => { fermerDecouverte(); location.hash = "#accueil"; });
   // Fermée sans répondre (bouton, Échap, clic à côté) : le niveau affiché (Débutant) est retenu, la fenêtre ne revient pas à chaque visite
   $("#decouverte").addEventListener("close", () => { if (premierLancement()) appliquerNiveau(niveauCourant()); });
   $("#decouverte").addEventListener("click", (e) => { if (e.target.id === "decouverte") fermerDecouverte(); }); // clic sur le fond

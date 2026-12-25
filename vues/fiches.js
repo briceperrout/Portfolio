@@ -1,13 +1,14 @@
 // Règle d'architecture : une vue exporte rendre<Nom>() et monter<Nom>() (écouteurs, appelée une seule fois par app.js
 // au démarrage) et n'a aucun effet de bord au niveau module. Elle importe ui/commun.js et les modules métier, et des
 // fonctions (jamais de const/let) d'app.js : import circulaire sûr car ces fonctions sont hissées.
-import { $, etat, echapper, keur } from "../ui/commun.js";
+import { nomVue, texteAuNiveau } from "../niveaux.js";
+import { montrer, $, etat, echapper, GEOM, graduation, keur } from "../ui/commun.js";
 import { eur, pct, economieInteressement, capitalDe } from "../moteur.js";
 import { PFU, PRELEVEMENTS, foyerFiscal, decomposerSalaire, PLAFONDS } from "../fiscal.js";
 import { OFFRES_ACTIONS, PRIMES, ENTREPRISES } from "../entreprises.js";
 import { FRAIS_CHARGE, FRAIS_OPTIMISE, comparerFrais } from "../projection.js";
 import { FICHES as CONTENU_FICHES, VERIFIE_LE, PARCOURS_DEBUTANT } from "../fiches.js";
-import { texteLie, normaliserProfil, lienFiche, comparerPERPEA, profilDeCalcul, niveauCourant } from "../app.js";
+import { echelle, texteLie, normaliserProfil, lienFiche, comparerPERPEA, profilDeCalcul, niveauCourant } from "../app.js";
 import { remplirProfil, apresSaisieProfil } from "./profil.js";
 
 // ---------------------------------------------------------------- fiches mémo
@@ -16,7 +17,7 @@ function blocRisques(res) {
   const plan = etat.brouillon, pl = res.profil.placements ?? {}, n = res.profil.personnes ?? 1;
   const G = plan.garanties ?? {};
   const somme = (ids) => ids.reduce((t, id) => t + (Number(pl[id]) || 0), 0);
-  const ok = '<span class="ecart-plus">✓ Couvert</span>', ko = (t) => `<span class="ecart-moins">⚠ ${t}</span>`, neutre = (t) => `<span class="muted">${t}</span>`;
+  const ok = '<span class="ecart-plus">✓ Couvert</span>', ko = (t) => `<span class="ecart-moins">⚠︎ ${t}</span>`, neutre = (t) => `<span class="muted">${t}</span>`;
   const lignes = [
     ["Livret A, LDDS, LEP, Livret Jeune", somme(["livretA", "ldds", "lep", "livretJeune"]), "Garantie à part (en plus des 100 000 €)", ok],
     ["Livret bancaire et PEL", somme(["livretBancaire", "pel"]), `${eur((G.depotsParBanque ?? 100000) * n)} par banque${n > 1 ? " (couple)" : ""}, compte courant compris`, (v) => (v > (G.depotsParBanque ?? 100000) * n ? ko("Au-dessus : répartir entre banques") : ok)],
@@ -76,11 +77,11 @@ function blocFrais() {
   }
   if ((P.per ?? 0) > 0) out.push(`<li><b>PER</b> : vérifie 0 % sur versement et environ 0,5 % par an ; la gestion pilotée « à horizon » ajoute souvent des frais.</li>`);
   if ((P.epargneSalariale ?? 0) > 0) out.push(`<li><b>Épargne salariale</b> : compare les frais courants des FCPE proposés ; préfère un fonds indiciel actions monde.</li>`);
-  return out.length ? `<ul class="points" style="margin:0">${out.join("")}</ul>` : `<p class="small muted" style="margin:0">Indique tes contrats dans « Mon profil » (type d'assurance-vie, établissement du PEA) pour voir ce qu'il faut vérifier.</p>`;
+  return out.length ? `<ul class="points" style="margin:0">${out.join("")}</ul>` : `<p class="small muted" style="margin:0">Indique tes contrats dans « Mon profil » (type d'assurance-vie, établissement du PEA${niveauCourant() === "debutant" ? ", au niveau Intermédiaire" : ""}) pour voir ce qu'il faut vérifier.</p>`;
 }
 function blocNetImpot() {
   const p = normaliserProfil(etat.profil), n = Number(p.salaireNetMensuel) || 0;
-  if (!(n > 0)) return `<p class="small muted" style="margin:0">Indique ton salaire net après impôt dans « Mon profil » pour voir le détail.</p>`;
+  if (!(n > 0)) return `<p class="small muted" style="margin:0">Indique ton salaire net après impôt dans « ${nomVue("profil", niveauCourant())} » pour voir le détail.</p>`;
   const ff = foyerFiscal(p), d = decomposerSalaire(n, { ...ff, netSurBrut: etat.brouillon.retraitePublique?.netSurBrutSalaire ?? 78 });
   const tmiSaisie = p.tmi !== "" && p.tmi != null ? Number(p.tmi) : null;
   return `<div class="table-wrap"><table><tbody>
@@ -90,7 +91,7 @@ function blocNetImpot() {
       <tr><td>Impôt prélevé à la source (taux moyen ≈ ${pct(d.tauxPAS)})</td><td class="m">≈ − ${eur(d.impotMensuel)}</td></tr>
       <tr><td><b>Net après impôt</b> (ce que tu as saisi)</td><td class="m"><b>${eur(n)}</b></td></tr>
     </tbody></table></div>
-    <p class="small" style="margin:8px 0 0">${ff.commun ? "Imposition commune avec ton conjoint (2 parts). " : "Personne seule (1 part). "}Tranche marginale estimée : <b>${d.tmi} %</b>${tmiSaisie == null ? ` : tu peux la saisir dans « Mon profil », bloc « Tes impôts » (vérifie-la sur ton avis d'impôt).` : tmiSaisie !== d.tmi ? `, alors que tu as saisi ${tmiSaisie} % : ton avis d'impôt fait foi (enfants, autres revenus, réductions…).` : `, comme celle que tu as saisie.`} Si le brut estimé est loin de ta fiche de paie, vérifie que tu as bien saisi le net <i>après</i> impôt.</p>`;
+    <p class="small" style="margin:8px 0 0">${ff.commun ? "Imposition commune avec ton conjoint (2 parts). " : "Personne seule (1 part). "}Tranche marginale estimée : <b>${d.tmi} %</b>${tmiSaisie == null ? ` : tu peux la saisir dans « Mon profil », bloc « Tes impôts »${niveauCourant() === "debutant" ? " au niveau Intermédiaire" : ""} (vérifie-la sur ton avis d'impôt).` : tmiSaisie !== d.tmi ? `, alors que tu as saisi ${tmiSaisie} % : ton avis d'impôt fait foi (enfants, autres revenus, réductions…).` : `, comme celle que tu as saisie.`} Si le brut estimé est loin de ta fiche de paie, vérifie que tu as bien saisi le net <i>après</i> impôt.</p>`;
 }
 function blocEpargneSalariale(res) {
   const A = etat.profil.abondement ?? {}, acces = A.acces ?? "?", ab = res.abondement;
@@ -114,7 +115,7 @@ function blocDansTonPlanCommun(f, res) {
     const i = res.achat.ideal;
     html += `<p class="small" style="margin:0">${i ? `Âge idéal pour un bien à ${eur(res.achat.prix)} : <b>${i.age} ans</b> (apport ${eur(i.apportRequis)}, prêt ${eur(i.pret)} sur ${i.duree} ans, ${eur(i.mensualite)} par mois).` : `Bien à ${eur(res.achat.prix)} : hors de portée avant la limite du plan.`}</p>`;
   }
-  if (cons.length) html += `<ul class="consignes" style="margin-top:10px">${cons.map((c) => `<li><span class="niveau ${c.niveau}">${{ action: "À étudier", info: "Bon à savoir", alerte: "Attention" }[c.niveau]}</span><span>${texteLie(c.texte, f.id)}</span></li>`).join("")}</ul>`;
+  if (cons.length) html += `<ul class="consignes" style="margin-top:10px">${cons.map((c) => `<li><span class="niveau ${c.niveau}">${{ action: "À étudier", info: "Bon à savoir", alerte: "Attention" }[c.niveau]}</span><span>${texteLie(texteAuNiveau(c, niveauCourant()), f.id)}</span></li>`).join("")}</ul>`;
   return html || `<p class="small muted" style="margin:0">Ce placement n'apparaît pas dans la répartition actuelle du profil.</p>`;
 }
 
@@ -259,7 +260,7 @@ export function rendreEpargneIdeale() {
         <div class="score"><b>${faits} / ${concernes.length}</b><span>placements qui te concernent déjà en place</span><span class="jauge"><span style="width:${part}%;background:var(--accent)"></span></span></div>
       </div>
     </section>
-    <section class="panneau bandeau-frais"><h3>⚠ Attention aux frais</h3><p class="small" style="margin:0">Pour chaque placement ci-dessous, ouvre-le là où les frais sont bas : 0 % sur les versements, environ 0,5 % par an, des ETF. Avec 2 % de frais par an au lieu de 0,5 %, 100 € par mois pendant 30 ans donnent 69 400 € au lieu de 91 400 €. <a class="lien-fiche" href="#fiche-frais">Tout sur les frais</a></p></section>
+    <section class="panneau bandeau-frais"><h3>⚠︎ Attention aux frais</h3><p class="small" style="margin:0">Pour chaque placement ci-dessous, ouvre-le là où les frais sont bas : 0 % sur les versements, environ 0,5 % par an, des ETF. Avec 2 % de frais par an au lieu de 0,5 %, 100 € par mois pendant 30 ans donnent 69 400 € au lieu de 91 400 €. <a class="lien-fiche" href="#fiche-frais">Tout sur les frais</a></p></section>
     ${perdu.length ? `<section class="panneau attention"><h3 style="margin:0 0 8px">Ce que tu laisses sur la table</h3>
       <div class="table-wrap"><table class="table-perdu"><tbody>${perdu.map(([t, m, f]) => `<tr><td>${lienFiche(f, echapper(t))}</td><td class="m">${m == null ? "à vérifier" : `${eur(m)} par an`}</td></tr>`).join("")}</tbody></table></div>
       ${totalPerdu > 0.5 ? `<p class="small" style="margin:8px 0 0">Au moins <b>${eur(totalPerdu)} par an</b>, soit ${eur(totalPerdu * 10)} sur 10 ans sans compter ce que cet argent aurait rapporté.</p>` : ""}</section>` : ""}
@@ -290,7 +291,7 @@ const HAUT_FICHES = ["frais", "lexique", "risques", "net-impot"];
 // Bandeau « Attention aux frais » des fiches de placements
 function bandeauFrais(f) {
   if (!f.frais?.length) return "";
-  return `<section class="panneau bandeau-frais"><h3>⚠ Attention aux frais</h3>
+  return `<section class="panneau bandeau-frais"><h3>⚠︎ Attention aux frais</h3>
     <p class="small">C'est ce qui fait le plus de différence sur la durée : 1 % de frais en plus par an, c'est environ 17 % de capital en moins au bout de 30 ans. Avant d'ouvrir, vérifie chaque ligne dans le document d'informations clés (DIC). <a class="lien-fiche" href="#fiche-frais">Tout sur les frais</a></p>
     <div class="table-wrap"><table><thead><tr><th>Frais</th><th>À viser</th><th>Trop cher</th></tr></thead><tbody>${f.frais.map(([t, bon, cher]) => `<tr><td><b>${echapper(t)}</b></td><td>${echapper(bon)}</td><td>${echapper(cher)}</td></tr>`).join("")}</tbody></table></div></section>`;
 }
@@ -340,7 +341,7 @@ function blocPrimes() {
     <div class="table-wrap"><table class="tableau-fiche"><thead><tr><th>Entreprise</th><th>Période</th><th>Ce qui a été versé</th><th>Source</th></tr></thead><tbody>
     ${PRIMES.map((x) => `<tr><td class="fort">${echapper(x.nom)}</td><td class="small">${echapper(x.annee)}</td><td>${echapper(x.texte)}</td><td class="small">${lien(x.source)}</td></tr>`).join("")}
     </tbody></table></div>
-    <p class="note" style="margin:8px 0 0">Montants moyens bruts par salarié en France, tirés de communiqués, d'articles de presse et de documents syndicaux (vérifiés le 13 novembre 2026). Le montant de chacun dépend souvent de son salaire et de son temps de présence. Pour ton plan, saisis plutôt une moyenne prudente de tes dernières années dans « Mon profil », champ « Intéressement + participation » : une année faible arrive toujours.</p>`;
+    <p class="note" style="margin:8px 0 0">Montants moyens bruts par salarié en France, tirés de communiqués, d'articles de presse et de documents syndicaux (vérifiés le 13 novembre 2026). Le montant de chacun dépend souvent de son salaire et de son temps de présence. Pour ton plan, saisis plutôt une moyenne prudente de tes dernières années dans « Mon profil », champ « Intéressement + participation »${niveauCourant() === "debutant" ? " (niveau Intermédiaire)" : ""} : une année faible arrive toujours.</p>`;
 }
 function appliquerEntreprise(nom) {
   const e = ENTREPRISES.find((x) => x.nom === nom);
@@ -370,14 +371,14 @@ function depensesPourFrais() {
   return reste > 0 ? reste : 0;
 }
 function graphiqueFrais(r) {
-  const W = 640, H = 240, g = { l: 56, r: 12, t: 12, b: 26 };
-  const max = Math.max(1, r.capitalOptimise);
+  const { W, H } = GEOM, g = { l: GEOM.g, r: 12, t: 12, b: 26 };
+  const max = echelle(r.capitalOptimise);
   const x = (a) => g.l + ((W - g.l - g.r) * a) / r.annees;
   const y = (v) => H - g.b - ((H - g.t - g.b) * v) / max;
   const ligne = (s) => s.map((v, a) => `${a ? "L" : "M"}${x(a).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
   const aire = `${ligne(r.optimise)} ${r.charge.map((v, a) => `L${x(r.annees - a).toFixed(1)},${y(r.charge[r.annees - a]).toFixed(1)}`).join(" ")} Z`;
   let axes = "";
-  for (const f of [0, 0.5, 1]) axes += `<line class="axe" x1="${g.l}" x2="${W - g.r}" y1="${y(max * f)}" y2="${y(max * f)}"/><text x="${g.l - 6}" y="${y(max * f) + 4}" text-anchor="end">${keur(max * f)}</text>`;
+  for (const f of [0, 0.25, 0.5, 0.75, 1]) axes += `<line class="axe" x1="${g.l}" x2="${W - g.r}" y1="${y(max * f)}" y2="${y(max * f)}"/><text x="${g.l - 6}" y="${y(max * f) + 4}" text-anchor="end">${graduation(max * f)}</text>`;
   for (const f of [0, 0.5, 1]) axes += `<text x="${x(r.annees * f)}" y="${H - 6}" text-anchor="${f === 0 ? "start" : f === 1 ? "end" : "middle"}">${f === 0 ? "départ" : `${Math.round(r.annees * f)} ans`}</text>`;
   return `<svg class="graphe fs-graphe" viewBox="0 0 ${W} ${H}" role="img" aria-label="Évolution du capital sur ${r.annees} ans avec ${FRAIS_CHARGE} % de frais par an, comparée à ${FRAIS_OPTIMISE} % de frais par an">${axes}<path class="c-ecart" d="M${aire.slice(1)}"/><path class="c-cher" d="${ligne(r.charge)}"/><path class="c-bon" d="${ligne(r.optimise)}"/></svg>`;
 }
@@ -421,16 +422,16 @@ export function rendreFiches() {
       <h3 class="annee" style="margin:20px 0 8px">Une fiche par compte</h3>
       <div class="cartes">${CONTENU_FICHES.filter((x) => !x.guide && !HAUT_FICHES.includes(x.id)).map((x) => `<a class="carte" href="#fiche-${x.id}"><h2>${x.titre}</h2><p>${echapper(x.accroche)}</p></a>`).join("")}</div>`;
     const niv = niveauCourant();
-    if (niv !== "debutant") { $("#fiches").innerHTML = intro + tout; return; }
+    if (niv !== "debutant") { $("#contenu-fiches").innerHTML = intro + tout; return; }
     // Débutant : un parcours de 6 fiches d'abord, toutes les autres repliées (aucune fiche n'est retirée)
     const parcours = PARCOURS_DEBUTANT.map((e, i) => { const x = CONTENU_FICHES.find((y) => y.id === e.id); return x ? `<a class="carte carte-guide" href="#fiche-${x.id}"><span class="etiquette projet">Étape ${i + 1} sur ${PARCOURS_DEBUTANT.length}</span><h2>${x.titre}</h2><p>${echapper(e.phrase)}</p></a>` : ""; }).join("");
-    $("#fiches").innerHTML = intro + `<h3 class="annee" style="margin:0 0 8px">Par où commencer</h3><div class="cartes" id="parcours-fiches">${parcours}</div>
+    $("#contenu-fiches").innerHTML = intro + `<h3 class="annee" style="margin:0 0 8px">Par où commencer</h3><div class="cartes" id="parcours-fiches">${parcours}</div>
       <details class="toutes-fiches" style="margin-top:20px"><summary><b>Toutes les fiches</b></summary><div style="margin-top:12px">${tout}</div></details>`;
     return;
   }
   const res = etat.resultat;
   const L = (t) => texteLie(t, f.id);
-  $("#fiches").innerHTML = `<article class="fiche-detail">
+  $("#contenu-fiches").innerHTML = `<article class="fiche-detail">
     <a class="retour" href="#fiches">← Toutes les fiches</a>
     <h2 class="titre-fiche">${f.titre}</h2>
     <p class="accroche">${L(f.accroche)}</p>
@@ -452,12 +453,12 @@ export function monterFiches() {
     if (!b) return;
     appliquerEntreprise(b.dataset.entreprise);
     location.hash = "#mon-profil";
-    setTimeout(() => $("#ab-acces")?.scrollIntoView({ block: "center" }), 50);
+    setTimeout(() => montrer($("#ab-acces")), 50);
   });
   $("#ab-exemple").innerHTML = `<option value="">Choisir une entreprise…</option>${ENTREPRISES_TRIEES.filter((e) => e.profil).map((e) => `<option value="${echapper(e.nom)}">${echapper(e.nom)} : jusqu'à ${eur(e.max)} par an</option>`).join("")}`;
   $("#ab-exemple").addEventListener("change", (ev) => { const v = ev.target.value; ev.target.value = ""; if (v) appliquerEntreprise(v); });
   document.addEventListener("profil:change", () => { fraisSim.capital = fraisSim.mensuel = fraisSim.annees = null; });
-  $("#fiches").addEventListener("input", (e) => {
+  $("#contenu-fiches").addEventListener("input", (e) => {
     const cle = e.target.dataset?.fs;
     if (!cle) return;
     const racine = e.target.closest("#frais-sim");
@@ -472,7 +473,7 @@ export function monterFiches() {
     }
     racine.querySelector("#fs-resultat").innerHTML = resultatFrais(valeursFraisSim());
   });
-  $("#fiches").addEventListener("click", (e) => {
+  $("#contenu-fiches").addEventListener("click", (e) => {
     if (!e.target.closest?.("[data-fs-reset]")) return;
     fraisSim.capital = fraisSim.mensuel = fraisSim.annees = null;
     rendreFiches();

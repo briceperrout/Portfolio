@@ -6,6 +6,7 @@
 // =====================================================================
 import { eur, pct } from "./moteur.js";
 import { AVERTISSEMENT } from "./utilitaires.js";
+import { texteAuNiveau } from "./niveaux.js";
 import { tauxEffectifs, consoliderEtrangers, expositionChange, NOM_DEVISE, TYPES_COMPTES_ETRANGERS } from "./devises.js";
 
 const e = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -14,7 +15,7 @@ const ORDRE = ["bourse", "bitcoin", "prudent", "or", "projet", "securite", "scpi
 const signe = (v) => (Math.abs(v) < 0.5 ? "0 €" : `${v > 0 ? "+" : "−"}${eur(Math.abs(v))}`);
 const dateLongue = (d) => d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
 
-export function genererRecapHTML({ plan, nom, profil, res, proj, echeances, fiches, planDate, niveauNom, tauxDuJour = null }) {
+export function genererRecapHTML({ plan, nom, profil, res, proj, echeances, fiches, planDate, niveau = "avance", niveauNom, tauxDuJour = null }) {
   const C = res.capital || 1;
   const env = (id) => plan.enveloppes[id]?.libelle ?? id;
   const lib = (c) => plan.classes[c]?.libelle ?? c;
@@ -144,11 +145,11 @@ export function genererRecapHTML({ plan, nom, profil, res, proj, echeances, fich
   <div class="situation">${situation.map(([k, v]) => `<div><span>${e(k)}</span><b>${e(v)}</b></div>`).join("")}</div>
 
   <h2>À étudier</h2>
-  ${aFaire.length ? `<ol class="actions">${aFaire.map((c) => `<li>${e(c.texte)}</li>`).join("")}</ol>` : `<p>Rien d'urgent : continuer les versements du mois.</p>`}
-  ${autres.length ? `<p class="sous">À savoir</p><ul>${autres.map((c) => `<li>${c.niveau === "alerte" ? '<span class="niv alerte">Attention</span>' : ""}${e(c.texte)}</li>`).join("")}</ul>` : ""}
+  ${aFaire.length ? `<ol class="actions">${aFaire.map((c) => `<li>${e(texteAuNiveau(c, niveau))}</li>`).join("")}</ol>` : `<p>Rien d'urgent : continuer les versements du mois.</p>`}
+  ${autres.length ? `<p class="sous">À savoir</p><ul>${autres.map((c) => `<li>${c.niveau === "alerte" ? '<span class="niv alerte">Attention</span>' : ""}${e(texteAuNiveau(c, niveau))}</li>`).join("")}</ul>` : ""}
 
   <h2>Ce mois-ci · exemple de répartition de ${eur(profil.epargneMensuelle)} d'épargne</h2>
-  <table><tbody>${res.mouvements.map((m) => `<tr><td>${m.sens === "arbitrage" ? `Arbitrer de ${e(env(m.enveloppe))} vers ${e(env(m.vers))}` : `${m.sens === "retrait" ? "Retirer de" : "Verser sur"} ${e(env(m.enveloppe))}`}${m.note ? `<br><span class="note">${e(m.note)}</span>` : ""}</td><td class="m">${m.sens === "retrait" ? "−" : m.sens === "versement" ? "+" : ""}${eur(m.montant)}</td></tr>`).join("") || `<tr><td>Aucun mouvement.</td></tr>`}</tbody></table>
+  <table><tbody>${res.mouvements.map((m) => `<tr><td>${m.sens === "arbitrage" ? `Arbitrer de ${e(env(m.enveloppe))} vers ${e(env(m.vers))}` : `${m.sens === "retrait" ? "Retirer de" : "Verser sur"} ${e(env(m.enveloppe))}`}${m.note ? `<br><span class="note">${e(texteAuNiveau({ texte: m.note, horsNiveau: m.horsNiveau }, niveau))}</span>` : ""}</td><td class="m">${m.sens === "retrait" ? "−" : m.sens === "versement" ? "+" : ""}${eur(m.montant)}</td></tr>`).join("") || `<tr><td>Aucun mouvement.</td></tr>`}</tbody></table>
 
   <h2>Répartition cible</h2>
   <div class="barre">${barre}</div>

@@ -1,7 +1,7 @@
 // Synchronisation multi-appareils (chiffrée de bout en bout, voir sync.js) : bloc « Synchronisation » du Profil et envois automatiques.
 // Aucun effet de bord au niveau du module : réglage lu, crochet d'écriture et écouteurs posés par monterSynchro(), appelée une fois par app.js.
 import { genererCode, extraireCode, formaterCode, creerLien, estCleSynchronisable, synchroniser, effacerDistant, oublierCles, deriverCle, identifiant } from "../sync.js";
-import { $, memo, etat, crochets, proches, echapper } from "./commun.js";
+import { $, memo, etat, crochets, proches, echapper, icone } from "./commun.js";
 import { chargerLocal } from "./proches.js";
 import { rendreVue } from "../app.js";
 // ---------------------------------------------------------------- synchronisation multi-appareils (chiffrée de bout en bout, voir sync.js)
@@ -114,7 +114,7 @@ function rendreSynchro() {
   const c = SYNC.cfg;
   if (!syncActive()) {
     zone.innerHTML = `
-      <div class="ligne-actions"><input class="texte" id="sync-pin" type="password" autocomplete="new-password" maxlength="64" placeholder="PIN (facultatif, à retaper sur chaque appareil)" aria-label="PIN facultatif"><button type="button" class="principal" id="btn-sync-activer">🔄 Activer sur cet appareil</button></div>
+      <div class="ligne-actions"><input class="texte" id="sync-pin" type="password" autocomplete="new-password" maxlength="64" placeholder="PIN (facultatif, à retaper sur chaque appareil)" aria-label="PIN facultatif"><button type="button" class="principal" id="btn-sync-activer">${icone("synchro")} Activer sur cet appareil</button></div>
       <p class="note" style="margin:12px 0 6px">Déjà activé sur un autre appareil ? Colle son lien (ou son code). Les profils déjà enregistrés ici seront fusionnés avec ceux du groupe.</p>
       <div class="ligne-actions"><input class="texte" id="sync-lien" type="text" autocomplete="off" spellcheck="false" placeholder="Lien ou code de synchronisation" aria-label="Lien ou code de synchronisation" value="${echapper(SYNC.lienEntrant ? formaterCode(SYNC.lienEntrant) : "")}"><input class="texte" id="sync-pin2" type="password" autocomplete="off" maxlength="64" placeholder="PIN (si défini)" aria-label="PIN" style="max-width:150px"><button type="button" id="btn-sync-rejoindre">Rejoindre</button></div>`;
     return;
@@ -126,7 +126,7 @@ function rendreSynchro() {
   const volatile = SYNC.cleVolatile ? `<p class="note" style="margin:0 0 6px">Ce navigateur ne peut pas garder la clé (stockage IndexedDB indisponible) : ton PIN sera redemandé à chaque ouverture.</p>` : "";
   zone.innerHTML = `
     <p class="small" style="margin:0 0 6px">✓ Synchronisation <b>active</b> sur cet appareil${c.derniere ? ` · dernière à ${heureFR(c.derniere)}` : ""}${c.avecPin ? " · PIN requis sur les autres appareils" : ""}.</p>${verrou}${volatile}
-    <div class="ligne-actions"><input class="texte" id="sync-lien-copie" type="text" readonly value="${echapper(lien)}" aria-label="Lien de synchronisation"><button type="button" id="btn-sync-copier">📋 Copier le lien</button></div>
+    <div class="ligne-actions"><input class="texte" id="sync-lien-copie" type="text" readonly value="${echapper(lien)}" aria-label="Lien de synchronisation"><button type="button" id="btn-sync-copier">${icone("copier")} Copier le lien</button></div>
     <p class="note" style="margin:6px 0 10px">Ouvre ce lien sur ton autre appareil. Il donne accès à tes données : ne l'envoie qu'à toi-même (message à soi, gestionnaire de mots de passe). Code à saisir à la main : <b class="num">${echapper(formaterCode(c.code))}</b></p>
     <div class="ligne-actions"><button type="button" id="btn-sync-maintenant">Synchroniser maintenant</button><button type="button" id="btn-sync-stop">Arrêter sur cet appareil</button><button type="button" class="lien" id="btn-sync-effacer">Effacer du serveur…</button></div>`;
 }

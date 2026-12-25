@@ -1,7 +1,8 @@
 // Règle d'architecture : une vue exporte rendre<Nom>() et monter<Nom>() (écouteurs, appelée une seule fois par app.js
 // au démarrage) et n'a aucun effet de bord au niveau module. Elle importe ui/commun.js et les modules métier, et des
 // fonctions (jamais de const/let) d'app.js : import circulaire sûr car ces fonctions sont hissées.
-import { $, etat, memo, echapper, keur, ORDRE, COULEUR } from "../ui/commun.js";
+import { nomVue } from "../niveaux.js";
+import { $, tableauxAuClavier, ouvrirPli, poserCle, suivrePlis, etat, memo, echapper, keur, ORDRE, COULEUR } from "../ui/commun.js";
 import { eur, pct } from "../moteur.js";
 import { eurArrondi, eurEnviron, formulerChances } from "../utilitaires.js";
 import { libertePatrimoine, capitalNecessaire, contexteRetraite, evaluerRetraite } from "../projection.js";
@@ -87,7 +88,7 @@ function blocDroitsSuccession(D, priorite) {
 
 // Tirages Monte-Carlo dans le Worker : en attendant, le contenu précédent reste affiché, atténué, puis l'onglet se redessine
 function attendreProjectionRetraite(legere) {
-  const el = $("#retraite");
+  const el = $("#contenu-retraite");
   marquerCalculEnCours(el, "Calcul des scénarios de marché en cours…");
   obtenirProjection(true, { legere })
     .then(() => { if (!$("#vue-retraite").hidden && (niveauCourant() === "debutant") === legere) rendreRetraite(); })
@@ -103,7 +104,7 @@ export function rendreRetraite() {
   const plan = etat.brouillon, H = plan.hypotheses;
   const r = projectionEnCache(true);
   if (!r) { attendreProjectionRetraite(false); return; }
-  finCalcul($("#retraite"));
+  finCalcul($("#contenu-retraite"));
   const R = r.retraite, C = r.central, E = r.eventail;
   const p0 = normaliserProfil(etat.profil);
   const ageAuj = Math.ceil(p0.age ?? 0), ageLegal = H.ageRetraite ?? 64;
@@ -112,14 +113,14 @@ export function rendreRetraite() {
   const iDernier = Math.max(0, (R?.iR ?? 0) - 1);
   const dernierSalaire = C[iDernier]?.salaire ? C[iDernier].salaire / Math.pow(1 + (H.inflation ?? 0) / 100, iDernier) : 0;
   const repere = dernierSalaire > 0 ? `Repère : on vise souvent 70 à 80 % de son dernier salaire. Le tien serait d'environ ${eur(dernierSalaire)} par mois (en euros d'aujourd'hui) à ${C[iDernier].age} ans, soit ${eur(Math.round(dernierSalaire * 0.7 / 50) * 50)} à ${eur(Math.round(dernierSalaire * 0.8 / 50) * 50)} par mois.` : "";
-  const optionsAge = Array.from({ length: Math.max(0, ageLegal - ageAuj + 1) }, (_, k) => ageAuj + k).map((a) => `<option value="${a}" ${a === ageDepart ? "selected" : ""}>${a} ans${a === ageLegal ? " (au plus tard)" : ""}</option>`).join("");
+  const optionsAge = Array.from({ length: Math.max(0, ageLegal - ageAuj + 1) }, (_, k) => ageAuj + k).map((a) => `<option value="${a}" ${a === ageDepart ? "selected" : ""}>${a} ans${a === ageLegal ? " max" : ""}</option>`).join("");
   const aLoyers = !!((etat.profil.proprietaire && etat.profil.logement?.usage === "loue") || etat.profil.projetLocatif?.actif);
   const saisie = `<section class="panneau" id="ret-hypotheses" data-min="intermediaire"><h2>Tes hypothèses</h2>
     <div class="champs" style="max-width:600px;margin-top:10px">
       <div class="champ"><label for="r-revenu"><b>Une retraite convenable pour toi</b>, par mois, après impôt, en euros d'aujourd'hui</label><div class="saisie"><input id="r-revenu" type="number" min="0" max="1000000" step="100" value="${p0.retraite?.revenu ?? ""}" placeholder="${plan.retraite?.revenuMensuelDefaut ?? 2000}"><span>€/mois</span></div></div>
       ${repere ? `<p class="note" style="margin:-4px 0 0">${repere}</p>` : ""}
       ${optionsAge ? `<div class="champ"><label for="r-age">Âge où tu arrêtes de travailler</label><select id="r-age">${optionsAge}</select></div>` : ""}
-      <div class="champ"><label for="r-mode">Retraite publique</label><select id="r-mode">${[["auto", "Estimée automatiquement (suit l'âge d'arrêt)"], ["manuel", "Montant que j'indique"], ["zero", "Ne pas la compter (prudence)"]].map(([v, l]) => `<option value="${v}" ${(etat.profil.retraite?.modePension ?? "auto") === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+      <div class="champ large"><label for="r-mode">Retraite publique</label><select id="r-mode">${[["auto", "Estimée automatiquement"], ["manuel", "Montant que j'indique"], ["zero", "Ne pas la compter (prudence)"]].map(([v, l]) => `<option value="${v}" ${(etat.profil.retraite?.modePension ?? "auto") === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
       <div class="champ"><label for="r-pension">Retraite publique comptée (nette après impôt, en euros d'aujourd'hui)</label><div class="saisie"><input id="r-pension" type="number" min="0" max="1000000" step="10" value="${p0.retraite?.pension ?? ""}" placeholder="0" ${(etat.profil.retraite?.modePension ?? "auto") === "manuel" ? "" : "disabled"}><span>€/mois</span></div></div>
       <p class="note" style="margin:-4px 0 0">${(etat.profil.retraite?.modePension ?? "auto") === "auto" ? `Calculée pour un arrêt à ${ageDepart} ans${(Number(p0.retraite?.pension) || 0) > 0 ? `, versée à partir de ${R?.agePension ?? ageLegal} ans` : ""} : elle change toute seule quand tu changes l'âge d'arrêt (moins de trimestres = retraite plus basse). Détail plus bas, dans « Estimer ta retraite publique ».` : (Number(p0.retraite?.pension) || 0) > 0 ? `Versée à partir de ${R?.agePension ?? ageLegal} ans.` : "Aucune retraite publique comptée : tout vient de tes placements."}</p>
       ${aLoyers ? `<label class="coche" data-min="avance"><input type="checkbox" id="r-loyers" ${etat.profil.retraite?.compterLoyers !== false ? "checked" : ""}> Compter les loyers nets de mes biens loués dans mes revenus à la retraite</label>
@@ -128,7 +129,7 @@ export function rendreRetraite() {
     <p class="note" style="margin:8px 0 0">${(Number(p0.retraite?.pension) || 0) > 0 ? `Tes placements complètent la retraite publique à partir de ${R?.agePension ?? ageLegal} ans, et paient tout avant.` : "Par prudence, le plan compte 0 € de retraite publique : tout vient de tes placements. Pour l'estimer, voir « Estimer ta retraite publique » plus bas."} Tu arrêtes de travailler et d'épargner à ${ageDepart} ans (${ageLegal} ans au plus tard), puis tu te verses ce revenu jusqu'à ${R?.ageFin ?? ageLegal + (plan.retraite?.dureeAnnees ?? 30)} ans, relevé chaque année de l'inflation (${pct(H.inflation ?? 0)} par an)${R ? ` : ${eur(R.revenu)} d'aujourd'hui vaudront environ ${eur(R.revenu * Math.pow(1 + (H.inflation ?? 0) / 100, R.iR))} par mois en ${new Date().getFullYear() + R.iR}` : ""}.</p>
   </section>`;
   if (!R) {
-    $("#retraite").innerHTML = saisie + `<section class="panneau"><p class="muted" style="margin:0">${(p0.age ?? 0) >= (H.ageRetraite ?? 64) ? "Ce profil a déjà l'âge de la retraite : la simulation part de la situation actuelle." : "Retraite hors de la période projetée."}</p></section>`;
+    $("#contenu-retraite").innerHTML = saisie + `<section class="panneau"><p class="muted" style="margin:0">${(p0.age ?? 0) >= (H.ageRetraite ?? 64) ? "Ce profil a déjà l'âge de la retraite : la simulation part de la situation actuelle." : "Retraite hors de la période projetée."}</p></section>`;
     return;
   }
   const infl = (H.inflation ?? 0) / 100;
@@ -186,7 +187,7 @@ export function rendreRetraite() {
     <div class="ligne-actions" id="actions-age">${boutonsAge(centralAge, P?.age, ageDepart, ageLegal)}</div>
     <p class="note" style="margin:8px 0 0">Pessimiste : on rejoue 200 scénarios de marchés tirés au hasard (krachs compris) ; l'âge retenu est celui où le capital est transmis intact dans au moins 9 scénarios sur 10. C'est la version prudente à retenir.</p>
   </section>`;
-  $("#retraite").innerHTML = saisie + blocObjectifs(r, 'id="ret-objectifs" data-min="intermediaire"') + blocAge + blocLiberte(r) + blocPension(p0) + `
+  $("#contenu-retraite").innerHTML = saisie + blocObjectifs(r, 'id="ret-objectifs" data-min="intermediaire"') + blocAge + blocLiberte(r) + blocPension(p0) + `
     <section class="panneau" id="ret-resultat" data-min="intermediaire"><h2>Ce que ça donne</h2>
       <div class="tuiles">${tuiles.map(([k, v]) => `<div class="tuile"><span>${k}</span><b class="num">${v}</b></div>`).join("")}</div>
       <div class="tuiles" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0">
@@ -197,12 +198,12 @@ export function rendreRetraite() {
       <p class="note" style="margin:10px 0 0">Tous les montants sont en euros d'aujourd'hui (inflation déduite). Les revenus possibles sont calculés dans le scénario central (rendements moyens), impôts sur les ventes compris : environ ${pct(tauxPremiereAnnee)} de chaque retrait la première année, puis plus ensuite, car la part de gains dans ce qu'il reste augmente (le capital restant continue de rapporter). Chaque scénario tiré au hasard est taxé avec ses propres gains. L'abattement annuel de l'assurance-vie de plus de 8 ans (${eur(ABATTEMENT_AV.seul)} de gains, ${eur(ABATTEMENT_AV.couple)} pour un couple marié ou pacsé) est utilisé chaque année.</p>
     </section>
 ${economieRetraitsHtml(D)}
-    <section class="panneau" id="ret-capital" data-min="intermediaire"><h2>Ton capital pendant la retraite</h2>
+    <section class="panneau" id="ret-capital" data-min="intermediaire">${ouvrirPli("ret-capital", "Ton capital pendant la retraite", `${eurEnviron(capR)} à ${C[iR].age} ans`)}
       <p class="note" style="margin:4px 0 8px">Chaque année, le revenu est pris sur les placements, et le reste continue d'être placé selon le plan (de plus en plus prudent avec l'âge). En euros d'aujourd'hui.</p>
       ${graphe}
-      <div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>Âge</th><th class="m">Revenu versé / mois</th><th class="m">Pessimiste</th><th class="m">Médiane</th><th class="m">Optimiste</th><th class="m">Central</th></tr></thead><tbody>${lignes}</tbody></table></div>
-    </section>
-    <section class="panneau" id="ret-decaissement" data-min="avance"><h2>Comment se verser ce revenu</h2>
+      <div class="table-wrap" style="margin-top:12px"><table class="col-fixe"><thead><tr><th>Âge</th><th class="m">Revenu versé / mois</th><th class="m">Pessimiste</th><th class="m">Médiane</th><th class="m">Optimiste</th><th class="m">Central</th></tr></thead><tbody>${lignes}</tbody></table></div>
+</details></section>
+    <section class="panneau" id="ret-decaissement" data-min="avance">${ouvrirPli("ret-decaissement", "Comment se verser ce revenu", `${eur(reel(brut1, iR))} à retirer la première année`)}
       <ol class="points" style="margin-top:10px">
         <li>${texteLie(`Une fois par an (en janvier, par exemple), retirer 12 mois de revenu : environ ${eur(reel(brut1, iR))} la première année (en euros d'aujourd'hui), impôts compris, soit ${pct(tauxRetrait)} du capital. On le met sur le compte courant ou un livret, et on se fait un virement automatique chaque mois.`)}</li>
         <li>${texteLie(`Garder une réserve sans risque (livrets, fonds euros, obligations) d'au moins 2 à 3 ans de retraits. Avec le plan, elle représente ${anneesReserve != null ? `environ ${String(Math.round(anneesReserve * 10) / 10).replace(".", ",")} années de retraits` : "—"} au départ.`)}</li>
@@ -210,15 +211,15 @@ ${economieRetraitsHtml(D)}
         <li>${texteLie("Garder le reste investi selon le plan : à 64 ans, il reste plus de 25 ans à tenir, et une part de bourse est ce qui permet au capital de durer et d'être transmis.")}</li>
       </ol>
       <h3 style="margin:16px 0 4px">Dans quel ordre retirer</h3>
-      <div class="champ" style="max-width:420px" data-min="avance"><label for="r-priorite">Priorité</label><select id="r-priorite" data-min="avance"><option value="transmettre" ${priorite === "transmettre" ? "selected" : ""}>Transmettre (garder l'assurance-vie pour mes héritiers)</option><option value="consommer" ${priorite === "consommer" ? "selected" : ""}>Consommer (profiter de mon épargne)</option></select></div>
+      <div class="champ large" style="max-width:420px" data-min="avance"><label for="r-priorite">Priorité</label><select id="r-priorite" data-min="avance"><option value="transmettre" ${priorite === "transmettre" ? "selected" : ""}>Transmettre à mes héritiers</option><option value="consommer" ${priorite === "consommer" ? "selected" : ""}>Consommer mon épargne</option></select></div>
       <ol class="points" style="margin-top:10px">${ordreRetraitsHtml(priorite, D)}</ol>
       <div id="ret-ordre-retraits" data-min="avance">${exemplesRetraitsHtml(D, plan)}</div>
       <h3 style="margin:16px 0 4px">D'où vient l'argent la première année</h3>
       <p class="note" style="margin:0 0 6px">La simulation retire l'argent dans un ordre qui limite l'impôt, puis ajuste tes familles de placements pour rester proche du plan${aDeLOr && !vendreOr ? " (sauf l'or physique, gardé)" : ""}. Répartition des placements à l'âge du départ, en euros d'aujourd'hui :</p>
       ${aDeLOr ? `<p class="${vendreOr ? "verdict ko" : "note"}" style="margin:0 0 6px">${vendreOr ? "<b>Tu as choisi de vendre aussi ton or physique.</b> C'est possible, mais déconseillé : " : "<b>Ton or physique n'est pas vendu.</b> "}${vendreOr ? "l'or" : "L'or"} physique n'est pas fait pour financer la retraite : il protège contre les crises graves et se transmet (pièces et lingots, avec une fiscalité de transmission comme le reste du patrimoine). Mieux vaut le garder et puiser dans la bourse, l'assurance-vie et l'épargne. Il ne serait vendu qu'en dernier recours, si tout le reste était épuisé. <a class="lien-fiche" href="#mon-profil">Changer ce choix (« Ta retraite » dans Mon profil)</a></p>` : ""}
       <div class="table-wrap"><table><thead><tr><th>Placement</th><th class="m">Montant à ${pR.age} ans</th><th class="m">Part</th><th class="m">À vendre dans l'année</th></tr></thead><tbody>${lignesVentes}</tbody></table></div>
-    </section>
-    <section class="panneau" id="ret-impots" data-min="avance"><h2>Impôts et transmission</h2>
+</details></section>
+    <section class="panneau" id="ret-impots" data-min="avance">${ouvrirPli("ret-impots", "Impôts et transmission", `${eurEnviron(Math.max(0, medF))} à transmettre`)}
       <ul class="points" style="margin-top:10px">
         <li>${texteLie(`Assurance-vie de plus de 8 ans : l'abattement annuel (${eur(ABATTEMENT_AV.seul)} de gains, ${eur(ABATTEMENT_AV.couple)} pour un couple marié ou pacsé) est utilisé chaque année par des rachats partiels ; au-delà, les gains paient ${pct(PRELEVEMENTS.IR_AV_8ANS)} d'impôt (${pct(PRELEVEMENTS.IR_PFU)} sur la part des contrats dépassant ${eur(SEUIL_PRIMES_AV)} de versements) et ${pct(PRELEVEMENTS.PS_PATRIMOINE)} de prélèvements sociaux.`)}</li>
         <li>${texteLie("PEA de plus de 5 ans : retraits sans impôt sur le revenu, seulement 18,6 % de prélèvements sociaux sur la part de gains. Il est consommé avant le compte-titres, imposé à 31,4 % sur la part de gains de chaque vente.")}</li>
@@ -229,21 +230,21 @@ ${economieRetraitsHtml(D)}
       </ul>
       ${blocDroitsSuccession(D, priorite)}
       <p class="note" style="margin:10px 0 0">Limites : simulation fondée sur les rendements du plan ; elle ne compte ni la dépendance (maison de retraite), ni une éventuelle retraite publique si tu la laisses à 0 €. Les droits de succession sont une estimation (barèmes 2026, euros d'aujourd'hui) : le détail et les hypothèses sont dans l'onglet Transmission.</p>
-    </section>`;
+</details></section>`;
   majPension();
   lancerPessimiste();
 }
 // ---- Retraite, niveau Débutant : une seule question, « Est-ce que ma retraite tient ? ».
 // Mêmes tirages et mêmes seuils que « Ce que ça donne » (projeter en version allégée) : aucun écart entre les deux niveaux.
 const SEUIL_TENABLE = 0.9, SEUIL_FRAGILE = 0.7;
-const verdictRetraite = (proba) => (proba >= SEUIL_TENABLE ? "tenable" : proba >= SEUIL_FRAGILE ? "fragile" : "pas-tenable");
+export const verdictRetraite = (proba) => (proba >= SEUIL_TENABLE ? "tenable" : proba >= SEUIL_FRAGILE ? "fragile" : "pas-tenable");
 let cacheNecessaire = { cle: null, r: null };
 let suggestionRetraite = { cle: null, res: null };
 let jetonSuggestion = 0;
 function htmlSuggestionRetraite(s) {
   if (!s) return `<p class="small muted" style="margin:0">Je cherche la solution la plus simple… calcul en cours.</p>`;
   const { age, revenu } = s;
-  if (age == null && revenu == null) return `<p class="note" style="margin:0">Aucun départ plus tardif ni revenu plus bas ne suffit avec ce plan. Pour aller plus loin, épargne davantage dans « Mon profil » : le détail est dans le niveau Intermédiaire.</p>`;
+  if (age == null && revenu == null) return `<p class="note" style="margin:0">Aucun départ plus tardif ni revenu plus bas ne suffit avec ce plan. Pour aller plus loin, augmente ton épargne par mois dans « ${nomVue("profil", niveauCourant())} » : le détail est dans le niveau Intermédiaire.</p>`;
   const phrase = age != null && revenu != null ? `En t'arrêtant à ${age} ans, ou avec un revenu de ${eur(revenu)} par mois, ça tient.`
     : age != null ? `En t'arrêtant à ${age} ans, ça tient.` : `Avec un revenu de ${eur(revenu)} par mois, ça tient.`;
   return `<p style="margin:0 0 8px"><b>${phrase}</b></p>
@@ -295,11 +296,11 @@ function rendreRetraiteDebutant() {
   const plan = etat.brouillon, H = plan.hypotheses;
   const r = projectionEnCache(true, { legere: true });
   if (!r) { attendreProjectionRetraite(true); return; }
-  finCalcul($("#retraite"));
+  finCalcul($("#contenu-retraite"));
   const R = r.retraite, C = r.central;
   const p0 = normaliserProfil(etat.profil);
   const ageAuj = Math.ceil(p0.age ?? 0), ageLegal = H.ageRetraite ?? 64, ageDepart = R?.age ?? ageLegal;
-  const optionsAge = Array.from({ length: Math.max(0, ageLegal - ageAuj + 1) }, (_, k) => ageAuj + k).map((a) => `<option value="${a}" ${a === ageDepart ? "selected" : ""}>${a} ans${a === ageLegal ? " (au plus tard)" : ""}</option>`).join("");
+  const optionsAge = Array.from({ length: Math.max(0, ageLegal - ageAuj + 1) }, (_, k) => ageAuj + k).map((a) => `<option value="${a}" ${a === ageDepart ? "selected" : ""}>${a} ans${a === ageLegal ? " max" : ""}</option>`).join("");
   const reglages = `<section class="panneau" id="ret-simple" data-seul="debutant"><h2>Ta retraite en 2 questions</h2>
     <div class="champs" style="max-width:600px;margin-top:10px">
       ${optionsAge ? `<div class="champ"><label for="r-age">Âge où tu veux arrêter de travailler</label><select id="r-age">${optionsAge}</select></div>` : ""}
@@ -307,7 +308,7 @@ function rendreRetraiteDebutant() {
     </div>
   </section>`;
   if (!R) {
-    $("#retraite").innerHTML = reglages + `<section class="panneau" data-seul="debutant"><p class="muted" style="margin:0">${(p0.age ?? 0) >= ageLegal ? "Ce profil a déjà l'âge de la retraite : la simulation part de la situation actuelle." : "Retraite hors de la période projetée."}</p></section>`;
+    $("#contenu-retraite").innerHTML = reglages + `<section class="panneau" data-seul="debutant"><p class="muted" style="margin:0">${(p0.age ?? 0) >= ageLegal ? "Ce profil a déjà l'âge de la retraite : la simulation part de la situation actuelle." : "Retraite hors de la période projetée."}</p></section>`;
     return;
   }
   const infl = (H.inflation ?? 0) / 100, reel = (v, i) => v / Math.pow(1 + infl, i);
@@ -334,9 +335,9 @@ function rendreRetraiteDebutant() {
   } else jetonSuggestion++;
   const tuiles = [
     [`Capital nécessaire à ${R.age} ans`, nec != null ? `${eurEnviron(nec)}` : "—", `pour que l'argent dure jusqu'à ${R.ageFin} ans (rendements moyens)`],
-    [`Capital prévu à ${R.age} ans`, `${eurEnviron(capR)}`, "ce que ton plan aura mis de côté (rendements moyens)"],
+    [`Capital prévu à ${R.age} ans`, `${eurEnviron(capR)}`, "tes placements seuls, sans compter ta résidence (rendements moyens)"],
   ];
-  $("#retraite").innerHTML = reglages + `<section class="panneau" id="ret-verdict-bloc" data-seul="debutant"><h2>Est-ce que ma retraite tient ?</h2>
+  $("#contenu-retraite").innerHTML = reglages + `<section class="panneau" id="ret-verdict-bloc" data-seul="debutant"><h2>Est-ce que ma retraite tient ?</h2>
       ${verdict}
       ${suggestion}
       <div class="tuiles" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px">${tuiles.map(([t, v, sous]) => `<div class="tuile"><span>${t}</span><b class="num">${v}</b><span class="small muted">${sous}</span></div>`).join("")}</div>
@@ -350,7 +351,7 @@ function blocPension(p0) {
   const plan = etat.brouillon, RP = plan.retraitePublique ?? {};
   const rr = p0.retraite ?? {};
   const ages = Array.from({ length: 70 - 62 + 1 }, (_, k) => 62 + k);
-  return `<section class="panneau" id="bloc-pension" data-min="intermediaire"><h2>Estimer ta retraite publique</h2>
+  return `<section class="panneau" id="bloc-pension" data-min="intermediaire">${ouvrirPli("bloc-pension", "Estimer ta retraite publique", "")}
     <p class="note" style="margin:4px 0 10px">Estimation simplifiée pour un salarié du privé, à partir de ton salaire et de ta carrière (voir la fiche <a class="lien-fiche" href="#fiche-retraite-publique">Retraite publique</a>). Ton relevé officiel est sur info-retraite.fr.</p>
     <div class="estimateur" style="max-width:640px">
       <div class="champ"><label for="pp-debut">Âge de ton premier emploi</label><div class="saisie"><input id="pp-debut" type="number" min="14" max="40" step="1" value="${rr.ageDebutCarriere ?? ""}" placeholder="${RP.ageDebutCarriere ?? 22}"><span>ans</span></div></div>
@@ -359,7 +360,7 @@ function blocPension(p0) {
       <div class="champ"><label for="pp-demande">Âge où tu la demandes</label><select id="pp-demande">${ages.map((a) => `<option value="${a}" ${Number(rr.ageDemande) === a ? "selected" : ""}>${a} ans</option>`).join("")}</select></div>
     </div>
     <div id="pension-resultat" style="margin-top:12px"></div>
-  </section>`;
+</details></section>`;
 }
 function majPension() {
   const out = $("#pension-resultat"); if (!out) return;
@@ -377,6 +378,7 @@ function majPension() {
   const demande = est.demande;
   if (![est.auLegal.age, est.aTauxPlein.age].includes(demande.age)) lignes.push([`À ${ageEnTexte(demande.age)} (ton choix)`, demande]);
   const tab = lignes.map(([l, x]) => `<tr><td>${l}</td><td class="m">${pct(x.taux)}${x.decote ? `<div class="small muted">décote de ${x.decote} trim.</div>` : ""}${x.surcote > 0 ? `<div class="small muted">surcote +${pct(x.surcote)}</div>` : ""}${x.majEnfants ? `<div class="small muted">+${x.majEnfants} % (3 enfants)</div>` : ""}</td><td class="m">${eur(x.base)}</td><td class="m">${eur(x.complementaire)}</td><td class="m">${eur(x.net)}</td><td class="m"><b>${eur(x.apres)}</b></td></tr>`).join("");
+  poserCle("bloc-pension", `${eur(Math.round(demande.apres / 10) * 10)} par mois après impôt`);
   const manque = Math.max(0, est.regles.trimestres - est.trimestres);
   const agePension = Math.ceil(demande.age);
   const actuel = Number(rr.pension) || 0;
@@ -391,6 +393,7 @@ function majPension() {
         ? `<span class="small"><b>✓ Comptée automatiquement</b> : ${eur(Math.round(demande.apres / 10) * 10)} par mois à partir de ${agePension} ans, recalculée si tu changes l'âge d'arrêt.</span><button type="button" class="lien" data-pension="0" data-age-pension="">Ne pas la compter (prudence)</button>`
         : `<button type="button" class="principal" data-pension="auto" data-age-pension="">Revenir au calcul automatique (${eur(Math.round(demande.apres / 10) * 10)} par mois)</button>${actuel > 0 ? `<button type="button" class="lien" data-pension="0" data-age-pension="">Revenir à 0 € (prudence)</button><span class="small muted">Actuellement compté : ${eur(actuel)} à partir de ${PR?.agePension ?? agePension} ans.</span>` : ""}`}
     </div>`;
+  tableauxAuClavier(out);
 }
 // Retraite publique automatique : les trimestres et l'âge de départ saisis changent le montant compté
 
@@ -447,6 +450,7 @@ async function lancerPessimiste() {
 
 // Écouteurs de l'onglet Retraite (pension, âge de départ, mode, priorité, revenu voulu), attachés une seule fois au démarrage par app.js
 export function monterRetraite() {
+  suivrePlis($("#vue-retraite"));
   $("#vue-retraite").addEventListener("input", (e) => {
     const map = { "pp-debut": "ageDebutCarriere", "pp-trim": "trimestresDeja", "pp-enf": "trimestresEnfants" };
     const k = map[e.target.id]; if (!k) return;

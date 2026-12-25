@@ -123,7 +123,7 @@ export function rendreProches() {
   let html = opt({ col: "exemple", id: "exemple" }, "Exemple");
   if (proches.auteur && proches.liste.length) html += `<optgroup label="Mes proches">${proches.liste.map((d) => opt({ col: "profils", id: d.id }, d.nom)).join("")}</optgroup>`;
   if (proches.situations.length) html += `<optgroup label="${proches.auteur ? "Situations envoyées par tes proches" : "Ma situation"}">${proches.situations.map((d) => opt({ col: "situations", id: d.id }, d.nom)).join("")}</optgroup>`;
-  if (etat.partage) html = `<option value="partage:lien">🔗 Scénario partagé</option>` + html;
+  if (etat.partage) html = `<option value="partage:lien">Scénario partagé</option>` + html;
   sel.innerHTML = html;
   sel.value = etat.partage ? "partage:lien" : cle(proches.courant);
 

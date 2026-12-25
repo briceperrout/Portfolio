@@ -190,7 +190,7 @@ export function repartirCapitalPrudent(plan, capital, depensesMensuelles, risque
 }
 
 /**
- * Découverte en 60 s : réponses → profil complet (hypothèses prudentes). Pur : `profilVide` (PROFIL_VIDE) est injecté.
+ * Découverte (« Mon plan en 5 questions ») : réponses → profil complet (hypothèses prudentes). Pur : `profilVide` (PROFIL_VIDE) est injecté.
  * @param {{ age?: number, salaireNetMensuel?: number, epargneMensuelle?: number, capital?: number, objectif?: "rp"|"epargne"|"retraite" }} r
  */
 export function profilDepuisDecouverte(plan, r, profilVide, aujourdhui = new Date()) {
@@ -407,7 +407,7 @@ export function allocationCible(plan, profil, { rapide = false } = {}) {
     const part = partApportAProteger(plan, obj);
     const pris = retirerDansLOrdre(alloc, (obj.montant * part) / 100, plan.apport.prelevementSur, profil.planchers);
     alloc.projet += pris;
-    noter(() => `Apport à protéger dès maintenant : ${eur(obj.montant)} (achat ${obj.imperatif ? "impératif " : ""}dans ${obj.horizonAnnees} an(s)), ${part} % protégé, soit ${eur(pris)} mis à l'abri.`);
+    noter(() => `Apport à protéger dès maintenant : ${eur(obj.montant)} (achat ${obj.horizonAnnees > 0 ? `${obj.imperatif ? "impératif " : ""}dans ${obj.horizonAnnees} an(s)` : obj.imperatif ? "impératif dès maintenant" : "possible dès maintenant"}), ${part} % protégé, soit ${eur(pris)} mis à l'abri.`);
   }
 
   // Garde-fous du profil (Prudent) sur le bitcoin, en fin d'allocation : ce qui est retiré va à la classe « reste »
@@ -801,10 +801,20 @@ export function diagnosticAchat(plan, p) {
   return { ...p, manqueApport, aVendre, manqueTotal, tropTard, limiteParEndettement, ok: !tropTard && manqueApport < 0.5, okAvecPlacements: !tropTard && manqueTotal < 0.5 };
 }
 
-// Objectif d'apport utilisé par l'allocation (seulement si achat impératif)
+/**
+ * Objectif d'apport utilisé par l'allocation : la part que l'épargne future ne couvrira pas, à la date de l'achat.
+ *  - achat impératif : date saisie ;
+ *  - sinon : âge choisi s'il est dans les limites du plan, à défaut âge idéal (null si aucun âge ne convient).
+ * La part vraiment mise à l'abri dépend ensuite du nombre d'années (partApportAProteger, plan.apport).
+ */
 export function objectifDepuisProjet(plan, profil, achat) {
-  if (!achat?.imperatif || !achat.horizon) return null;
-  return { montant: achat.horizon.aProtegerMaintenant, horizonAnnees: achat.horizon.annees, imperatif: true };
+  if (!achat) return null;
+  if (achat.imperatif) return achat.horizon ? { montant: achat.horizon.aProtegerMaintenant, horizonAnnees: achat.horizon.annees, imperatif: true } : null;
+  const vise = achat.choisi && !achat.choisi.horsLimite ? achat.choisi : achat.ideal;
+  if (!vise) return null;
+  const apportFutur = Math.max(0, vise.apport - achat.surplus);
+  const mobilisable = achat.surplus + (vise.autresPlacements ?? 0);
+  return { montant: Math.min(Math.max(0, vise.apportRequis - apportFutur), mobilisable), horizonAnnees: vise.annees, imperatif: false };
 }
 
 // ------------------------------------------------------------- rééquilibrage progressif
@@ -1087,12 +1097,14 @@ export function seuilAchatBitcoin(plan) {
 }
 /**
  * Le record du bitcoin est une donnée saisie et datée, que l'app ne peut pas vérifier : il est « périmé » sans date valide
- * ou quand dateRecord a plus de plan.bitcoin.validiteRecordMois mois (6 par défaut) à la date `aujourdhui`.
+ * ou quand sa dernière vérification (recordVerifieLe, ou dateRecord si elle est plus récente) a plus de
+ * plan.bitcoin.validiteRecordMois mois (6 par défaut) à la date `aujourdhui`.
  */
 export function recordBitcoinPerime(plan, aujourdhui = new Date()) {
   const b = plan.bitcoin;
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(b?.dateRecord ?? "");
-  if (!m) return true;
+  const lireDate = (t) => /^(\d{4})-(\d{2})-(\d{2})$/.exec(t ?? "");
+  if (!lireDate(b?.dateRecord)) return true;
+  const m = lireDate(b.recordVerifieLe > b.dateRecord ? b.recordVerifieLe : b.dateRecord) ?? lireDate(b.dateRecord);
   const limite = new Date(Number(m[1]), Number(m[2]) - 1 + (b.validiteRecordMois ?? 6), Number(m[3]));
   return aujourdhui > limite;
 }
@@ -1106,7 +1118,9 @@ function noterBitcoin(plan, mouvements, aujourdhui = new Date()) {
     const t = perime
       ? `Record du bitcoin non vérifié depuis plus de ${b.validiteRecordMois ?? 6} mois (dernier connu : ${usd(b.recordDollars)}${dateRecordTexte(b)}) : mets-le à jour dans les réglages du plan avant d'appliquer la condition d'achat`
       : `Selon le plan : achat seulement si le bitcoin vaut moins de ${usd(s)} ; sinon, ce montant peut attendre sur le livret`;
-    m.note = m.note ? `${m.note}. ${t}` : t;
+    const avant = m.note ? `${m.note}. ` : "";
+    m.note = avant + t;
+    if (perime) m.horsNiveau = { min: "avance", texte: `${avant}Record du bitcoin non vérifié depuis plus de ${b.validiteRecordMois ?? 6} mois : en attendant, ce montant peut rester sur le livret` };
   }
   return mouvements;
 }
@@ -1319,7 +1333,8 @@ export function consignes(plan, profil, { alloc, lignes, reeq, achat, per, abond
   }
   const inter = Math.max(0, Number(A.interessement) || 0);
   if (acces === "?" && !["independant", "etudiant", "retraite"].includes(profil.statutPro)) {
-    out.push({ niveau: "action", fiche: "epargne-salariale", texte: "Épargne salariale : vérifie si ton entreprise propose un PEE ou un PER d'entreprise (ex-PERCO), et si elle ajoute de l'argent à tes versements (abondement). C'est souvent le meilleur placement auquel tu as droit, et c'est obligatoire dans les entreprises d'au moins 50 salariés. Regarde ton livret d'épargne salariale, ta fiche de paie ou demande aux RH, puis indique-le dans « Mon profil », bloc « Ton employeur ».", pourquoi: Q("Le plan ne sait pas encore si ton employeur propose une épargne salariale : c'est souvent le placement le plus rentable quand il y a un abondement, d'où cette vérification en tête.", [entree("Accès à l'épargne salariale", "non renseigné", "texte")], "Aucun calcul : il manque une information du profil (bloc « Ton employeur »).", { fiche: "epargne-salariale", article: "art. L3322-2 du Code du travail (participation obligatoire dès 50 salariés)" }) });
+    out.push({ niveau: "action", fiche: "epargne-salariale", texte: "Épargne salariale : vérifie si ton entreprise propose un PEE ou un PER d'entreprise (ex-PERCO), et si elle ajoute de l'argent à tes versements (abondement). C'est souvent le meilleur placement auquel tu as droit, et c'est obligatoire dans les entreprises d'au moins 50 salariés. Regarde ton livret d'épargne salariale, ta fiche de paie ou demande aux RH, puis indique-le dans « Mon profil », bloc « Ton employeur ».",
+      horsNiveau: { min: "intermediaire", bouton: true, texte: "Épargne salariale : vérifie si ton entreprise propose un PEE ou un PER d'entreprise (ex-PERCO), et si elle ajoute de l'argent à tes versements (abondement). C'est souvent le meilleur placement auquel tu as droit. Regarde ta fiche de paie ou demande aux RH. Pour noter la réponse, passe en Intermédiaire : le bloc « Ton employeur » apparaît alors dans « Mon profil »." }, pourquoi: Q("Le plan ne sait pas encore si ton employeur propose une épargne salariale : c'est souvent le placement le plus rentable quand il y a un abondement, d'où cette vérification en tête.", [entree("Accès à l'épargne salariale", "non renseigné", "texte")], "Aucun calcul : il manque une information du profil (bloc « Ton employeur »).", { fiche: "epargne-salariale", article: "art. L3322-2 du Code du travail (participation obligatoire dès 50 salariés)" }) });
   } else if (acces !== "non" && acces !== "?" && inter > 0) {
     const gainI = economieInteressement(profil, inter), gain = gainI.economie;
     out.push(A.placer !== false
@@ -1382,7 +1397,8 @@ export function consignes(plan, profil, { alloc, lignes, reeq, achat, per, abond
   if (profil.proprietaire) {
     const L = profil.logement ?? {};
     const part = L.part > 0 ? Math.min(100, L.part) : 100;
-    if (!(L.valeur > 0)) out.push({ niveau: "info", fiche: "residence", texte: "Propriétaire : indique la valeur estimée de ton logement dans « Mon profil » (l'estimation par lieu et surface peut t'aider) pour qu'il compte dans ton patrimoine." });
+    if (!(L.valeur > 0)) out.push({ niveau: "info", fiche: "residence", texte: "Propriétaire : indique la valeur estimée de ton logement dans « Mon profil » (l'estimation par lieu et surface peut t'aider) pour qu'il compte dans ton patrimoine.",
+      horsNiveau: { min: "intermediaire", bouton: true, texte: "Propriétaire : la valeur estimée de ton logement manque, il ne compte donc pas dans ton patrimoine. Pour l'indiquer, passe en Intermédiaire : le champ apparaît alors dans « Mon profil »." } });
     if (L.origine === "heritage" || L.origine === "donation") out.push({ niveau: "info", fiche: "residence", texte: `Logement reçu par ${L.origine === "heritage" ? "héritage" : "donation"} : en cas de vente, la plus-value se calcule à partir de la valeur indiquée dans ${L.origine === "heritage" ? "la déclaration de succession" : "l'acte de donation"}. Garde bien ce document.` });
     if (part < 100) out.push({ niveau: "info", fiche: "residence", texte: `Logement détenu à ${part} % (indivision) : le louer ou le gérer demande en principe l'accord des propriétaires qui détiennent au moins deux tiers des parts, et le vendre l'accord de tous. Chacun peut demander à sortir de l'indivision.` });
     if ((L.usage ?? "rp") !== "rp") out.push({ niveau: "info", fiche: "residence", texte: "Ce logement n'est pas ta résidence principale : sa plus-value à la revente sera imposée (19 % d'impôt plus les prélèvements sociaux, avec un abattement qui augmente avec la durée de détention : plus d'impôt après 22 ans, plus de prélèvements sociaux après 30 ans)." });
@@ -1460,7 +1476,8 @@ export function consignes(plan, profil, { alloc, lignes, reeq, achat, per, abond
   const seuilBtc = seuilAchatBitcoin(plan);
   if (seuilBtc && (alloc.bitcoin ?? 0) > 0.5) {
     const b = plan.bitcoin;
-    if (recordBitcoinPerime(plan, aujourdhui)) out.push({ niveau: "alerte", fiche: "bitcoin", texte: `Bitcoin : le record utilisé par le plan (${usd(b.recordDollars)}${dateRecordTexte(b)}) n'a pas été vérifié depuis plus de ${b.validiteRecordMois ?? 6} mois. La condition « acheter seulement ${b.baisseMinPourAcheter} % sous le record » est suspendue : mets à jour le record et sa date dans les réglages du plan (« Bitcoin : quand acheter »).` });
+    if (recordBitcoinPerime(plan, aujourdhui)) out.push({ niveau: "alerte", fiche: "bitcoin", texte: `Bitcoin : le record utilisé par le plan (${usd(b.recordDollars)}${dateRecordTexte(b)}) n'a pas été vérifié depuis plus de ${b.validiteRecordMois ?? 6} mois. La condition « acheter seulement ${b.baisseMinPourAcheter} % sous le record » est suspendue : mets à jour le record, sa date et la date de vérification dans les réglages du plan (« Bitcoin : quand acheter »).`,
+      horsNiveau: { min: "avance", texte: `Bitcoin : le record utilisé par le plan (${usd(b.recordDollars)}${dateRecordTexte(b)}) n'a pas été vérifié depuis plus de ${b.validiteRecordMois ?? 6} mois. La condition « acheter seulement ${b.baisseMinPourAcheter} % sous le record » est suspendue : en attendant, l'argent prévu pour le bitcoin peut rester sur le livret.` } });
     else out.push({ niveau: "action", fiche: "bitcoin", texte: `Bitcoin, selon le plan : un petit montant chaque mois (DCA), seulement quand son cours est au moins ${b.baisseMinPourAcheter} % sous son record (${usd(b.recordDollars)}${dateRecordTexte(b)}), soit sous ${usd(seuilBtc)}. Au-dessus, l'argent prévu pour le bitcoin peut attendre sur le livret. Vérifie le cours en dollars avant chaque achat (ton appli l'affiche souvent en euros : regarde aussi le cours BTC/USD).`, pourquoi: Q(`Le plan n'achète du bitcoin que quand il est au moins ${b.baisseMinPourAcheter} % sous son record, pour éviter d'acheter au plus haut.`, [entree("Record retenu", `${usd(b.recordDollars)}${dateRecordTexte(b)}`, "texte"), entree("Baisse minimale", b.baisseMinPourAcheter, "pct")], `${usd(b.recordDollars)} × (1 − ${b.baisseMinPourAcheter} %) = ${usd(seuilBtc)}`, { fiche: "bitcoin", reglage: reglage("Bitcoin : quand acheter") }) });
   }
   for (const [c, seuil] of Object.entries(plan.flux.seuilsAchat ?? {})) {

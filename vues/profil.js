@@ -13,7 +13,7 @@ import { estimerPension, ageEnTexte } from "../pension.js";
 import { decomposerSalaire, foyerFiscal, impotBareme, tauxMarginalEffectif, BAREME, PLAFONDS, PLUS_VALUES_IMMO, LOCATIF } from "../fiscal.js";
 import { plafondPEREstime, revenuImposableDe, economieInteressement, lepEstime, simulerIndependant, releveDepuisImport } from "../moteur.js";
 import { TYPES_CREDIT, creditsDuProfil, mensualitesConso, prioriserCredits, arbitrerRemboursement } from "../credits.js";
-import { $, lire, ecrire, memo, etat, echapper, cle, verifierNombre, verifierChamp, bornesDuChemin, incoherencesProfil, marquerChamp, BORNES_PROFIL, equilibrerBudget, saisisInitiaux } from "../ui/commun.js";
+import { $, ouvrirPli, poserCle, suivrePlis, lire, ecrire, memo, etat, echapper, cle, verifierNombre, verifierChamp, bornesDuChemin, incoherencesProfil, marquerChamp, BORNES_PROFIL, equilibrerBudget, saisisInitiaux } from "../ui/commun.js";
 import { saisieNumerique, valeurSaisie, brutDe, uniteDe, erreurSaisie, oublierErreurSaisie } from "../ui/saisie.js";
 import { majCtaDecouverte } from "../ui/decouverte.js";
 import { planifierSauvegardeProfil } from "../ui/proches.js";
@@ -68,7 +68,7 @@ export function rendreChoixProfil() {
     let LE = null; try { LE = Number(etat.profil.salaireNetMensuel) > 0 ? lepEstime(plan, normaliserFoyer(plan, normaliserProfil(etat.profil))) : null; } catch (e) { LE = null; }
     const etonnant = !!(etat.profil.eligibleLEP && LE?.etonnant);
     $("#aide-lep").innerHTML = etonnant
-      ? `<b>⚠ C'est étonnant :</b> avec ton salaire, ton revenu fiscal de référence serait d'environ ${eur(LE.rfr)}, au-dessus du plafond de ${eur(LE.seuil)} pour ton foyer. C'est possible seulement si tes revenus d'une des deux années précédentes étaient plus bas (voir ton avis d'impôt) ; sinon, la banque refusera l'ouverture : décoche la case. ${echapper(texte)}`
+      ? `<b>⚠︎ C'est étonnant :</b> avec ton salaire, ton revenu fiscal de référence serait d'environ ${eur(LE.rfr)}, au-dessus du plafond de ${eur(LE.seuil)} pour ton foyer. C'est possible seulement si tes revenus d'une des deux années précédentes étaient plus bas (voir ton avis d'impôt) ; sinon, la banque refusera l'ouverture : décoche la case. ${echapper(texte)}`
       : echapper(texte);
     $("#aide-lep").classList.toggle("attention", etonnant);
     const lien = $("#ligne-lep .aide-lien"); if (lien) lien.dataset.bulle = `LEP : 2,5 % sans impôt, plafond ${eur(PLAFONDS.lep)}. ${texte}`;
@@ -148,7 +148,7 @@ export function rendreChoixProfil() {
   // Évolution de carrière : choix, et salaire estimé dans 10 ans et en fin de carrière (en euros d'aujourd'hui)
   const CR = plan.carrieres ?? {};
   const elC = $("#p-carriere");
-  elC.innerHTML = Object.entries(CR).filter(([k]) => k !== "defaut").map(([k, c]) => `<option value="${k}">${echapper(c.libelle ?? k)}</option>`).join("");
+  elC.innerHTML = Object.entries(CR).filter(([k]) => k !== "defaut").map(([k, c]) => `<option value="${k}">${echapper((c.libelle ?? k).split(" :")[0])}</option>`).join("");
   elC.value = CR[etat.profil.carriere] ? etat.profil.carriere : CR.defaut;
   const sal = Number(etat.profil.salaireNetMensuel) || 0, infl = (plan.hypotheses?.inflation ?? 0) / 100;
   const s10Saisi = Number(etat.profil.salaireDans10Ans) || 0;
@@ -164,8 +164,9 @@ export function rendreChoixProfil() {
   });
   const tousPareils = parCarriere.every((x) => Math.abs(x.a10 - parCarriere[0].a10) < 1 && Math.abs(x.aFin - parCarriere[0].aFin) < 1);
   const autres = parCarriere.filter((x) => x.k !== elC.value).map((x) => `${x.nom.toLowerCase()} : ${eur(x.a10)} et ${eur(x.aFin)}`).join(" ; ");
+  const detailCarriere = (CR[elC.value]?.libelle ?? "").split(" : ")[1]; // « +1 % par an de plus que l'inflation jusqu'à 50 ans »
   $("#aide-carriere").innerHTML = sal > 0
-    ? `Avec le profil choisi, ton salaire serait d'environ <b>${eur(reelA(10))}</b> dans 10 ans et <b>${eur(reelA(nF))}</b> à ${fin} ans, en euros d'aujourd'hui (inflation déduite).${tousPareils
+    ? `${detailCarriere ? `<b>${echapper(detailCarriere[0].toUpperCase() + detailCarriere.slice(1))}.</b> ` : ""}Avec le profil choisi, ton salaire serait d'environ <b>${eur(reelA(10))}</b> dans 10 ans et <b>${eur(reelA(nF))}</b> à ${fin} ans, en euros d'aujourd'hui (inflation déduite).${tousPareils
       ? ` À ${ageC} ans, les trois profils donnent le même résultat : les hausses au-delà de l'inflation s'arrêtent à 50 ans (progressive) ou 55 ans (forte). Si tu espères encore une augmentation, indique ton salaire espéré dans 10 ans juste en dessous.`
       : ` Pour comparer, ${autres}.`}${s10Saisi > 0 ? ` Tu as indiqué ${eur(s10Saisi)} dans 10 ans : c'est ce montant qui compte pour les 10 prochaines années, puis le profil de carrière.` : ""} Les hausses de chaque profil se règlent dans « Mon plan ».`
     : "Hausse du salaire au-delà de l'inflation, selon l'âge.";
@@ -472,9 +473,10 @@ export function blocExpositionChange() {
   if (!(x.totalEUR > 0)) return "";
   const lignes = Object.entries(x.parDevise).filter(([, v]) => v > 0.5).sort((a, b) => b[1] - a[1])
     .map(([d, v]) => `<tr><td>${echapper(nomDevise(d))}</td><td class="m">${x.pourcentages[d].toFixed(1).replace(".", ",")} %</td><td class="m">${eur(v)}</td></tr>`).join("");
-  return `<section class="panneau" id="bloc-exposition-change" data-min="avance"><h2>Exposition au change</h2>
+  const euro = x.pourcentages.EUR ?? 0;
+  return `<section class="panneau" id="bloc-exposition-change" data-min="avance">${ouvrirPli("bloc-exposition-change", "Exposition au change", `${pct(Math.round(100 - euro))} hors euro`)}
     <p class="note" style="margin:4px 0 8px">Part de ton patrimoine financier selon la devise : les ETF des enveloppes boursières sont répartis selon leur indice (réglable dans la poche bourse), les comptes à l'étranger restent dans leur devise, tout le reste est compté en euros. Approximation.</p>
-    <div class="table-wrap"><table><thead><tr><th>Devise</th><th class="m">Part</th><th class="m">Montant</th></tr></thead><tbody>${lignes}</tbody></table></div></section>`;
+    <div class="table-wrap"><table><thead><tr><th>Devise</th><th class="m">Part</th><th class="m">Montant</th></tr></thead><tbody>${lignes}</tbody></table></div></details></section>`;
 }
 // Petit « ? » à côté d'un libellé : mène à la fiche, sa définition s'affiche au survol
 function aideFiche(fiche, nom) {
@@ -523,7 +525,7 @@ const BASES_EST = ["projetRP", "logement", "projetLocatif"];
 function htmlEstimateur(base) {
   const titre = { projetRP: "Estimer le prix et le loyer d'après le lieu et la surface (facultatif)", logement: "Estimer sa valeur d'après le lieu et la surface (facultatif)", projetLocatif: "Estimer le prix et le loyer d'après le lieu (facultatif)" }[base];
   return `<p class="titre-est">${titre}</p>
-    <div class="champ"><label for="${base}-dep">Département</label><select id="${base}-dep" data-p="${base}.departement"><option value="">À choisir (ou tape directement la commune)</option>${DEPARTEMENTS.map(([c, n]) => `<option value="${c}">${c} · ${echapper(n)}</option>`).join("")}</select></div>
+    <div class="champ"><label for="${base}-dep">Département</label><select id="${base}-dep" data-p="${base}.departement"><option value="">À choisir</option>${DEPARTEMENTS.map(([c, n]) => `<option value="${c}">${c} · ${echapper(n)}</option>`).join("")}</select></div>
     <div class="champ champ-texte combo"><label for="${base}-commune">Commune ou arrondissement</label><input id="${base}-commune" type="text" class="texte commune-recherche" data-base="${base}" data-p="${base}.commune" placeholder="Tape les premières lettres ou le code postal" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sug-${base}"><ul class="suggestions" id="sug-${base}" role="listbox" hidden></ul></div>
     <div class="champ"><label for="${base}-type">Type de logement</label><select id="${base}-type" data-p="${base}.typeLogement"><option value="appartement">Appartement</option><option value="maison">Maison</option></select></div>
     <div class="champ"><label for="${base}-surface">Surface${base === "projetLocatif" ? " (facultatif : déduite du prix sinon)" : ""}</label><div class="saisie"><input id="${base}-surface" type="number" min="9" max="1000" step="1" data-p="${base}.surface"><span>m²</span></div></div>
@@ -752,7 +754,7 @@ function majSituation() {
     : vueFoyer ? `Calcul pour le couple : l'épargne des deux (${eur((Number(p.epargneMensuelle) || 0) + (Number(p.conjoint?.epargneMensuelle) || 0))} par mois) et les placements des deux. Dans « Tes placements », indique donc vos comptes à tous les deux.`
     : "Calcul pour toi seul : seuls ton salaire, ton épargne et tes placements comptent. Le budget de ton conjoint sert seulement si tu passes au calcul pour le couple.";
   $("#note-conjoint").textContent = marie ? "Le salaire de ton conjoint se saisit dans « Ton budget ». Son PEA compte en plus du tien (deux plafonds) ; sa valeur actuelle s'ajoute à la tienne dans « Placements actuels », ligne PEA." : vueFoyer ? "Son budget se saisit dans « Ton budget ». Son PEA compte en plus du tien (deux plafonds) ; sa valeur actuelle s'ajoute à la tienne dans « Placements actuels », ligne PEA." : "Son budget se saisit dans « Ton budget ».";
-  $("#bloc-conjoint").closest(".panneau").querySelector("legend").textContent = s === "seul" ? "Foyer" : "Foyer et conjoint";
+  $("#titre-p-foyer").textContent = s === "seul" ? "Foyer" : "Foyer et conjoint";
 }
 
 // Indépendant : champs selon la forme, résultats de la simulation (cotisations, IS, dividendes, IR, net en poche, PER)
@@ -905,6 +907,7 @@ function afficherEtatsProfil() {
     const err = erreurSaisie(el);
     marquerChamp(el, err ? (err.differe ? "" : err.message) : (ch && incoherences.get(ch)?.join(" ")) || "");
   });
+  majClesProfil();
 }
 // Retraite publique estimée en un clic depuis « Mon profil »
 function estimerPensionProfil() {
@@ -935,6 +938,37 @@ export function majAideRetraite0() {
   el.innerHTML = `${pension > 0 ? `Le plan compte ${eur(pension)} par mois de retraite publique à partir de ${rr.agePension ?? plan.retraitePublique?.ageLegal ?? 64} ans.` : "Par prudence, 0 € de retraite publique est compté : tout viendrait de tes placements."}${est ? ` Estimation pour ton profil : environ <b>${eur(est.montant)}</b> par mois après impôt, à partir de ${est.age} ans (${est.est.trimestres} trimestres).` : ""} Âge légal pour toi : ${est ? ageEnTexte(est.est.regles.ageLegal) : "64 ans"} ; on peut arrêter de travailler avant, mais la retraite publique n'est versée qu'à partir de cet âge. <a class="lien-fiche" href="#retraite">Le détail dans l'onglet 4</a>`;
 }
 // Équilibre des contributions aux charges du foyer (Profil) : texte issu de equilibreContributions ; le MutationObserver de la discrétion masque les montants à l'insertion.
+// Sections repliables de Profil : le résumé dit ce qui est réglé dans la section, pour ne rien cacher
+const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
+export function majClesProfil() {
+  const p = etat.profil, o = (id, t) => poserCle(`p-${id}`, t);
+  const credits = creditsDuProfil(profilPourMoteur(), new Date()).filter((c) => c.capitalRestant > 0).length;
+  o("credit-placer", credits ? pluriel(credits, "crédit") : "Aucun crédit");
+  o("impots", p.tmi !== "" && p.tmi != null ? `Tranche à ${p.tmi} %` : "Tranche à indiquer");
+  const A = p.abondement ?? {};
+  o("employeur", A.actif ? (A.taux > 0 ? `Abondement de ${A.taux} %` : "Épargne salariale activée") : A.acces === "non" ? "Pas d'épargne salariale" : "À vérifier");
+  o("foyer", [p.foyer?.actif ? "En couple" : "Seul(e)", p.enfants > 0 ? pluriel(Number(p.enfants), "enfant") : ""].filter(Boolean).join(", "));
+  o("futur", p.futur?.actif ? `Activée : à ${p.futur.age} ans` : "Désactivée");
+  const etranger = consoliderEtrangers(p, tauxEffectifs(p, etat.tauxDuJour).taux).totalEUR;
+  o("etranger", etranger > 0 ? eur(etranger) : "Aucun compte");
+  o("scpi", p.placements?.scpi > 0 ? eur(p.placements.scpi) : "Aucune SCPI");
+  o("nue-propriete", "Simulateur");
+  o("contrats", [p.pea?.ouvert ? "PEA" : "", p.assuranceVie?.ouverte ? "Assurance-vie" : ""].filter(Boolean).join(", ") || "Aucun contrat ouvert");
+  const verse = Object.values(p.verses ?? {}).filter((v) => Number(v) > 0).length, frais = Object.values(p.frais ?? {}).filter((v) => v != null && v !== "").length;
+  o("verse", verse || frais ? pluriel(verse + frais, "valeur") + (verse + frais > 1 ? " saisies" : " saisie") : "Estimés par le plan");
+  o("achat", p.projetRP?.actif ? (p.projetRP.prix > 0 ? eur(p.projetRP.prix) : "Prix à indiquer") : "Aucun projet");
+  o("locatif", p.projetLocatif?.actif ? (p.projetLocatif.prix > 0 ? eur(p.projetLocatif.prix) : "Prix à indiquer") : "Aucun projet");
+  const age = p.retraite?.ageDepart ?? etat.brouillon.hypotheses?.ageRetraite ?? 64;
+  o("retraite", `À ${age} ans${p.retraite?.revenu > 0 ? `, ${eur(p.retraite.revenu)} par mois` : ""}`);
+  o("evenements", p.evenements?.length ? pluriel(p.evenements.length, "événement") : "Aucun");
+  // Un champ refusé ou incohérent dans une section repliée se signale dans son titre
+  for (const d of document.querySelectorAll("#profil details.pli")) if ([...d.querySelectorAll('[aria-invalid="true"]')].some((e) => !e.closest("[hidden]"))) poserCle(d.dataset.pli, "⚠︎ À corriger");
+}
+// Débutant : tout est ouvert, comme avant ; ailleurs, les sections démarrent repliées
+export function plisProfilAuNiveau(niveau) {
+  const deb = niveau === "debutant";
+  for (const d of document.querySelectorAll("#profil details.pli")) { d.open = deb; d.querySelector("summary").tabIndex = deb ? -1 : 0; }
+}
 export function rendreEquilibre() {
   const sortie = $("#eq-resultat"); if (!sortie) return;
   let r = null;
@@ -993,6 +1027,7 @@ function appliquerImportProfil(resultat) {
 }
 
 export function monterProfil() {
+  suivrePlis($("#profil"));
   monterImportReleve("profil", {
     racine: () => $("#profil"), conteneur: () => $("#import-profil"), libelleAppliquer: "Appliquer à mes placements", appliquer: appliquerImportProfil,
     zone: { titre: "Remplir depuis un fichier", aide: "Export des soldes de ta banque, de ton courtier ou de ton assurance-vie : l'aperçu s'affiche avant tout changement, et l'import s'annule d'un clic." },
@@ -1089,6 +1124,7 @@ export function monterProfil() {
       const f = (etat.profil.foyer ??= {});
       f.actif = v !== "seul"; if (v !== "seul") f.statut = v;
       if (v === "concubin" && !f.vue) f.vue = "moi";
+      if (f.actif) $('[data-pli="p-foyer"]').open = true; // le conjoint se saisit dans cette section
     }
     if (BUDGET.includes(el.dataset.p)) completerBudget(el.dataset.p);
     else if (["conjoint.salaireNetMensuel", "foyer.actif", "foyer.situation"].includes(el.dataset.p)) completerBudget(null);

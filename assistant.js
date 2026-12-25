@@ -33,6 +33,7 @@ import { eur, pct, endettementBancaire, seuilAchatBitcoin, recordBitcoinPerime, 
 import { echapper } from "./utilitaires.js";
 import { tauxMarginalEffectif } from "./fiscal.js";
 import { tauxEffectifs, consoliderEtrangers, expositionChange } from "./devises.js";
+import { texteAuNiveau } from "./niveaux.js";
 import { anonymiser } from "./anonymisation.js";
 
 // ---------------------------------------------------------------- outils texte
@@ -612,7 +613,7 @@ export function choisirVoixFr(voix) {
 
 /**
  * Corps de la requête POST /api/chat. Les réponses locales (qui citent de vrais montants) n'en font jamais partie.
- * `approfondi` (toggle « 🧠 Analyse approfondie ») est transmis tel quel : le routage vers le modèle de raisonnement
+ * `approfondi` (toggle « Analyse approfondie ») est transmis tel quel : le routage vers le modèle de raisonnement
  * (toggle ou mot-clé complexe, quota journalier) est décidé côté serveur.
  */
 export function preparerRequeteCloud(question, historique, ctx, { approfondi = false, estVocal = false } = {}) {
@@ -710,7 +711,7 @@ function lignesMois(ctx) {
   if (!res) return ["Ton plan n'est pas encore calculé : complète « Mon profil »."];
   const L = [];
   const actions = (res.consignes ?? []).filter((c) => c.niveau === "action").slice(0, 3);
-  for (const c of actions) L.push(`${sansMarqueurs(c.texte)}${c.fiche ? ` → ${lien(c.fiche)}` : ""}`);
+  for (const c of actions) L.push(`${sansMarqueurs(texteAuNiveau(c, ctx.niveau ?? "avance"))}${c.fiche ? ` → ${lien(c.fiche)}` : ""}`);
   const versements = (res.mouvements ?? []).filter((m) => m.sens === "versement" && m.montant > 0).slice(0, 5);
   if (versements.length) L.push(`Épargne du mois : ${versements.map((m) => `**${eur(m.montant)}** sur ${libelleCourt(plan, m.enveloppe)}`).join(", ")}.`);
   const retraits = (res.mouvements ?? []).filter((m) => m.sens === "retrait" && m.montant > 0).slice(0, 3);
@@ -723,7 +724,7 @@ function lignesPelOr(ctx) {
   const L = [];
   if (!pel && !or) return ["Dans ton profil, ton PEL et ton or sont à **0 €** : il n'y a ni PEL à casser, ni or à vendre pour ton apport."];
   if (!pel) L.push("Ton PEL est à **0 €** : il n'existe pas dans ton profil.");
-  else L.push(`**PEL (${eur(pel)})** : fait pour l'achat immobilier, il se ferme au moment d'acheter et compte dans l'apport. Fermé avant 2 ans, il perd son taux ; ses intérêts sont taxés à 31,4 %.`);
+  else L.push(`**PEL (${eur(pel)})** : fait pour l'achat immobilier, il se ferme au moment d'acheter et compte dans l'apport. Fermé avant 2 ans, il perd son taux ; ses intérêts sont taxés à 30 %.`);
   if (!or) L.push("Ton or est à **0 €** : tu n'en as pas dans ton profil.");
   else L.push(`**Or (${eur(or)})** : à la vente, **11,5 %** du prix (≈ ${eur(or * 0.115)}) ou **37,6 %** de la plus-value, avec abattement de 5 % par an après 2 ans. Dans le plan, l'or n'est jamais vendu pour rééquilibrer.`);
   if (pel && or) L.push("**Ordre logique** : commence par le PEL (prévu pour ça, sans taxe de vente), garde l'or comme dernière réserve.");
@@ -1041,7 +1042,7 @@ export function monterAssistant({ getContexte, getCleProfil = () => "exemple:exe
     if (el.micro) el.micro.disabled = on;
     for (const b of racine.querySelectorAll(".assistant-puce")) b.disabled = on;
   }
-  /** Toggle « 🧠 Analyse approfondie » : état purement local (jamais persisté), transmis à chaque requête cloud. */
+  /** Toggle « Analyse approfondie » : état purement local (jamais persisté), transmis à chaque requête cloud. */
   function majApprofondi() {
     if (el.approfondi) el.approfondi.setAttribute("aria-pressed", String(etat.approfondi));
   }
@@ -1095,7 +1096,7 @@ export function monterAssistant({ getContexte, getCleProfil = () => "exemple:exe
 
   function majVoix() {
     if (!el.voix) return;
-    el.voix.textContent = etat.voix ? "🔊" : "🔇";
+    el.voix.querySelector("use")?.setAttribute("href", etat.voix ? "#i-son" : "#i-muet");
     el.voix.setAttribute("aria-pressed", String(etat.voix));
     el.voix.title = etat.voix
       ? `Lecture vocale activée : clique pour couper${discretActif() ? " (muette tant que les montants sont masqués)" : ""}`
@@ -1346,9 +1347,9 @@ export function monterAssistant({ getContexte, getCleProfil = () => "exemple:exe
       try { ok = document.execCommand("copy"); } catch { ok = false; }
       t.remove();
     }
-    const ancien = el.copier.textContent;
-    el.copier.textContent = ok ? "✓ Copié (profil anonymisé)" : "Copie impossible";
-    setTimeout(() => { el.copier.textContent = ancien; }, 2200);
+    const libelle = el.copier.querySelector(".txt") ?? el.copier, ancien = libelle.textContent;
+    libelle.textContent = ok ? " Copié (profil anonymisé) ✓" : " Copie impossible";
+    setTimeout(() => { libelle.textContent = ancien; }, 2200);
   }
 
   // -- ouverture / fermeture

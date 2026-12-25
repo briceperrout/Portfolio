@@ -360,8 +360,8 @@ const relance = "relance python3 outils/decouper-dvf.py";
   const nuEtMeuble = { ...loue(900), projetLocatif: { ...profilProjet("lmnp-micro").projetLocatif } };
   verifier("meublé hors du seuil du micro-foncier", fluxLocatif(PLAN_LOC, nuEtMeuble).regime, "micro");
 
-  // Règle : micro-BIC selon le type de meublé, revenus 2025 (art. 50-0 CGI, loi n° 2024-1039 du 19/11/2024) :
-  // longue durée et tourisme classé 50 % jusqu'à 77 700 € ; tourisme non classé 30 % jusqu'à 15 000 € ; abattement d'au moins 305 €.
+  // Règle : micro-BIC selon le type de meublé, revenus 2026 (art. 50-0 CGI, loi n° 2024-1039 du 19/11/2024) :
+  // longue durée et tourisme classé 50 % jusqu'à 83 600 € ; tourisme non classé 30 % jusqu'à 15 000 € ; abattement d'au moins 305 €.
   // Au-delà du plafond, régime réel (amortissement compris).
   const M = { regime: "lmnp-micro", loyers: 12000, charges: 2000, interets: 3000, tmi: 30, amortissement: 6000 };
   verifier("micro-BIC longue durée par défaut : 50 %", impotLocatif(M).imposable, 6000, 0.01);
@@ -373,10 +373,10 @@ const relance = "relance python3 outils/decouper-dvf.py";
   verifier("tourisme non classé > 15 000 € : bascule signalée", r.bascule, true);
   verifier("tourisme non classé > 15 000 € : imposable au réel (16 000 − 2 000 − 3 000 − 6 000)", r.imposable, 5000, 0.01);
   verifier("tourisme non classé à 15 000 € pile : micro", impotLocatif({ ...M, loyers: 15000, typeMeuble: "tourismeNonClasse" }).regime, "lmnp-micro");
-  verifier("longue durée à 77 700 € pile : micro", impotLocatif({ ...M, loyers: 77700 }).regime, "lmnp-micro");
-  verifier("longue durée > 77 700 € : réel LMNP", impotLocatif({ ...M, loyers: 77701 }).regime, "lmnp-reel");
-  verifier("tourisme classé > 77 700 € : réel LMNP", impotLocatif({ ...M, loyers: 80000, typeMeuble: "tourismeClasse" }).regime, "lmnp-reel");
-  verifier("meublés du foyer > 77 700 € : réel pour ce bien", impotLocatif({ ...M, loyers: 40000, loyersFoyer: 80000 }).regime, "lmnp-reel");
+  verifier("longue durée à 83 600 € pile : micro", impotLocatif({ ...M, loyers: 83600 }).regime, "lmnp-micro");
+  verifier("longue durée > 83 600 € : réel LMNP", impotLocatif({ ...M, loyers: 83601 }).regime, "lmnp-reel");
+  verifier("tourisme classé > 83 600 € : réel LMNP", impotLocatif({ ...M, loyers: 85000, typeMeuble: "tourismeClasse" }).regime, "lmnp-reel");
+  verifier("meublés du foyer > 83 600 € : réel pour ce bien", impotLocatif({ ...M, loyers: 40000, loyersFoyer: 85000 }).regime, "lmnp-reel");
   verifier("abattement minimum de 305 € (500 € de loyers → 195 €)", impotLocatif({ ...M, loyers: 500 }).imposable, 195, 0.01);
   verifier("abattement minimum : jamais négatif", impotLocatif({ ...M, loyers: 200 }).imposable, 0, 0);
   verifier("le type de meublé ne change rien à la location vide", impotLocatif({ ...M, regime: "micro", typeMeuble: "tourismeNonClasse" }).imposable, 8400, 0.01);

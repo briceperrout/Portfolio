@@ -169,8 +169,8 @@ Trois niveaux règlent la quantité de détails affichés. Ils ne changent que l
 | Avancé | Tous les outils : indépendants, locatif, PTZ, crises historiques, scénarios fiscaux, onglet Mon plan. |
 
 On change de niveau à tout moment avec le sélecteur « Débutant / Intermédiaire / Avancé », en haut de
-la page. Au premier lancement, un écran de choix s'affiche (Avancé est présélectionné si des données
-existent déjà, Débutant sinon), et la Découverte en 60 s applique Débutant si aucun niveau n'a encore
+la page (dans « Plus » sur téléphone). Au premier lancement, un écran de choix s'affiche (Avancé est présélectionné si des données
+existent déjà, Débutant sinon), et la Découverte (« Mon plan en 5 questions ») applique Débutant si aucun niveau n'a encore
 été choisi. Le niveau est mémorisé par appareil, jamais synchronisé.
 
 Certaines choses ne changent jamais : les calculs, le profil enregistré, les résultats et le bilan
@@ -193,7 +193,7 @@ Portfolio_Project/
 ├── service-worker.js     # Cache hors-ligne ; empreintes calculées par outils/empreinte-shell.mjs
 ├── app.js                # Orchestrateur UI : état initial, formulaire Profil, routeur, exports, mode discrétion
 ├── ui/                   # commun.js (état, validation du profil), calcul.js (client Worker), secours.js
-├── vues/                 # Onglets : trajectoire, retraite, suivi, transmission, fiches…
+├── vues/                 # Onglets : accueil, trajectoire, retraite, suivi, transmission, fiches…
 ├── calcul-worker.js      # Web Worker module : tirages Monte-Carlo hors du fil principal
 │
 ├── moteur.js · plan.js · projection.js · pension.js      # Calculs purs (aucun DOM)

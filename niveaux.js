@@ -21,18 +21,29 @@ export const rang = (niveau) => { const i = NIVEAUX.indexOf(niveau); return i < 
 export const visible = (min, niveau) => !min || rang(niveau) >= rang(min);
 
 /**
+ * Texte d'une piste ou d'une note du moteur au niveau donné. Quand elle renvoie vers un réglage masqué sous le niveau
+ * horsNiveau.min, horsNiveau.texte la remplace (horsNiveau.bouton : proposer aussi de passer à ce niveau).
+ */
+export const texteAuNiveau = (c, niveau) => (c.horsNiveau && !visible(c.horsNiveau.min, niveau) ? c.horsNiveau.texte : c.texte);
+/** Niveau à proposer pour suivre cette piste, ou null si elle peut l'être au niveau courant. */
+export const niveauAProposer = (c, niveau) => (c.horsNiveau?.bouton && !visible(c.horsNiveau.min, niveau) ? c.horsNiveau.min : null);
+
+/**
  * Libellés des vues par niveau : SEULE source des noms d'onglets, des bandeaux « Étape N sur 4 » et des boutons « Étape N : … ».
  * Les ancres (#mon-profil, #reequilibrage, #trajectoire, #retraite…) ne changent jamais : seul le texte affiché varie.
  *  - n : numéro d'étape (absent = onglet hors parcours) ;
  *  - nom : libellé de la vue ; suite : texte du bouton « Étape N : <suite> → » qui y mène.
  */
 const unique = (nom, suite) => ({ debutant: { nom, suite }, intermediaire: { nom, suite }, avance: { nom, suite } });
+/** Nom court de la barre du bas (téléphone), par niveau. */
+export const nomCourt = (vue, niveau) => ({ profil: ["Situation", "Profil"], reequilibrage: ["Plan du mois", "Rééquilibrage"], trajectoire: ["Avenir", "Trajectoire"] }[vue]?.[niveau === "debutant" ? 0 : 1] ?? nomVue(vue, niveau));
 export const LIBELLES_VUES = {
+  accueil: unique("Accueil", "accueil"),
   profil: { n: 1, debutant: { nom: "Ma situation", suite: "ta situation" }, intermediaire: { nom: "Mon profil", suite: "ton profil" }, avance: { nom: "Mon profil", suite: "ton profil" } },
   reequilibrage: { n: 2, debutant: { nom: "Mon plan du mois", suite: "voir mon plan du mois" }, intermediaire: { nom: "Rééquilibrage", suite: "voir mon rééquilibrage" }, avance: { nom: "Rééquilibrage", suite: "voir mon rééquilibrage" } },
   trajectoire: { n: 3, debutant: { nom: "Mon avenir", suite: "mon avenir" }, intermediaire: { nom: "Trajectoire", suite: "trajectoire" }, avance: { nom: "Trajectoire", suite: "trajectoire" } },
   retraite: { n: 4, debutant: { nom: "Ma retraite", suite: "ma retraite" }, intermediaire: { nom: "Retraite", suite: "ta retraite" }, avance: { nom: "Retraite", suite: "ta retraite" } },
-  transmission: { debutant: { nom: "Transmission", suite: "transmission" }, intermediaire: { nom: "Transmission", suite: "transmission" }, avance: { nom: "Transmission & succession", suite: "transmission et succession" } },
+  transmission: { debutant: { nom: "Transmission", suite: "transmission" }, intermediaire: { nom: "Transmission", suite: "transmission" }, avance: { nom: "Transmission", suite: "transmission et succession" } },
   ideale: unique("Épargne idéale", "épargne idéale"),
   suivi: unique("Suivi", "suivi"),
   fiches: unique("Fiches", "fiches"),
@@ -90,7 +101,7 @@ export const MATRICE = {
   // « tr-avenir » (data-seul="debutant") est la version simplifiée ; « bloc-liberte » est affiché dans l'onglet Retraite ; « tr-tranches » inclut les bascules du plan.
   trajectoire: {
     "achat-trajectoire": I, "t-achat": I, "t-reel": I, "tr-tuiles": I, "tr-objectifs": I, "tr-tranches": I, "tr-eventail": I, "tr-rapporte": I, "bloc-liberte": I,
-    "tr-composition": A, "bloc-crise": A, "bloc-historique": A, "bloc-inflation": I, "tr-apres-impots": A, "bloc-ab": I, "tr-sensibilite": I, "bloc-fiscal": A,
+    "tr-groupe-detail": I, "tr-groupe-etsi": I, "tr-composition": A, "bloc-crise": A, "bloc-historique": A, "bloc-inflation": I, "tr-apres-impots": A, "bloc-ab": I, "tr-sensibilite": I, "bloc-fiscal": A,
   },
   // Mon plan (vue réservée au niveau avancé) : réglages avancés du gabarit de rendreReglages() (app.js)
   plan: { "hyp-correlations": A },

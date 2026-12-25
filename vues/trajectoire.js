@@ -1,7 +1,7 @@
 // Règle d'architecture : une vue exporte rendre<Nom>() et monter<Nom>() (écouteurs, appelée une seule fois par app.js
 // au démarrage) et n'a aucun effet de bord au niveau module. Elle importe ui/commun.js et les modules métier, et des
 // fonctions (jamais de const/let) d'app.js : import circulaire sûr car ces fonctions sont hissées.
-import { $, etat, memo, echapper, keur, cleProfilCourant, GEOM, ORDRE, COULEUR, TYPES_EV } from "../ui/commun.js";
+import { $, etat, memo, echapper, keur, cleProfilCourant, GEOM, graduation, repereAge, ORDRE, COULEUR, TYPES_EV, ouvrirPli, poserCle, suivrePlis } from "../ui/commun.js";
 import { eurArrondi, eurEnviron, arrondiLisible, pourcentChances } from "../utilitaires.js";
 import { eur, pct, diagnosticAchat, carriereDe, tauxGains, profilRisque } from "../moteur.js";
 import { libertePatrimoine, moisPrecaution, CRISES, simulerCrise, backtesterHistorique, scenarioInflation, SCENARIO_INFLATION, resumerScenario, ECARTS_SENSIBILITE } from "../projection.js";
@@ -13,6 +13,11 @@ import { rendreRetraite } from "./retraite.js";
 import { echelle, cadre, colonnesSurvol, niveauCourant, profilPourMoteur, siNiveau, blocAchat, normaliserProfil, texteLie, rendreResultats, A_MAX } from "../app.js";
 import { planifierSauvegardeProfil } from "../ui/proches.js";
 
+// Chiffre clé de la composition : la classe la plus lourde à l'âge de la retraite
+const clePrincipale = (p) => {
+  const [c, v] = Object.entries(p.classes ?? {}).sort((a, b) => b[1] - a[1])[0] ?? [];
+  return c ? `${etat.brouillon.classes[c].libelle} : ${pct(100 * v / (p.financier || 1))} à ${p.age} ans` : "";
+};
 function graphiqueComposition(central, defl, achat) {
   const plan = etat.brouillon;
   const ages = central.map((p) => p.age);
@@ -66,7 +71,7 @@ function graphiqueTrajectoire(central, defl, r, iR) {
     ? `<line x1="${x(i)}" x2="${x(i)}" y1="${GEOM.h}" y2="${GEOM.H - GEOM.b}" stroke="var(--fg)" stroke-width="1.5" stroke-dasharray="4 4"/><text x="${Math.min(x(i) + 6, GEOM.W - 110)}" y="${GEOM.h + 10 + decalage}" style="fill:var(--fg);font-weight:600">${texte}</text>` : "";
   let svg = `<svg class="graphe" viewBox="0 0 ${GEOM.W} ${GEOM.H}" role="img" aria-label="Patrimoine net selon l'âge (scénario central)">${s}`;
   svg += ligne("financier", "var(--muted)", 1.5, true) + ligne("net", "var(--s1)", 2.5);
-  svg += repere(central.findIndex((p) => p.evenement === "achat"), "Achat de la résidence", 14) + repere(iR, "Retraite", 0);
+  svg += repere(central.findIndex((p) => p.evenement === "achat"), GEOM.etroit ? "Achat" : "Achat de la résidence", 14) + repere(iR, "Retraite", 0);
   svg += colonnesSurvol(ages, x, (i) => {
     const p = central[i], f = defl(i);
     return `${p.age} ans\nPatrimoine net : ${eur(p.net * f)}\nDont placements : ${eur(p.financier * f)}` + (p.bien - p.dette > 0.5 || p.bien > 0.5 ? `\nImmobilier net du crédit : ${eur((p.bien - p.dette) * f)}` : "");
@@ -76,7 +81,7 @@ function graphiqueTrajectoire(central, defl, r, iR) {
 }
 
 // Résumé de l'achat de la résidence, à partir du même diagnostic que le panneau « Résidence principale » (blocAchat)
-function resumeAchat(res) {
+export function resumeAchat(res) {
   const a = res?.achat; if (!a) return null;
   const plan = etat.brouillon;
   if (a.imperatif && a.horizon) return a.horizon.manque > 0.5 ? { ok: false, age: a.horizon.age, manque: a.horizon.manque } : { ok: true, age: a.horizon.age, manque: 0 };
@@ -117,7 +122,7 @@ function avenirEnTroisChiffres(r, defl, iR) {
     tuile3 = ["Épargne de précaution", mois == null ? "dépenses à renseigner" : `${(Math.round(mois * 10) / 10).toLocaleString("fr-FR")} mois de dépenses`, "en livrets, avant d'investir"];
     phrase3 = mois == null ? "" : mois < 3 ? "Ton épargne de précaution couvre moins de 3 mois de dépenses : c'est la première priorité." : mois < 6 ? "Ton épargne de précaution couvre déjà plusieurs mois de dépenses : c'est solide." : "Ton épargne de précaution couvre 6 mois de dépenses ou plus : tu es à l'abri des imprévus.";
   }
-  const tuiles = [[`Ton patrimoine à la retraite`, `${eurEnviron(net)}`, `net, à ${ageR} ans, en euros d'aujourd'hui`], ["Liberté financière", libre, libreSous], tuile3];
+  const tuiles = [[`Ton patrimoine à la retraite`, `${eurEnviron(net)}`, `à ${ageR} ans : ${eurEnviron(C[iR].financier * defl(iR))} de placements${Math.abs(C[iR].net - C[iR].financier) > 500 ? ` et ${eurEnviron((C[iR].net - C[iR].financier) * defl(iR))} d'immobilier, crédits déduits` : ""}`], ["Liberté financière", libre, libreSous], tuile3];
   const phrase = `En suivant ton plan, tu aurais ${arrondiLisible(net) === 0 ? "" : "environ "}${eurArrondi(net)} à ${ageR} ans, en euros d'aujourd'hui. ${phraseLibre} ${phrase3}`.replace(/\s+/g, " ").trim();
   return `<section class="panneau" id="tr-avenir" data-seul="debutant"><h2>Mon avenir en 3 chiffres</h2>
     <div class="tuiles trois">${tuiles.map(([k, v, sous]) => `<div class="tuile"><span>${k}</span><b class="num">${v}</b>${sous ? `<span class="small muted">${sous}</span>` : ""}</div>`).join("")}</div>
@@ -126,7 +131,7 @@ function avenirEnTroisChiffres(r, defl, iR) {
 }
 
 function attendreProjectionTrajectoire() {
-  const el = $("#trajectoire");
+  const el = $("#contenu-trajectoire");
   marquerCalculEnCours(el, "Calcul des scénarios de marché en cours…");
   obtenirProjection(achatInclus())
     .then(() => { if (!$("#vue-trajectoire").hidden && niveauCourant() !== "debutant") rendreTrajectoire(); })
@@ -150,8 +155,8 @@ export function rendreTrajectoire() {
     r = deb ? projectionCourante(achatInclus(), { central: true }) : projectionEnCache(achatInclus());
     if (!r) { attendreProjectionTrajectoire(); return; }
   }
-  catch (e) { console.error(e); $("#trajectoire").innerHTML = `<div class="erreur">La projection ne peut pas être calculée : ${echapper(e.message)}.</div>`; return; }
-  finCalcul($("#trajectoire"));
+  catch (e) { console.error(e); $("#contenu-trajectoire").innerHTML = `<div class="erreur">La projection ne peut pas être calculée : ${echapper(e.message)}.</div>`; return; }
+  finCalcul($("#contenu-trajectoire"));
   const reel = montantsReels();
   const defl = (i) => (reel ? Math.pow(1 + (H.inflation ?? 0) / 100, -i) : 1);
   const C = r.central, E = r.eventail;
@@ -189,16 +194,16 @@ export function rendreTrajectoire() {
   const panneauRapporte = () => {
     const lignesGains = idx.map((i) => {
       const f = defl(i), mis = C[i].verse;
-      return `<tr><td>${C[i].age} ans${C[i].evenement === "achat" ? " · achat" : ""}</td><td class="m">${mis > 0.5 ? eur(mis * f) : '<span class="small muted">déjà tout récupéré</span>'}</td>
+      return `<tr><td>${C[i].age} ans${C[i].evenement === "achat" ? " · achat" : ""}</td><td class="m">${mis > 0.5 ? eur(mis * f) : '<span class="small muted">déjà tout récupéré</span>'}</td>
       ${celluleGain(E[i].p10, mis, f, i)}${celluleGain(E[i].p50, mis, f, i)}${celluleGain(E[i].p90, mis, f, i)}${celluleGain(C[i].financier, mis, f, i)}
       <td class="m"><b>${i === 0 ? "—" : pourcentChances(E[i].probaGain)}</b></td></tr>`;
     }).join("");
-    return `<section class="panneau" id="tr-rapporte" data-min="intermediaire"><h2>Ce que rapporte ton épargne</h2>
+    return `<section class="panneau" id="tr-rapporte" data-min="intermediaire">${ouvrirPli("tr-rapporte", `Ce que rapporte ton épargne`, `Chances d'avoir gagné à ${C[iRet].age} ans : ${pourcentChances(E[iRet].probaGain)}`)}
       ${(() => { const RR = r.retraite; return RR ? `<p class="verdict ok" style="margin:4px 0 8px"><b>Hypothèses retraite utilisées :</b> arrêt de travail à ${RR.age} ans, puis ${eur(RR.revenu)} par mois (après impôt, en euros d'aujourd'hui) pris sur tes placements${RR.pension > 0 ? `, moins ${eur(RR.pension)} de retraite publique à partir de ${RR.agePension} ans` : ", sans retraite publique comptée"}. <a class="lien-fiche" href="#mon-profil">Modifier dans « Mon profil », bloc « Ta retraite »</a></p>` : ""; })()}
       <p class="note" style="margin:4px 0 8px">« Argent mis » : ton capital de départ, plus toute l'épargne versée jusqu'à cet âge${r.achat ? ", moins l'apport sorti pour l'achat" : ""}. Sous chaque montant, le gain ou la perte par rapport à cet argent mis. Pessimiste : 1 scénario sur 10 fait moins bien ; optimiste : 1 sur 10 fait mieux ; médiane : la moitié fait mieux, la moitié moins bien ; central : rendements moyens chaque année. Placements seulement, avant impôts.</p>
-      <div class="table-wrap"><table><thead><tr><th>Âge</th><th class="m">Argent mis</th><th class="m">Pessimiste</th><th class="m">Médiane</th><th class="m">Optimiste</th><th class="m">Central</th><th class="m">Chances d'avoir gagné</th></tr></thead><tbody>${lignesGains}</tbody></table></div>
+      <div class="table-wrap"><table class="col-fixe"><thead><tr><th>Âge</th><th class="m">Argent mis</th><th class="m">Pessimiste</th><th class="m">Médiane</th><th class="m">Optimiste</th><th class="m">Central</th><th class="m">Chances d'avoir gagné</th></tr></thead><tbody>${lignesGains}</tbody></table></div>
       <p class="note" style="margin:8px 0 0">« Chances d'avoir gagné » : part des ${r.simulations} scénarios où les placements valent plus que l'argent mis à cet âge. Ces chances ne montent pas toujours avec l'âge : l'épargne des dernières années n'a pas encore eu le temps de rapporter, et un krach juste avant la date regardée suffit à faire repasser quelques scénarios sous l'argent mis. Après ${H.ageRetraite ?? 64} ans, l'argent mis diminue des revenus que tu te verses.</p>
-    </section>`;
+    </details></section>`;
   };
   // Après impôts : impôt du scénario central, et même taux d'impôt sur les gains pour les autres scénarios
   const panneauApresImpots = () => {
@@ -212,18 +217,18 @@ export function rendreTrajectoire() {
       const cellule = (pX, aX, tX) => parScenario
         ? `<td class="m">${eur((aX + immo) * f)}<div class="small muted">impôts ${eur(tX * f)}</div></td>`
         : `<td class="m">${eur((pX - taux * Math.max(0, pX - p.baseTotal) - p.impotPER + immo) * f)}<div class="small muted">impôts ${eur((taux * Math.max(0, pX - p.baseTotal) + p.impotPER) * f)}</div></td>`;
-      return `<tr><td>${p.age} ans</td><td class="m">${eur(immo * f)}</td>
+      return `<tr><td>${p.age} ans</td><td class="m">${eur(immo * f)}</td>
       ${cellule(E[i].p10, E[i].a10, E[i].t10)}${cellule(E[i].p50, E[i].a50, E[i].t50)}${cellule(E[i].p90, E[i].a90, E[i].t90)}
       <td class="m"><b>${eur(p.apresImpots * f)}</b><div class="small muted">impôts ${eur((p.impotPlacements + p.impotPER) * f)}</div></td></tr>`;
     }).join("");
-    return `<section class="panneau" id="tr-apres-impots" data-min="avance"><h2>Après impôts, si tout était vendu</h2>
+    return `<section class="panneau" id="tr-apres-impots" data-min="avance">${ouvrirPli("tr-apres-impots", `Après impôts, si tout était vendu`, `${eur(C[iRet].apresImpots * defl(iRet))} à ${C[iRet].age} ans`)}
       <p class="note" style="margin:4px 0 8px">Patrimoine net : placements moins les impôts dus si tout était vendu à cet âge, plus ${etat.profil.proprietaire || r.achat ? "l'immobilier net du crédit restant (colonne « Immobilier net »)" : "l'immobilier s'il y en a"}. Chaque scénario a sa ligne ; sous chaque montant, le total des impôts qui seraient payés.</p>
-      <div class="table-wrap"><table><thead><tr><th>Âge</th><th class="m">Immobilier net</th><th class="m">Pessimiste</th><th class="m">Médiane</th><th class="m">Optimiste</th><th class="m">Central</th></tr></thead><tbody>${lignesImpots}</tbody></table></div>
+      <div class="table-wrap"><table class="col-fixe"><thead><tr><th>Âge</th><th class="m">Immobilier net</th><th class="m">Pessimiste</th><th class="m">Médiane</th><th class="m">Optimiste</th><th class="m">Central</th></tr></thead><tbody>${lignesImpots}</tbody></table></div>
       <p class="note" style="margin:8px 0 0">Impôts calculés pour le scénario central selon la fiscalité ${plan.fiscalite?.verifieeLe ? `vérifiée le ${new Date(plan.fiscalite.verifieeLe + "T12:00").toLocaleDateString("fr-FR")}` : "du plan"} (gains de chaque compte, or au régime le plus favorable, résidence principale exonérée${r.per?.actif ? ", PER imposé à la sortie" : ""}) . Pessimiste, médiane et optimiste : chacun des scénarios tirés au hasard est taxé avec sa propre répartition et ses propres gains (moins de gains et plus de livrets quand les marchés ont stagné, donc moins d'impôt), puis on prend le 1er dixième, la médiane et le 9e dixième du résultat après impôts. Immobilier net : valeur du logement moins le crédit restant ; il est valorisé de ${pct(H.valorisationImmobiliere ?? 0)} par an (hypothèse modifiable dans « Mon plan »), donc en euros d'aujourd'hui il ne monte que si ce taux dépasse l'inflation (${pct(H.inflation ?? 0)}). Ne sont pas comptés : les impôts payés lors des rééquilibrages, les abattements annuels de l'assurance-vie et la plus-value d'un logement autre que la résidence principale.</p>
-    </section>`;
+    </details></section>`;
   };
 
-  $("#trajectoire").innerHTML = `
+  $("#contenu-trajectoire").innerHTML = `
     ${deb ? avenirEnTroisChiffres(r, defl, iRet) : ""}
     <section class="panneau" id="tr-trajectoire"><h2>Trajectoire du patrimoine</h2>
       <p class="note" style="margin:4px 0 0">${etat.profil.foyer?.actif ? "Foyer : les âges affichés sont l'âge de référence du couple. " : ""}Chaque année, le plan est réappliqué : paliers, âge, protection de l'apport. L'épargne suit le salaire (${normaliserProfil(etat.profil).salaireDans10Ans > 0 ? "selon ton salaire espéré dans 10 ans, puis ta carrière" : `carrière « ${echapper((carriereDe(plan, etat.profil).libelle ?? "").split(" :")[0])} »`}) et s'arrête à ${r.retraite?.age ?? H.ageRetraite} ans. Montants ${unite}.</p>
@@ -233,37 +238,39 @@ export function rendreTrajectoire() {
     </section>
     ${siNiveau("intermediaire", () => `<div id="tr-objectifs" data-min="intermediaire">${blocObjectifs(r)}</div>`)}
     ${siNiveau("intermediaire", () => blocTranches(r, defl, unite))}
-    ${siNiveau("avance", () => `<section class="panneau" id="tr-composition" data-min="avance"><h2>Composition des placements · scénario central</h2>
-      <p class="note" style="margin:4px 0 8px">Rendements moyens du plan chaque année. Survole le graphique pour le détail.</p>${graphiqueComposition(C, defl, r.achat)}</section>`)}
     ${siNiveau("intermediaire", () => `<section class="panneau" id="tr-eventail" data-min="intermediaire"><h2>Éventail des possibles · ${r.simulations} scénarios</h2>
       <p class="note" style="margin:4px 0 8px">Les rendements sont tirés au hasard chaque année selon la volatilité de chaque classe (bitcoin très variable). La médiane est sous le scénario central : les années de baisse pèsent plus que les années de hausse.</p>${graphiqueEventail(C, E, defl)}</section>`)}
-    ${siNiveau("avance", () => `<section class="panneau" id="bloc-crise" data-min="avance"><h2>Et si une crise arrivait ?</h2>
+    ${siNiveau("intermediaire", () => `<h2 class="titre-plis" id="tr-groupe-detail" data-min="intermediaire">Le détail des chiffres</h2>`)}
+    ${siNiveau("avance", () => `<section class="panneau" id="tr-composition" data-min="avance">${ouvrirPli("tr-composition", `Composition des placements · scénario central`, clePrincipale(C[iRet]))}
+      <p class="note" style="margin:4px 0 8px">Rendements moyens du plan chaque année. Survole le graphique pour le détail.</p>${graphiqueComposition(C, defl, r.achat)}</details></section>`)}
+    ${siNiveau("intermediaire", panneauRapporte)}
+    ${siNiveau("avance", panneauApresImpots)}
+    ${siNiveau("intermediaire", () => `<h2 class="titre-plis" id="tr-groupe-etsi" data-min="intermediaire">Et si… ?</h2>`)}
+    ${siNiveau("intermediaire", () => `<section class="panneau" id="tr-sensibilite" data-min="intermediaire"></section>`)}
+    ${siNiveau("avance", () => `<section class="panneau" id="bloc-crise" data-min="avance">${ouvrirPli("bloc-crise", `Et si une crise arrivait ?`, "")}
       <p class="note" style="margin:4px 0 10px">On rejoue une crise passée sur ton portefeuille, puis les rendements moyens du plan. Pour voir ce que tu risques, et pourquoi il ne faut pas paniquer.</p>
       <div class="ligne-actions">
-        <label for="crise-choix" class="small">Crise</label><select id="crise-choix" style="width:auto">${Object.entries(CRISES).map(([k, c]) => `<option value="${k}" ${k === uiCrise.id ? "selected" : ""}>${echapper(c.libelle)}</option>`).join("")}</select>
+        <label for="crise-choix" class="small">Crise</label><select id="crise-choix" style="width:auto">${Object.entries(CRISES).map(([k, c]) => `<option value="${k}" ${k === uiCrise.id ? "selected" : ""}>${echapper(c.libelle.replace(/ \([^)]*\)$/, ""))}</option>`).join("")}</select>
         <label for="crise-moment" class="small">Quand</label><select id="crise-moment" style="width:auto">${[["bientot", "L'année prochaine"], ["avant", "5 ans avant ta retraite"], ["retraite", "L'année où tu arrêtes de travailler"]].map(([k, l]) => `<option value="${k}" ${k === uiCrise.moment ? "selected" : ""}>${l}</option>`).join("")}</select>
       </div>
       <div id="crise-resultat" style="margin-top:10px"></div>
-    </section>`)}
-    ${siNiveau("avance", () => `<section class="panneau" id="bloc-historique" data-min="avance"><h2>Rejouer l'histoire réelle (${HISTORIQUE.debut}–${HISTORIQUE.fin})</h2>
+    </details></section>`)}
+    ${siNiveau("avance", () => `<section class="panneau" id="bloc-historique" data-min="avance">${ouvrirPli("bloc-historique", `Rejouer l'histoire réelle (${HISTORIQUE.debut}–${HISTORIQUE.fin})`, "")}
       <p class="note" style="margin:4px 0 10px">On applique à ton plan, une fenêtre après l'autre, les rendements et l'inflation réellement observés depuis ${HISTORIQUE.debut}. Ce n'est pas une prévision : le passé ne se répète pas à l'identique.</p>
       <div class="ligne-actions">
         <label for="hist-longueur" class="small">Durée</label><select id="hist-longueur" style="width:auto">${[20, 30].map((n) => `<option value="${n}" ${n === uiHistorique.longueur ? "selected" : ""}>${n} ans</option>`).join("")}</select>
         <label for="hist-depart" class="small">Départ</label><select id="hist-depart" style="width:auto"><option value="maintenant" ${uiHistorique.depart === "maintenant" ? "selected" : ""}>Maintenant</option><option value="retraite" ${uiHistorique.depart === "retraite" ? "selected" : ""}>À la retraite</option></select>
       </div>
       <div id="hist-resultat" style="margin-top:10px"></div>
-    </section>`)}
-    ${siNiveau("intermediaire", () => `<section class="panneau" id="bloc-inflation" data-min="intermediaire"><h2>Et si l'inflation restait à 4–6 % pendant 10 ans ?</h2>
+    </details></section>`)}
+    ${siNiveau("intermediaire", () => `<section class="panneau" id="bloc-inflation" data-min="intermediaire">${ouvrirPli("bloc-inflation", `Et si l'inflation restait à 4–6 % pendant 10 ans ?`, "")}
       <div class="ligne-actions">
         <label for="infl-taux" class="small">Inflation</label><select id="infl-taux" style="width:auto">${[4, 5, 6].map((n) => `<option value="${n}" ${n === uiInflation.taux ? "selected" : ""}>${n} % par an</option>`).join("")}</select>
       </div>
       <div id="infl-resultat" style="margin-top:10px"></div>
-    </section>`)}
-    ${siNiveau("intermediaire", panneauRapporte)}
-    ${siNiveau("avance", panneauApresImpots)}
-    ${siNiveau("intermediaire", () => `<section class="panneau" id="tr-sensibilite" data-min="intermediaire"></section>`)}
-    ${siNiveau("intermediaire", () => `<section class="panneau" id="bloc-ab" data-min="intermediaire">${blocScenarios(r, reel)}</section>`)}
-    ${siNiveau("avance", () => `<section class="panneau" id="bloc-fiscal" data-min="avance"></section>`)}`;
+    </details></section>`)}
+    ${siNiveau("avance", () => `<section class="panneau" id="bloc-fiscal" data-min="avance"></section>`)}
+    ${siNiveau("intermediaire", () => `<section class="panneau" id="bloc-ab" data-min="intermediaire">${blocScenarios(r, reel)}</details></section>`)}`;
   rendreCrise();
   rendreHistorique();
   rendreInflation();
@@ -284,14 +291,14 @@ function rendreFiscal() {
   const iR = R?.iR ?? null, ageAuj = base.central[0]?.age ?? 0;
   const S = SCENARIOS_FISCAUX.find((s) => s.id === simFiscale.scenario);
   const P = simFiscale.perso;
-  const annees = [[1, `En ${new Date().getFullYear() + 1} (prochaine loi de finances)`], [5, "Dans 5 ans"], [10, "Dans 10 ans"], ...(iR > 0 ? [[iR, `À ta retraite (${ageAuj + iR} ans)`]] : [])];
+  const annees = [[1, `${new Date().getFullYear() + 1} (prochaine loi de finances)`], [5, "Dans 5 ans"], [10, "Dans 10 ans"], ...(iR > 0 ? [[iR, `À ta retraite (${ageAuj + iR} ans)`]] : [])];
   const ch = (id, lib, v, aide = "") => `<label class="coche"><input type="checkbox" data-fs="${id}" ${v ? "checked" : ""}> ${lib}</label>${aide ? `<p class="note" style="margin:-4px 0 0">${aide}</p>` : ""}`;
   const nb = (id, lib, v, unite, pas, min, max) => `<div class="champ"><label for="fs-${id}">${lib}</label><div class="saisie"><input id="fs-${id}" type="number" step="${pas}" min="${min}" max="${max}" data-fs="${id}" value="${v}"><span>${unite}</span></div></div>`;
-  el.innerHTML = `<h2>Et si la fiscalité changeait ?</h2>
+  el.innerHTML = `${ouvrirPli("bloc-fiscal", "Et si la fiscalité changeait ?", "Calcul en cours…")}
     <p class="note" style="margin:4px 0 8px">Les règles changent presque chaque année avec la loi de finances : flat tax en 2018, prélèvements sociaux relevés en 2026, amortissement du meublé rogné en 2025… Choisis un changement possible et sa date : le site recalcule ta trajectoire et ta retraite avec ces nouvelles règles, pour voir à quel point ton plan en dépend. Ce sont des hypothèses, pas des prévisions.</p>
     <div class="champs" style="max-width:640px">
-      <div class="champ"><label for="fs-scenario">Changement à tester</label><select id="fs-scenario">${SCENARIOS_FISCAUX.map((s) => `<option value="${s.id}" ${s.id === simFiscale.scenario ? "selected" : ""}>${echapper(s.nom)}</option>`).join("")}<option value="perso" ${simFiscale.scenario === "perso" ? "selected" : ""}>Mon propre scénario</option></select></div>
-      <div class="champ"><label for="fs-annee">À partir de</label><select id="fs-annee">${annees.map(([v, l]) => `<option value="${v}" ${v === simFiscale.annee ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+      <div class="champ large"><label for="fs-scenario">Changement à tester</label><select id="fs-scenario">${SCENARIOS_FISCAUX.map((s) => `<option value="${s.id}" ${s.id === simFiscale.scenario ? "selected" : ""}>${echapper(s.nom)}</option>`).join("")}<option value="perso" ${simFiscale.scenario === "perso" ? "selected" : ""}>Mon propre scénario</option></select></div>
+      <div class="champ large"><label for="fs-annee">À partir de</label><select id="fs-annee">${annees.map(([v, l]) => `<option value="${v}" ${v === simFiscale.annee ? "selected" : ""}>${l}</option>`).join("")}</select></div>
     </div>
     ${S ? `<p class="small" style="margin:6px 0 0">${echapper(S.texte)}</p>` : ""}
     <details id="fs-perso" style="margin-top:8px" ${simFiscale.scenario === "perso" ? "open" : ""}><summary class="small"><b>Construire mon propre scénario</b></summary>
@@ -306,7 +313,7 @@ function rendreFiscal() {
         <div class="champ"><label for="fs-perSortie">PER : tranche appliquée à la sortie</label><select id="fs-perSortie" data-fs="perSortie">${[["", `Celle du plan (${plan.per?.tmiRetraite ?? 11} %)`], ["0", "0 %"], ["11", "11 %"], ["30", "30 %"], ["41", "41 %"]].map(([v, l]) => `<option value="${v}" ${String(P.perSortie ?? "") === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
       </div>
     </details>
-    <div id="fs-resultat" style="margin-top:12px" aria-busy="true"><p class="muted small" role="status">Calcul en cours…</p></div>`;
+    <div id="fs-resultat" style="margin-top:12px" aria-busy="true"><p class="muted small" role="status">Calcul en cours…</p></div></details>`;
   clearTimeout(minuteurFiscal);
   minuteurFiscal = setTimeout(calculerFiscal, 60);
 }
@@ -339,13 +346,13 @@ function calculerFiscal() {
   }).catch((e) => {
     if (e.message === "annulé") return;
     console.error(e);
-    const out = $("#fs-resultat"); if (out) { out.removeAttribute("aria-busy"); out.innerHTML = `<p class="erreur">Calcul impossible : ${echapper(e.message)}</p>`; }
+    const out = $("#fs-resultat"); if (out) { out.removeAttribute("aria-busy"); poserCle("bloc-fiscal", "Calcul impossible"); out.innerHTML = `<p class="erreur">Calcul impossible : ${echapper(e.message)}</p>`; }
   });
 }
 function afficherFiscal(out, base, r, h) {
   const plan = etat.brouillon, H = plan.hypotheses, infl = (H.inflation ?? 0) / 100;
   const R0 = base.retraite, R1 = r.retraite;
-  if (!R0 || !R1) { out.innerHTML = '<p class="muted small">La retraite est hors de la période projetée : pas de comparaison possible.</p>'; return; }
+  if (!R0 || !R1) { poserCle("bloc-fiscal", "Pas de comparaison possible"); out.innerHTML = '<p class="muted small">La retraite est hors de la période projetée : pas de comparaison possible.</p>'; return; }
   const iR = R0.iR, iF = R0.dernier;
   const reel = (v, i) => v / Math.pow(1 + infl, i);
   const net = (pts, i) => pts.central[i].financier - pts.central[i].impotPlacements - pts.central[i].impotPER;
@@ -356,6 +363,8 @@ function afficherFiscal(out, base, r, h) {
     [`Placements après impôts à ${base.central[iF].age} ans`, reel(net(base, iF), iF), reel(net(r, iF), iF), ""],
   ];
   const pctD = pourcentChances;
+  const dF = tuiles[0][2] - tuiles[0][1];
+  poserCle("bloc-fiscal", Math.abs(dF) < 0.5 ? "Aucun effet à ton départ" : `Écart à ${base.central[iR].age} ans : ${dF < 0 ? "−" : "+"}${eur(Math.abs(dF))}`);
   const taux = comparerTaux(plan, h, tauxGains(plan, profilPourMoteur(), "scpi")).filter((l) => Math.abs(l.apres - l.avant) > 0.05 || l.avant > 0);
   const sens = cacheFiscal.sens ?? [];
   const pire = sens[0];
@@ -403,7 +412,7 @@ function blocScenarios(r, reel) {
   const H = etat.brouillon.hypotheses, infl = (H.inflation ?? 0) / 100;
   const S = scenariosGardes();
   const lettre = (k) => String.fromCharCode(65 + k);
-  const intro = `<h2>Comparer des scénarios</h2>
+  const intro = `${ouvrirPli("bloc-ab", "Comparer des scénarios", S.length ? `${S.length} figé${S.length > 1 ? "s" : ""}` : "Aucun scénario figé")}
     <p class="note" style="margin:4px 0 8px">Par exemple « locataire, 100 % ETF », « achat de ma résidence », « investissement locatif » ou « départ à 55 ans ». Fige le scénario actuel sous un nom, change ton profil, fige le suivant (3 au plus) : ses indicateurs clés sont gardés et sa courbe se superpose au profil actuel (patrimoine net, scénario central). Survole le graphique pour lire les écarts année par année.</p>
     <div class="ligne-actions"><input id="ab-nom" type="text" class="texte" maxlength="40" placeholder="Nom du scénario (ex. Locataire, 100 % ETF)" style="max-width:280px"><button type="button" class="principal" id="ab-figer" ${S.length >= MAX_SCENARIOS ? "disabled" : ""}>Figer le scénario actuel${S.length ? ` (${lettre(S.length)})` : " (A)"}</button>${S.length >= MAX_SCENARIOS ? `<span class="small muted">3 scénarios au plus : supprimes-en un pour en figer un autre.</span>` : ""}</div>
     ${S.length ? `<ul class="points" style="margin:8px 0 0">${S.map((x, k) => `<li>${traitLegende(COULEURS_SC[k], TIRETS_SC[k])} <b>${lettre(k)} : ${echapper(x.nom || "sans nom")}</b> <span class="small muted">figé le ${new Date(x.date).toLocaleDateString("fr-FR")}</span> <button type="button" class="lien" data-suppr-sc="${k}">Supprimer</button></li>`).join("")}</ul>` : ""}`;
@@ -420,8 +429,8 @@ function blocScenarios(r, reel) {
   const y = (v) => Hh - b - ((v - ymin) * (Hh - b - h)) / (ymax - ymin || 1);
   const chemin = (se) => se.map((p, i) => (p ? `${x(i).toFixed(1)},${y(val(p)).toFixed(1)}` : null)).filter(Boolean).join(" ");
   let svg = `<svg class="graphe" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Patrimoine net des scénarios figés et du profil actuel selon l'âge">`;
-  for (let k = 0; k <= 4; k++) { const v = ymin + ((ymax - ymin) * k) / 4; svg += `<line class="grille-l" x1="${g}" x2="${W - d}" y1="${y(v)}" y2="${y(v)}"/><text x="${g - 8}" y="${y(v) + 4}" text-anchor="end">${keur(v)}</text>`; }
-  ages.forEach((a, i) => { if (i % 5 === 0 || i === ages.length - 1) svg += `<text x="${x(i)}" y="${Hh - 9}" text-anchor="middle">${a} ans</text>`; });
+  for (let k = 0; k <= 4; k++) { const v = ymin + ((ymax - ymin) * k) / 4; svg += `<line class="grille-l" x1="${g}" x2="${W - d}" y1="${y(v)}" y2="${y(v)}"/><text x="${g - 8}" y="${y(v) + 4}" text-anchor="end">${graduation(v)}</text>`; }
+  ages.forEach((a, i) => { const t = repereAge(ages, i); if (t) svg += `<text x="${x(i)}" y="${Hh - 9}" text-anchor="middle">${t}</text>`; });
   svg += `<line class="axe" x1="${g}" x2="${W - d}" y1="${Hh - b}" y2="${Hh - b}"/>`;
   series.forEach((se, k) => { svg += `<polyline points="${chemin(se)}" fill="none" stroke="var(${COULEURS_SC[k]})" stroke-width="2" stroke-dasharray="${TIRETS_SC[k]}"/>`; });
   svg += `<polyline points="${chemin(B)}" fill="none" stroke="var(--s1)" stroke-width="2.5"/>`;
@@ -485,7 +494,7 @@ function completerAgeActuel() {
 function rafraichirScenarios() {
   const el = $("#bloc-ab"); if (!el) return;
   let r; try { r = projectionEnCache(achatInclus()) ?? projectionCourante(achatInclus(), { central: true }); } catch { return; }
-  el.innerHTML = blocScenarios(r, montantsReels());
+  el.innerHTML = `${blocScenarios(r, montantsReels())}</details>`;
   completerAgeActuel();
 }
 // Figer : la courbe (patrimoine net du scénario central) et les indicateurs clés, calculés dans le Worker sur l'état du clic
@@ -514,35 +523,42 @@ async function figerScenario(bouton) {
 let cacheSensibilite = { cle: null, s: null };
 const cleSensibilite = () => cleProjectionActuelle(achatInclus());
 const signe = (v) => (v >= 0 ? "+" : "−");
+const cleSens = () => {
+  if (cacheSensibilite.cle !== cleSensibilite()) return "Calcul en cours…";
+  const l = [...cacheSensibilite.s.leviers].sort((a, b) => Math.max(Math.abs(b.bas.ecart), Math.abs(b.haut.ecart)) - Math.max(Math.abs(a.bas.ecart), Math.abs(a.haut.ecart)))[0];
+  return `${l.libelle} : jusqu'à ${keur(Math.max(Math.abs(l.bas.ecart), Math.abs(l.haut.ecart)))} d'écart`;
+};
 function enteteSensibilite() {
   const E = ECARTS_SENSIBILITE;
-  return `<h2>Qu'est-ce qui pèse le plus sur ta retraite ?</h2>
+  return `${ouvrirPli("tr-sensibilite", "Qu'est-ce qui pèse le plus sur ta retraite ?", cleSens())}
     <p class="note" style="margin:4px 0 8px">Chaque levier est déplacé seul, le reste ne bouge pas : rendement de tous tes placements ±${E.rendement} point par an, inflation ±${E.inflation} point, épargne mensuelle ±${Math.round(E.epargne * 100)} %, départ ${E.age} an plus tôt ou plus tard. On mesure tes placements à l'âge de départ (scénario central, en euros d'aujourd'hui). Le levier du haut est celui qui compte le plus.</p>`;
 }
+const panneauSensibilite = (corps) => `${enteteSensibilite()}${corps}</details>`;
 function rendreSensibilite() {
   const el = $("#tr-sensibilite"); if (!el) return;
   const cle = cleSensibilite();
-  if (cacheSensibilite.cle === cle) { el.removeAttribute("aria-busy"); el.innerHTML = enteteSensibilite() + tornade(cacheSensibilite.s); return; }
+  if (cacheSensibilite.cle === cle) { el.removeAttribute("aria-busy"); el.innerHTML = panneauSensibilite(tornade(cacheSensibilite.s)); return; }
   el.setAttribute("aria-busy", "true");
-  el.innerHTML = enteteSensibilite() + '<p class="muted small" role="status">Calcul en cours…</p>';
+  el.innerHTML = panneauSensibilite('<p class="muted small" role="status">Calcul en cours…</p>');
   calculer("sensibilite", cle, { fn: "sensibilite", args: [etat.brouillon, profilPourMoteur(), { inclureAchat: achatInclus() }] })
     .then((s) => {
       if (cleSensibilite() !== cle) return;
       cacheSensibilite = { cle, s };
       const out = $("#tr-sensibilite"); if (!out) return;
-      out.removeAttribute("aria-busy"); out.innerHTML = enteteSensibilite() + tornade(s);
+      out.removeAttribute("aria-busy"); out.innerHTML = panneauSensibilite(tornade(s));
     })
     .catch((e) => {
       if (e.message === "annulé") return;
       console.error(e);
-      const out = $("#tr-sensibilite"); if (out) { out.removeAttribute("aria-busy"); out.innerHTML = enteteSensibilite() + `<p class="erreur">Calcul impossible : ${echapper(e.message)}</p>`; }
+      const out = $("#tr-sensibilite"); if (out) { out.removeAttribute("aria-busy"); out.innerHTML = panneauSensibilite(`<p class="erreur">Calcul impossible : ${echapper(e.message)}</p>`); poserCle("tr-sensibilite", "Calcul impossible"); }
     });
 }
 function tornade(s) {
   if (!s?.leviers?.length) return '<p class="muted small">La retraite est hors de la période projetée : rien à comparer.</p>';
   const E = s.ecarts, pc = Math.round(E.epargne * 100);
   const cotes = { rendement: [`−${E.rendement} pt`, `+${E.rendement} pt`], inflation: [`−${E.inflation} pt`, `+${E.inflation} pt`], epargne: [`−${pc} %`, `+${pc} %`], age: [`${E.age} an plus tôt`, `${E.age} an plus tard`] };
-  const W = GEOM.W, gauche = 190, droite = 16, pas = 40, haut = 26, Hh = haut + s.leviers.length * pas + 6;
+  const { W, etroit } = GEOM; // téléphone : le nom du levier passe au-dessus de ses barres
+  const gauche = etroit ? 0 : 190, droite = etroit ? 0 : 16, pas = etroit ? 58 : 40, dec = etroit ? 18 : 0, haut = 26, Hh = haut + s.leviers.length * pas + 6;
   const m = Math.max(1, ...s.leviers.flatMap((l) => [Math.abs(l.bas.ecart), Math.abs(l.haut.ecart)]));
   const cx = gauche + (W - gauche - droite) / 2, demi = (W - gauche - droite) / 2 - 56; // place pour les étiquettes
   const lx = (v) => cx + (v / m) * demi;
@@ -550,18 +566,19 @@ function tornade(s) {
   svg += `<text x="${cx}" y="${haut - 12}" text-anchor="middle">Base : ${keur(s.base)}</text>`;
   s.leviers.forEach((l, k) => {
     const y0 = haut + k * pas;
-    svg += `<text x="${gauche - 10}" y="${y0 + pas / 2 + 3}" text-anchor="end">${echapper(l.libelle)}</text>`;
+    svg += etroit ? `<text x="0" y="${y0 + 15}" style="fill:var(--fg);font-weight:600">${echapper(l.libelle)}</text>` : `<text x="${gauche - 10}" y="${y0 + pas / 2 + 3}" text-anchor="end">${echapper(l.libelle)}</text>`;
     [[l.haut, "--s1", 0], [l.bas, "--s2", 1]].forEach(([c, couleur, j]) => {
-      const x1 = lx(Math.min(0, c.ecart)), x2 = lx(Math.max(0, c.ecart)), y = y0 + 6 + j * 14;
+      const x1 = lx(Math.min(0, c.ecart)), x2 = lx(Math.max(0, c.ecart)), y = y0 + 6 + dec + j * 14;
       svg += `<rect x="${x1.toFixed(1)}" y="${y}" width="${Math.max(1, x2 - x1).toFixed(1)}" height="12" rx="2" fill="var(${couleur})"/>`;
       svg += `<text x="${(c.ecart >= 0 ? x2 + 4 : x1 - 4).toFixed(1)}" y="${y + 10}" text-anchor="${c.ecart >= 0 ? "start" : "end"}">${signe(c.ecart)}${keur(Math.abs(c.ecart))}</text>`;
     });
   });
-  svg += `<line class="axe" x1="${cx}" x2="${cx}" y1="${haut - 6}" y2="${Hh - 2}"/></svg>`;
-  const cellule = (c, lib) => `<td class="m">${lib} : <b>${eur(c.valeur)}</b><div class="small"><span class="${c.ecart >= 0 ? "ecart-plus" : "ecart-moins"}">${signe(c.ecart)}${eur(Math.abs(c.ecart))}</span></div></td>`;
+  // Sur téléphone, l'axe s'interrompt sous chaque nom de levier
+  svg += (etroit ? s.leviers.map((_, k) => [haut + k * pas + dec + 2, haut + (k + 1) * pas]) : [[haut - 6, Hh - 2]]).map(([a, z]) => `<line class="axe" x1="${cx}" x2="${cx}" y1="${a}" y2="${z}"/>`).join("") + "</svg>";
+  const cellule = (c, lib) => `<td class="m" data-label="${lib}"><span class="hors-carte">${lib} : </span><b>${eur(c.valeur)}</b><div class="small"><span class="${c.ecart >= 0 ? "ecart-plus" : "ecart-moins"}">${signe(c.ecart)}${eur(Math.abs(c.ecart))}</span></div></td>`;
   return `<div style="margin-top:6px">${svg}</div>
     <ul class="legende-g" aria-label="Légende du graphique" style="list-style:none;padding:0"><li><span class="pastille" style="background:var(--s1)"></span> Levier augmenté</li><li><span class="pastille" style="background:var(--s2)"></span> Levier diminué</li></ul>
-    <div class="table-wrap" style="margin-top:8px"><table><thead><tr><th scope="col">Levier (base : ${eur(s.base)})</th><th scope="col" class="m">Diminué</th><th scope="col" class="m">Augmenté</th></tr></thead>
+    <div class="table-wrap" style="margin-top:8px"><table class="table-cartes"><thead><tr><th scope="col">Levier (base : ${eur(s.base)})</th><th scope="col" class="m">Diminué</th><th scope="col" class="m">Augmenté</th></tr></thead>
     <tbody>${s.leviers.map((l) => `<tr><th scope="row" style="${TH_LIGNE}">${echapper(l.libelle)}</th>${cellule(l.bas, cotes[l.cle]?.[0] ?? "−")}${cellule(l.haut, cotes[l.cle]?.[1] ?? "+")}</tr>`).join("")}</tbody></table></div>
     <p class="note" style="margin:8px 0 0">Plus d'inflation fait baisser le montant en euros d'aujourd'hui, même si le montant affiché sur ton relevé est plus élevé. Ce sont des ordres de grandeur sur des hypothèses, pas des prévisions.</p>`;
 }
@@ -576,7 +593,7 @@ function rendreCrise() {
   const ageDebut = uiCrise.moment === "bientot" ? age0 + 1 : uiCrise.moment === "avant" ? Math.max(age0 + 1, PRage - 5) : Math.max(age0 + 1, PRage);
   let r;
   try { r = simulerCrise(plan, p, { crise: uiCrise.id, ageDebut, inclureAchat: achatInclus() }); }
-  catch (e) { console.error(e); out.innerHTML = `<p class="erreur">Simulation impossible : ${echapper(e.message)}</p>`; return; }
+  catch (e) { console.error(e); poserCle("bloc-crise", "Simulation impossible"); out.innerHTML = `<p class="erreur">Simulation impossible : ${echapper(e.message)}</p>`; return; }
   const reel = montantsReels(), infl = (H.inflation ?? 0) / 100;
   const defl = (i) => (reel ? Math.pow(1 + infl, -i) : 1);
   const S = r.sans, G = r.garde, P = r.panique, d = r.debut, n = r.crise.annees.length;
@@ -602,6 +619,7 @@ function rendreCrise() {
     [`10 ans après (${ages[iRet]} ans), en gardant le cap`, cmp(G[iRet].financier * defl(iRet), S[iRet].financier * defl(iRet))],
     [`10 ans après (${ages[iRet]} ans), en paniquant`, cmp(P[iRet].financier * defl(iRet), S[iRet].financier * defl(iRet))],
   ];
+  poserCle("bloc-crise", `Au pire −${pct(100 * perte / (S[iMin].financier || 1))}, à ${ages[iMin]} ans`);
   out.innerHTML = `<p class="small" style="margin:0 0 8px"><b>${echapper(r.crise.libelle)}</b>, rejouée à partir de ${ages[d]} ans : ${echapper(r.crise.resume)}</p>
     ${svg}
     <div class="tuiles quatre">${tuiles.map(([k, v]) => `<div class="tuile"><span>${k}</span><b class="num">${v}</b></div>`).join("")}</div>
@@ -620,7 +638,7 @@ let cacheHistorique = { cle: null, r: null };
 let cacheInflation = { cle: null, r: null };
 function rendreHistorique() {
   const out = $("#hist-resultat"); if (!out) return;
-  if (!HISTORIQUE.annees?.length) { out.innerHTML = `<p class="note">Données historiques indisponibles.</p>`; return; }
+  if (!HISTORIQUE.annees?.length) { out.innerHTML = `<p class="note">Données historiques indisponibles.</p>`; poserCle("bloc-historique", "Données indisponibles"); return; }
   const plan = etat.brouillon, p = profilPourMoteur();
   const retraiteDeja = (Math.round(normaliserProfil(p).age ?? 0)) >= (projectionCourante(achatInclus(), { central: true }).retraite?.age ?? plan.hypotheses.ageRetraite ?? 64);
   const depart = retraiteDeja ? "maintenant" : uiHistorique.depart;
@@ -630,8 +648,8 @@ function rendreHistorique() {
   try {
     if (cacheHistorique.cle === cle) r = cacheHistorique.r;
     else { r = backtesterHistorique(plan, p, { series: HISTORIQUE.annees, longueur: uiHistorique.longueur, depart, inclureAchat: achatInclus(), estimations: HISTORIQUE.estimations }); cacheHistorique = { cle, r }; }
-  } catch (e) { console.error(e); out.innerHTML = `<p class="erreur">Simulation impossible : ${echapper(e.message)}</p>`; return; }
-  if (!r.fenetres.length) { out.innerHTML = `<p class="note">Données historiques indisponibles pour cette durée.</p>`; return; }
+  } catch (e) { console.error(e); poserCle("bloc-historique", "Simulation impossible"); out.innerHTML = `<p class="erreur">Simulation impossible : ${echapper(e.message)}</p>`; return; }
+  if (!r.fenetres.length) { out.innerHTML = `<p class="note">Données historiques indisponibles pour cette durée.</p>`; poserCle("bloc-historique", "Données indisponibles"); return; }
   const S = r.synthese, ages = r.fenetres[0].trajectoireReelle.map((pt) => pt.age);
   const ymax = echelle(Math.max(1, ...r.fenetres.map((f) => Math.max(...f.trajectoireReelle.map((pt) => pt.valeur)))));
   const { x, y, s } = cadre(ages, ymax);
@@ -660,13 +678,14 @@ function rendreHistorique() {
   const substit = r.fenetres.some((f) => f.anneesEstimees?.bitcoin > 0);
   const sources = Object.entries(HISTORIQUE.sources ?? {}).filter(([, v]) => v);
   const fiabilite = Object.entries(HISTORIQUE.fiabilite ?? {}).filter(([, v]) => v);
+  poserCle("bloc-historique", `Le capital tient dans ${Math.round(100 * (S.tauxSucces ?? 0))} % des périodes`);
   out.innerHTML = `<p style="margin:0 0 6px"><b>Dans ${Math.round(100 * (S.tauxSucces ?? 0))} % des périodes historiques, ton capital aurait tenu</b> (${S.nb} périodes de ${r.longueur} ans, départ à ${r.ageDepart} ans).</p>
     ${svg}
     <ul class="points" style="margin-top:6px">${ligneS("Pire", S.pire)}${ligneS("Médiane", S.mediane)}${ligneS("Meilleure", S.meilleure)}
       <li>Scénario central du plan, au même horizon (patrimoine financier en euros d'aujourd'hui) : <b class="num">${eur(r.centralReelFinFenetre)}</b></li></ul>
     <p class="note" style="margin:6px 0 0">${nbMesurees} période${nbMesurees > 1 ? "s" : ""} sur ${S.nb} ${nbMesurees > 1 ? "reposent" : "repose"} uniquement sur des données mesurées${detientBtc ? " (hors bitcoin, remplacé par les actions avant 2018)" : ""}.</p>
-    <div class="table-wrap"><table><caption class="small" style="text-align:left">Les 3 pires périodes</caption><thead><tr><th>Période</th><th>Inflation moyenne</th><th>Capital réel en fin de période</th><th>Capital épuisé à</th><th>Données estimées</th></tr></thead><tbody>
-      ${trois.map((f) => `<tr><td>${f.debut}–${f.fin}</td><td>${pct(f.inflationMoyenne)}</td><td class="num">${eur(f.capitalReelFinFenetre)}</td><td>${f.ageEpuisement != null ? `${f.ageEpuisement} ans` : "—"}</td><td>${echapper(estimeesDe(f)) || "—"}</td></tr>`).join("")}</tbody></table></div>
+    <div class="table-wrap"><table class="table-cartes"><caption class="small" style="text-align:left">Les 3 pires périodes</caption><thead><tr><th>Période</th><th>Inflation moyenne</th><th>Capital réel en fin de période</th><th>Capital épuisé à</th><th>Données estimées</th></tr></thead><tbody>
+      ${trois.map((f) => `<tr><td>${f.debut}–${f.fin}</td><td data-label="Inflation moyenne">${pct(f.inflationMoyenne)}</td><td class="num" data-label="Capital réel à la fin">${eur(f.capitalReelFinFenetre)}</td><td data-label="Capital épuisé à">${f.ageEpuisement != null ? `${f.ageEpuisement} ans` : "—"}</td><td class="texte" data-label="Données estimées">${echapper(estimeesDe(f)) || "—"}</td></tr>`).join("")}</tbody></table></div>
     ${substit ? `<p class="note" style="margin:8px 0 0">Avant 2018, le bitcoin n'était pas accessible de façon réaliste et liquide à un épargnant français : sa part est remplacée par des actions pour les années concernées.</p>` : ""}
     ${sources.length ? `<details style="margin-top:8px"><summary class="small">Sources</summary><ul class="points">${sources.map(([k, v]) => `<li><b>${echapper(k)}</b> : ${echapper(v)}</li>`).join("")}${fiabilite.map(([k, v]) => `<li><b>${echapper(k)}</b> : Données estimées : ${echapper(v)}</li>`).join("")}</ul></details>` : ""}`;
 }
@@ -678,16 +697,17 @@ function rendreInflation() {
   try {
     if (cacheInflation.cle === cle) r = cacheInflation.r;
     else { r = scenarioInflation(plan, p, { taux: uiInflation.taux, inclureAchat: achatInclus() }); cacheInflation = { cle, r }; }
-  } catch (e) { console.error(e); out.innerHTML = `<p class="erreur">Simulation impossible : ${echapper(e.message)}</p>`; return; }
+  } catch (e) { console.error(e); poserCle("bloc-inflation", "Simulation impossible"); out.innerHTML = `<p class="erreur">Simulation impossible : ${echapper(e.message)}</p>`; return; }
   const classes = [["securite", "Livrets"], ["prudent", "Fonds euros"], ["bourse", "Actions"], ["or", "Or"], ["scpi", "SCPI"], ["bitcoin", "Bitcoin"]];
-  const L = 680, ligneH = 26, gauche = 110, droite = 56, H = classes.length * ligneH + 22;
+  const L = GEOM.W, ligneH = 26, gauche = GEOM.etroit ? 84 : 110, droite = 56, H = classes.length * ligneH + 22;
   const finale = (k) => { const s = r.indicesReels[k]; return Array.isArray(s) && s.length ? s[s.length - 1] : 0; };
   const vmax = Math.max(120, ...classes.map(([k]) => finale(k))) * 1.05;
   const xv = (v) => gauche + (v / vmax) * (L - gauche - droite);
   let svg = `<svg class="graphe" viewBox="0 0 ${L} ${H}" role="img" aria-label="Pouvoir d'achat final par classe d'actifs, base 100">`;
   classes.forEach(([k, lib], i) => {
     const v = finale(k), yy = 8 + i * ligneH;
-    svg += `<text x="${gauche - 8}" y="${yy + 14}" text-anchor="end">${lib}</text><rect x="${gauche}" y="${yy + 2}" width="${Math.max(1, xv(v) - gauche).toFixed(1)}" height="${ligneH - 8}" fill="${v >= 100 ? "var(--s1)" : "var(--s2)"}" fill-opacity="0.85"/><text x="${xv(v) + 6}" y="${yy + 14}">${Math.round(v)}</text>`;
+    const xt = xv(v) + 6, xl = xt < xv(100) + 3 && xt + 24 > xv(100) ? xv(100) + 6 : xt; // jamais sous le repère « 100 »
+    svg += `<text x="${gauche - 8}" y="${yy + 14}" text-anchor="end">${lib}</text><rect x="${gauche}" y="${yy + 2}" width="${Math.max(1, xv(v) - gauche).toFixed(1)}" height="${ligneH - 8}" fill="${v >= 100 ? "var(--s1)" : "var(--s2)"}" fill-opacity="0.85"/><text x="${xl}" y="${yy + 14}">${Math.round(v)}</text>`;
   });
   svg += `<line x1="${xv(100)}" x2="${xv(100)}" y1="4" y2="${H - 14}" stroke="var(--fg)" stroke-width="1.5" stroke-dasharray="4 4"/><text x="${xv(100)}" y="${H - 2}" text-anchor="middle">100 = pouvoir d'achat d'aujourd'hui</text></svg>`;
   const E = r.patrimoine, R = r.retraite;
@@ -695,6 +715,7 @@ function rendreInflation() {
   const effet = R.ageEpuisementCentral !== R.ageEpuisementScenario
     ? `<li>Effet sur la retraite : capital épuisé à ${ageTxt(R.ageEpuisementScenario)} au lieu de ${ageTxt(R.ageEpuisementCentral)} dans le scénario central.</li>` : "";
   const S = SCENARIO_INFLATION;
+  poserCle("bloc-inflation", `Écart dans ${r.duree} ans : ${E.ecart >= 0 ? "+" : "−"}${eur(Math.abs(E.ecart))}`);
   out.innerHTML = `${svg}
     <ul class="points" style="margin-top:6px">
       <li>Dans ${r.duree} ans, ton patrimoine financier réel (hors résidence) serait de <b class="num">${eur(E.scenarioReel)}</b> contre <b class="num">${eur(E.centralReel)}</b> dans le scénario central, soit <b class="num">${E.ecart >= 0 ? "+" : "−"}${eur(Math.abs(E.ecart))}</b> (${E.ecart >= 0 ? "+" : "−"}${pct(Math.abs(E.ecartPct))}).</li>${effet}${achatInclus() ? `<li>Ce résultat inclut ton projet d'achat : avec un crédit à taux fixe, les mensualités ne bougent pas alors que le loyer évité suit l'inflation, ce qui amortit le choc.</li>` : ""}</ul>
@@ -778,15 +799,19 @@ function blocTranches(r, defl, unite) {
   const hausse = p0.salaireDans10Ans > 0 ? `selon ton salaire espéré dans 10 ans (${eur(p0.salaireDans10Ans)}), puis ta carrière` : `selon ta carrière : ${echapper((carriereDe(plan, p0).libelle ?? "").toLowerCase())}, en plus de l'inflation (${pct(plan.hypotheses.inflation ?? 0)})`;
   return `<section class="panneau" id="tr-tranches" data-min="intermediaire"><h2>Tous les 5 ans</h2>
     <p class="note" style="margin:4px 0 8px">Scénario central, en suivant le plan. Salaire ${hausse} ; l'épargne suit le salaire. Montants ${unite}. Survole une barre pour le détail.</p>
-    <div class="table-wrap"><table><thead><tr><th></th><th class="m">Âge</th><th class="m">Salaire net</th><th class="m">Épargne / mois</th><th class="m">Placements</th><th>Répartition</th><th>Ce qui change</th></tr></thead><tbody>${lignes}</tbody></table></div>
+    <div class="table-wrap"><table class="col-fixe"><thead><tr><th></th><th class="m">Âge</th><th class="m">Salaire net</th><th class="m">Épargne / mois</th><th class="m">Placements</th><th>Répartition</th><th>Ce qui change</th></tr></thead><tbody>${lignes}</tbody></table></div>
     <div class="legende-g">${legende}</div>
-    ${ev.length ? `<h3 style="margin:16px 0 0">Les bascules du plan</h3><ul class="bascules">${ev.map((e) => `<li><b class="quand">${C[e.y].age} ans</b><span>${texteLie(e.texte)}</span></li>`).join("")}</ul>` : ""}
+    ${ev.length ? `${ouvrirPli("tr-bascules", "Les bascules du plan", `${ev.length} étape${ev.length > 1 ? "s" : ""}`)}<ul class="bascules">${ev.map((e) => `<li><b class="quand">${C[e.y].age} ans</b><span>${texteLie(e.texte)}</span></li>`).join("")}</ul></details>` : ""}
   </section>`;
 }
 
 // Écouteurs de l'onglet Trajectoire (scénarios, fiscalité, crise, histoire, inflation, âge d'achat), attachés une seule fois au démarrage par app.js
 export function monterTrajectoire() {
-  $("#trajectoire").addEventListener("change", (e) => {
+  suivrePlis($("#vue-trajectoire"));
+  let refermer = []; // à l'impression, tout est déplié
+  addEventListener("beforeprint", () => { refermer = [...document.querySelectorAll("details.pli:not([open])")]; refermer.forEach((e) => { e.open = true; }); });
+  addEventListener("afterprint", () => { refermer.forEach((e) => { e.open = false; }); refermer = []; });
+  $("#contenu-trajectoire").addEventListener("change", (e) => {
     const t = e.target;
     if (t.id === "fs-scenario") simFiscale.scenario = t.value;
     else if (t.id === "fs-annee") simFiscale.annee = Number(t.value);
@@ -801,7 +826,7 @@ export function monterTrajectoire() {
     memo.set("sim-fiscale", simFiscale);
     rendreFiscal();
   });
-  $("#trajectoire").addEventListener("click", (e) => {
+  $("#contenu-trajectoire").addEventListener("click", (e) => {
     const t = e.target;
     if (t.id === "ab-figer") { figerScenario(t); return; }
     if (!t.dataset?.supprSc) return;
@@ -811,11 +836,11 @@ export function monterTrajectoire() {
     rafraichirScenarios();
   });
   $("#t-reel").addEventListener("change", rendreTrajectoire);
-  $("#trajectoire").addEventListener("change", (e) => {
+  $("#contenu-trajectoire").addEventListener("change", (e) => {
     if (e.target.id === "crise-choix") { uiCrise.id = e.target.value; memo.set("crise-id", uiCrise.id); rendreCrise(); }
     if (e.target.id === "crise-moment") { uiCrise.moment = e.target.value; memo.set("crise-moment", uiCrise.moment); rendreCrise(); }
   });
-  $("#trajectoire").addEventListener("change", (e) => {
+  $("#contenu-trajectoire").addEventListener("change", (e) => {
     if (e.target.id === "hist-longueur") { uiHistorique.longueur = Number(e.target.value) === 20 ? 20 : 30; memo.set("hist-longueur", uiHistorique.longueur); rendreHistorique(); }
     if (e.target.id === "hist-depart") { uiHistorique.depart = e.target.value === "maintenant" ? "maintenant" : "retraite"; memo.set("hist-depart", uiHistorique.depart); rendreHistorique(); }
     if (e.target.id === "infl-taux") { uiInflation.taux = Number(e.target.value); memo.set("infl-taux", uiInflation.taux); rendreInflation(); }

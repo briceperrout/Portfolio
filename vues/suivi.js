@@ -1,10 +1,10 @@
 // Règle d'architecture : une vue exporte rendre<Nom>() et monter<Nom>() (écouteurs, appelée une seule fois par app.js
 // au démarrage) et n'a aucun effet de bord au niveau module. Elle importe ui/commun.js et les modules métier, et des
 // fonctions (jamais de const/let) d'app.js : import circulaire sûr car ces fonctions sont hissées.
-import { $, clone, fusion, memo, etat, echapper, keur, proches, cle, docCourant, GEOM, PROFIL_VIDE, PROFIL_EXEMPLE } from "../ui/commun.js";
+import { $, clone, fusion, memo, etat, echapper, keur, proches, cle, docCourant, GEOM, graduation, PROFIL_VIDE, PROFIL_EXEMPLE } from "../ui/commun.js";
 import { referenceSuivi, moisEntre, prevuA } from "../projection.js";
 import { releveDepuisImport, lireReleveColle, eur, pct, COMPTES_PRU, analyser, comparerReleve, etatReleve, calculerPRU } from "../moteur.js";
-import { nomVue } from "../niveaux.js";
+import { nomVue, texteAuNiveau } from "../niveaux.js";
 import { lierTermes } from "../lexique.js";
 import { versCSV, echeancesProfil, echeancesGenerales } from "../calendrier.js";
 import { normaliserProfil, profilPourMoteur, lienFiche, rendreResultats, texteLie, niveauCourant, telechargerFichier, echelle, colonnesSurvol } from "../app.js";
@@ -244,9 +244,10 @@ function graphiqueSuivi(ref, releves) {
   const x = (m) => g + (m * (W - g - d)) / N;
   const y = (v) => H - b - (Math.max(0, v) * (H - b - h)) / ymax;
   let svg = `<svg class="graphe" viewBox="0 0 ${W} ${H}" role="img" aria-label="Placements réels comparés à la prévision">`;
-  for (let k = 0; k <= 4; k++) { const v = (ymax * k) / 4; svg += `<line class="grille-l" x1="${g}" x2="${W - d}" y1="${y(v)}" y2="${y(v)}"/><text x="${g - 8}" y="${y(v) + 4}" text-anchor="end">${keur(v)}</text>`; }
-  const pasX = N <= 24 ? 3 : N <= 60 ? 6 : 12;
-  for (let m = 0; m <= N; m += pasX) svg += `<text x="${x(m)}" y="${H - 9}" text-anchor="middle">${libMois(ajouterMois(ref.date, m))}</text>`;
+  for (let k = 0; k <= 4; k++) { const v = (ymax * k) / 4; svg += `<line class="grille-l" x1="${g}" x2="${W - d}" y1="${y(v)}" y2="${y(v)}"/><text x="${g - 8}" y="${y(v) + 4}" text-anchor="end">${graduation(v)}</text>`; }
+  const place = Math.floor((W - g - d) / 72); // libellés de mois qui tiennent sans se toucher
+  const pasX = [3, 6, 12, 24, 36, 60].find((p) => N / p <= place) ?? 120;
+  for (let m = 0; m <= N; m += pasX) { const bord = x(m) + 32 > W; svg += `<text x="${bord ? W - 1 : x(m)}" y="${H - 9}" text-anchor="${bord ? "end" : "middle"}">${libMois(ajouterMois(ref.date, m))}</text>`; } // le dernier s'aligne sur le bord
   svg += `<line class="axe" x1="${g}" x2="${W - d}" y1="${H - b}" y2="${H - b}"/>`;
   const bande = prev.map((p, m) => `${x(m).toFixed(1)},${y(p.p90).toFixed(1)}`).concat(prev.map((p, m) => `${x(m).toFixed(1)},${y(p.p10).toFixed(1)}`).reverse()).join(" ");
   svg += `<polygon points="${bande}" fill="var(--s1)" fill-opacity="0.13"/>`;
@@ -271,7 +272,7 @@ function graphiqueComptes(releves) {
   const larg = Math.min(46, pas * 0.62);
   const y = (v) => H - b - (v * (H - b - h)) / ymax;
   let svg = `<svg class="graphe" viewBox="0 0 ${W} ${H}" role="img" aria-label="Montant de chaque famille de comptes à chaque relevé">`;
-  for (let k = 0; k <= 4; k++) { const v = (ymax * k) / 4; svg += `<line class="grille-l" x1="${g}" x2="${W - d}" y1="${y(v)}" y2="${y(v)}"/><text x="${g - 8}" y="${y(v) + 4}" text-anchor="end">${keur(v)}</text>`; }
+  for (let k = 0; k <= 4; k++) { const v = (ymax * k) / 4; svg += `<line class="grille-l" x1="${g}" x2="${W - d}" y1="${y(v)}" y2="${y(v)}"/><text x="${g - 8}" y="${y(v) + 4}" text-anchor="end">${graduation(v)}</text>`; }
   liste.forEach((r, i) => {
     const cx = g + pas * (i + 0.5), x0 = cx - larg / 2;
     const pf = parFamille(r.placements);
@@ -283,7 +284,7 @@ function graphiqueComptes(releves) {
       if (haut > 0) svg += `<rect x="${x0.toFixed(1)}" y="${(y1).toFixed(1)}" width="${larg.toFixed(1)}" height="${haut.toFixed(1)}" rx="2" fill="var(${f.couleur})"/>`;
       cumul += v;
     }
-    if (liste.length <= 8 || (liste.length - 1 - i) % 2 === 0) svg += `<text x="${cx}" y="${H - 9}" text-anchor="middle">${libMois(r.date)}</text>`;
+    if ((liste.length - 1 - i) % Math.ceil(62 / pas) === 0) svg += `<text x="${cx}" y="${H - 9}" text-anchor="middle">${libMois(r.date)}</text>`;
     const detail = familles.map((f) => [f.nom, pf.get(f.nom) ?? 0]).filter(([, v]) => v > 0.5).map(([n, v]) => `${n} : ${eur(v)}`).join("\n");
     svg += `<rect x="${(cx - pas / 2).toFixed(1)}" y="${h}" width="${pas.toFixed(1)}" height="${H - b - h}" fill="transparent" data-bulle="${echapper(`${libMois(r.date)} · total ${eur(r.total)}\n${detail}`)}"/>`;
   });
@@ -326,7 +327,7 @@ function htmlMoisProchain() {
   const note = provisoire ? "Calculé sur les montants saisis ci-dessus, relevé pas encore noté : virements du mois et achats d'ETF qui en découlent." : "D'après ton dernier relevé, voici les virements qui rapprochent chaque compte de sa cible.";
   return `<section class="panneau"><h2>${titre}</h2>
       <p class="note" style="margin:4px 0 8px">${note}</p>
-      <div class="table-wrap"><table><tbody>${mvts.map((m) => `<tr><td>${texteLie(libMvt(m))}${m.note ? `<div class="note">${texteLie(m.note)}</div>` : ""}</td><td class="m"><span class="${m.sens === "retrait" ? "ecart-moins" : m.sens === "versement" ? "ecart-plus" : "muted"}">${m.sens === "retrait" ? "−" : m.sens === "versement" ? "+" : "⇄ "}${eur(m.montant)}</span></td></tr>`).join("") || '<tr><td class="muted">Aucun mouvement.</td></tr>'}</tbody></table></div>
+      <div class="table-wrap"><table><tbody>${mvts.map((m) => `<tr><td>${texteLie(libMvt(m))}${m.note ? `<div class="note">${texteLie(texteAuNiveau({ texte: m.note, horsNiveau: m.horsNiveau }, niveauCourant()))}</div>` : ""}</td><td class="m"><span class="${m.sens === "retrait" ? "ecart-moins" : m.sens === "versement" ? "ecart-plus" : "muted"}">${m.sens === "retrait" ? "−" : m.sens === "versement" ? "+" : "⇄ "}${eur(m.montant)}</span></td></tr>`).join("") || '<tr><td class="muted">Aucun mouvement.</td></tr>'}</tbody></table></div>
       <p class="small" style="margin:8px 0 0"><a class="lien-fiche" href="#reequilibrage">Voir le détail et les actions dans « ${nomVue("reequilibrage", niveauCourant())} » →</a></p></section>`;
 }
 
@@ -427,7 +428,7 @@ export function rendreSuivi() {
       const T = pruRes.total;
       html += `<section class="panneau"><h2>Prix de revient et plus-values latentes</h2>
         <p class="note" style="margin:4px 0 8px">Part de ton argent versé (le capital) et gains ou pertes non réalisés sur tes comptes de bourse et d'assurance-vie.</p>
-        <div class="table-wrap"><table><thead><tr><th>Compte</th><th class="m">Valeur actuelle</th><th class="m">Capital versé</th><th class="m">Plus-value latente</th><th class="m">%</th></tr></thead><tbody>${lignesPRU}</tbody>
+        <div class="table-wrap"><table class="col-fixe"><thead><tr><th>Compte</th><th class="m">Valeur actuelle</th><th class="m">Capital versé</th><th class="m">Plus-value latente</th><th class="m">%</th></tr></thead><tbody>${lignesPRU}</tbody>
         ${T ? `<tfoot><tr><td><b>Total${T.complet ? "" : " (comptes connus)"}</b></td><td class="m">${eur(T.solde)}</td><td class="m">${eur(T.verse)}</td><td class="m"><b>${fmtPV(T.pv)}</b></td><td class="m">${fmtPct(T.pvPct)}</td></tr></tfoot>` : ""}</table></div>
         <p class="note" style="margin:8px 0 0">Le capital versé est celui de ton fichier (colonne « versements cumulés ») quand il existe. Sinon il est <b>estimé</b> : solde du premier relevé, plus les versements prévus par le plan depuis. Importe un fichier avec les versements cumulés pour un chiffre exact. Gains avant impôt et prélèvements sociaux.</p></section>`;
     }
@@ -444,7 +445,7 @@ export function rendreSuivi() {
     html += `<section class="panneau"><h2>Évolution compte par compte</h2>
       <p class="note" style="margin:4px 0 8px">Chaque barre est un relevé, découpée par famille de comptes. Survole une barre pour le détail.</p>
       ${graphiqueComptes(releves)}
-      <div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>Compte</th>${avant ? `<th class="m">${libMois(avant.date)}</th>` : ""}<th class="m">${libMois(der.date)}</th>${avant ? '<th class="m">Variation</th>' : ""}<th class="m">Cible du plan</th><th class="m">Reste à faire</th></tr></thead><tbody>${lignesComptes}</tbody></table></div>
+      <div class="table-wrap" style="margin-top:12px"><table class="col-fixe"><thead><tr><th>Compte</th>${avant ? `<th class="m">${libMois(avant.date)}</th>` : ""}<th class="m">${libMois(der.date)}</th>${avant ? '<th class="m">Variation</th>' : ""}<th class="m">Cible du plan</th><th class="m">Reste à faire</th></tr></thead><tbody>${lignesComptes}</tbody></table></div>
       <p class="note" style="margin:8px 0 0">« Reste à faire » : ce qu'il manque (+) ou ce qu'il y a en trop (−) sur chaque compte par rapport à la cible d'aujourd'hui. L'épargne des prochains mois le comble petit à petit.</p></section>`;
 
     const lignes = releves.slice().reverse().map((r) => {
@@ -455,14 +456,14 @@ export function rendreSuivi() {
         <td class="m"><button type="button" class="lien" data-suppr-releve="${r.date}" aria-label="Supprimer le relevé de ${libMois(r.date)}">Supprimer</button></td></tr>`;
     }).join("");
     html += `<section class="panneau"><h2>Tous les relevés</h2>
-        <div class="table-wrap" style="margin-top:8px"><table><thead><tr><th>Mois</th><th class="m">Total réel</th><th class="m">Prévu</th><th class="m">Écart</th><th></th></tr></thead><tbody>${lignes}</tbody></table></div>
+        <div class="table-wrap" style="margin-top:8px"><table class="col-fixe"><thead><tr><th>Mois</th><th class="m">Total réel</th><th class="m">Prévu</th><th class="m">Écart</th><th></th></tr></thead><tbody>${lignes}</tbody></table></div>
         <p class="note" style="margin:10px 0 0">La prévision part du relevé de ${libMois(ref.date)}, avec le plan de l'époque. Après un changement de plan ou un gros événement (achat, héritage), recale-la sur le dernier relevé.
         <button type="button" class="lien" id="btn-recaler">Recaler la prévision sur le dernier relevé</button></p>
       </section>`;
   } else {
     html += `<section class="panneau"><p class="muted" style="margin:0">Aucun relevé pour l'instant. Le premier relevé fixe le point de départ de la prévision ; les suivants montrent si ton patrimoine avance comme prévu.</p></section>`;
   }
-  $("#suivi").innerHTML = html + blocCalendrier();
+  $("#contenu-suivi").innerHTML = html + blocCalendrier();
   rendreImportReleve("suivi");
 }
 
@@ -472,8 +473,8 @@ export function ouvrirSuivi() { messageSuivi = ""; rendreSuivi(); }
 
 // Écouteurs de l'onglet Suivi (relevés, fichier déposé, calendrier), attachés une seule fois au démarrage par app.js
 export function monterSuivi() {
-  $("#suivi").addEventListener("change", (e) => { if (e.target.id === "cal-vue") { calendrier.vue = e.target.value; calendrier.message = ""; rendreSuivi(); } });
-  $("#suivi").addEventListener("click", async (e) => {
+  $("#contenu-suivi").addEventListener("change", (e) => { if (e.target.id === "cal-vue") { calendrier.vue = e.target.value; calendrier.message = ""; rendreSuivi(); } });
+  $("#contenu-suivi").addEventListener("click", async (e) => {
     if (e.target.id === "cal-tout") { calendrier.complet = !calendrier.complet; rendreSuivi(); }
     if (e.target.id === "cal-export") {
       try {
@@ -485,9 +486,9 @@ export function monterSuivi() {
       rendreSuivi();
     }
   });
-  $("#suivi").addEventListener("change", (e) => { if (e.target.id === "suivi-mois") { moisReleve = e.target.value || null; planifierApercuSuivi(); } });
-  monterImportReleve("suivi", { racine: () => $("#suivi"), libelleAppliquer: "Utiliser ces montants", appliquer: appliquerImportSuivi });
-  $("#suivi").addEventListener("input", (e) => {
+  $("#contenu-suivi").addEventListener("change", (e) => { if (e.target.id === "suivi-mois") { moisReleve = e.target.value || null; planifierApercuSuivi(); } });
+  monterImportReleve("suivi", { racine: () => $("#contenu-suivi"), libelleAppliquer: "Utiliser ces montants", appliquer: appliquerImportSuivi });
+  $("#contenu-suivi").addEventListener("input", (e) => {
     const id = e.target.dataset?.releve; if (!id) return;
     const v = lireSaisieNumerique(e.target, { vide: 0 });
     if (v === undefined) return; // solde refusé (négatif, illisible…) : message sous le champ, relevé inchangé
@@ -497,5 +498,5 @@ export function monterSuivi() {
     const el = $("#releve-total"); if (el) el.textContent = eur(total);
     planifierApercuSuivi();
   });
-  $("#suivi").addEventListener("click", actionSuivi);
+  $("#contenu-suivi").addEventListener("click", actionSuivi);
 }

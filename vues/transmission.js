@@ -75,13 +75,13 @@ export function rendreDepart() {
   enfants.push(noeudDepart("h3", "Sort de tes comptes", { style: "margin:12px 0 4px" }));
   if (!lignes.length) enfants.push(noeudDepart("p", "Aucun compte avec un solde à examiner (les comptes à l'étranger ne sont pas concernés).", { class: "muted", style: "margin:0" }));
   else {
-    const wrap = noeudDepart("div", null, { class: "table-wrap" }), tab = noeudDepart("table"), tete = noeudDepart("thead"), tr = document.createElement("tr");
+    const wrap = noeudDepart("div", null, { class: "table-wrap" }), tab = noeudDepart("table", null, { class: "table-cartes" }), tete = noeudDepart("thead"), tr = document.createElement("tr");
     ["Compte", "Solde", "Décision", "Pourquoi"].forEach((t, i) => tr.append(noeudDepart("th", t, i === 1 ? { class: "m" } : {})));
     tete.append(tr);
     const corps = noeudDepart("tbody");
     lignes.forEach((l) => {
       const ligne = document.createElement("tr");
-      ligne.append(noeudDepart("td", l.libelle), noeudDepart("td", eur(l.solde), { class: "m num" }), noeudDepart("td", ACTION_DEPART[l.action] ?? l.action), noeudDepart("td", l.explication));
+      ligne.append(noeudDepart("td", l.libelle), noeudDepart("td", eur(l.solde), { class: "m num", "data-label": "Solde" }), noeudDepart("td", ACTION_DEPART[l.action] ?? l.action, { "data-label": "Décision" }), noeudDepart("td", l.explication, { class: "texte" }));
       corps.append(ligne);
     });
     tab.append(tete, corps); wrap.append(tab); enfants.push(wrap);

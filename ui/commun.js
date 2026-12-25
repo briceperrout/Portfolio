@@ -1,6 +1,8 @@
 // Règle d'architecture : ui/commun.js porte l'état partagé et les helpers DOM transverses ;
 // il n'importe JAMAIS app.js ni vues/*. Chaque vue (vues/<nom>.js) exporte rendre<Nom>() et
 // monter<Nom>() (écouteurs, appelée une fois par app.js au démarrage) sans effet de bord au niveau module.
+import { PLAN } from "../plan.js";
+import { PRELEVEMENTS, PFU } from "../fiscal.js";
 export { echapper } from "../utilitaires.js";
 
 // État global de l'application : rempli par app.js (Object.assign) une fois le profil par défaut connu.
@@ -23,6 +25,43 @@ export function fusion(base, sur) {
   const r = clone(base);
   for (const k of Object.keys(sur)) if (!CLES_INTERDITES.has(k)) r[k] = Object.hasOwn(base, k) ? fusion(base[k], sur[k]) : clone(sur[k]);
   return r;
+}
+// Plans enregistrés avec une version plus ancienne du modèle : on garde tes
+// valeurs, mais l'ordre de remplissage des comptes reprend celui du modèle.
+export function migrerPlan(stocke) {
+  const plan = fusion(PLAN, stocke);
+  // Les liens vers les fiches suivent toujours la version du site
+  for (const [id, e] of Object.entries(PLAN.enveloppes)) if (plan.enveloppes[id]) plan.enveloppes[id].fiche = e.fiche;
+  if ((stocke?.version ?? 1) < PLAN.version) {
+    // Version 5 : Livret Jeune ajouté aux listes de comptes
+    for (const chemin of ["residence.reserveesFrance", "achatRP.enveloppesApport"]) {
+      const l = lire(plan, chemin);
+      if (Array.isArray(l) && !l.includes("livretJeune")) l.splice(Math.max(0, l.indexOf("lep") + 1), 0, "livretJeune");
+    }
+    const maxBtc = stocke?.remplissage?.bitcoin?.find?.((e) => typeof e === "object")?.max;
+    plan.remplissage = clone(PLAN.remplissage);
+    // Version 6 : cold wallet à partir de 5 000 € (au lieu de 2 000 €), taux de crédit actualisé
+    if (maxBtc != null && (stocke?.version ?? 1) >= 6) plan.remplissage.bitcoin[0].max = maxBtc;
+    if ((stocke?.version ?? 1) < 6 && plan.achatRP?.tauxCredit === 3.3) plan.achatRP.tauxCredit = PLAN.achatRP.tauxCredit;
+    // Version 7 : immobilier valorisé comme l'inflation (au lieu de 1 %), bitcoin suivi en dollars
+    if ((stocke?.version ?? 1) < 7 && plan.hypotheses?.valorisationImmobiliere === 1) plan.hypotheses.valorisationImmobiliere = PLAN.hypotheses.valorisationImmobiliere;
+    // Version 10 : « Comptes à l'étranger » (traités comme un compte-titres) ajoutés aux listes de comptes
+    if ((stocke?.version ?? 1) < 10) {
+      if (Array.isArray(plan.reequilibrage?.venteGroupee) && !plan.reequilibrage.venteGroupee.includes("comptesEtrangers")) {
+        const k = plan.reequilibrage.venteGroupee.indexOf("cto");
+        plan.reequilibrage.venteGroupee.splice(k >= 0 ? k + 1 : plan.reequilibrage.venteGroupee.length, 0, "comptesEtrangers");
+      }
+      if (plan.fiscalite?.gains && plan.fiscalite.gains.comptesEtrangers == null) plan.fiscalite.gains.comptesEtrangers = PLAN.fiscalite.gains.comptesEtrangers;
+    }
+    // Version 11 : la fiscalité des SCPI suit la tranche réelle du foyer (l'ancienne valeur figée, 30 % + prélèvements sociaux, redevient « automatique »)
+    if ((stocke?.version ?? 1) < 11 && plan.fiscalite?.gains && plan.fiscalite.gains.scpi === 30 + PRELEVEMENTS.PS_PATRIMOINE) plan.fiscalite.gains.scpi = null;
+    // Version 12 : intérêts du PEL à 30 % (17,2 % de prélèvements sociaux) au lieu de la flat tax de 31,4 %
+    if ((stocke?.version ?? 1) < 12 && plan.fiscalite?.gains?.pel === PFU) plan.fiscalite.gains.pel = PLAN.fiscalite.gains.pel;
+    // Version 12 : date de vérification du record du bitcoin ; un record saisi n'a pas été vérifié par le site
+    if ((stocke?.version ?? 1) < 12 && plan.bitcoin && (plan.bitcoin.recordDollars !== PLAN.bitcoin.recordDollars || plan.bitcoin.dateRecord !== PLAN.bitcoin.dateRecord)) plan.bitcoin.recordVerifieLe = "";
+    plan.version = PLAN.version;
+  }
+  return plan;
 }
 export const crochets = { ecriture: null }; // synchronisation multi-appareils (plus bas) : prévenue après chaque écriture locale
 export const memo = {
@@ -554,8 +593,42 @@ export const proches = {
 export function cle(c) { return `${c.col}:${c.id}`; }
 export function docCourant() { return (proches.courant.col === "profils" ? proches.liste : proches.courant.col === "situations" ? proches.situations : []).find((d) => d.id === proches.courant.id); }
 
+/** Icône du jeu défini dans index.html (<symbol id="i-…">), décorative : le bouton garde son texte ou son aria-label. */
+export const icone = (nom) => `<svg class="icone" aria-hidden="true"><use href="#i-${nom}"/></svg>`;
+/** Change l'icône d'un bouton existant. */
+export const changerIcone = (el, nom) => el.querySelector(".icone use")?.setAttribute("href", `#i-${nom}`);
+
 // Géométrie commune des graphiques SVG (trajectoire, Suivi)
-export const GEOM = { W: 680, H: 280, g: 62, d: 16, h: 18, b: 30 };
+/**
+ * Géométrie des graphiques pour une largeur de page : 1 unité du SVG = 1 pixel, donc un texte de 12 px mesure 12 px
+ * sur téléphone comme sur ordinateur. Largeur inconnue (tests, hors navigateur) : 680.
+ * g, d, h, b : marges gauche, droite, haute et basse ; pasAge : années entre deux âges affichés ; etroit : téléphone.
+ */
+export function geometrieGraphe(largeurPage) {
+  const marges = largeurPage > 1180 ? 34 : largeurPage > 640 ? 66 : 82; // bords de la page et du panneau
+  const W = largeurPage > 0 ? Math.max(238, Math.min(1180, largeurPage) - marges) : 680;
+  const etroit = W < 480;
+  return { W, H: etroit ? 220 : W < 800 ? 270 : 320, g: etroit ? 50 : 62, d: 20, h: 18, b: 30, pasAge: etroit ? 10 : 5, etroit };
+}
+/** Géométrie courante, lue par tous les graphiques au moment du tracé ; majGeometrie() la recale sur la page. */
+export const GEOM = geometrieGraphe(0);
+/** Recale GEOM sur la largeur de la page. Vrai si elle a changé : les graphiques affichés sont à redessiner. */
+export function majGeometrie() {
+  const avant = GEOM.W;
+  Object.assign(GEOM, geometrieGraphe(document.documentElement.clientWidth));
+  return GEOM.W !== avant;
+}
+/** Montant d'une graduation : « 1,5 k€ », « 400 k€ », « 1,2 M€ ». */
+export const graduation = (v) => {
+  const [n, unite] = Math.abs(v) >= 1e6 ? [v / 1e6, "M€"] : [v / 1000, "k€"];
+  return `${n.toLocaleString("fr-FR", { maximumFractionDigits: Math.abs(n) < 10 ? 1 : 0 })} ${unite}`;
+};
+/** Âge à écrire sous le point i, ou "" : un repère tous les `pas` ans ; sur téléphone (10 ans), l'unité n'est écrite qu'au dernier. */
+export function repereAge(ages, i, pas = GEOM.pasAge) {
+  const a = ages[i];
+  if (a % pas !== 0) return "";
+  return pas <= 5 || a + pas > ages[ages.length - 1] ? `${a} ans` : `${a}`;
+}
 
 // Couleurs : ordre catégoriel validé (adjacent), bourse → SCPI
 export const ORDRE = ["bourse", "bitcoin", "prudent", "or", "projet", "securite", "scpi"];
@@ -566,3 +639,29 @@ export const TYPES_EV = [["entree", "Rentrée d'argent"], ["depense", "Dépense"
 
 // Cède la main au navigateur entre deux calculs longs
 export const pause = () => new Promise((r) => setTimeout(r, 0));
+
+// Sections repliables : un titre, son chiffre clé, le détail au clic. L'état ouvert survit aux nouveaux rendus.
+const plisOuverts = new Set();
+const insecable = (t) => t.replace(/ (k€|M€|€|%|ans)/g, "\u00a0$1");
+export const ouvrirPli = (id, titre, cle = "") => `<details class="pli" data-pli="${id}"${plisOuverts.has(id) ? " open" : ""}><summary><h3>${titre}</h3><span class="pli-cle" id="cle-${id}">${insecable(cle)}</span></summary>`;
+export const poserCle = (id, texte) => { const e = document.getElementById(`cle-${id}`); if (e) e.textContent = insecable(texte); };
+/** Un tableau à faire glisser se parcourt aussi au clavier : il reçoit le focus et un nom. */
+export function tableauxAuClavier(racine) {
+  for (const t of racine.querySelectorAll(".table-wrap")) {
+    const glisse = t.scrollWidth > t.clientWidth;
+    if (glisse) { t.tabIndex = 0; t.setAttribute("role", "group"); t.setAttribute("aria-label", "Tableau à faire glisser"); }
+    else if (t.hasAttribute("tabindex")) for (const a of ["tabindex", "role", "aria-label"]) t.removeAttribute(a);
+  }
+}
+/** Amène un élément à l'écran, en ouvrant les sections repliées qui le contiennent. */
+export function montrer(el) {
+  for (let d = el?.closest("details"); d; d = d.parentElement?.closest("details")) d.open = true;
+  el?.scrollIntoView({ block: "center" });
+}
+export function suivrePlis(racine) {
+  racine.addEventListener("toggle", (e) => {
+    const id = e.target.dataset?.pli; if (!id) return;
+    plisOuverts[e.target.open ? "add" : "delete"](id);
+    if (e.target.open) tableauxAuClavier(e.target);
+  }, true);
+}

@@ -28,22 +28,24 @@
 /* Layout : outil à deux vues (simulation / réglages du plan), formulaire à gauche, résultats à droite ; une colonne sur téléphone. */
 :root {
   --bg: #f4f6f5; --surface: #fcfdfc; --fg: #121715; --muted: #5a635f; --faint: #8a928e;
-  --line: #dde3e0; --accent: #1d5c48; --accent-ink: #ffffff; --accent-soft: #e2eee9;
+  --line: #dde3e0; --bord-champ: #7e8682; --accent: #1d5c48; --accent-ink: #ffffff; --accent-soft: #e2eee9;
   --warn: #8a5a00; --warn-soft: #fbf0d9; --act: #1d4f8a; --act-soft: #e3ecf7;
   --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --s5: #e87ba4; --s6: #008300; --s7: #6250d6;
   --font-display: "Manrope", system-ui, sans-serif;
   --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --r: 10px;
+  /* Tailles de texte : huit crans, aucun autre (12, 13, 14, 16, 18, 22, 28, 36 px) ; le dernier est réservé au total de l'accueil */
+  --t-xs: 0.75rem; --t-s: 0.8125rem; --t-m: 0.875rem; --t-l: 1rem; --t-xl: 1.125rem; --t-2xl: 1.375rem; --t-3xl: 1.75rem; --t-4xl: 2.25rem;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #0f1312; --surface: #181d1b; --fg: #edf1ef; --muted: #a5aea9; --faint: #7d8681;
-  --line: #2b3330; --accent: #6cc4a1; --accent-ink: #0c1a14; --accent-soft: #1d2d27;
+  --line: #2b3330; --bord-champ: #6c7671; --accent: #6cc4a1; --accent-ink: #0c1a14; --accent-soft: #1d2d27;
   --warn: #f0c060; --warn-soft: #2e2615; --act: #8db8ec; --act-soft: #1a2636;
   --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #008300; --s7: #9085e9;
   color-scheme: dark; } }
 :root[data-theme="dark"] {
   --bg: #0f1312; --surface: #181d1b; --fg: #edf1ef; --muted: #a5aea9; --faint: #7d8681;
-  --line: #2b3330; --accent: #6cc4a1; --accent-ink: #0c1a14; --accent-soft: #1d2d27;
+  --line: #2b3330; --bord-champ: #6c7671; --accent: #6cc4a1; --accent-ink: #0c1a14; --accent-soft: #1d2d27;
   --warn: #f0c060; --warn-soft: #2e2615; --act: #8db8ec; --act-soft: #1a2636;
   --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #008300; --s7: #9085e9;
   color-scheme: dark;
@@ -53,13 +55,13 @@
 @media print {
   :root:root:root { color-scheme: light;
     --bg: #ffffff; --surface: #ffffff; --fg: #121715; --muted: #4a524e; --faint: #7a827e;
-    --line: #d5dbd8; --accent: #1d5c48; --accent-ink: #ffffff; --accent-soft: #e2eee9;
+    --line: #d5dbd8; --bord-champ: #7e8682; --accent: #1d5c48; --accent-ink: #ffffff; --accent-soft: #e2eee9;
     --warn: #8a5a00; --warn-soft: #fbf0d9; --act: #1d4f8a; --act-soft: #e3ecf7;
     --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --s5: #e87ba4; --s6: #008300; --s7: #6250d6; }
   @page { margin: 12mm; }
   body { background: #fff; font-size: 10.5pt; }
   .wrap { max-width: none; padding: 0; }
-  nav.onglets, .bandeau-scenario, #cta-decouverte, #badge-avances, #selecteur-niveau, dialog.decouverte, .fs-saisie, header.top .ligne-actions, .barre-actions, .etape, button, .bouton, .ligne-actions button, #btn-discret, #btn-theme { display: none !important; }
+  .barre-bas, .outils, nav.onglets, .bandeau-scenario, #cta-decouverte, #badge-avances, #selecteur-niveau, dialog.decouverte, .fs-saisie, header.top .ligne-actions, .barre-actions, .etape, button, .bouton, .ligne-actions button, #btn-discret, #btn-theme { display: none !important; }
   .panneau, .tuile, table, figure, svg { break-inside: avoid; }
   .panneau { box-shadow: none !important; border: 1px solid var(--line); }
   input, select, textarea { border: 0 !important; background: none !important; box-shadow: none !important; appearance: none; -webkit-appearance: none; }
@@ -71,16 +73,19 @@ body { background: var(--bg); color: var(--fg); font-family: var(--font-body); l
 .wrap { max-width: 1180px; margin: 0 auto; padding-block: 20px 48px;
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; }
-h1 { font-size: 1.6rem; font-weight: 800; letter-spacing: -0.01em; }
-h2 { font-size: 1.05rem; font-weight: 700; }
-h3 { font-size: 0.95rem; font-weight: 700; }
+h1 { font-size: var(--t-3xl); font-weight: 800; letter-spacing: -0.01em; }
+h2 { font-size: var(--t-xl); font-weight: 700; }
+h3 { font-size: var(--t-l); font-weight: 700; }
 .num, td.m, input[type=number] { font-variant-numeric: tabular-nums; }
 .muted { color: var(--muted); }
-.small { font-size: 0.85rem; }
+/* Icônes : symboles SVG définis au début de la page (id="i-…"), tracés dans la couleur du texte */
+.icone { width: 1.15em; height: 1.15em; flex: none; vertical-align: -0.2em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.assistant-icone .icone, .assistant-micro .icone { width: 1.25em; height: 1.25em; }
+.small { font-size: var(--t-m); }
 
 header.top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 24px; }
 .sous-titre { color: var(--muted); margin: 4px 0 0; max-width: 60ch; }
-.statut { display: inline-flex; align-items: center; gap: 8px; font-size: 0.85rem; padding: 6px 10px;
+.statut { display: inline-flex; align-items: center; gap: 8px; font-size: var(--t-m); padding: 6px 10px;
   border-radius: 999px; background: var(--accent-soft); color: var(--fg); }
 .statut::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 .statut.sale { background: var(--warn-soft); }
@@ -101,72 +106,72 @@ nav.onglets a:focus-visible, button:focus-visible, input:focus-visible, select:f
 .panneau { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; min-width: 0; }
 .pile { display: grid; gap: 16px; min-width: 0; }
 /* Tirages Monte-Carlo en cours dans le Worker (vues/projection-commune.js) : contenu précédent atténué, message en tête */
-.calcul-en-cours { background: var(--surface); border: 1px dashed var(--line); border-radius: var(--r); padding: 12px 16px; margin: 0; color: var(--muted); font-size: 0.9rem; }
+.calcul-en-cours { background: var(--surface); border: 1px dashed var(--line); border-radius: var(--r); padding: 12px 16px; margin: 0; color: var(--muted); font-size: var(--t-m); }
 [aria-busy="true"] > :not(.calcul-en-cours):not(:focus-within) { opacity: 0.55; }
 @media (prefers-reduced-motion: no-preference) { [aria-busy="true"] > * { transition: opacity .2s ease; } }
 
 /* Formulaires */
 .champs { display: grid; gap: 10px; }
 .champ { display: grid; grid-template-columns: minmax(0, 1fr) 128px; align-items: center; gap: 8px; }
-.champ label { font-size: 0.9rem; }
+.champ label { font-size: var(--t-m); }
 .ligne-ce { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 6px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
 .ligne-ce select, .ligne-ce input { min-width: 0; width: 100%; }
 .ligne-credit { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 6px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
 .ligne-credit select, .ligne-credit input[type="text"], .ligne-credit input[type="number"], .ligne-credit input[type="month"] { min-width: 0; width: 100%; }
-.ligne-credit label.coche { font-size: 0.85rem; }
-.ligne-credit .ligne-credit-etiq { font-size: 0.78rem; color: var(--muted); display: grid; gap: 2px; }
+.ligne-credit label.coche { font-size: var(--t-m); }
+.ligne-credit .ligne-credit-etiq { font-size: var(--t-s); color: var(--muted); display: grid; gap: 2px; }
 .liste-priorite-credits { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
 .res-arbitrage-credit { display: grid; gap: 6px; margin-top: 8px; }
 .res-arbitrage-credit .verdict-credit { font-weight: 600; }
 .champ input[readonly] { color: var(--muted); cursor: default; }
 .champs .ligne-pd { display: grid; gap: 4px; }
 .ligne-pd button.lien { justify-self: start; padding-left: 0; color: var(--accent); text-decoration: underline; }
-.saisie { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.saisie { display: flex; align-items: center; border: 1px solid var(--bord-champ); border-radius: 8px; background: var(--bg); }
 .saisie input { width: 100%; min-width: 0; border: 0; background: transparent; color: var(--fg); padding: 7px 8px;
   font: inherit; text-align: right; }
-.saisie span { padding-right: 8px; color: var(--muted); font-size: 0.8rem; white-space: nowrap; }
+.saisie span { padding-right: 8px; color: var(--muted); font-size: var(--t-s); white-space: nowrap; }
 .saisie input:disabled { color: var(--muted); }
 .saisie.auto { border-color: var(--accent); background: var(--accent-soft); }
 /* Saisie refusée ou incohérente (aria-invalid posé par app.js) : pas :invalid natif, qui marquerait 3 250 € avec step="100" */
 .saisie:has(> input[aria-invalid="true"]) { border-color: var(--warn); background: var(--warn-soft); box-shadow: 0 0 0 1px var(--warn); }
 input[aria-invalid="true"]:not(.saisie > input) { border: 1px solid var(--warn); box-shadow: 0 0 0 1px var(--warn); }
-.erreur-champ { display: block; color: var(--warn); font-size: 0.8rem; line-height: 1.35; margin: 4px 0 0; }
-.erreur-champ::before { content: "⚠ "; }
-.champ:has(.saisie.auto) label::after { content: " · calculé"; color: var(--accent); font-size: 0.8rem; }
-.bandeau { padding: 10px 14px; border-radius: var(--r); background: var(--act-soft); color: var(--fg); font-size: 0.9rem; }
+.erreur-champ { display: block; color: var(--warn); font-size: var(--t-s); line-height: 1.35; margin: 4px 0 0; }
+.erreur-champ::before { content: "⚠︎ "; }
+.champ:has(.saisie.auto) label::after { content: " · calculé"; color: var(--accent); font-size: var(--t-s); }
+.bandeau { padding: 10px 14px; border-radius: var(--r); background: var(--act-soft); color: var(--fg); font-size: var(--t-m); }
 .bandeau b { font-weight: 600; }
 #reglages input:disabled, #reglages select:disabled { color: var(--fg); opacity: 1; }
-.coche { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; font-weight: 600; margin-top: 6px; }
+.coche { display: flex; align-items: center; gap: 8px; font-size: var(--t-m); font-weight: 600; margin-top: 6px; }
 .coche input { width: 16px; height: 16px; accent-color: var(--accent); }
-fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 10px; }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; } /* sinon un tableau large élargit la page au lieu de défiler dans son cadre */
 fieldset + fieldset { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
 legend { font-family: var(--font-display); font-weight: 700; padding: 0; margin-bottom: 8px; }
 .total-capital { display: flex; justify-content: space-between; align-items: baseline; padding-top: 8px; border-top: 1px dashed var(--line); }
-.total-capital b { font-family: var(--font-display); font-size: 1.1rem; }
+.total-capital b { font-family: var(--font-display); font-size: var(--t-xl); }
 .ecart-plus { color: var(--act); }
 .ecart-moins { color: var(--warn); }
-.statut-compte { font-size: 0.82rem; color: var(--muted); }
+.statut-compte { font-size: var(--t-s); color: var(--muted); }
 .tuiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 12px 0; }
 .tuiles.quatre { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 900px) { .tuiles.quatre { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .tuiles.trois { grid-template-columns: minmax(0, 1fr); } } /* « Mon avenir en 3 chiffres » : une tuile par ligne sur téléphone */
 @media (max-width: 560px) { .tuiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .tuile { background: var(--bg); border-radius: 8px; padding: 10px 12px; display: grid; gap: 2px; }
-.tuile span { font-size: 0.78rem; color: var(--muted); }
-.tuile b { font-family: var(--font-display); font-size: 1.15rem; }
+.tuile span { font-size: var(--t-s); color: var(--muted); }
+.tuile b { font-family: var(--font-display); font-size: var(--t-xl); }
 .graphe { width: 100%; height: auto; display: block; }
-.graphe text { fill: var(--muted); font-size: 11px; font-family: var(--font-body); }
+.graphe text { fill: var(--muted); font-size: 12px; font-family: var(--font-body); }
 .graphe .grille-l { stroke: var(--line); stroke-width: 1; }
 .graphe .axe { stroke: var(--faint); stroke-width: 1; }
-.legende-g { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 0.85rem; margin-top: 6px; }
+.legende-g { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: var(--t-m); margin-top: 6px; }
 .trait { display: inline-block; width: 16px; height: 2px; vertical-align: middle; margin-right: 6px; }
 .proches { display: grid; gap: 8px; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
 .ligne-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .ligne-actions input.texte { flex: 1 1 140px; }
 .champ-texte { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-input.texte { border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); padding: 7px 8px; font: inherit; width: 100%; min-width: 0; }
-select { border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); padding: 6px 8px; font: inherit; width: 100%; min-width: 0; }
-input[type=month] { border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); padding: 6px 8px; font: inherit; width: 100%; min-width: 0; }
+input.texte { box-sizing: border-box; border: 1px solid var(--bord-champ); border-radius: 8px; background: var(--bg); color: var(--fg); padding: 7px 8px; font: inherit; width: 100%; min-width: 0; }
+select { border: 1px solid var(--bord-champ); border-radius: 8px; background: var(--bg); color: var(--fg); padding: 6px 8px; font: inherit; width: 100%; min-width: 0; }
+input[type=month] { border: 1px solid var(--bord-champ); border-radius: 8px; background: var(--bg); color: var(--fg); padding: 6px 8px; font: inherit; width: 100%; min-width: 0; }
 
 /* Allocation */
 #bloc-independant { border: 0; padding: 0; margin: 0; min-width: 0; }
@@ -174,43 +179,44 @@ input[type=month] { border: 1px solid var(--line); border-radius: 8px; backgroun
 #resultat-independant .chiffres { margin: 4px 0 0; }
 .chiffres { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 4px 0 14px; }
 .chiffres div { display: grid; }
-.chiffres b { font-family: var(--font-display); font-size: 1.25rem; }
-.chiffres span { font-size: 0.8rem; color: var(--muted); }
+.chiffres b { font-family: var(--font-display); font-size: var(--t-2xl); }
+.chiffres span { font-size: var(--t-s); color: var(--muted); }
 .barre { display: flex; gap: 2px; height: 30px; margin-bottom: 12px; position: relative; }
 .seg { height: 100%; min-width: 3px; border-radius: 4px; cursor: default; }
 .bulle { position: fixed; z-index: 20; pointer-events: none; background: var(--surface); color: var(--fg);
-  border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 0.85rem; box-shadow: 0 4px 16px rgba(0,0,0,.12);
+  border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: var(--t-m); box-shadow: 0 4px 16px rgba(0,0,0,.12);
   white-space: pre-line; max-width: min(360px, calc(100vw - 32px)); }
 .pastille { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; vertical-align: -1px; }
 .table-wrap { overflow-x: auto; }
+.table-wrap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 table tr.meilleure td { background: var(--accent-soft); font-weight: 600; }
 .tm-rappel b { font-weight: 600; }
 .tm-ligne-total td { border-top: 2px solid var(--line); font-weight: 700; }
 #tm-resultat ul.tm-liste { margin: 6px 0 0; padding-left: 20px; }
-table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
-th { text-align: left; font-weight: 600; color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; }
+table { border-collapse: collapse; width: 100%; font-size: var(--t-m); }
+th { text-align: left; font-weight: 600; color: var(--muted); font-size: var(--t-xs); text-transform: uppercase; letter-spacing: 0.04em; }
 th, td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
 td.m, th.m { text-align: right; white-space: nowrap; }
 tr:last-child td { border-bottom: 0; }
-ol.etapes { margin: 10px 0 0; padding-left: 20px; color: var(--muted); font-size: 0.85rem; display: grid; gap: 4px; }
+ol.etapes { margin: 10px 0 0; padding-left: 20px; color: var(--muted); font-size: var(--t-m); display: grid; gap: 4px; }
 .deux { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 @media (max-width: 1050px) { .deux { grid-template-columns: minmax(0, 1fr); } }
-.note { color: var(--muted); font-size: 0.82rem; }
+.note { color: var(--muted); font-size: var(--t-s); }
 
 /* Consignes */
 ul.consignes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 ul.consignes li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; align-items: start; }
-.niveau { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; padding: 3px 7px; border-radius: 6px; white-space: nowrap; }
+.niveau { font-size: var(--t-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; padding: 3px 7px; border-radius: 6px; white-space: nowrap; }
 .niveau.action { background: var(--act-soft); color: var(--act); }
 .niveau.info { background: var(--accent-soft); color: var(--accent); }
 .niveau.alerte { background: var(--warn-soft); color: var(--warn); }
-.fiche { grid-column: 2; font-size: 0.8rem; color: var(--faint); }
+.fiche { grid-column: 2; font-size: var(--t-s); color: var(--muted); }
 
 /* Réglages */
 .reglages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
 @media (max-width: 960px) { .reglages { grid-template-columns: minmax(0, 1fr); } }
 .groupe h2 { margin-bottom: 4px; }
-.groupe .aide { color: var(--muted); font-size: 0.85rem; margin: 0 0 12px; }
+.groupe .aide { color: var(--muted); font-size: var(--t-m); margin: 0 0 12px; }
 .groupe table input { width: 100%; min-width: 64px; }
 .groupe td { padding: 4px; }
 .barre-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; }
@@ -222,9 +228,9 @@ button:disabled { opacity: 0.5; cursor: default; }
 .apercu { margin-bottom: 16px; }
 .groupe.large { grid-column: 1 / -1; }
 .groupe td:first-child .saisie input { min-width: 84px; }
-.legende { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 0.85rem; }
+.legende { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: var(--t-m); }
 .legende span { white-space: nowrap; }
-.info-droits { font-size: 0.85rem; color: var(--muted); }
+.info-droits { font-size: var(--t-m); color: var(--muted); }
 .erreur { color: var(--warn); background: var(--warn-soft); padding: 10px 12px; border-radius: 8px; }
 /* Fiches */
 .lien-fiche { color: var(--accent); font-weight: 600; text-decoration: none; }
@@ -235,13 +241,13 @@ td .lien-fiche { color: inherit; font-weight: inherit; text-decoration: underlin
 .carte:hover, .carte:focus-visible { border-color: var(--accent); outline: none; }
 .carte-guide { grid-column: 1 / -1; background: var(--accent-soft); border-color: transparent; }
 .carte-guide .etiquette { justify-self: start; }
-.carte p { margin: 0; color: var(--muted); font-size: 0.9rem; }
+.carte p { margin: 0; color: var(--muted); font-size: var(--t-m); }
 .fiche-detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; max-width: 760px; }
 .fiche-detail > * { min-width: 0; }
 .fiche-detail h3 { margin-bottom: 8px; }
-.titre-fiche { font-size: 1.5rem; }
-.accroche { font-size: 1.05rem; margin: -8px 0 0; }
-.retour { color: var(--muted); text-decoration: none; font-size: 0.9rem; }
+.titre-fiche { font-size: var(--t-2xl); }
+.accroche { font-size: var(--t-xl); margin: -8px 0 0; }
+.retour { color: var(--muted); text-decoration: none; font-size: var(--t-m); }
 .encart { background: var(--accent-soft); border-color: transparent; }
 .essentiel { display: grid; gap: 0; margin: 0; border-top: 1px solid var(--line); }
 .essentiel div { display: grid; grid-template-columns: minmax(0, 150px) minmax(0, 1fr); gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
@@ -249,23 +255,23 @@ td .lien-fiche { color: inherit; font-weight: inherit; text-decoration: underlin
 .essentiel dd { margin: 0; }
 @media (max-width: 560px) { .essentiel div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
 ul.points, ol.points { margin: 0; padding-left: 20px; display: grid; gap: 6px; max-width: 70ch; }
-.tableau-fiche td { font-size: 0.88rem; }
+.tableau-fiche td { font-size: var(--t-m); }
 .tableau-fiche td.fort { font-weight: 600; }
 .tableau-fiche th { white-space: nowrap; }
 .barre-recap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; border-radius: var(--r); background: var(--accent-soft); }
 .barre-recap span:first-child { flex: 1 1 220px; }
 /* Calendrier */
-h3.annee { font-size: 0.85rem; color: var(--muted); letter-spacing: 0.04em; margin: 12px 0 4px; }
+h3.annee { font-size: var(--t-m); color: var(--muted); letter-spacing: 0.04em; margin: 12px 0 4px; }
 ul.echeances { list-style: none; margin: 0; padding: 0; display: grid; }
 ul.echeances li { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 4px 14px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 ul.echeances li:last-child { border-bottom: 0; }
 @media (max-width: 560px) { ul.echeances li { grid-template-columns: minmax(0, 1fr); } }
-.quand { color: var(--muted); font-size: 0.88rem; }
-.etiquette { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; padding: 2px 6px; border-radius: 5px; background: var(--bg); color: var(--muted); }
+.quand { color: var(--muted); font-size: var(--t-m); }
+.etiquette { font-size: var(--t-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; padding: 2px 6px; border-radius: 5px; background: var(--bg); color: var(--muted); }
 .etiquette.action { background: var(--act-soft); color: var(--act); }
 .etiquette.fiscal { background: var(--warn-soft); color: var(--warn); }
 .etiquette.projet { background: var(--accent-soft); color: var(--accent); }
-.qui { font-size: 0.8rem; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+.qui { font-size: var(--t-s); padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
 .vigilance { border-left: 3px solid var(--warn); padding-left: 12px; }
 .note a { color: var(--muted); }
 
@@ -278,32 +284,32 @@ ul.echeances li:last-child { border-bottom: 0; }
 #profil .proches { border-bottom: 1px solid var(--line); margin-bottom: 16px; padding-bottom: 16px; }
 #profil .proches .champ { max-width: 520px; }
 .suite { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; margin-top: 16px; }
-.suite b { font-family: var(--font-display); font-size: 1.1rem; margin-left: 6px; }
+.suite b { font-family: var(--font-display); font-size: var(--t-xl); margin-left: 6px; }
 a.bouton { display: inline-block; font-weight: 600; border-radius: 8px; padding: 8px 14px; text-decoration: none;
   border: 1px solid var(--line); background: var(--surface); color: var(--fg); white-space: nowrap; }
 a.bouton.principal { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 a.bouton:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .entete-res { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
 .entete-res .qui-res { display: grid; gap: 2px; }
-.entete-res .qui-res b { font-family: var(--font-display); font-size: 1.05rem; }
+.entete-res .qui-res b { font-family: var(--font-display); font-size: var(--t-xl); }
 .grille-res { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 380px); gap: 16px; align-items: start; }
 @media (max-width: 980px) { .grille-res { grid-template-columns: minmax(0, 1fr); } }
 .grille-res.une-colonne { grid-template-columns: minmax(0, 1fr); }
 details.autres-actions { margin-top: 12px; }
-details.autres-actions > summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: 0.9rem; }
+details.autres-actions > summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: var(--t-m); }
 details.autres-actions > ol.a-faire { margin-top: 12px; }
-details.toutes-fiches > summary { cursor: pointer; color: var(--accent); font-size: 1rem; }
-ul.familles { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 8px; font-size: 0.9rem; }
+details.toutes-fiches > summary { cursor: pointer; color: var(--accent); font-size: var(--t-l); }
+ul.familles { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 8px; font-size: var(--t-m); }
 ul.familles li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; align-items: baseline; }
 .compte-titre { display: flex; align-items: baseline; gap: 8px; }
-.compteur { font-size: 0.78rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--bg); color: var(--muted); }
+.compteur { font-size: var(--t-s); font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--bg); color: var(--muted); }
 ol.a-faire { list-style: none; counter-reset: af; margin: 12px 0 0; padding: 0; display: grid; gap: 12px; }
 ol.a-faire li { counter-increment: af; display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 2px 10px; align-items: start; }
 ol.a-faire li::before { content: counter(af); width: 24px; height: 24px; border-radius: 50%; background: var(--act-soft); color: var(--act);
-  font-weight: 700; font-size: 0.8rem; display: grid; place-items: center; }
+  font-weight: 700; font-size: var(--t-s); display: grid; place-items: center; }
 ol.a-faire .fiche, ul.infos .fiche { grid-column: 2; }
 /* « Pourquoi ? » : explication d'une action (règle à tous les niveaux, chiffres et calcul en Intermédiaire) */
-details.pourquoi { grid-column: 2; margin-top: 4px; font-size: 0.85rem; }
+details.pourquoi { grid-column: 2; margin-top: 4px; font-size: var(--t-m); }
 details.pourquoi > summary { cursor: pointer; color: var(--accent); font-weight: 600; width: fit-content; }
 details.pourquoi > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 details.pourquoi[open] { background: var(--accent-soft); border-radius: 8px; padding: 6px 10px 8px; }
@@ -313,14 +319,14 @@ details.pourquoi li { display: list-item; counter-increment: none; padding: 0; b
 details.pourquoi li::before { content: none; }
 details.pourquoi .pourquoi-calcul { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 ul.infos { list-style: none; margin: 12px 0 0; padding: 0; display: grid; }
-ul.infos li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 2px 10px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 0.92rem; }
+ul.infos li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 2px 10px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: var(--t-m); }
 ul.infos li:last-child { border-bottom: 0; padding-bottom: 0; }
-ul.infos li::before { content: "i"; width: 20px; height: 20px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 0.75rem; display: grid; place-items: center; font-family: var(--font-display); margin-top: 1px; }
+ul.infos li::before { content: "i"; width: 20px; height: 20px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: var(--t-xs); display: grid; place-items: center; font-family: var(--font-display); margin-top: 1px; }
 .panneau.attention { border-left: 3px solid var(--warn); }
 /* Centre d'alertes (onglet Profil) : une carte par alerte, liseré selon le niveau */
 .bloc-alertes { display: grid; gap: 8px; margin: 0 0 12px; }
 .bloc-alertes[hidden] { display: none; }
-.alerte-carte { display: grid; gap: 4px; padding: 10px 14px; border-radius: var(--r); border-left: 4px solid var(--accent); background: var(--accent-soft); color: var(--fg); font-size: 0.9rem; }
+.alerte-carte { display: grid; gap: 4px; padding: 10px 14px; border-radius: var(--r); border-left: 4px solid var(--accent); background: var(--accent-soft); color: var(--fg); font-size: var(--t-m); }
 .alerte-carte.action { border-left-color: var(--act); background: var(--act-soft); }
 .alerte-carte.alerte { border-left-color: var(--warn); background: var(--warn-soft); }
 .alerte-carte b { font-family: var(--font-display); font-weight: 600; }
@@ -331,45 +337,45 @@ ul.infos li::before { content: "i"; width: 20px; height: 20px; border-radius: 50
 .panneau.attention h2 { color: var(--warn); }
 a.terme { color: inherit; text-decoration: underline dotted; text-decoration-color: var(--faint); text-underline-offset: 3px; }
 a.terme:hover, a.terme:focus-visible { color: var(--accent); text-decoration-color: var(--accent); }
-a.aide-lien { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; font-size: 0.7rem; font-weight: 700;
+a.aide-lien { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; font-size: var(--t-xs); font-weight: 700;
   border: 1px solid var(--line); background: var(--bg); color: var(--muted); text-decoration: none; margin-left: 6px; vertical-align: 1px; }
 a.aide-lien:hover, a.aide-lien:focus-visible { border-color: var(--accent); color: var(--accent); }
 .estimateur { display: grid; gap: 10px; padding: 10px 12px; border-radius: 8px; background: var(--bg); }
-.estimateur .titre-est { font-size: 0.85rem; font-weight: 600; margin: 0; }
-.estimateur .resultat-est { font-size: 0.88rem; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
-.estimateur .resultat-est b { font-family: var(--font-display); font-size: 1.05rem; }
+.estimateur .titre-est { font-size: var(--t-m); font-weight: 600; margin: 0; }
+.estimateur .resultat-est { font-size: var(--t-m); margin: 0; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.estimateur .resultat-est b { font-family: var(--font-display); font-size: var(--t-xl); }
 .combo { position: relative; }
 .suggestions { position: absolute; z-index: 20; left: 0; right: 0; top: 100%; margin: 2px 0 0; padding: 4px 0; list-style: none; max-height: 260px; overflow-y: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,0.12); }
-.suggestions li { padding: 6px 10px; font-size: 0.9rem; cursor: pointer; }
+.suggestions li { padding: 6px 10px; font-size: var(--t-m); cursor: pointer; }
 .suggestions li[aria-selected="true"], .suggestions li[data-code]:hover { background: var(--accent-soft); }
 .estimateur .resultat-est .ligne-est { flex-basis: 100%; margin-top: 4px; }
-.conseil { font-size: 0.85rem; padding: 8px 10px; border-radius: 8px; background: var(--accent-soft); margin: 0; }
+.conseil { font-size: var(--t-m); padding: 8px 10px; border-radius: 8px; background: var(--accent-soft); margin: 0; }
 .conseil.attention { background: var(--warn-soft); }
 .conseil:empty { display: none; }
 /* Trajectoire par tranches */
 .mini-barre { display: flex; gap: 2px; height: 14px; min-width: 140px; }
 .mini-barre span { height: 100%; border-radius: 3px; min-width: 2px; }
-td.bascules { font-size: 0.82rem; color: var(--muted); min-width: 200px; }
+td.bascules { font-size: var(--t-s); color: var(--muted); min-width: 200px; }
 td.bascules div + div { margin-top: 3px; }
 ul.bascules { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
-ul.bascules li { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 10px; font-size: 0.9rem; }
+ul.bascules li { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 10px; font-size: var(--t-m); }
 ul.bascules li b.quand { font-family: var(--font-display); }
 .test-age { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 14px 0 6px; padding: 10px 12px; border-radius: 8px; background: var(--bg); }
 .test-age .saisie { width: 110px; }
-.verdict { padding: 10px 12px; border-radius: 8px; font-size: 0.9rem; margin: 8px 0 0; }
+.verdict { padding: 10px 12px; border-radius: 8px; font-size: var(--t-m); margin: 8px 0 0; }
 .verdict.ok { background: var(--accent-soft); }
 .verdict.ko { background: var(--warn-soft); border-left: 3px solid var(--warn); }
 tr.ligne-choisie td { background: var(--act-soft); }
 tr.ligne-ideale td:first-child { font-weight: 700; }
 ul.objectifs { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-ul.objectifs li { display: grid; grid-template-columns: minmax(0, 1fr) 120px 52px 90px; gap: 10px; align-items: center; font-size: 0.92rem; }
+ul.objectifs li { display: grid; grid-template-columns: minmax(0, 1fr) 120px 52px 90px; gap: 10px; align-items: center; font-size: var(--t-m); }
 @media (max-width: 640px) { ul.objectifs li { grid-template-columns: minmax(0, 1fr) 60px; } ul.objectifs li .jauge { grid-column: 1 / -1; grid-row: 2; } ul.objectifs li .small { grid-column: 2; } }
 .sous-bloc { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 4px; }
-.sous-bloc h3 { font-size: 0.9rem; }
+.sous-bloc h3 { font-size: var(--t-m); }
 .jauge { display: block; height: 8px; border-radius: 4px; background: var(--bg); overflow: hidden; }
 ul.endettement { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
-.endet-tete { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 0.9rem; font-weight: 600; }
-.endet-etat { font-size: 0.78rem; font-weight: 600; margin-left: 6px; padding: 1px 6px; border-radius: 999px; }
+.endet-tete { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: var(--t-m); font-weight: 600; }
+.endet-etat { font-size: var(--t-s); font-weight: 600; margin-left: 6px; padding: 1px 6px; border-radius: 999px; }
 .endet-etat.ok { background: var(--accent-soft); color: var(--accent); }
 .endet-etat.ko { background: var(--warn-soft); color: var(--warn); }
 .endet-barre { position: relative; height: 8px; border-radius: 4px; background: var(--bg); margin: 6px 0 4px; box-shadow: inset 0 0 0 1px var(--line); }
@@ -391,38 +397,38 @@ ol.mode { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; max-widt
 @media (max-width: 480px) { .depot .champ { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
 .depot .apercu-brut td, .depot .apercu-brut th { white-space: nowrap; max-width: 14em; overflow: hidden; text-overflow: ellipsis; }
 html.discret .apercu-brut td.nombre { filter: blur(6px); }
-.mode-test { display: inline-flex; gap: 6px; align-items: center; font-size: 0.85rem; padding: 4px 10px; border-radius: 999px; background: var(--act-soft); color: var(--act); font-weight: 600; }
+.mode-test { display: inline-flex; gap: 6px; align-items: center; font-size: var(--t-m); padding: 4px 10px; border-radius: 999px; background: var(--act-soft); color: var(--act); font-weight: 600; }
 @media (prefers-reduced-motion: no-preference) { .seg { transition: flex-grow .25s ease; } }
 /* Épargne idéale */
 .ideal-tete { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: center; }
-.ideal-tete h2 { font-family: var(--font-display); font-size: 1.45rem; margin: 0 0 6px; }
+.ideal-tete h2 { font-family: var(--font-display); font-size: var(--t-2xl); margin: 0 0 6px; }
 .ideal-tete p { margin: 0; color: var(--muted); }
 .score { text-align: center; min-width: 130px; }
-.score b { display: block; font-family: var(--font-display); font-size: 2rem; line-height: 1.1; color: var(--accent); }
-.score span { font-size: 0.8rem; color: var(--muted); }
+.score b { display: block; font-family: var(--font-display); font-size: var(--t-3xl); line-height: 1.1; color: var(--accent); }
+.score span { font-size: var(--t-s); color: var(--muted); }
 .score .jauge { margin-top: 6px; }
 .etape-ideale { display: grid; gap: 10px; }
-.etape-ideale > h3 { display: flex; align-items: baseline; gap: 10px; margin: 18px 0 0; font-family: var(--font-display); font-size: 1.1rem; }
-.etape-ideale > h3 .num { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 0.85rem; flex: none; }
-.etape-ideale > p { margin: 0; color: var(--muted); font-size: 0.92rem; }
+.etape-ideale > h3 { display: flex; align-items: baseline; gap: 10px; margin: 18px 0 0; font-family: var(--font-display); font-size: var(--t-xl); }
+.etape-ideale > h3 .num { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: var(--t-m); flex: none; }
+.etape-ideale > p { margin: 0; color: var(--muted); font-size: var(--t-m); }
 .produits { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 12px; }
 .produit { display: grid; gap: 8px; align-content: start; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; min-width: 0; }
 .produit.fait { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
 .produit .tete { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
-.produit h4 { margin: 0; font-size: 1.02rem; }
+.produit h4 { margin: 0; font-size: var(--t-l); }
 .produit h4 a { color: inherit; }
-.produit .pourquoi { margin: 0; font-size: 0.9rem; }
+.produit .pourquoi { margin: 0; font-size: var(--t-m); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.chips li { font-size: 0.78rem; padding: 3px 8px; border-radius: 999px; background: var(--bg); color: var(--fg); }
-.pour-toi { display: flex; gap: 8px; align-items: flex-start; border-top: 1px solid var(--line); padding-top: 8px; font-size: 0.88rem; }
-.etat-pt { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; padding: 3px 7px; border-radius: 6px; white-space: nowrap; flex: none; }
+.chips li { font-size: var(--t-s); padding: 3px 8px; border-radius: 999px; background: var(--bg); color: var(--fg); }
+.pour-toi { display: flex; gap: 8px; align-items: flex-start; border-top: 1px solid var(--line); padding-top: 8px; font-size: var(--t-m); }
+.etat-pt { font-size: var(--t-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; padding: 3px 7px; border-radius: 6px; white-space: nowrap; flex: none; }
 .etat-pt.fait { background: var(--accent-soft); color: var(--accent); }
 .etat-pt.afaire { background: var(--act-soft); color: var(--act); }
 .etat-pt.verifier { background: var(--warn-soft); color: var(--warn); }
 .etat-pt.non, .etat-pt.plustard { background: var(--bg); color: var(--muted); }
 .table-perdu td.m { font-weight: 600; }
 @media (max-width: 560px) { .ideal-tete { grid-template-columns: 1fr; } .score { text-align: left; } }
-ul.arguments { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 0.88rem; }
+ul.arguments { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: var(--t-m); }
 ul.arguments li { padding-left: 20px; position: relative; }
 ul.arguments.pour li::before { content: "+"; position: absolute; left: 4px; font-weight: 700; color: var(--accent); }
 ul.arguments.contre li::before { content: "−"; position: absolute; left: 4px; font-weight: 700; color: var(--warn); }
@@ -431,27 +437,27 @@ ul.arguments.contre li::before { content: "−"; position: absolute; left: 4px; 
 .bandeau-frais table { background: transparent; }
 .bandeau-frais p { margin: 0 0 8px; }
 
-/* Parcours « Découverte en 60 s » : modale guidée en 5 étapes */
+/* Parcours « Mon plan en 5 questions » : modale guidée en 5 étapes */
 #btn-decouverte { font-weight: 700; color: var(--accent); }
 .cta-decouverte { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 14px; margin: 0 0 12px; border-radius: var(--r); background: var(--accent-soft); border: 1px solid var(--line); }
-.cta-decouverte p { margin: 0; font-size: 0.92rem; flex: 1 1 260px; }
+.cta-decouverte p { margin: 0; font-size: var(--t-m); flex: 1 1 260px; }
 dialog.decouverte { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); color: var(--fg); padding: 0; width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; }
 dialog.decouverte::backdrop { background: rgba(0, 0, 0, 0.5); }
 .dec-entete { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 16px 0; }
-.dec-entete h2 { margin: 0; font-family: var(--font-display); font-size: 1.1rem; }
+.dec-entete h2 { margin: 0; font-family: var(--font-display); font-size: var(--t-xl); }
 .dec-progres { display: flex; gap: 6px; padding: 10px 16px 0; }
 .dec-progres span { flex: 1; height: 5px; border-radius: 3px; background: var(--line); }
 .dec-progres span.fait { background: var(--accent); }
 .dec-corps { padding: 14px 16px; display: grid; gap: 10px; }
-.dec-corps h3 { margin: 0; font-size: 1rem; }
-.dec-corps input[type="number"] { width: 100%; box-sizing: border-box; font-size: 1.15rem; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); font-family: inherit; }
-.dec-erreur { color: var(--warn); font-size: 0.85rem; margin: 0; min-height: 1.2em; }
+.dec-corps h3 { margin: 0; font-size: var(--t-l); }
+.dec-corps input[type="number"] { width: 100%; box-sizing: border-box; font-size: var(--t-xl); padding: 10px; border: 1px solid var(--bord-champ); border-radius: 8px; background: var(--bg); color: var(--fg); font-family: inherit; }
+.dec-erreur { color: var(--warn); font-size: var(--t-m); margin: 0; min-height: 1.2em; }
 .dec-choix { display: grid; gap: 8px; }
-.dec-choix label { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; cursor: pointer; background: var(--bg); }
+.dec-choix label { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--bord-champ); border-radius: 8px; padding: 10px 12px; cursor: pointer; background: var(--bg); }
 .dec-choix label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
 .dec-choix input { margin-top: 3px; accent-color: var(--accent); }
 .dec-pied { display: flex; justify-content: space-between; gap: 8px; padding: 0 16px 14px; }
-.dec-recap { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 0.88rem; }
+.dec-recap { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: var(--t-m); }
 .dec-recap li { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px dashed var(--line); padding: 3px 0; }
 /* Niveaux de lecture : l'affichage change, jamais les calculs ni le profil (voir niveaux.js). Tout nouveau bloc déclare son niveau minimal avec data-min. */
 html[data-niveau="debutant"] [data-min="intermediaire"],
@@ -459,69 +465,68 @@ html[data-niveau="debutant"] [data-min="avance"],
 html[data-niveau="intermediaire"] [data-min="avance"] { display: none !important; }
 html:not([data-niveau="debutant"]) [data-seul="debutant"] { display: none !important; }
 .sel-niveau { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--surface); }
-.sel-niveau button { border: 0; border-radius: 0; background: transparent; color: var(--fg); padding: 6px 12px; min-height: 32px; font-size: 0.85rem; cursor: pointer; }
+.sel-niveau button { border: 0; border-radius: 0; background: transparent; color: var(--fg); padding: 6px 12px; min-height: 32px; font-size: var(--t-m); cursor: pointer; }
 .sel-niveau button + button { border-left: 1px solid var(--line); }
 .sel-niveau button[aria-checked="true"] { background: var(--accent); color: var(--accent-ink); }
 .sel-niveau button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-@media (max-width: 480px) { .sel-niveau { width: 100%; } .sel-niveau button { flex: 1 1 0; padding: 6px 4px; font-size: 0.8rem; } }
-.badge-avances { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; padding: 8px 12px; margin: 0 0 12px; border-radius: var(--r); background: var(--warn-soft); color: var(--warn); border: 1px solid var(--line); font-size: 0.88rem; }
+@media (max-width: 480px) { .sel-niveau { width: 100%; } .sel-niveau button { flex: 1 1 0; padding: 6px 4px; font-size: var(--t-s); } }
+.badge-avances { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; padding: 8px 12px; margin: 0 0 12px; border-radius: var(--r); background: var(--warn-soft); color: var(--warn); border: 1px solid var(--line); font-size: var(--t-m); }
 .badge-avances p { margin: 0; flex: 1 1 260px; }
 .badge-avances small { display: block; color: var(--muted); }
-.dec-choix .niv-desc { display: block; font-size: 0.85rem; color: var(--muted); }
+.dec-choix .niv-desc { display: block; font-size: var(--t-m); color: var(--muted); }
 /* Simulateur « Impact des frais » (fiche Les frais) */
 .frais-sim { display: grid; gap: 12px; }
 .fs-saisie { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: start; }
 @media (max-width: 640px) { .fs-saisie { grid-template-columns: 1fr; } }
-.fs-saisie label { display: grid; gap: 4px; font-size: 0.82rem; color: var(--muted); }
-.fs-saisie input[type="number"] { border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); padding: 8px; font: inherit; width: 100%; min-width: 0; box-sizing: border-box; }
+.fs-saisie label { display: grid; gap: 4px; font-size: var(--t-s); color: var(--muted); }
+.fs-saisie input[type="number"] { border: 1px solid var(--bord-champ); border-radius: 8px; background: var(--bg); color: var(--fg); padding: 8px; font: inherit; width: 100%; min-width: 0; box-sizing: border-box; }
 .fs-saisie input[type="range"] { width: 100%; accent-color: var(--accent); }
 .fs-cartes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 @media (max-width: 560px) { .fs-cartes { grid-template-columns: 1fr; } }
 .fs-carte { background: var(--bg); border-radius: 8px; padding: 10px 12px; display: grid; gap: 2px; border-left: 4px solid var(--line); }
 .fs-carte.cher { border-left-color: var(--warn); }
 .fs-carte.bon { border-left-color: var(--accent); }
-.fs-carte span { font-size: 0.78rem; color: var(--muted); }
-.fs-carte b { font-family: var(--font-display); font-size: 1.2rem; }
+.fs-carte span { font-size: var(--t-s); color: var(--muted); }
+.fs-carte b { font-family: var(--font-display); font-size: var(--t-xl); }
 .fs-ecart { background: var(--warn-soft); border-left: 4px solid var(--warn); border-radius: 8px; padding: 12px 14px; }
-.fs-ecart .gros { font-family: var(--font-display); font-size: 1.5rem; font-weight: 700; color: var(--warn); display: block; }
-.fs-ecart p { margin: 4px 0 0; font-size: 0.9rem; }
+.fs-ecart .gros { font-family: var(--font-display); font-size: var(--t-2xl); font-weight: 700; color: var(--warn); display: block; }
+.fs-ecart p { margin: 4px 0 0; font-size: var(--t-m); }
 .fs-graphe .c-cher { stroke: var(--warn); fill: none; stroke-width: 2.5; }
 .fs-graphe .c-bon { stroke: var(--accent); fill: none; stroke-width: 2.5; }
 .fs-graphe .c-ecart { fill: var(--warn-soft); opacity: 0.8; }
 .fs-graphe .axe { stroke: var(--line); }
-.fs-legende { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.82rem; color: var(--muted); }
+.fs-legende { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: var(--t-s); color: var(--muted); }
 .fs-legende i { display: inline-block; width: 14px; height: 4px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
 .evenement { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) 70px minmax(0, 1.2fr) 70px auto; gap: 6px; align-items: end; padding: 8px 0; border-bottom: 1px solid var(--line); }
-.evenement label { font-size: 0.72rem; color: var(--muted); display: block; margin-bottom: 2px; }
+.evenement label { font-size: var(--t-xs); color: var(--muted); display: block; margin-bottom: 2px; }
 .evenement input, .evenement select { width: 100%; }
-.evenement input[type="number"], textarea { border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); padding: 7px 8px; font: inherit; min-width: 0; }
+.evenement input[type="number"], textarea { border: 1px solid var(--bord-champ); border-radius: 8px; background: var(--bg); color: var(--fg); padding: 7px 8px; font: inherit; min-width: 0; }
 .evenement input:disabled { color: var(--muted); }
 @media (max-width: 640px) { .evenement { grid-template-columns: 1fr 1fr; } .evenement .ev-suppr { grid-column: 1 / -1; justify-self: start; } }
 html.discret input[type="number"]:not(:focus) { filter: blur(6px); }
 html.discret .num { letter-spacing: 0.05em; }
-/* Assistant : bouton flottant + panneau de discussion (les montants de ses réponses sont masqués par Alt + H comme le reste) */
+/* Assistant : bouton dans l'en-tête + panneau de discussion (les montants de ses réponses sont masqués par Alt + H comme le reste) */
 .assistant { position: fixed; right: 16px; bottom: 16px; z-index: 40; font-family: var(--font-body); }
-.assistant-bouton { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 999px; padding: 9px 14px; font: inherit; font-size: 0.86rem; font-weight: 500; cursor: pointer; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14); }
+.assistant-bouton { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 999px; padding: 9px 14px; font: inherit; font-size: var(--t-m); font-weight: 500; cursor: pointer; }
 .assistant-bouton:hover { border-color: var(--accent); color: var(--accent); }
-.assistant[data-ouvert="true"] .assistant-bouton { display: none; }
 .assistant-panneau { position: fixed; right: 16px; bottom: 16px; width: min(400px, calc(100vw - 32px)); height: min(620px, calc(100vh - 32px)); display: flex; flex-direction: column; background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.22); overflow: hidden; animation: assistant-entree 0.2s ease-out; }
 @keyframes assistant-entree { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .assistant-panneau { animation: none; } }
 .assistant-entete { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
-.assistant-titre { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-family: var(--font-display); font-weight: 700; font-size: 0.95rem; }
-.assistant-badge { font-family: var(--font-body); font-weight: 500; font-size: 0.7rem; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+.assistant-titre { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-family: var(--font-display); font-weight: 700; font-size: var(--t-l); }
+.assistant-badge { font-family: var(--font-body); font-weight: 500; font-size: var(--t-xs); padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
 .assistant-badge[data-moteur="local"] { background: var(--warn-soft); color: var(--warn); }
-.assistant-icone { border: 0; background: transparent; color: var(--muted); font-size: 1rem; cursor: pointer; padding: 4px 6px; border-radius: 6px; }
+.assistant-icone { border: 0; background: transparent; color: var(--muted); font-size: var(--t-l); cursor: pointer; padding: 4px 6px; border-radius: 6px; }
 .assistant-icone:hover { background: var(--accent-soft); color: var(--fg); }
-.assistant-reglages, .assistant-consentement { padding: 10px 12px; border-bottom: 1px solid var(--line); background: var(--bg); font-size: 0.8rem; color: var(--muted); }
+.assistant-reglages, .assistant-consentement { padding: 10px 12px; border-bottom: 1px solid var(--line); background: var(--bg); font-size: var(--t-s); color: var(--muted); }
 .assistant-reglages label { display: block; margin: 4px 0; color: var(--fg); }
 .assistant-reglages p, .assistant-consentement p { margin: 6px 0; line-height: 1.45; }
 .assistant-consentement .ligne { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
-.assistant-btn { border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 0.8rem; cursor: pointer; }
+.assistant-btn { border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 8px; padding: 6px 10px; font: inherit; font-size: var(--t-s); cursor: pointer; }
 .assistant-btn.primaire { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .assistant-btn:disabled { opacity: 0.5; cursor: default; }
 .assistant-fil { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
-.assistant-msg { max-width: 92%; font-size: 0.86rem; line-height: 1.5; }
+.assistant-msg { max-width: 92%; font-size: var(--t-m); line-height: 1.5; }
 .assistant-msg p { margin: 0 0 6px; }
 .assistant-msg ul { margin: 0 0 6px; padding-left: 18px; }
 .assistant-msg li { margin: 2px 0; }
@@ -530,9 +535,9 @@ html.discret .num { letter-spacing: 0.05em; }
 .assistant-msg-user .assistant-corps p { margin: 0; }
 .assistant-msg-ia .assistant-corps { background: var(--bg); border: 1px solid var(--line); border-radius: 12px 12px 12px 2px; padding: 8px 11px; }
 .assistant-msg-ia .assistant-corps p:last-child, .assistant-msg-ia .assistant-corps ul:last-child { margin-bottom: 0; }
-.assistant-source { font-size: 0.68rem; color: var(--faint); margin: 3px 4px 0; }
+.assistant-source { font-size: var(--t-xs); color: var(--muted); margin: 3px 4px 0; }
 .assistant-suggestions { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 12px 8px; }
-.assistant-puce { border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 999px; padding: 5px 10px; font: inherit; font-size: 0.76rem; cursor: pointer; text-align: left; }
+.assistant-puce { border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 999px; padding: 5px 10px; font: inherit; font-size: var(--t-xs); cursor: pointer; text-align: left; }
 .assistant-puce:hover { border-color: var(--accent); color: var(--accent); }
 .assistant-puce:disabled, .assistant-action:disabled { opacity: 0.5; cursor: default; }
 .assistant-puce:disabled:hover { border-color: var(--line); color: var(--fg); }
@@ -541,24 +546,24 @@ html.discret .num { letter-spacing: 0.05em; }
 @keyframes assistant-curseur { to { visibility: hidden; } }
 @media (prefers-reduced-motion: reduce) { .assistant-flux::after { animation: none; } }
 .assistant-actions, .assistant-suivi { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0 0; }
-.assistant-action { border: 1px solid var(--accent); background: var(--accent-soft); color: var(--fg); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 0.78rem; font-weight: 600; cursor: pointer; text-align: left; }
+.assistant-action { border: 1px solid var(--accent); background: var(--accent-soft); color: var(--fg); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: var(--t-s); font-weight: 600; cursor: pointer; text-align: left; }
 .assistant-action:hover:not(:disabled) { background: var(--accent); color: var(--accent-ink); }
 .assistant-action-annuler { border-color: var(--line); background: var(--surface); font-weight: 500; }
-.bandeau-scenario { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; margin: 0 0 12px; padding: 9px 12px; border: 1px solid var(--warn); border-radius: var(--r); background: var(--warn-soft); color: var(--fg); font-size: 0.86rem; }
+.bandeau-scenario { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; margin: 0 0 12px; padding: 9px 12px; border: 1px solid var(--warn); border-radius: var(--r); background: var(--warn-soft); color: var(--fg); font-size: var(--t-m); }
 #bandeau-corrections > span, #illisible-texte { flex: 1 1 260px; }
 #bandeau-corrections details { flex-basis: 100%; }
 #bandeau-corrections summary { cursor: pointer; }
 #bandeau-corrections ul { margin: 6px 0 0; padding-left: 18px; overflow-wrap: anywhere; }
 #ecran-secours { position: fixed; inset: 0; z-index: 10000; overflow: auto; padding: 32px 16px; background: var(--bg); color: var(--fg); }
 #ecran-secours > * { max-width: 640px; margin-left: auto; margin-right: auto; }
-#ecran-secours h1 { font-size: 1.4rem; margin-top: 0; }
+#ecran-secours h1 { font-size: var(--t-2xl); margin-top: 0; }
 #ecran-secours h1:focus { outline: none; }
 .assistant-outils { display: flex; padding: 0 12px 6px; }
-.assistant-approfondi { border: 1px solid var(--line); background: var(--surface); color: var(--muted); border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 0.74rem; cursor: pointer; }
+.assistant-approfondi { border: 1px solid var(--line); background: var(--surface); color: var(--muted); border-radius: 999px; padding: 4px 10px; font: inherit; font-size: var(--t-xs); cursor: pointer; }
 .assistant-approfondi:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
 .assistant-approfondi[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--fg); font-weight: 600; }
 .assistant-approfondi:disabled { opacity: 0.5; cursor: default; }
-.assistant-micro { border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 8px; padding: 0 10px; font: inherit; font-size: 1rem; cursor: pointer; }
+.assistant-micro { border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 8px; padding: 0 10px; font: inherit; font-size: var(--t-l); cursor: pointer; }
 .assistant-micro:hover:not(:disabled) { border-color: var(--accent); }
 .assistant-micro:disabled { opacity: 0.5; cursor: default; }
 .assistant-micro[aria-pressed="true"] { border-color: var(--warn); background: var(--warn-soft); animation: assistant-ecoute 1.2s ease-in-out infinite; }
@@ -567,9 +572,9 @@ html.discret .num { letter-spacing: 0.05em; }
 @keyframes assistant-ecoute { 50% { box-shadow: 0 0 0 4px var(--warn-soft); } }
 @media (prefers-reduced-motion: reduce) { .assistant-micro[aria-pressed="true"] { animation: none; } }
 .assistant-form { display: flex; gap: 6px; padding: 8px 12px; border-top: 1px solid var(--line); }
-.assistant-saisie { flex: 1; resize: none; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); padding: 7px 9px; font: inherit; font-size: 0.86rem; min-width: 0; }
-.assistant-pied { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 8px; padding: 4px 12px 10px; font-size: 0.68rem; color: var(--faint); }
-.assistant-pied .assistant-btn { font-size: 0.72rem; padding: 4px 8px; }
+.assistant-saisie { flex: 1; resize: none; border: 1px solid var(--bord-champ); border-radius: 8px; background: var(--bg); color: var(--fg); padding: 7px 9px; font: inherit; font-size: var(--t-m); min-width: 0; }
+.assistant-pied { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 8px; padding: 4px 12px 10px; font-size: var(--t-xs); color: var(--muted); }
+.assistant-pied .assistant-btn { font-size: var(--t-xs); padding: 4px 8px; }
 @media (max-width: 640px) {
   .assistant-panneau { right: 0; bottom: 0; width: 100vw; height: min(80vh, 600px); border-radius: 14px 14px 0 0; }
   .assistant-suggestions, .assistant-suivi { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
@@ -582,14 +587,14 @@ dialog.assistant-apercu { border: 1px solid var(--line); border-radius: var(--r)
 dialog.assistant-apercu[open] { display: flex; }
 dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
 .apercu-entete { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
-.apercu-entete h2 { margin: 0; font-family: var(--font-display); font-size: 1rem; }
-.apercu-corps { overflow-y: auto; padding: 10px 14px; font-size: 0.82rem; line-height: 1.45; }
-.apercu-corps h3 { margin: 12px 0 4px; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.apercu-entete h2 { margin: 0; font-family: var(--font-display); font-size: var(--t-l); }
+.apercu-corps { overflow-y: auto; padding: 10px 14px; font-size: var(--t-s); line-height: 1.45; }
+.apercu-corps h3 { margin: 12px 0 4px; font-size: var(--t-s); text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
 .apercu-intro { margin: 0 0 6px; }
 .apercu-masques { margin: 0; padding: 6px 10px; border-radius: 8px; background: var(--accent-soft); color: var(--fg); font-weight: 600; }
-.apercu-bloc { margin: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); font-size: 0.76rem; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 220px; overflow-y: auto; }
+.apercu-bloc { margin: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); font-size: var(--t-xs); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 220px; overflow-y: auto; }
 .apercu-message { margin: 0 0 6px; }
-.apercu-message b { display: block; font-size: 0.72rem; color: var(--muted); margin-bottom: 2px; }
+.apercu-message b { display: block; font-size: var(--t-xs); color: var(--muted); margin-bottom: 2px; }
 .apercu-options { margin: 0; padding-left: 18px; }
 .apercu-corps details { margin-top: 10px; }
 .apercu-corps summary { cursor: pointer; color: var(--muted); }
@@ -598,10 +603,40 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
 #assistant-apercu-btn[hidden] { display: none; }
 @media print { .assistant { display: none !important; } }
 /* Hors-ligne (PWA) : pastille discrète dans l'en-tête + bandeau dans le chat. Les simulateurs restent actifs, seule l'IA en ligne est suspendue. */
-.indicateur-horsligne { display: inline-flex; align-items: center; gap: 5px; font-size: 0.76rem; font-weight: 600; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--warn); background: var(--warn-soft); color: var(--warn); white-space: nowrap; }
+.indicateur-horsligne { display: inline-flex; align-items: center; gap: 5px; font-size: var(--t-xs); font-weight: 600; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--warn); background: var(--warn-soft); color: var(--warn); white-space: nowrap; }
 .indicateur-horsligne::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-.assistant-horsligne { padding: 8px 12px; border-bottom: 1px solid var(--warn); background: var(--warn-soft); color: var(--fg); font-size: 0.8rem; line-height: 1.35; }
+.assistant-horsligne { padding: 8px 12px; border-bottom: 1px solid var(--warn); background: var(--warn-soft); color: var(--fg); font-size: var(--t-s); line-height: 1.35; }
 .assistant-horsligne b { color: var(--warn); }
+/* Sections repliables : titre et chiffre clé visibles, détail au clic */
+details.pli > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; min-height: 44px; cursor: pointer; list-style: none; }
+details.pli > summary::-webkit-details-marker { display: none; }
+details.pli > summary::before { content: ""; flex: none; width: 7px; height: 7px; margin: 0 2px 0 3px; border: solid var(--accent); border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+details.pli[open] > summary::before { transform: rotate(45deg); }
+details.pli > summary > :is(h2, h3) { margin: 0; flex: 1 1 0; font-size: var(--t-l); }
+details.pli > summary > .pli-cle { color: var(--muted); font-size: var(--t-m); font-variant-numeric: tabular-nums; }
+details.pli > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+details.pli[open] > summary { margin-bottom: 6px; }
+/* Débutant : les sections de Profil restent ouvertes, sans chevron ni résumé (vues/profil.js, plisProfilAuNiveau) */
+html[data-niveau="debutant"] #profil details.pli > summary { pointer-events: none; min-height: 0; padding: 0; margin-bottom: 8px; }
+html[data-niveau="debutant"] #profil .panneau:has(> details.pli) { padding-top: 16px; padding-bottom: 16px; }
+html[data-niveau="debutant"] #profil details.pli > summary::before, html[data-niveau="debutant"] #profil .pli-cle { display: none; }
+.panneau:has(> details.pli:first-child) { padding-top: 6px; padding-bottom: 6px; }
+.panneau:has(> details.pli[open]:first-child) { padding-bottom: 16px; }
+.panneau > p + details.pli, .panneau > div + details.pli, .panneau > figure + details.pli, .panneau > svg + details.pli, .panneau > details.pli + details.pli { border-top: 1px solid var(--line); margin-top: 10px; }
+.titre-plis { margin: 14px 0 0; }
+@media (max-width: 480px) {
+  details.pli > summary { padding: 6px 0; }
+  details.pli > summary > .pli-cle { flex: 0 0 100%; padding-left: 24px; }
+  th.m { white-space: normal; }
+  /* Tableaux de chiffres : la première colonne reste visible quand on fait glisser */
+  table.col-fixe th:first-child, table.col-fixe td:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); box-shadow: 1px 0 0 var(--line); }
+  table.col-fixe tr.ligne-choisie td:first-child { background: var(--act-soft); }
+  td.verdict-achat { min-width: 120px; }
+  table.table-cartes td.texte { display: block; text-align: left; }
+  table.table-cartes td.texte[data-label]::before { display: block; }
+  table.table-cartes th[scope="row"] { display: block; padding: 4px 0 6px; }
+  table.table-cartes .hors-carte { display: none; }
+}
 /* Tableaux en cartes sous 480 px (classe .table-cartes, libellés dans data-label) : plus de colonne cachée hors écran */
 @media (max-width: 480px) {
   table.table-cartes, table.table-cartes tbody { display: block; }
@@ -609,38 +644,128 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
   table.table-cartes tr { display: block; margin: 0 0 8px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
   table.table-cartes td { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 4px 0; border-bottom: 0; text-align: right; }
   table.table-cartes td:first-child { display: block; text-align: left; font-weight: 600; padding-bottom: 6px; margin-bottom: 2px; border-bottom: 1px solid var(--line); }
-  table.table-cartes td[data-label]::before { content: attr(data-label); color: var(--muted); font-size: 0.78rem; font-weight: 500; text-align: left; flex: none; }
+  table.table-cartes td[data-label]::before { content: attr(data-label); color: var(--muted); font-size: var(--t-s); font-weight: 500; text-align: left; flex: none; }
 }
-/* En-tête compact sur mobile : sous-titre limité à deux lignes, boutons plus petits sur une même rangée qui passe à la ligne */
+.barre-bas, #titre-vue, .tiroir-titre, #btn-question-menu { display: none; }
+/* En-tête : titre, états, question et œil, puis le tiroir (réglages et onglets). Sur téléphone, une barre en bas mène aux quatre vues
+   principales et le tiroir devient le menu « Plus » (app.js, ouvrirMenu). Restent toujours visibles : « Hors ligne » et
+   « Modifications non enregistrées ». */
+.outils, .etats { display: flex; align-items: center; gap: 8px; } .etats { margin-left: auto; }
+.outils .assistant-bouton { min-height: 40px; white-space: nowrap; }
+header.top { align-items: center; gap: 8px 16px; }
+nav.onglets a { padding: 10px 11px; }
+.ac-hero .lien-fiche { display: inline-block; padding: 13px 4px; margin: -13px 0; }
+.tiroir { flex: 1 1 100%; min-width: 0; display: flex; flex-direction: column; }
+.tiroir .ligne-actions { order: -1; }
+header.top nav.onglets { margin: 8px 0 16px; }
+.icone { flex: none; }
+/* Accueil */
+.ac-grille { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.ac-hero, #ac-alertes { margin-bottom: 16px; }
+#ac-alertes:has(#bloc-alertes[hidden]) { display: none; }
+#ac-alertes { padding: 0 16px; border-left: 4px solid var(--warn); } #ac-alertes summary { min-height: 48px; display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; }
+#ac-alertes summary::after { content: "›"; margin-left: auto; color: var(--muted); font-size: var(--t-2xl); } #ac-alertes[open] summary::after { transform: rotate(90deg); }
+.ac-hero .note { margin: 4px 0 0; }
+.ac-total { margin: 6px 0 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; color: var(--muted); }
+.ac-total b { font-family: var(--font-display); font-size: var(--t-4xl); line-height: 1.2; color: var(--fg); }
+.ac-etat { margin: 6px 0 0; font-weight: 600; }
+.ac-liste { list-style: none; margin: 0; padding: 0; }
+.ac-liste li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.ac-liste b { white-space: nowrap; font-size: var(--t-xl); font-family: var(--font-display); }
+.ac-piste { margin: 12px 0; } .ac-piste p { margin: 2px 0 0; }
+.ac-lignes { display: grid; }
+.ac-ligne { display: grid; grid-template-columns: minmax(0, 1fr) 16px; gap: 2px 8px; padding: 12px 0; color: inherit; text-decoration: none; border-top: 1px solid var(--line); }
+.ac-ligne > * { grid-column: 1; } .ac-ligne:first-child { border-top: 0; }
+.ac-ligne::after { content: "›"; grid-column: 2; grid-row: 1 / span 3; align-self: center; color: var(--muted); font-size: var(--t-2xl); }
+.ac-ligne-t { font-size: var(--t-m); color: var(--muted); }
+.ac-ligne b { font-family: var(--font-display); font-size: var(--t-2xl); line-height: 1.25; }
+.ac-ligne:hover b { color: var(--accent); }
+.ac-ligne:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+@media (max-width: 760px) { .ac-grille { grid-template-columns: minmax(0, 1fr); gap: 12px; } }
+.champ:not(.champ-texte):has(> select) { grid-template-columns: minmax(0, 1fr) minmax(128px, 45%); }
+/* Listes aux choix longs : 256 px au moins, et sous leur libellé quand la colonne est étroite */
+.champ.large:has(> select) { grid-template-columns: minmax(0, 1fr) max(45%, 256px); }
+@media (max-width: 1000px) { .champ.large:has(> select) { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 640px) {
-  header.top { gap: 6px; }
-  header.top h1 { font-size: 1.35rem; margin: 0; }
-  header.top .sous-titre { margin: 2px 0 0; font-size: 0.82rem; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  header.top .ligne-actions { gap: 4px 6px; }
-  header.top .ligne-actions > button.lien, header.top .ligne-actions > a.lien-fiche, header.top .ligne-actions .statut { font-size: 0.78rem; }
-  header.top .ligne-actions > button.lien { padding: 4px 8px; min-height: 32px; }
-  header.top .ligne-actions > a.lien-fiche { padding: 6px 4px; }
-  header.top .ligne-actions .statut { padding: 3px 8px; }
-  .sel-niveau button { min-height: 30px; }
-  nav.onglets { margin: 10px 0 12px; }
+  .wrap { padding-top: 6px; }
+  header.top { gap: 0 8px; min-height: 52px; margin-bottom: 8px; }
+  .etats { order: 3; flex: 1 1 100%; } .etats .statut:not(.sale) { display: none; }
+  header.top h1 { font-size: var(--t-2xl); margin: 0; }
+  html:not([data-vue="accueil"]) header.top h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  html:not([data-vue="accueil"]) #titre-vue { display: block; margin: 0; font: 700 var(--t-2xl)/1.2 var(--font-display); }
+  header.top .sous-titre { display: none; }
+  .outils { gap: 4px; }
+  .outils .assistant-bouton { min-width: 44px; min-height: 44px; padding: 0; justify-content: center; border: 0; background: none; font-size: var(--t-xl); }
+  .outils .assistant-bouton .txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .num-etape { display: none; }
+  .champ:not(.large, .champ-texte):has(> select) { grid-template-columns: minmax(0, 1fr) minmax(128px, 50%); }
+  .wrap { padding-bottom: 8px; } .ac-hero, #ac-alertes { margin-bottom: 12px; }
+  .tiroir #btn-question-menu { white-space: nowrap; }
+  #btn-discret { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; font-size: var(--t-xl); }
+  #btn-discret .txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  #btn-discret[aria-pressed="true"] { background: var(--accent-soft); border-radius: var(--r); }
+  .barre-bas { position: fixed; inset: auto 0 0 0; z-index: 45; display: grid; grid-template-columns: repeat(5, auto); background: var(--surface); border-top: 1px solid var(--line); padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); }
+  .barre-bas a, .barre-bas button { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 52px; padding: 0 4px; border: 0; background: none; border-radius: 8px; color: var(--muted); text-decoration: none; font: 600 var(--t-xs)/1.2 var(--font-body); }
+  .barre-bas .icone { width: 24px; height: 24px; }
+  .barre-bas a[aria-current], .barre-bas button.ici, .barre-bas button[aria-expanded="true"] { color: var(--accent); background: var(--accent-soft); }
+  .tiroir { display: none; }
+  header.top.ouvert .tiroir { display: flex; gap: 12px; position: fixed; inset: auto 0 calc(61px + env(safe-area-inset-bottom)) 0; z-index: 44; max-height: calc(100vh - 120px); overflow-y: auto; background: var(--surface); border-radius: 16px 16px 0 0; border-top: 1px solid var(--line); padding: 16px 20px; }
+  header.top.ouvert::before { content: ""; position: fixed; inset: 0; z-index: 43; background: rgba(0, 0, 0, 0.4); }
+  html.tiroir-ouvert { overflow: hidden; }
+  button.principal, a.bouton { min-height: 44px; } a.bouton { display: inline-flex; align-items: center; gap: 0.35em; box-sizing: border-box; }
+  .tiroir-titre { display: block; margin: 0; font: 700 var(--t-xl)/1.2 var(--font-display); }
+  header.top nav.onglets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; border: 0; overflow: visible; -webkit-mask-image: none; mask-image: none; }
+  nav.onglets a { min-height: 48px; display: flex; align-items: center; padding: 0 12px; margin: 0; border: 1px solid var(--line); border-radius: var(--r); color: var(--fg); white-space: normal; }
+  nav.onglets a[aria-current="page"] { border-color: var(--accent); background: var(--accent-soft); }
+  nav.onglets :is(#lien-accueil, #lien-reequilibrage, #lien-trajectoire, #lien-profil) { display: none; }
+  .tiroir .ligne-actions { order: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; }
+  .tiroir #selecteur-niveau { order: -1; grid-column: 1 / -1; justify-self: stretch; }
+  .tiroir #selecteur-niveau button { min-height: 44px; flex: 1; }
+  .tiroir #btn-decouverte { order: -1; grid-column: 1 / -1; }
+  .tiroir :is(#btn-decouverte, #btn-theme, #btn-question-menu, a.lien-fiche) { display: flex; align-items: center; justify-content: flex-start; padding: 0 4px; gap: 8px; min-height: 44px; }
+  .assistant-panneau { bottom: calc(70px + env(safe-area-inset-bottom)); height: min(620px, calc(100vh - 90px)); }
+  body { padding-bottom: 64px; }
 }
 @media print { .indicateur-horsligne { display: none !important; } }
-  /* Avertissement global, visible à tous les niveaux ; marge basse pour le bouton flottant « Une question ? » */
-  .pied-app { margin: 32px 0 0; padding: 12px 0 72px; border-top: 1px solid var(--line); color: var(--muted); font-size: .85rem; line-height: 1.5; }
+  /* Avertissement global, visible à tous les niveaux */
+  .pied-app { margin: 32px 0 0; padding: 12px 0 24px; border-top: 1px solid var(--line); color: var(--muted); font-size: var(--t-m); line-height: 1.5; }
   .pied-app p { margin: 0; max-width: 72ch; }
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-eclair" viewBox="0 0 24 24"><path d="M13 2.5 4.5 13.5H11l-1 8 8.5-11H12z"/></symbol>
+  <symbol id="i-oeil" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+  <symbol id="i-oeil-barre" viewBox="0 0 24 24"><path d="M9.9 5.7A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-2.9 3.6M6.4 7.3A16.6 16.6 0 0 0 2.5 12S6 18.5 12 18.5a9.3 9.3 0 0 0 4.7-1.3M10 10a2.8 2.8 0 0 0 4 4M3.5 3.5l17 17"/></symbol>
+  <symbol id="i-lune" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></symbol>
+  <symbol id="i-soleil" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
+  <symbol id="i-lien" viewBox="0 0 24 24"><path d="M10 14a4.2 4.2 0 0 0 6 0l3.5-3.5a4.2 4.2 0 0 0-6-6L12 6M14 10a4.2 4.2 0 0 0-6 0l-3.5 3.5a4.2 4.2 0 0 0 6 6L12 18"/></symbol>
+  <symbol id="i-bulle" viewBox="0 0 24 24"><path d="M4 5h16v11.5H10.5L6 20.5v-4H4z"/><path d="M8 9.2h8M8 12.5h5"/></symbol>
+  <symbol id="i-reglages" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></symbol>
+  <symbol id="i-croix" viewBox="0 0 24 24"><path d="M5.5 5.5l13 13M18.5 5.5l-13 13"/></symbol>
+  <symbol id="i-micro" viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5"/></symbol>
+  <symbol id="i-son" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/></symbol>
+  <symbol id="i-muet" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/></symbol>
+  <symbol id="i-loupe" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21M10.5 7.8v5.4M7.8 10.5h5.4"/></symbol>
+  <symbol id="i-copier" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15.5 8.5v-3a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3"/></symbol>
+  <symbol id="i-synchro" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4L4 9M4 4.5V9h4.5M4 13a8 8 0 0 0 14.3 4L20 15M20 19.5V15h-4.5"/></symbol>
+  <symbol id="i-crayon" viewBox="0 0 24 24"><path d="M4 20l1-4L16.5 4.5l3 3L8 19z"/></symbol>
+  <symbol id="i-accueil" viewBox="0 0 24 24"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></symbol>
+  <symbol id="i-mois" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8.5 3v4M15.5 3v4M9 15l2 2 4-4"/></symbol>
+  <symbol id="i-avenir" viewBox="0 0 24 24"><path d="M4 4v16h16M7.5 15l4-4.5 3 2.5 5-6"/></symbol>
+  <symbol id="i-profil" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+</defs></svg>
 <div class="wrap">
   <header class="top">
     <div>
-      <h1>Plan Patrimoine</h1>
+      <h1>Plan Patrimoine</h1><p id="titre-vue" aria-hidden="true"></p>
       <p class="sous-titre">Répartition cible d'un portefeuille selon le capital, l'âge et les projets, calculée uniquement à partir de mon plan.</p>
     </div>
-    <div class="ligne-actions"><button type="button" class="lien" id="btn-decouverte" title="5 questions rapides : ton profil est pré-rempli avec des hypothèses prudentes et ton plan s'affiche tout de suite">⚡ Découverte en 60 s</button><span class="sel-niveau" id="selecteur-niveau" role="radiogroup" aria-label="Niveau de lecture"><button type="button" role="radio" aria-checked="false" data-niveau="debutant">Débutant</button><button type="button" role="radio" aria-checked="false" data-niveau="intermediaire">Intermédiaire</button><button type="button" role="radio" aria-checked="false" data-niveau="avance">Avancé</button></span><button type="button" class="lien" id="btn-discret" aria-pressed="false" title="Masquer les montants en euros (les pourcentages restent visibles). Raccourci : Alt + H (⌥ + H sur Mac)" aria-keyshortcuts="Alt+H">👁 Masquer les montants</button><button type="button" class="lien" id="btn-theme" title="Passer en mode clair ou sombre">🌙 Mode sombre</button><a class="lien-fiche" href="#fiche-mode-emploi">Mode d'emploi</a><a class="lien-fiche" href="#fiche-a-propos">À propos</a><span id="indicateur-horsligne" class="indicateur-horsligne" role="status" title="Pas de connexion : les simulateurs et graphiques restent 100 % actifs, seul l'assistant IA en ligne est suspendu." hidden>Hors ligne</span><span id="statut" class="statut">Plan par défaut</span></div>
-  </header>
-
-  <nav class="onglets" aria-label="Vues">
+    <div class="etats"><span id="indicateur-horsligne" class="indicateur-horsligne" role="status" title="Pas de connexion : les simulateurs et graphiques restent 100 % actifs, seul l'assistant IA en ligne est suspendu." hidden>Hors ligne</span><span id="statut" class="statut">Plan par défaut</span></div>
+    <div class="outils"><button type="button" class="assistant-bouton" id="assistant-bouton" aria-expanded="false" aria-controls="assistant-panneau"><svg class="icone" aria-hidden="true"><use href="#i-bulle"/></svg><span class="txt"> Une question ?</span></button><button type="button" class="lien" id="btn-discret" aria-pressed="false" title="Masquer les montants en euros (les pourcentages restent visibles). Raccourci : Alt + H (⌥ + H sur Mac)" aria-keyshortcuts="Alt+H"><svg class="icone" aria-hidden="true"><use href="#i-oeil"/></svg><span class="txt"> Masquer les montants</span></button></div>
+    <div class="tiroir" id="menu-entete"><p class="tiroir-titre">Plus</p><nav class="onglets" aria-label="Vues">
+    <a href="#accueil" id="lien-accueil">Accueil</a>
     <a href="#mon-profil" id="lien-profil">1. Mon profil</a>
     <a href="#reequilibrage" id="lien-reequilibrage">2. Rééquilibrage</a>
     <a href="#trajectoire" id="lien-trajectoire">3. Trajectoire</a>
@@ -651,6 +776,9 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
     <a href="#fiches" id="lien-fiches">Fiches</a>
     <a href="#mon-plan" id="lien-plan" data-min="avance">Mon plan</a>
   </nav>
+    <div class="ligne-actions"><button type="button" class="lien" id="btn-decouverte" title="5 questions rapides : ton profil est pré-rempli avec des hypothèses prudentes et ton plan s'affiche tout de suite"><svg class="icone" aria-hidden="true"><use href="#i-eclair"/></svg> Mon plan en 5 questions</button><span class="sel-niveau" id="selecteur-niveau" role="radiogroup" aria-label="Niveau de lecture"><button type="button" role="radio" aria-checked="false" data-niveau="debutant">Débutant</button><button type="button" role="radio" aria-checked="false" data-niveau="intermediaire">Intermédiaire</button><button type="button" role="radio" aria-checked="false" data-niveau="avance">Avancé</button></span><button type="button" class="lien" id="btn-theme" title="Passer en mode clair ou sombre"><svg class="icone" aria-hidden="true"><use href="#i-lune"/></svg><span class="txt"> Mode sombre</span></button><button type="button" class="lien" id="btn-question-menu"><svg class="icone" aria-hidden="true"><use href="#i-bulle"/></svg> Poser une question</button><a class="lien-fiche" href="#fiche-mode-emploi">Mode d'emploi</a><a class="lien-fiche" href="#fiche-a-propos">À propos</a></div></div>
+  </header>
+
 
   <!-- Nouvelle version du service worker installée : proposée, jamais imposée (app.js, surveillerMiseAJour) -->
   <div class="bandeau-scenario" id="bandeau-maj" role="status" aria-live="polite" hidden>
@@ -681,13 +809,16 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
   </div>
 
   <!-- ===================== 1. MON PROFIL ===================== -->
-  <section id="vue-profil">
-    <div id="bloc-alertes" class="bloc-alertes" hidden aria-live="polite"></div>
+  <section id="vue-accueil" hidden>
+    <div id="ac-haut"></div>
+    <details class="panneau" id="ac-alertes"><summary id="ac-alertes-titre">À surveiller</summary><div id="bloc-alertes" class="bloc-alertes" hidden aria-live="polite"></div></details>
+    <div id="ac-contenu"></div>
+  </section>
+  <section id="vue-profil" hidden>
     <div class="etape"><p><b>Étape 1 sur 4.</b> Décris ta situation d'aujourd'hui. Les résultats se mettent à jour à chaque saisie, dans « <span data-lib="reequilibrage">Rééquilibrage</span> » et « <span data-lib="trajectoire">Trajectoire</span> ».</p></div>
-    <p class="conseil" data-seul="debutant" id="intro-debutant">Quelques questions suffisent : tout le reste est réglé avec des hypothèses prudentes. Tu pourras affiner plus tard en passant en mode Intermédiaire.</p>
     <div class="cta-decouverte" id="cta-decouverte" hidden>
       <p><b id="cta-decouverte-titre">Nouveau ici ?</b> Réponds à 5 questions rapides : ton profil est pré-rempli avec des hypothèses prudentes et ton plan d'action s'affiche tout de suite.</p>
-      <button type="button" class="principal" id="cta-decouverte-bouton">⚡ Découverte en 60 s</button>
+      <button type="button" class="principal" id="cta-decouverte-bouton"><svg class="icone" aria-hidden="true"><use href="#i-eclair"/></svg> Mon plan en 5 questions</button>
     </div>
     <div class="badge-avances" id="badge-avances" role="status" hidden>
       <p><b id="badge-avances-titre"></b><small id="badge-avances-liste"></small></p>
@@ -709,7 +840,7 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
             <div class="champ" data-min="intermediaire"><label for="p-risque">Profil de risque</label><select id="p-risque" data-p="profilRisque"></select></div>
             <p class="note" id="aide-risque" data-min="intermediaire" style="margin:-4px 0 0"></p>
             <p class="conseil" id="conseil-risque" data-min="intermediaire"></p>
-            <div class="champ" data-min="intermediaire"><label for="p-statut-pro">Situation professionnelle</label><select id="p-statut-pro" data-p="statutPro"><option value="">À préciser</option><option value="stable">CDI, fonctionnaire</option><option value="precaire">CDD, intérim</option><option value="independant">Indépendant</option><option value="etudiant">Étudiant</option><option value="retraite">Retraité</option></select></div>
+            <div class="champ large" data-min="intermediaire"><label for="p-statut-pro">Situation professionnelle</label><select id="p-statut-pro" data-p="statutPro"><option value="">À préciser</option><option value="stable">CDI, fonctionnaire</option><option value="precaire">CDD, intérim</option><option value="independant">Indépendant</option><option value="etudiant">Étudiant</option><option value="retraite">Retraité</option></select></div>
             <fieldset id="bloc-independant" data-min="avance" class="champs" hidden>
               <legend class="note" style="padding:0">Ton activité d'indépendant</legend>
               <div class="champ"><label for="p-ind-forme">Forme d'exercice</label><select id="p-ind-forme" data-p="independant.forme"><option value="">À préciser</option><option value="microBnc">Micro BNC (profession libérale)</option><option value="microBicServices">Micro BIC prestations de services</option><option value="microBicVente">Micro BIC vente de marchandises</option><option value="sasu">SASU (président assimilé salarié)</option><option value="eurl">EURL à l'IS (gérant majoritaire TNS)</option></select></div>
@@ -750,24 +881,24 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
               <p class="note" id="aide-budget-conjoint" style="margin:0"></p>
             </div>
             <div id="eq-resultat" data-min="intermediaire" hidden></div>
-            <div class="champ" data-min="intermediaire"><label for="p-carriere">Évolution de ta carrière</label><select id="p-carriere" data-p="carriere"></select></div>
+            <div class="champ large" data-min="intermediaire"><label for="p-carriere">Évolution de ta carrière</label><select id="p-carriere" data-p="carriere"></select></div>
             <p class="note" id="aide-carriere" data-min="intermediaire" style="margin:-4px 0 0"></p>
             <div class="champ" data-min="avance"><label for="p-salaire10">Ton salaire net après impôt espéré dans 10 ans (facultatif)</label><div class="saisie"><input id="p-salaire10" type="number" min="0" step="100" data-p="salaireDans10Ans" placeholder="estimé"><span>€/mois</span></div></div>
             <p class="note" id="aide-salaire10" data-min="avance" style="margin:-4px 0 0"></p>
           </fieldset></div>
-          <div class="panneau" data-min="intermediaire"><fieldset id="bloc-arbitrage-credit" data-min="intermediaire">
-            <legend>Rembourser un crédit ou placer ?</legend>
+          <div class="panneau" data-min="intermediaire"><details class="pli" data-pli="p-credit-placer">
+            <summary><h2 id="titre-p-credit-placer">Rembourser un crédit ou placer ?</h2><span class="pli-cle" id="cle-p-credit-placer"></span></summary><fieldset id="bloc-arbitrage-credit" data-min="intermediaire" aria-labelledby="titre-p-credit-placer">
             <p class="note" style="margin:0">Compare, sur la durée restante du crédit, l'économie d'intérêts d'un remboursement anticipé (certaine) au rendement d'un placement (incertain). Simulation indicative.</p>
             <div id="liste-priorite-credits"></div>
             <div id="formulaire-arbitrage-credit" class="champs">
               <div class="champ"><label for="arb-credit">Crédit</label><select id="arb-credit"></select></div>
               <div class="champ"><label for="arb-capital">Capital à rembourser</label><div class="saisie"><input id="arb-capital" type="number" min="0" max="100000000" step="500" placeholder="tout"><span>€</span></div></div>
-              <div class="champ"><label for="arb-mode">Après le remboursement</label><select id="arb-mode"><option value="duree">Garder la mensualité, raccourcir la durée</option><option value="mensualite">Garder la durée, baisser la mensualité</option></select></div>
+              <div class="champ large"><label for="arb-mode">Après le remboursement</label><select id="arb-mode"><option value="duree">Même mensualité, plus court</option><option value="mensualite">Même durée, mensualité réduite</option></select></div>
               <div class="champ"><label for="arb-enveloppe">Placement alternatif</label><select id="arb-enveloppe"></select></div>
-              <div class="champ"><label for="arb-ira">Indemnité de remboursement</label><select id="arb-ira"><option value="legale">Indemnité légale maximale</option><option value="aucune">Aucune indemnité (négociée)</option></select></div>
+              <div class="champ large"><label for="arb-ira">Indemnité de remboursement</label><select id="arb-ira"><option value="legale">Indemnité légale maximale</option><option value="aucune">Aucune indemnité (négociée)</option></select></div>
             </div>
             <div id="res-arbitrage-credit" class="res-arbitrage-credit" aria-live="polite"></div>
-          </fieldset></div>
+          </fieldset></details></div>
           <div class="panneau"><fieldset>
             <legend>Ton logement</legend>
             <label class="coche"><input id="p-proprio" type="checkbox" data-p="proprietaire"> Déjà propriétaire d'un logement</label>
@@ -794,8 +925,8 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
             </div>
             <div class="champ" id="ligne-loyer"><label for="p-loyer">Loyer payé</label><div class="saisie"><input id="p-loyer" type="number" min="0" step="50" data-p="loyerMensuel"><span>€/mois</span></div></div>
           </fieldset></div>
-          <div class="panneau" data-min="intermediaire"><fieldset>
-            <legend>Tes impôts</legend>
+          <div class="panneau" data-min="intermediaire"><details class="pli" data-pli="p-impots">
+            <summary><h2 id="titre-p-impots">Tes impôts</h2><span class="pli-cle" id="cle-p-impots"></span></summary><fieldset aria-labelledby="titre-p-impots">
             <div class="champ"><label for="p-tmi" data-terme="TMI">Tranche d'imposition (TMI)</label><select id="p-tmi" data-p="tmi"><option value="">À préciser</option><option value="0">0 %</option><option value="11">11 %</option><option value="30">30 %</option><option value="41">41 %</option><option value="45">45 %</option></select></div>
             <p class="note" id="aide-tmi" style="margin:-4px 0 0"></p>
             <div class="champ" data-min="avance"><label for="p-plafond-per" data-terme="PER">Plafond PER (avis d'impôt, facultatif)</label><div class="saisie"><input id="p-plafond-per" type="number" min="0" step="100" data-p="plafondPER" placeholder="estimé"><span>€/an</span></div></div>
@@ -804,12 +935,12 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
             <p class="note" id="aide-per" style="margin:-4px 0 0"></p>
             <label class="coche" id="ligne-lep"><input id="p-lep" type="checkbox" data-p="eligibleLEP"> Éligible au LEP (revenus modestes)</label>
             <p class="note" id="aide-lep" style="margin:-4px 0 0"></p>
-          </fieldset></div>
-          <div class="panneau" data-min="intermediaire"><fieldset>
-            <legend>Ton employeur</legend>
-            <div class="champ"><label for="ab-acces" data-terme="épargne salariale">Ton entreprise propose-t-elle une épargne salariale ?</label><select id="ab-acces" data-p="abondement.acces"><option value="?">Je ne sais pas encore</option><option value="non">Non, ou je ne suis pas salarié</option><option value="pee">Oui, un PEE</option><option value="per">Oui, un PER d'entreprise (PERECO, ex-PERCO)</option><option value="les2">Oui, les deux</option></select></div>
+          </fieldset></details></div>
+          <div class="panneau" data-min="intermediaire"><details class="pli" data-pli="p-employeur">
+            <summary><h2 id="titre-p-employeur">Ton employeur</h2><span class="pli-cle" id="cle-p-employeur"></span></summary><fieldset aria-labelledby="titre-p-employeur">
+            <div class="champ large"><label for="ab-acces" data-terme="épargne salariale">Ton entreprise propose-t-elle une épargne salariale ?</label><select id="ab-acces" data-p="abondement.acces"><option value="?">Je ne sais pas encore</option><option value="non">Non, ou je ne suis pas salarié</option><option value="pee">Oui, un PEE</option><option value="per">Oui, un PER d'entreprise (PERECO, ex-PERCO)</option><option value="les2">Oui, les deux</option></select></div>
             <p class="note" id="aide-acces" style="margin:-4px 0 0"></p>
-            <div class="champ"><label for="ab-exemple">Tester le barème d'une grande entreprise</label><select id="ab-exemple"></select></div>
+            <div class="champ large"><label for="ab-exemple">Tester le barème d'une grande entreprise</label><select id="ab-exemple"></select></div>
             <p class="note" style="margin:-4px 0 0">Pour te projeter, par exemple avant de postuler. <a class="lien-fiche" href="#fiche-epargne-salariale">Tous les exemples</a></p>
             <div id="bloc-es" class="champs">
             <label class="coche" data-terme="abondement"><input id="ab-actif" type="checkbox" data-p="abondement.actif"> Mon employeur abonde mes versements</label>
@@ -822,9 +953,9 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
             <label class="coche"><input id="ab-sur-inter" type="checkbox" data-p="abondement.surInteressement"> L'abondement s'applique aussi à l'intéressement placé</label>
             <p class="note" id="aide-interessement" style="margin:-4px 0 0"></p>
             </div>
-          </fieldset></div>
-          <div class="panneau" data-min="intermediaire"><fieldset>
-            <legend>Foyer</legend>
+          </fieldset></details></div>
+          <div class="panneau" data-min="intermediaire"><details class="pli" data-pli="p-foyer">
+            <summary><h2 id="titre-p-foyer">Foyer</h2><span class="pli-cle" id="cle-p-foyer"></span></summary><fieldset aria-labelledby="titre-p-foyer">
             <div class="champ"><label for="p-enfants">Enfants à charge</label><input id="p-enfants" type="number" min="0" max="15" step="1" data-p="enfants" placeholder="0"></div>
             <p class="note" style="margin:-4px 0 0">Chaque enfant ajoute une demi-part d'impôt (une part entière à partir du 3e), avantage plafonné à 1 807 € par demi-part, et relève le seuil du LEP. Les dépenses liées (études…) se prévoient dans « Événements de vie ».</p>
             <div id="bloc-conjoint" class="champs">
@@ -836,16 +967,16 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
               <div class="champ"><label for="c-pea-vers">Total versé sur son PEA</label><div class="saisie"><input id="c-pea-vers" type="number" min="0" step="500" data-p="conjoint.pea.versements"><span>€</span></div></div>
               <p class="note" id="note-conjoint" style="margin:0"></p>
             </div>
-          </fieldset></div>
-          <div class="panneau" data-min="avance"><fieldset>
-            <legend>Tester une situation future</legend>
+          </fieldset></details></div>
+          <div class="panneau" data-min="avance"><details class="pli" data-pli="p-futur">
+            <summary><h2 id="titre-p-futur">Tester une situation future</h2><span class="pli-cle" id="cle-p-futur"></span></summary><fieldset aria-labelledby="titre-p-futur">
             <label class="coche"><input id="p-futur" type="checkbox" data-p="futur.actif"> Simuler à un âge futur</label>
             <div class="champ"><label for="p-futur-age">À l'âge de</label><div class="saisie"><input id="p-futur-age" type="number" min="18" max="120" step="1" data-p="futur.age"><span>ans</span></div></div>
             <div class="champ"><label for="p-futur-cap">Capital à cet âge</label><div class="saisie"><input id="p-futur-cap" type="number" min="0" step="1000" data-p="futur.capital" placeholder="estimé"><span>€</span></div></div>
             <div class="champ"><label for="p-futur-sal">Salaire net à cet âge</label><div class="saisie"><input id="p-futur-sal" type="number" min="0" step="100" data-p="futur.salaire" placeholder="estimé"><span>€/mois</span></div></div>
             <div class="champ"><label for="p-futur-ep">Épargne à cet âge</label><div class="saisie"><input id="p-futur-ep" type="number" min="0" step="50" data-p="futur.epargne" placeholder="estimé"><span>€/mois</span></div></div>
             <p class="note" style="margin:0">Laisse « estimé » pour partir de ta situation actuelle en suivant le plan (scénario central), ou indique tes propres chiffres. Le reste du formulaire décrit toujours ta situation d'aujourd'hui.</p>
-          </fieldset></div>
+          </fieldset></details></div>
         </div>
         <div class="pile">
           <div class="panneau" data-seul="debutant" id="bloc-placements-debutant"><fieldset>
@@ -883,8 +1014,8 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
             <p class="note small num" id="total-capital-etranger" style="margin:0" hidden></p>
             <div id="import-profil"></div>
           </fieldset></div>
-          <div class="panneau" data-min="avance"><fieldset id="bloc-comptes-etrangers" data-min="avance">
-            <legend>Comptes à l'étranger</legend>
+          <div class="panneau" data-min="avance"><details class="pli" data-pli="p-etranger">
+            <summary><h2 id="titre-p-etranger">Comptes à l'étranger</h2><span class="pli-cle" id="cle-p-etranger"></span></summary><fieldset id="bloc-comptes-etrangers" data-min="avance" aria-labelledby="titre-p-etranger">
             <p class="note" style="margin:0">401(k), IRA, REER, CELI, Pilier 3a, compte-titres ou épargne à l'étranger : saisis le solde dans la devise du compte, il est converti en euros pour les calculs (le plan les traite comme un compte-titres, sans y verser d'argent neuf).</p>
             <div id="liste-comptes-etrangers"></div>
             <div class="ligne-actions"><button type="button" id="ajout-compte-etranger">Ajouter un compte</button></div>
@@ -894,17 +1025,17 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
               <p class="note" style="margin:4px 0">1 euro = x devise. Laisse vide pour utiliser le taux automatique.</p>
               <div class="champs" id="champs-taux-change"></div>
             </details>
-          </fieldset></div>
-          <div class="panneau" data-min="avance"><fieldset id="bloc-scpi" data-min="avance">
-            <legend>SCPI : fiscalité et délai de jouissance</legend>
+          </fieldset></details></div>
+          <div class="panneau" data-min="avance"><details class="pli" data-pli="p-scpi">
+            <summary><h2 id="titre-p-scpi">Fiscalité des SCPI</h2><span class="pli-cle" id="cle-p-scpi"></span></summary><fieldset id="bloc-scpi" data-min="avance" aria-labelledby="titre-p-scpi">
             <p class="note" style="margin:0">Les loyers des SCPI sont imposés selon ta tranche d'imposition, plus les prélèvements sociaux. Pour une SCPI européenne, une part des revenus vient de l'étranger : elle est taxée sur place et sans prélèvements sociaux, mais elle relève ton taux en France. Le <a class="lien-fiche" href="#fiche-scpi">détail est dans la fiche SCPI</a>.</p>
             <div class="champ"><label for="sc-etranger">Part des revenus de source étrangère</label><div class="saisie"><input id="sc-etranger" type="number" min="0" max="100" step="5" data-p="scpiDetail.partEtrangere" placeholder="0"><span>%</span></div></div>
             <div class="champ"><label for="sc-impot-etr">Impôt moyen retenu à l'étranger sur ces revenus</label><div class="saisie"><input id="sc-impot-etr" type="number" min="0" max="60" step="1" data-p="scpiDetail.impotEtranger" placeholder="0"><span>%</span></div></div>
             <div class="champ"><label for="sc-delai">Délai de jouissance des parts</label><div class="saisie"><input id="sc-delai" type="number" min="0" max="12" step="1" data-p="scpiDetail.delaiJouissanceMois" placeholder="hypothèse du plan"><span>mois</span></div></div>
             <p class="note" id="res-scpi" style="margin:0" aria-live="polite"></p>
-          </fieldset></div>
-          <div class="panneau" data-min="avance"><fieldset id="bloc-nue-propriete" data-min="avance">
-            <legend>Nue-propriété de SCPI : et si je renonçais aux revenus ?</legend>
+          </fieldset></details></div>
+          <div class="panneau" data-min="avance"><details class="pli" data-pli="p-nue-propriete">
+            <summary><h2 id="titre-p-nue-propriete">SCPI en nue-propriété</h2><span class="pli-cle" id="cle-p-nue-propriete"></span></summary><fieldset id="bloc-nue-propriete" data-min="avance" aria-labelledby="titre-p-nue-propriete">
             <p class="note" style="margin:0">Tu achètes la nue-propriété de parts à prix réduit pendant quelques années : pas de revenu, mais les parts t'appartiennent en pleine propriété à l'échéance. Compare avec la pleine propriété, revenus nets d'impôt. Simulation indicative.</p>
             <div class="champs">
               <div class="champ"><label for="np-montant">Montant investi</label><div class="saisie"><input id="np-montant" type="number" min="0" max="100000000" step="1000" placeholder="20000"><span>€</span></div></div>
@@ -915,20 +1046,20 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
               <div class="champ"><label for="np-frais">Frais d'entrée</label><div class="saisie"><input id="np-frais" type="number" min="0" max="20" step="0.5" placeholder="frais du plan"><span>%</span></div></div>
             </div>
             <div id="res-nue-propriete" aria-live="polite"></div>
-          </fieldset></div>
-          <div class="panneau" data-min="intermediaire"><fieldset>
-            <legend>Ouverture des contrats</legend>
+          </fieldset></details></div>
+          <div class="panneau" data-min="intermediaire"><details class="pli" data-pli="p-contrats">
+            <summary><h2 id="titre-p-contrats">Ouverture des contrats</h2><span class="pli-cle" id="cle-p-contrats"></span></summary><fieldset aria-labelledby="titre-p-contrats">
             <label class="coche" data-terme="PEA"><input id="p-pea" type="checkbox" data-p="pea.ouvert"> PEA déjà ouvert</label>
             <div class="champ"><label for="p-pea-date">PEA ouvert en</label><input id="p-pea-date" type="month" data-p="pea.dateOuverture"></div>
-            <div class="champ"><label for="p-pea-etab">PEA chez</label><select id="p-pea-etab" data-p="pea.etablissement"></select></div>
+            <div class="champ large"><label for="p-pea-etab">PEA chez</label><select id="p-pea-etab" data-p="pea.etablissement"></select></div>
             <div class="champ"><label for="p-pea-vers" data-terme="plafond de versements">Total versé sur le PEA</label><div class="saisie"><input id="p-pea-vers" type="number" min="0" step="500" data-p="pea.versements"><span>€</span></div></div>
             <label class="coche" data-terme="assurance-vie"><input id="p-av" type="checkbox" data-p="assuranceVie.ouverte"> Assurance-vie déjà ouverte</label>
-            <div class="champ"><label for="p-av-type">Type d'assurance-vie</label><select id="p-av-type" data-p="assuranceVie.type"></select></div>
+            <div class="champ large"><label for="p-av-type">Type d'assurance-vie</label><select id="p-av-type" data-p="assuranceVie.type"></select></div>
             <div class="champ"><label for="p-av-date">Assurance-vie ouverte en</label><input id="p-av-date" type="month" data-p="assuranceVie.dateOuverture"></div>
             <div class="champ" data-min="avance"><label for="p-av-apres70">Dont versé après 70 ans</label><div class="saisie"><input id="p-av-apres70" type="number" min="0" step="500" data-p="assuranceVie.versementsApres70" placeholder="0"><span>€</span></div></div>
-          </fieldset></div>
-          <div class="panneau" data-min="avance"><fieldset>
-            <legend>Argent versé et frais réels</legend>
+          </fieldset></details></div>
+          <div class="panneau" data-min="avance"><details class="pli" data-pli="p-verse">
+            <summary><h2 id="titre-p-verse">Argent versé et frais réels</h2><span class="pli-cle" id="cle-p-verse"></span></summary><fieldset aria-labelledby="titre-p-verse">
             <p class="note" style="margin:0">Facultatif. L'argent versé (ton prix de revient) permet de calculer l'impôt sur tes vrais gains à la sortie ; tes frais réels sont retirés du rendement dans <span data-lib="trajectoire">Trajectoire</span> et <span data-lib="retraite">Retraite</span>. Tu les trouves sur ton relevé annuel.</p>
             <div class="champ"><label for="v-av">Total versé sur l'assurance-vie</label><div class="saisie"><input id="v-av" type="number" min="0" step="500" data-p="verses.assuranceVie" placeholder="inconnu"><span>€</span></div></div>
             <div class="champ"><label for="v-cto">Total versé sur le compte-titres</label><div class="saisie"><input id="v-cto" type="number" min="0" step="500" data-p="verses.cto" placeholder="inconnu"><span>€</span></div></div>
@@ -937,9 +1068,9 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
             <div class="champ"><label for="f-per">Frais par an de ton PER (contrat + supports)</label><div class="saisie"><input id="f-per" type="number" min="0" max="5" step="0.05" data-p="frais.per" placeholder="0,7"><span>%</span></div></div>
             <div class="champ"><label for="f-bourse" data-terme="frais courants">Frais des fonds sur ton PEA et ton compte-titres</label><div class="saisie"><input id="f-bourse" type="number" min="0" max="5" step="0.05" data-p="frais.bourse" placeholder="0,2"><span>%</span></div></div>
             <p class="note" id="aide-frais" style="margin:0"></p>
-          </fieldset></div>
-          <div class="panneau"><fieldset>
-            <legend>Projet d'achat de la résidence principale</legend>
+          </fieldset></details></div>
+          <div class="panneau"><details class="pli" data-pli="p-achat">
+            <summary><h2 id="titre-p-achat">Achat de la résidence principale</h2><span class="pli-cle" id="cle-p-achat"></span></summary><fieldset aria-labelledby="titre-p-achat">
             <label class="coche"><input id="p-rp" type="checkbox" data-p="projetRP.actif"> Projet d'achat</label>
             <div class="estimateur" data-base="projetRP"></div>
             <div class="champ"><label for="p-rp-prix">Prix du bien</label><div class="saisie"><input id="p-rp-prix" type="number" min="0" step="5000" data-p="projetRP.prix"><span>€</span></div></div>
@@ -960,9 +1091,9 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
               <p class="note" style="margin:0"><a class="lien-fiche" href="#fiche-ptz">Fiche : le prêt à taux zéro</a>. Vérifie ta zone et ta tranche sur le simulateur de l'ANIL (anil.org).</p>
             </div>
             <p class="note" style="margin:0">L'âge idéal d'achat et l'apport nécessaire s'affichent dans « <span data-lib="trajectoire">Trajectoire</span> ».</p>
-          </fieldset></div>
-          <div class="panneau" data-min="avance"><fieldset>
-            <legend>Projet d'investissement locatif</legend>
+          </fieldset></details></div>
+          <div class="panneau" data-min="avance"><details class="pli" data-pli="p-locatif">
+            <summary><h2 id="titre-p-locatif">Projet d'investissement locatif</h2><span class="pli-cle" id="cle-p-locatif"></span></summary><fieldset aria-labelledby="titre-p-locatif">
             <label class="coche"><input id="pl-actif" type="checkbox" data-p="projetLocatif.actif"> Je pense acheter un bien à louer, à crédit</label>
             <div id="bloc-projet-locatif" class="champs">
               <div class="estimateur" data-base="projetLocatif"></div>
@@ -979,24 +1110,24 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
               <div class="champ"><label for="pl-type-meuble">Type de location meublée</label><select id="pl-type-meuble" data-p="projetLocatif.typeMeuble"><option value="longueDuree">Location de longue durée</option><option value="tourismeClasse">Meublé de tourisme classé, chambre d'hôtes</option><option value="tourismeNonClasse">Meublé de tourisme non classé</option></select></div>
               <p class="note" id="note-projet-locatif" style="margin:0"></p>
             </div>
-          </fieldset></div>
-          <div class="panneau" data-min="intermediaire"><fieldset>
-            <legend>Ton taux d'endettement (règle des banques)</legend>
+          </fieldset></details></div>
+          <div class="panneau" data-min="intermediaire"><details class="pli" data-pli="p-endettement">
+            <summary><h2 id="titre-p-endettement">Ton taux d'endettement</h2><span class="pli-cle" id="cle-p-endettement"></span></summary><fieldset aria-labelledby="titre-p-endettement">
             <div id="jauge-endettement"></div>
-          </fieldset></div>
-          <div class="panneau"><fieldset>
-            <legend>Ta retraite</legend>
+          </fieldset></details></div>
+          <div class="panneau"><details class="pli" data-pli="p-retraite">
+            <summary><h2 id="titre-p-retraite">Ta retraite</h2><span class="pli-cle" id="cle-p-retraite"></span></summary><fieldset aria-labelledby="titre-p-retraite">
             <p class="note" style="margin:0">Ces hypothèses servent dès maintenant dans <span data-lib="trajectoire">Trajectoire</span> et <span data-lib="retraite">Retraite</span> : à la retraite, le plan se verse ce revenu sur tes placements.</p>
             <div class="champ"><label for="r0-revenu" data-terme="retraite par capitalisation">Retraite convenable (après impôt, en euros d'aujourd'hui)</label><div class="saisie"><input id="r0-revenu" type="number" min="0" step="100" data-p="retraite.revenu" placeholder="2000"><span>€/mois</span></div></div>
             <div class="champ"><label for="r0-age">Âge où tu veux arrêter de travailler</label><div class="saisie"><input id="r0-age" type="number" min="18" max="64" step="1" data-p="retraite.ageDepart" placeholder="64"><span>ans</span></div></div>
-            <div class="champ" data-min="intermediaire"><label for="r0-mode">Retraite publique (Sécurité sociale et complémentaire)</label><select id="r0-mode" data-p="retraite.modePension"><option value="auto">Estimée automatiquement (suit l'âge où tu arrêtes)</option><option value="manuel">Montant que j'indique (relevé info-retraite.fr)</option><option value="zero">Ne pas la compter (prudence)</option></select></div>
+            <div class="champ large" data-min="intermediaire"><label for="r0-mode">Retraite publique (Sécurité sociale et complémentaire)</label><select id="r0-mode" data-p="retraite.modePension"><option value="auto">Estimée automatiquement</option><option value="manuel">Montant que j'indique</option><option value="zero">Ne pas la compter (prudence)</option></select></div>
             <div class="champ" data-min="intermediaire"><label for="r0-pension">Retraite publique comptée (après impôt)</label><div class="saisie"><input id="r0-pension" type="number" min="0" step="10" data-p="retraite.pension" placeholder="0"><span>€/mois</span></div></div>
             <label class="coche" data-min="intermediaire"><input id="r0-loyers" type="checkbox" data-p="retraite.compterLoyers"> Compter les loyers de mes biens loués dans mes revenus à la retraite</label>
             <label class="coche" data-min="intermediaire"><input id="r0-or" type="checkbox" data-p="retraite.vendreOr"> Vendre aussi mon or physique pour financer ma retraite (déconseillé)</label>
             <p class="note" id="aide-retraite0" style="margin:0"></p>
-          </fieldset></div>
-          <div class="panneau" data-min="intermediaire"><fieldset>
-            <legend>Événements de vie</legend>
+          </fieldset></details></div>
+          <div class="panneau" data-min="intermediaire"><details class="pli" data-pli="p-evenements">
+            <summary><h2 id="titre-p-evenements">Événements de vie</h2><span class="pli-cle" id="cle-p-evenements"></span></summary><fieldset aria-labelledby="titre-p-evenements">
             <p class="note" style="margin:0">Les rentrées et les grosses dépenses prévues, en euros d'aujourd'hui. Elles s'ajoutent (ou se retirent) de tes placements dans <span data-lib="trajectoire">Trajectoire</span> et <span data-lib="retraite">Retraite</span>, à l'âge indiqué.</p>
             <div id="liste-evenements"></div>
             <div class="ligne-actions" id="ajout-evenements">
@@ -1007,7 +1138,7 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
               <button type="button" class="lien" data-ajout-ev="sabbatique">+ Année sabbatique</button>
               <button type="button" class="lien" data-ajout-ev="autre">+ Autre</button>
             </div>
-          </fieldset></div>
+          </fieldset></details></div>
         </div>
       </div>
       <div class="panneau suite">
@@ -1015,14 +1146,14 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
         <a class="bouton principal" href="#reequilibrage">Étape 2 : <span data-lib-suite="reequilibrage">voir mon rééquilibrage</span> →</a>
       </div>
       <div class="panneau" id="bloc-donnees">
-        <h2 style="margin:0 0 4px;font-size:1.05rem">Tes données</h2>
+        <h2 style="margin:0 0 4px;font-size: var(--t-xl)">Tes données</h2>
         <p class="note" style="margin:0 0 8px">Sauvegarde ton profil, tes relevés de suivi et tes scénarios dans un fichier (.json), pour les garder, changer de navigateur ou les transférer. Le fichier ne contient que des montants et des dates.</p>
-        <div class="ligne-actions"><button type="button" id="btn-export-json">Exporter mes données (.json)</button><button type="button" id="btn-import-json">Importer un fichier…</button><button type="button" id="btn-partager" title="Copie un lien qui ouvre ce profil (sans prénom ni nom d'établissement) chez la personne qui le reçoit">🔗 Partager ce profil</button><input type="file" id="fichier-import" accept="application/json,.json" hidden></div>
+        <div class="ligne-actions"><button type="button" id="btn-export-json">Exporter mes données (.json)</button><button type="button" id="btn-import-json">Importer un fichier…</button><button type="button" id="btn-partager" title="Copie un lien qui ouvre ce profil (sans prénom ni nom d'établissement) chez la personne qui le reçoit"><svg class="icone" aria-hidden="true"><use href="#i-lien"/></svg><span class="txt"> Partager ce profil</span></button><input type="file" id="fichier-import" accept="application/json,.json" hidden></div>
         <div id="msg-donnees" class="small" style="margin-top:8px"></div>
         <div id="msg-partage" class="small" style="margin-top:8px" role="status" aria-live="polite"></div>
       </div>
       <div class="panneau" id="bloc-synchro">
-        <h2 style="margin:0 0 4px;font-size:1.05rem">Synchroniser mes appareils</h2>
+        <h2 style="margin:0 0 4px;font-size: var(--t-xl)">Synchroniser mes appareils</h2>
         <p class="note" style="margin:0 0 8px">Retrouve tes profils, relevés de suivi et scénarios sur ton téléphone comme sur ton ordinateur. Tes données sont <b>chiffrées dans ton navigateur</b> avant l'envoi : le serveur ne conserve qu'un fichier illisible, que seul ton lien (ou ton code) permet d'ouvrir. Facultatif : sans activation, tout reste dans ce navigateur.</p>
         <div id="synchro-corps"></div>
         <div id="msg-synchro" class="small" style="margin-top:8px" role="status" aria-live="polite"></div>
@@ -1041,7 +1172,7 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
       <label class="coche" data-min="intermediaire"><input type="checkbox" id="t-reel" checked> En euros d'aujourd'hui (inflation déduite)</label>
       <label class="coche" data-min="intermediaire"><input type="checkbox" id="t-achat" checked> Inclure l'achat de la résidence</label>
     </div>
-    <div class="pile" id="trajectoire"></div>
+    <div class="pile" id="contenu-trajectoire"></div>
     <div class="etape" style="margin-top:16px"><a class="bouton" href="#reequilibrage">← <span data-lib="reequilibrage">Rééquilibrage</span></a><a class="bouton principal" href="#retraite">Étape 4 : <span data-lib-suite="retraite">ta retraite</span> →</a></div>
   </section>
 
@@ -1049,12 +1180,12 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
   <section id="vue-retraite" hidden>
     <div class="etape" data-seul="debutant"><p><b>Étape 4 sur 4.</b> Une seule question : est-ce que ta retraite tient ? Tu choisis l'âge où tu veux arrêter de travailler et le revenu que tu veux par mois ; on te dit si l'argent suffit, et sinon ce qu'il faut changer.</p><a class="bouton" href="#trajectoire">← <span data-lib="trajectoire">Trajectoire</span></a></div>
     <div class="etape" data-min="intermediaire"><p><b>Étape 4 sur 4.</b> Ta retraite par capitalisation : à partir de 64 ans, tu te verses chaque mois un revenu pris sur tes placements, sans compter sur la retraite publique. Combien peux-tu te verser, combien de temps l'argent dure-t-il, et que restera-t-il à transmettre ?</p><a class="bouton" href="#trajectoire">← <span data-lib="trajectoire">Trajectoire</span></a></div>
-    <div class="pile" id="retraite"></div>
+    <div class="pile" id="contenu-retraite"></div>
   </section>
 
   <!-- ===================== TRANSMISSION ===================== -->
   <section id="vue-transmission" hidden>
-    <div class="pile" id="transmission">
+    <div class="pile" id="contenu-transmission">
       <section class="panneau" id="tm-avertissement" role="note"><p style="margin:0"><b>Estimation pédagogique à valeurs constantes, barèmes 2026 ; ne remplace pas l'avis d'un notaire.</b></p></section>
       <div class="panneau"><fieldset>
         <legend>Situation familiale</legend>
@@ -1092,8 +1223,9 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
         <legend>Quitter la France</legend>
         <p class="note" style="margin:0">Exit tax (art. 167 bis du CGI) et sort de chacun de tes comptes si tu pars vivre à l'étranger. Estimation pédagogique : à valider avec un conseiller fiscal. Tes saisies sont enregistrées dans ton profil.</p>
         <div class="champs">
-          <div class="champ"><label for="dp-pays">Pays de destination</label><select id="dp-pays" data-p="simulationDepart.pays"></select></div>
-          <div class="champ"><label for="dp-destination">Type de destination</label><select id="dp-destination" data-p="simulationDepart.destination"><option value="ue">Union européenne ou EEE (avec convention d'assistance administrative)</option><option value="autre">Autre pays</option></select></div>
+          <div class="champ large"><label for="dp-pays">Pays de destination</label><select id="dp-pays" data-p="simulationDepart.pays"></select></div>
+          <div class="champ large"><label for="dp-destination">Type de destination</label><select id="dp-destination" data-p="simulationDepart.destination"><option value="ue">Union européenne ou EEE</option><option value="autre">Autre pays</option></select></div>
+          <p class="note" style="margin:-4px 0 0">« Union européenne ou EEE » : pays lié à la France par une convention d'assistance administrative.</p>
           <div class="champ"><label for="dp-titres">Valeur globale des titres (compte-titres, comptes étrangers)</label><div class="saisie"><input id="dp-titres" type="number" min="0" max="100000000" step="1000" data-p="simulationDepart.valeurTitres" placeholder="0"><span>€</span></div></div>
           <div class="champ"><label for="dp-pv">Plus-values latentes</label><div class="saisie"><input id="dp-pv" type="number" min="0" max="100000000" step="1000" data-p="simulationDepart.plusValuesLatentes" placeholder="0"><span>€</span></div></div>
           <div class="champ"><label for="dp-mv">Moins-values latentes</label><div class="saisie"><input id="dp-mv" type="number" min="0" max="100000000" step="1000" data-p="simulationDepart.moinsValuesLatentes" placeholder="0"><span>€</span></div></div>
@@ -1108,10 +1240,10 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
   <!-- ===================== SUIVI ===================== -->
   <section id="vue-ideale" hidden><div class="pile" id="ideale"></div></section>
 
-  <section id="vue-suivi" hidden><div class="pile" id="suivi"></div></section>
+  <section id="vue-suivi" hidden><div class="pile" id="contenu-suivi"></div></section>
 
   <!-- ===================== FICHES ===================== -->
-  <section id="vue-fiches" hidden><div id="fiches"></div></section>
+  <section id="vue-fiches" hidden><div id="contenu-fiches"></div></section>
 
   <!-- ===================== MON PLAN ===================== -->
   <section id="vue-plan" hidden>
@@ -1143,7 +1275,7 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
 
 <dialog class="decouverte" id="decouverte" aria-labelledby="decouverte-titre">
   <form id="decouverte-form" novalidate>
-    <div class="dec-entete"><h2 id="decouverte-titre">⚡ Découverte en 60 s</h2><button type="button" class="lien" id="decouverte-fermer" aria-label="Fermer">✕</button></div>
+    <div class="dec-entete"><h2 id="decouverte-titre"><svg class="icone" aria-hidden="true"><use href="#i-eclair"/></svg> Mon plan en 5 questions</h2><button type="button" class="lien" id="decouverte-fermer" aria-label="Fermer"><svg class="icone" aria-hidden="true"><use href="#i-croix"/></svg></button></div>
     <div class="dec-corps" id="decouverte-accueil" hidden>
       <p style="margin:0">Bienvenue. Réponds à 5 questions pour voir un premier plan avec tes chiffres. Tout reste modifiable, et le niveau de détail se change en haut de la page.</p>
       <button type="button" class="lien" id="decouverte-exemple" style="justify-self:start;margin-left:-6px">Voir d'abord un exemple</button>
@@ -1154,15 +1286,22 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
   </form>
 </dialog>
 
+<nav class="barre-bas" aria-label="Navigation principale">
+  <a href="#accueil" data-vue="accueil"><svg class="icone" aria-hidden="true"><use href="#i-accueil"/></svg><span>Accueil</span></a>
+  <a href="#reequilibrage" data-vue="reequilibrage"><svg class="icone" aria-hidden="true"><use href="#i-mois"/></svg><span>Ce mois-ci</span></a>
+  <a href="#trajectoire" data-vue="trajectoire"><svg class="icone" aria-hidden="true"><use href="#i-avenir"/></svg><span>Avenir</span></a>
+  <a href="#mon-profil" data-vue="profil"><svg class="icone" aria-hidden="true"><use href="#i-profil"/></svg><span>Profil</span></a>
+  <button type="button" id="btn-menu" aria-expanded="false" aria-controls="menu-entete"><svg class="icone" aria-hidden="true"><use href="#i-plus"/></svg><span>Plus</span></button>
+</nav>
+
 <aside class="assistant" id="assistant" data-ouvert="false" aria-label="Assistant Plan Patrimoine">
-  <button type="button" class="assistant-bouton" id="assistant-bouton" aria-expanded="false" aria-controls="assistant-panneau">💬 Une question ?</button>
   <section class="assistant-panneau" id="assistant-panneau" role="dialog" aria-label="Assistant" hidden>
     <header class="assistant-entete">
       <div class="assistant-titre">Assistant <span class="assistant-badge" id="assistant-badge" data-moteur="local">Mode local</span></div>
       <div>
-        <button type="button" class="assistant-icone" id="assistant-voix" aria-pressed="false" title="Lecture à voix haute des réponses (désactivée)" aria-label="Lecture vocale des réponses" hidden>🔇</button>
-        <button type="button" class="assistant-icone" id="assistant-reglages-btn" aria-expanded="false" aria-controls="assistant-reglages" title="Réglages" aria-label="Réglages de l'assistant">⚙️</button>
-        <button type="button" class="assistant-icone" id="assistant-fermer" title="Fermer (Échap)" aria-label="Fermer l'assistant">✕</button>
+        <button type="button" class="assistant-icone" id="assistant-voix" aria-pressed="false" title="Lecture à voix haute des réponses (désactivée)" aria-label="Lecture vocale des réponses" hidden><svg class="icone" aria-hidden="true"><use href="#i-muet"/></svg></button>
+        <button type="button" class="assistant-icone" id="assistant-reglages-btn" aria-expanded="false" aria-controls="assistant-reglages" title="Réglages" aria-label="Réglages de l'assistant"><svg class="icone" aria-hidden="true"><use href="#i-reglages"/></svg></button>
+        <button type="button" class="assistant-icone" id="assistant-fermer" title="Fermer (Échap)" aria-label="Fermer l'assistant"><svg class="icone" aria-hidden="true"><use href="#i-croix"/></svg></button>
       </div>
     </header>
     <div class="assistant-horsligne" id="assistant-horsligne" role="status" aria-live="polite" hidden>
@@ -1172,7 +1311,7 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
       <label><input type="radio" name="assistant-mode" value="auto"> Automatique : OpenAI si le serveur le permet, sinon local</label>
       <label><input type="radio" name="assistant-mode" value="local" checked> Local uniquement : aucune question n'est envoyée à OpenAI</label>
       <p>La clé OpenAI se règle côté serveur (fichier <code>.env</code> ou secret Cloudflare), jamais dans le navigateur. Avec OpenAI, seuls des pourcentages et ratios sont envoyés, jamais tes montants en euros, noms ou comptes.</p>
-      <p>Mode vocal : la dictée (🎙️) est assurée par le service de reconnaissance de ton navigateur (Google, Microsoft ou Apple selon le navigateur), qui peut recevoir l'audio. La lecture (🔊) utilise les voix de ton système.</p>
+      <p>Mode vocal : la dictée (micro) est assurée par le service de reconnaissance de ton navigateur (Google, Microsoft ou Apple selon le navigateur), qui peut recevoir l'audio. La lecture (haut-parleur) utilise les voix de ton système.</p>
       <button type="button" class="assistant-btn" id="assistant-effacer">Effacer la conversation</button>
     </div>
     <div class="assistant-consentement" id="assistant-consentement" hidden>
@@ -1182,21 +1321,21 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
     <div class="assistant-fil" id="assistant-fil" role="log" aria-live="polite"></div>
     <div class="assistant-suggestions" id="assistant-suggestions"></div>
     <div class="assistant-outils">
-      <button type="button" class="assistant-approfondi" id="assistant-approfondi" aria-pressed="false" title="Analyse approfondie : utilise un modèle de raisonnement pour les arbitrages complexes (plus lent). Sans effet en mode local ou hors ligne.">🧠 Analyse approfondie</button>
+      <button type="button" class="assistant-approfondi" id="assistant-approfondi" aria-pressed="false" title="Analyse approfondie : utilise un modèle de raisonnement pour les arbitrages complexes (plus lent). Sans effet en mode local ou hors ligne."><svg class="icone" aria-hidden="true"><use href="#i-loupe"/></svg> Analyse approfondie</button>
     </div>
     <form class="assistant-form" id="assistant-form" autocomplete="off">
       <textarea class="assistant-saisie" id="assistant-saisie" rows="2" maxlength="500" placeholder="Pose ta question…" aria-label="Ta question"></textarea>
-      <button type="button" class="assistant-micro" id="assistant-micro" aria-pressed="false" title="Poser ta question à voix haute" aria-label="Dicter ta question" hidden>🎙️</button>
+      <button type="button" class="assistant-micro" id="assistant-micro" aria-pressed="false" title="Poser ta question à voix haute" aria-label="Dicter ta question" hidden><svg class="icone" aria-hidden="true"><use href="#i-micro"/></svg></button>
       <button type="submit" class="assistant-btn primaire" id="assistant-envoyer">Envoyer</button>
     </form>
     <div class="assistant-pied">
-      <button type="button" class="assistant-btn" id="assistant-copier" title="Copie la question et ton profil anonymisé pour les coller dans un autre assistant">📋 Copier question + profil</button>
-      <button type="button" class="assistant-btn" id="assistant-apercu-btn" aria-haspopup="dialog" title="Affiche la requête exacte envoyée à OpenAI : profil anonymisé, messages avec jetons, éléments masqués" hidden>👁 Voir ce qui sera envoyé</button>
+      <button type="button" class="assistant-btn" id="assistant-copier" title="Copie la question et ton profil anonymisé pour les coller dans un autre assistant"><svg class="icone" aria-hidden="true"><use href="#i-copier"/></svg><span class="txt"> Copier question + profil</span></button>
+      <button type="button" class="assistant-btn" id="assistant-apercu-btn" aria-haspopup="dialog" title="Affiche la requête exacte envoyée à OpenAI : profil anonymisé, messages avec jetons, éléments masqués" hidden><svg class="icone" aria-hidden="true"><use href="#i-oeil"/></svg> Voir ce qui sera envoyé</button>
       <span>Pédagogique, pas un conseil en investissement.</span>
     </div>
   </section>
   <dialog class="assistant-apercu" id="assistant-apercu" aria-labelledby="assistant-apercu-titre" aria-describedby="assistant-apercu-intro">
-    <div class="apercu-entete"><h2 id="assistant-apercu-titre">Ce qui sera envoyé à OpenAI</h2><button type="button" class="assistant-icone" id="assistant-apercu-fermer" aria-label="Fermer l'aperçu">✕</button></div>
+    <div class="apercu-entete"><h2 id="assistant-apercu-titre">Ce qui sera envoyé à OpenAI</h2><button type="button" class="assistant-icone" id="assistant-apercu-fermer" aria-label="Fermer l'aperçu"><svg class="icone" aria-hidden="true"><use href="#i-croix"/></svg></button></div>
     <div class="apercu-corps">
       <p class="apercu-intro" id="assistant-apercu-intro"></p>
       <p class="apercu-masques" id="assistant-apercu-masques"></p>
