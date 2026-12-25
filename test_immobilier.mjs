@@ -1,10 +1,10 @@
 // Tests de l'immobilier (charges du propriétaire, PTZ, lissage, acheter ou louer) — node test_immobilier.mjs
 import { PLAN } from "./plan.js";
 import { PFU, PRELEVEMENTS } from "./fiscal.js";
-import { normaliserFoyer, chargesProprietaire, pretTauxZero, lisserPTZ, financement } from "./moteur.js";
-import { acheterOuLouer, comparaisonAchatLocation } from "./projection.js";
-import { mensualitePret, impotLocatif, impotPlusValue, plusValueImmo, surtaxePlusValue, suiteDeficitsFonciers, resultatMeuble, suiteResultatsMeubles, projetLocatifDe, analyseLocatif, fluxLocatif, TYPES_MEUBLE } from "./locatif.js";
-import { validerProfil } from "./ui/commun.js";
+import { normaliserFoyer, chargesProprietaire, pretTauxZero, lisserPTZ, financement, banqueDe, achatResidence } from "./moteur.js";
+import { acheterOuLouer, comparaisonAchatLocation, projeterCentral } from "./projection.js";
+import { mensualitePret, impotLocatif, impotPlusValue, plusValueImmo, surtaxePlusValue, suiteDeficitsFonciers, resultatMeuble, suiteResultatsMeubles, projetLocatifDe, analyseLocatif, fluxLocatif, dureeCredit, DUREE_CREDIT_SUPPOSEE, TYPES_MEUBLE } from "./locatif.js";
+import { validerProfil, incoherencesProfil } from "./ui/commun.js";
 import { FICHES } from "./fiches.js";
 import { LEXIQUE } from "./lexique.js";
 import { readFileSync, readdirSync } from "node:fs";
@@ -542,6 +542,48 @@ const relance = "relance python3 outils/decouper-dvf.py";
   for (const t of TYPES_MEUBLE) for (const base of ["logement", "projetLocatif"])
     verifier(`schéma : ${base}.typeMeuble = ${t} accepté`, validerProfil({ [base]: { typeMeuble: t } }).corrections.length, 0, 0);
   verifier("schéma : type de meublé inconnu corrigé", validerProfil({ logement: { typeMeuble: "saisonnier" } }).corrections.some((c) => c.chemin === "logement.typeMeuble"), true);
+}
+
+// Crédit du logement sans année de fin : jamais soldé en un an en silence
+{
+  const an0 = new Date().getFullYear(), auj = new Date(an0, 5, 15);
+  const d = (l) => dureeCredit({ creditRestant: 200000, ...l }, 3.5, auj);
+  verifier("crédit : année de fin saisie", d({ finCredit: an0 + 21 }).annees, 21, 0);
+  verifier("crédit : fin « AAAA-MM » lue", d({ finCredit: `${an0 + 21}-05` }).annees, 21, 0);
+  verifier("crédit : fin saisie prioritaire sur la mensualité", d({ finCredit: an0 + 10, tauxCredit: 2, mensualite: 1000 }).source, "saisie");
+  // En juin, 200 000 € à 2 % et 1 000 €/mois : 244 mensualités, donc une fin en octobre, 20 ans plus tard
+  verifier("crédit : durée déduite de la mensualité et du taux", d({ tauxCredit: 2, mensualite: 1000 }).annees, 20, 0);
+  verifier("crédit : source de la durée déduite", d({ tauxCredit: 2, mensualite: 1000 }).source, "mensualite");
+  verifier("crédit à 0 % : capital ÷ mensualité", d({ tauxCredit: 0, mensualite: 1000 }).annees, 17, 0);
+  verifier("crédit à 0 % : compte rond, pas d'année en trop", d({ creditRestant: 120000, tauxCredit: 0, mensualite: 1000 }).annees, 10, 0);
+  verifier("crédit : taux absent, taux du plan", d({ mensualite: 1000 }).annees, 25, 0);
+  verifier("crédit : ni fin ni mensualité, durée supposée", d({}).annees, DUREE_CREDIT_SUPPOSEE, 0);
+  verifier("crédit : ni fin ni mensualité, source inconnue", d({}).source, "inconnue");
+  verifier("crédit : mensualité sous les intérêts", d({ tauxCredit: 3, mensualite: 400 }).source, "insuffisante");
+  verifier("crédit : mensualité sous les intérêts, durée supposée", d({ tauxCredit: 3, mensualite: 400 }).annees, DUREE_CREDIT_SUPPOSEE, 0);
+  verifier("crédit : année de fin en cours", d({ finCredit: an0 }).annees, 1, 0);
+
+  // Mêmes résultats avec la fin déduite et avec la même fin saisie, dans tous les calculs qui s'en servent
+  const base = (l) => normaliserFoyer(PLAN, { age: 40, salaireNetMensuel: 3500, epargneMensuelle: 500, depensesMensuelles: 2800, pays: "FR", placements: { livretA: 15000, pea: 10000 }, pea: {}, assuranceVie: {}, proprietaire: true,
+    logement: { usage: "rp", part: 100, valeur: 300000, creditRestant: 200000, tauxCredit: 2, mensualite: 1000, ...l } });
+  const finA = an0 + dureeCredit({ creditRestant: 200000, tauxCredit: 2, mensualite: 1000 }).annees;
+  const net = (l) => projeterCentral(PLAN, base(l)).central.map((x) => Math.round(x.net)).join();
+  verifier("projection : fin déduite = même fin saisie", net({}), net({ finCredit: finA }));
+  const dette = projeterCentral(PLAN, base({})).central;
+  verifier("projection : le crédit n'est pas soldé au bout d'un an", dette[1].dette > 180000, true);
+  verifier("banque : la mensualité compte encore la 6e année", banqueDe(PLAN, base({}))(5).mensLogement, 1000, 0);
+  const achat = (l) => { const p = base({ vendrePourAchat: true, ...l }); p.projetRP = { actif: true, prix: 400000, type: "ancien" }; return achatResidence(PLAN, p).serie.map((x) => Math.round(x.vente)).join(); };
+  verifier("revente : crédit restant déduit au bon rythme", achat({}), achat({ finCredit: finA }));
+  const loue2 = (l, y) => fluxLocatif(PLAN, base({ usage: "loue", loyerPercu: 900, chargesAn: 1000, regime: "reel", ...l }), y);
+  verifier("bien loué : la mensualité court encore la 6e année", loue2({}, 5).mensualiteAn, 12000);
+  verifier("bien loué sans fin ni mensualité : pas tout le crédit la 1re année", loue2({ mensualite: null }, 0).mensualiteAn < 20000, true);
+
+  const msg = (l) => incoherencesProfil({ proprietaire: true, salaireNetMensuel: 3500, epargneMensuelle: 500, depensesMensuelles: 3000, logement: { usage: "rp", creditRestant: 200000, ...l } }).filter((i) => i.chemin === "logement.finCredit").length;
+  verifier("message : crédit sans fin ni mensualité signalé", msg({}), 1, 0);
+  verifier("message : mensualité trop faible signalée", msg({ tauxCredit: 3, mensualite: 400 }), 1, 0);
+  verifier("message : fin déductible, rien à signaler", msg({ tauxCredit: 2, mensualite: 1000 }), 0, 0);
+  verifier("message : fin saisie, rien à signaler", msg({ finCredit: an0 + 10 }), 0, 0);
+  verifier("message : pas de crédit, rien à signaler", msg({ creditRestant: 0 }), 0, 0);
 }
 
 console.log(`${ok} tests réussis, ${ko} échecs`);

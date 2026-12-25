@@ -3,7 +3,7 @@
 // Aucun effet de bord au niveau du module : écouteurs et préparation du DOM posés par monterProfil(), appelée une fois par app.js.
 import { analyserTaux, NOM_DEVISE, DEVISES_COMPTES, TYPES_COMPTES_ETRANGERS, tauxEffectifs, consoliderEtrangers, expositionChange } from "../devises.js";
 import { foyerScpiDe, GROUPES_PLACEMENTS, totalGroupe, groupePersonnalise, repartirGroupe, contratsApresRepartition, eur, pct, profilRisque, facteurSalaire, normaliserFoyer, equilibreContributions } from "../moteur.js";
-import { projetLocatifDe, analyseLocatif } from "../locatif.js";
+import { projetLocatifDe, analyseLocatif, dureeCredit } from "../locatif.js";
 import { fiscaliteScpi, comparerNuePropriete, delaiJouissance, TMI_PAR_DEFAUT } from "../alternatifs.js";
 import { fluxLocatif } from "../projection.js";
 import { FICHES as CONTENU_FICHES } from "../fiches.js";
@@ -851,7 +851,11 @@ function majVisibiliteProfil() {
       ? `Par an (ta part) : ${eur(fl.loyers)} de loyers − ${eur(fl.charges)} de charges ${fl.impot < 0 ? `+ ${eur(-fl.impot)} d'économie d'impôt (déficit foncier imputé sur tes autres revenus)` : `− ${eur(fl.impot)} d'impôt et de prélèvements sociaux`}${fl.regime === "lmnp-reel" ? " (l'amortissement efface en général l'impôt pendant des années ; il est réintégré dans la plus-value à la revente depuis 2025)" : ""}${fl.mensualiteAn > 0 ? ` − ${eur(fl.mensualiteAn)} de crédit` : ""} = <b>${fl.cashflow >= 0 ? "+" : "−"}${eur(Math.abs(fl.cashflow))}</b>, soit ${fl.cashflow >= 0 ? "+" : "−"}${eur(Math.abs(fl.cashflow / 12))} par mois. Ce flux s'ajoute à ton épargne dans Trajectoire et Retraite (et continue à la retraite) : ne compte donc ni ces loyers ni ce crédit dans ton budget.${fl.mensualiteAn > 0 && L.finCredit ? ` À la fin du crédit (${L.finCredit}), il augmente de ${eur(fl.mensualiteAn / 12)} par mois.` : ""}${texteDeficitFoncier(fl)}${texteDeficitMeuble(fl)}${fl.microDepasse ? ` Attention : ${texteBasculeMicro(fl.regimeChoisi, fl.seuilMicro)}, l'impôt est calculé au régime réel${fl.regime === "lmnp-reel" ? " (amortissement compris)" : ""}.` : ""}${fl.imposable > 0 ? texteTauxLoyers(fl.T, " ") : ""}`
       : "Indique le loyer encaissé et les charges pour calculer ce que ce bien te rapporte vraiment, impôt compris.";
   }
-  if (p.proprietaire && !loue && Number(L.mensualite) > 0 && L.finCredit) $("#note-logement").textContent += ` À la fin du crédit (${L.finCredit}), tes ${eur(L.mensualite)} de mensualité redeviennent de l'épargne : Trajectoire en tient compte.`;
+  if (p.proprietaire && Number(L.creditRestant) > 0) {
+    const tauxPlan = etat.brouillon.achatRP?.tauxCredit, D = dureeCredit(L, tauxPlan), deduite = D.source === "mensualite", fin = deduite ? new Date().getFullYear() + D.annees : L.finCredit;
+    if (deduite) $("#note-logement").textContent += ` Fin du crédit estimée en ${fin}, d'après ta mensualité et ${L.tauxCredit == null ? `un taux supposé de ${pct(tauxPlan)}` : "ton taux"} : indique l'année exacte si tu la connais.`;
+    if (!loue && Number(L.mensualite) > 0 && (deduite || L.finCredit)) $("#note-logement").textContent += ` ${deduite ? "Ensuite" : `À la fin du crédit (${fin})`}, tes ${eur(L.mensualite)} de mensualité redeviennent de l'épargne : Trajectoire en tient compte.`;
+  }
   // Projet d'investissement locatif : coût, crédit, cash-flow, TRI comparé au PEA
   $("#bloc-projet-locatif").hidden = !p.projetLocatif?.actif;
   if (p.projetLocatif?.actif) {
