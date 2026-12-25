@@ -31,7 +31,7 @@ export const FICHES = [
         entetes: ["Onglet", "À quoi il sert"],
         lignes: [
           ["1. Mon profil", "Choisir un profil et décrire sa situation : âge, profil de risque, pays, salaire, épargne, placements compte par compte, contrats, couple, projet d'achat, aide familiale. Salaire, épargne et dépenses se complètent : deux suffisent, le troisième se calcule. On peut aussi simuler un âge futur (« et si j'avais 30 ans ? »)."],
-          ["2. Rééquilibrage", "Ce que le plan propose pour ce profil, rangé en trois blocs : « À faire » (les actions, dans l'ordre), « Attention » (les risques) et « Bon à savoir » (les informations). Puis les versements du mois, le montant cible de chaque compte (avec le rythme du rééquilibrage : automatique, ou sur 1 à 5 ans) et la répartition cible. Le récapitulatif se télécharge ici."],
+          ["2. Rééquilibrage", "Ce que le plan propose pour ce profil, rangé en trois blocs : « À étudier » (les pistes, dans l'ordre), « Attention » (les risques) et « Bon à savoir » (les informations). Puis les versements du mois, le montant cible de chaque compte (avec le rythme du rééquilibrage : automatique, ou sur 1 à 5 ans) et la répartition cible. Le récapitulatif se télécharge ici."],
           ["3. Trajectoire", "L'achat de la résidence principale : âge idéal, un âge à tester soi-même et un tableau « plus tôt ou plus tard » qui signale clairement un budget dépassé. Puis le patrimoine tous les 5 ans (âge, salaire, épargne, répartition) avec les bascules du plan (or, immobilier, prudence…), la projection, et une crise rejouée (2000, 2008, 2022 ou pire) pour voir ce qu'on risque et ce que coûte la panique. En bas : « Et si la fiscalité changeait ? », pour tester des changements de règles (flat tax, assurance-vie, PEA, livrets, PER, meublé) et voir lesquels pèseraient le plus sur ton plan."],
           ["4. Retraite", "La retraite par capitalisation : à partir de 64 ans, un revenu mensuel (2 000 € d'aujourd'hui par défaut) pris sur les placements, sans compter sur la retraite publique. Capital au départ, revenu possible sans entamer le capital ou en le consommant d'ici 94 ans (scénario central et pessimiste, 9 cas sur 10), chances que l'argent dure, montant à transmettre, et comment se verser ce revenu. Le site calcule aussi l'âge le plus tôt où l'on peut s'arrêter de travailler en transmettant intact le capital de départ, et permet de simuler ce départ anticipé (64 ans au plus tard). On peut aussi estimer sa retraite publique (base et complémentaire) et la compter à partir de l'âge où on la demande. En haut, les chances de réussite de chaque objectif."],
           ["Épargne idéale", "Les placements qu'il faut avoir et dont il faut profiter quand on y a droit (LEP, Livret A, épargne salariale avec abondement, PEA, PER, assurance-vie…), dans l'ordre où les remplir, avec pour chacun ce que tu as déjà et ce qu'il te reste à faire, et ce que tu laisses sur la table chaque année."],
@@ -64,13 +64,13 @@ export const FICHES = [
         "Âge : à partir d'un certain âge, une partie des placements risqués passe chaque année vers l'assurance-vie et les obligations.",
         "Apport : pour un achat proche, une partie de l'apport est mise à l'abri.",
         "Comptes : chaque classe est répartie sur les comptes (Livret A, PEA, assurance-vie…). L'argent déjà placé reste où il est quand c'est possible ; l'épargne du mois comble les manques et les excédents sont déplacés progressivement.",
-        "En plus : PER si la tranche d'imposition le justifie, plafonds doublés pour un couple, consignes sur les établissements (transfert du PEA vers Trade Republic, contrat d'assurance-vie en ligne…).",
+        "En plus : PER si la tranche d'imposition le justifie, plafonds doublés pour un couple, pistes sur les frais (comparer ceux de son PEA, contrat d'assurance-vie sans frais sur versement…).",
       ] },
       { titre: "Pour un proche qui découvre le site", points: [
         "Ouvrir le lien partagé en étant connecté à son compte Claude.",
         "Regarder le profil « Exemple » pour comprendre les écrans.",
         "Remplir sa situation dans « 1. Mon profil », puis cliquer sur « Enregistrer ma situation » et indiquer son prénom. Ensuite, chaque modification s'enregistre toute seule.",
-        "Passer à « 2. Rééquilibrage » : suivre les actions « À faire » dans l'ordre, lire les fiches liées, et télécharger son récapitulatif pour le garder.",
+        "Passer à « 2. Rééquilibrage » : regarder les pistes « À étudier » dans l'ordre, lire les fiches liées, et télécharger son récapitulatif pour le garder.",
         "Chaque mois, dans « Suivi » : recopier le solde de chaque compte pour savoir quoi verser le mois suivant.",
       ] },
     ],
@@ -787,9 +787,9 @@ export const FICHES = [
     id: "pea",
     titre: "PEA",
     accroche: "Plan d'épargne en actions : l'enveloppe la plus avantageuse pour investir en bourse sur le long terme.",
-    role: "Enveloppe principale de la part bourse. Établissement retenu : Trade Republic ; un PEA déjà chez BoursoBank ou Fortuneo reste où il est.",
+    role: "Enveloppe principale de la part bourse. Le plan ne désigne aucun établissement : compare les frais.",
     frais: [
-      ["Frais de courtage", "0 à 1 € par ordre (Trade Republic, BoursoBank, Fortuneo…)", "0,5 % ou plus de 5 € par ordre (banques traditionnelles)"],
+      ["Frais de courtage", "0 à 1 € par ordre (certains courtiers et banques en ligne)", "0,5 % ou plus de 5 € par ordre (banques traditionnelles)"],
       ["Frais de garde ou de tenue de compte", "0 €", "Plusieurs dizaines d'euros par an"],
       ["Frais des ETF (frais courants)", "0,1 à 0,3 % par an", "Fonds actifs à 1,5 à 2 % par an"],
       ["Frais de transfert vers une autre banque", "0 € à l'arrivée (souvent remboursés)", "Jusqu'à 150 € (plafond légal)"],
@@ -805,7 +805,7 @@ export const FICHES = [
         "Des actions européennes, et des ETF « éligibles PEA » qui répliquent aussi des indices mondiaux (MSCI World, S&P 500…) par un mécanisme de swap.",
         "Pas d'obligations, pas de crypto, pas d'or.",
       ] },
-      { titre: "Quoi acheter : 70 % S&P 500, 30 % STOXX Europe 600", tableau: {
+      { titre: "Exemple de répartition du plan : 70 % S&P 500, 30 % STOXX Europe 600", tableau: {
         entetes: ["Part", "ETF", "Exemples éligibles PEA (code ISIN)", "Ce que c'est"],
         lignes: [
           ["70 %", "ETF S&P 500", "Amundi PEA S&P 500 (FR0011871128) ou BNP Paribas Easy S&P 500 (FR0011550185), environ 0,12 à 0,15 % de frais par an", "Les 500 plus grandes entreprises américaines"],
@@ -814,7 +814,7 @@ export const FICHES = [
       } },
       { titre: "Comment s'y prendre", points: [
         "Choisir la version « capitalisante » (Acc ou C) : les dividendes sont réinvestis automatiquement, sans impôt dans le PEA.",
-        "Chaque mois, répartir le versement 70 / 30 : sur Trade Republic, deux plans d'investissement programmés, l'un sur l'ETF S&P 500, l'autre sur l'ETF STOXX Europe 600.",
+        "Chaque mois, répartir le versement 70 / 30. Certains courtiers proposent des versements programmés sur chaque ETF.",
         "Une fois par an, si la répartition s'est éloignée de 70 / 30 (par exemple 78 / 22 après une forte hausse américaine), orienter les versements suivants vers la ligne en retard plutôt que vendre.",
         "Vérifier l'éligibilité PEA et le code ISIN dans l'application avant d'acheter : beaucoup d'ETF STOXX Europe 600 (iShares, Xtrackers, Amundi Core) ne sont pas éligibles au PEA.",
         "La même répartition s'applique à la part bourse placée sur un compte-titres, une assurance-vie en unités de compte ou un PER.",
@@ -822,34 +822,29 @@ export const FICHES = [
       { titre: "Où l'ouvrir ou le garder", tableau: {
         entetes: ["Situation", "Que faire"],
         lignes: [
-          ["Pas encore de PEA", "L'ouvrir chez Trade Republic, dans l'application, avec un premier versement même petit."],
-          ["PEA chez Trade Republic, BoursoBank ou Fortuneo", "Le garder : frais bas, rien à changer."],
-          ["PEA dans une banque traditionnelle (ou ailleurs)", "Le transférer chez Trade Republic (voir ci-dessous) : l'ancienneté est conservée."],
+          ["Pas encore de PEA", "Comparer les frais de courtage, de garde et les ETF proposés, puis ouvrir avec un premier versement, même petit."],
+          ["PEA déjà ouvert, frais bas", "Rien à changer pour ses frais."],
+          ["PEA déjà ouvert, frais élevés", "Étudier un transfert (voir ci-dessous) : l'ancienneté est conservée."],
         ],
       } },
-      { titre: "Pourquoi Trade Republic", points: [
-        "1 € par ordre, quel que soit le montant, et des plans d'investissement programmés sans frais de courtage (hebdomadaires, mensuels…).",
-        "Pas de frais de garde.",
-        "Limites : tout se fait dans l'application mobile, les transferts entrants sont réputés lents, les frais facturés par l'ancienne banque ne sont pas remboursés, et certains analystes évoquent une possible hausse du prix de l'ordre.",
-      ] },
       { titre: "Les règles à connaître", points: [
         "La date d'ouverture compte, pas la date des versements : ouvrir tôt fait courir le délai de 5 ans.",
         "Après 5 ans, un retrait partiel ne clôture plus le PEA et on peut continuer à verser. Le plafond ne se recharge pas avec les retraits.",
         "Un PEA-PME peut s'ajouter, avec un plafond commun de 225 000 €.",
       ] },
-      { titre: "Transférer son PEA d'une banque vers Trade Republic", points: [
+      { titre: "Transférer son PEA", points: [
         "Un transfert n'est pas un retrait : le PEA garde sa date d'ouverture et son historique de versements. Ne jamais retirer l'argent pour le reverser ailleurs : cela clôturerait le PEA.",
         "Les fonds « maison » des banques (OPCVM de la banque) ne sont pas disponibles chez les courtiers en ligne : il faut les vendre dans le PEA avant le transfert. Aucun impôt, puisque l'argent reste dans le PEA.",
-        "Les frais de sortie de l'ancienne banque sont plafonnés par la loi : 15 € par ligne et 150 € au total. Trade Republic ne les rembourse pas.",
-        "Deux façons de faire : transférer les titres (on reste investi, mais chaque ETF doit exister chez Trade Republic et chaque ligne coûte jusqu'à 15 €), ou tout vendre et transférer seulement les espèces (une seule ligne, dossier plus simple, mais l'argent est hors marché pendant le transfert).",
+        "Les frais de sortie de l'ancienne banque sont plafonnés par la loi : 15 € par ligne et 150 € au total. Certains établissements les remboursent à l'arrivée : à demander avant.",
+        "Deux façons de faire : transférer les titres (on reste investi, mais chaque titre doit être proposé par le nouvel établissement et chaque ligne coûte jusqu'à 15 €), ou tout vendre et transférer seulement les espèces (une seule ligne, dossier plus simple, mais l'argent est hors marché pendant le transfert).",
         "Aucun délai légal n'est fixé : compter souvent 1 à 4 mois, parfois beaucoup plus. Pendant ce temps, aucun achat n'est possible sur le PEA.",
       ] },
     ],
     etapes: [
-      "Pas de PEA : ouvrir le PEA dans l'application Trade Republic, faire un premier versement, puis programmer deux plans d'investissement mensuels : 70 % sur un ETF S&P 500 et 30 % sur un ETF STOXX Europe 600, éligibles PEA.",
+      "Pas de PEA : comparer les frais de plusieurs établissements, ouvrir le PEA et faire un premier versement. Le plan prend pour exemple 70 % sur un ETF S&P 500 et 30 % sur un ETF STOXX Europe 600, éligibles PEA.",
       "PEA à transférer, étape 1 : demander à la banque la liste des lignes du PEA, ses frais de transfert, et un relevé indiquant la date d'ouverture et le total des versements.",
-      "Étape 2 : vendre dans le PEA les fonds « maison » et les titres que Trade Republic ne propose pas (ou tout vendre si tu choisis le transfert en espèces).",
-      "Étape 3 : dans l'application Trade Republic, menu Aide > Patrimoine > Transfert du PEA, suivre les instructions et signer la demande de transfert. Ne pas ouvrir de nouveau PEA ailleurs.",
+      "Étape 2 : vendre dans le PEA les fonds « maison » et les titres que le nouvel établissement ne propose pas (ou tout vendre si tu choisis le transfert en espèces).",
+      "Étape 3 : faire la demande de transfert auprès du nouvel établissement et la signer. Ne pas ouvrir de nouveau PEA ailleurs.",
       "Étape 4 : ne plus verser sur l'ancien PEA et ne rien retirer. Garder l'épargne prévue pour la bourse sur le livret pendant le transfert.",
       "Étape 5 : relancer par écrit si rien ne bouge après un mois, et garder une trace de chaque échange. En cas de blocage durable, le médiateur de l'AMF peut être saisi.",
       "Étape 6 : à l'arrivée, vérifier que la date d'ouverture d'origine et le total des versements ont bien été repris, puis les noter dans « Mon profil ».",
@@ -857,22 +852,13 @@ export const FICHES = [
     attention: [
       "Aucun retrait avant 5 ans : il fermerait le plan.",
       "Suivre le total versé, pas la valeur : c'est lui qui compte pour le plafond de 150 000 €.",
-      "Les tarifs de Trade Republic peuvent évoluer : les revérifier dans l'application avant de transférer.",
-    ],
-    videos: [
-      ["Ouvrir son compte et son PEA Trade Republic : guide complet pour débutants (Investisseur Paresseux, version 2026)", "https://www.youtube.com/watch?v=LI4CdWFgSjM", "Ouverture du compte, du PEA et du CTO, premiers achats. Le lien de la description est un lien de parrainage."],
-      ["Transférer son PEA chez Trade Republic : retour d'expérience (Stratégie Hiyoko, 2025)", "https://www.youtube.com/watch?v=6vPVakNBpy0", "Déroulé du transfert, délais et points de vigilance, en 8 minutes."],
-      ["PEA Trade Republic : tout savoir (Investisseur Paresseux, 2025)", "https://www.youtube.com/watch?v=8TBuR80fHrY&t=198s", "Le passage sur la migration et le transfert commence à 3 min 18. Lien de parrainage dans la description."],
-      ["Aide officielle Trade Republic : ouverture ou transfert de PEA", "https://support.traderepublic.com/fr-fr/3295-Ouverture-de-PEA", "Page du service client, en texte."],
+      "Les tarifs évoluent : les revérifier sur la grille officielle de l'établissement avant de transférer.",
     ],
     sources: [
       ["Service-public.fr – Plan d'épargne en actions", "https://www.service-public.gouv.fr/particuliers/vosdroits/F2385"],
       ["Bourseinside – PEA et prélèvements sociaux à 18,6 %", "https://bourseinside.fr/patrimoine/pea-la-hausse-des-cotisations-sociales-a-186-en-2026-va-t-elle-grignoter-des-centaines-deuros-sur-vos-gains-sans-que-vous-layez-prevu/"],
-      ["Signal Alpha – avis Trade Republic 2026", "https://signal-alpha.fr/avis-trade-republic/"],
-      ["Sinvestir – frais de Trade Republic en 2026", "https://sinvestir.fr/frais-de-trade-republic-2026/"],
       ["Finary – ETF éligibles PEA", "https://finary.com/fr/blog/bourse/etf/etf-pea"],
       ["PEA.fr – ETF STOXX Europe 600 éligibles PEA", "https://pea.fr/comparatifs/meilleur-etf-stoxx-europe-600-pea/"],
-      ["Finary (forum) – transfert de PEA vers Trade Republic, retours", "https://community.finary.com/t/transfert-pea-vers-trade-republic-demarches-et-retours/22615?page=11"],
       ["Auguste Patrimoine – transfert de PEA", "https://www.auguste-patrimoine.fr/gestion-patrimoniale/transfert-pea"],
       ["Simonnet Avocat – PEA bloqué pendant un transfert", "https://www.simonnetavocat.fr/pea-bloque-ou-disparu-pendant-un-transfert-quels-recours-contre-la-banque-ou-le-courtier/"],
     ],
@@ -995,9 +981,9 @@ export const FICHES = [
           ["Gestion pilotée en ligne", "Yomoni, Nalo, Goodvest…", "Plus élevés (gestion incluse)", "Inutile : ton plan pilote déjà la répartition"],
         ],
       } },
-      { titre: "Le contrat le plus adapté à ton plan", points: [
+      { titre: "Ce qu'il faut chercher pour suivre ton plan", points: [
         "Ton plan décide lui-même de la répartition et rééquilibre par arbitrages : il faut donc un contrat en gestion libre, sans frais sur versement, avec des arbitrages gratuits, un bon fonds euros et des ETF.",
-        "Ce sont les contrats en ligne de courtiers qui cochent ces cases : Linxea Spirit 2 (assuré par Spirica, 0,5 % sur les unités de compte, arbitrages gratuits, environ 80 ETF), Placement-direct Vie (Swiss Life, très large choix de supports), Lucya Cardif.",
+        "Exemples de contrats en ligne de courtiers qui réunissent ces critères : Linxea Spirit 2 (assuré par Spirica, 0,5 % sur les unités de compte, arbitrages gratuits, environ 80 ETF), Placement-direct Vie (Swiss Life, très large choix de supports), Lucya Cardif.",
         "Montant minimum à l'ouverture : souvent 300 à 500 €.",
         "Avant de signer, lire le document d'information clé (DIC) : les frais publiés par les comparateurs ne concordent pas toujours.",
       ] },
@@ -1009,7 +995,7 @@ export const FICHES = [
       ] },
     ],
     etapes: [
-      "Ouvrir un contrat en ligne en gestion libre (par exemple Linxea Spirit 2), même avec le minimum, pour faire courir les 8 ans.",
+      "Ouvrir un contrat en ligne en gestion libre, après avoir comparé les frais, même avec le minimum, pour faire courir les 8 ans.",
       "Désigner clairement les bénéficiaires.",
       "Placer la part prudente du plan sur le fonds euros et un fonds obligataire ; la part bourse éventuelle sur des ETF.",
       "Si un contrat bancaire existe : le garder, arrêter de l'alimenter s'il a des frais sur versement, et prévoir des retraits annuels sous l'abattement une fois les 8 ans passés.",
@@ -1032,8 +1018,8 @@ export const FICHES = [
   {
     id: "meilleures-assurances-vie",
     couvre: ["assurance-vie"],
-    titre: "Les meilleures assurances-vie en 2026",
-    accroche: "Pour suivre ton plan, il faut un contrat en ligne, en gestion libre, sans frais sur versement, avec des ETF et un bon fonds en euros. Notre top 3, les arguments de chaque choix, et comment ouvrir le tien.",
+    titre: "Comparer les assurances-vie en 2026",
+    accroche: "Pour suivre ton plan, il faut un contrat en ligne, en gestion libre, sans frais sur versement, avec des ETF et un bon fonds en euros. Trois contrats comparés, avec leurs points forts et leurs limites, et comment ouvrir le tien.",
     role: "Le plan place la part prudente sur le fonds en euros et rééquilibre par arbitrages : il lui faut un contrat peu cher, aux arbitrages gratuits.",
     frais: [
       ["Frais sur versement", "0 %", "2 à 5 % (banques traditionnelles)"],
@@ -1049,22 +1035,21 @@ export const FICHES = [
       ["Le bon moment", "Le plus tôt possible : l'avantage fiscal des 8 ans court dès le premier versement"],
     ],
     top3: [
-      { nom: "Linxea Spirit 2", assureur: "Spirica (Crédit Agricole Assurances), via le courtier Linxea", titre: "Le meilleur équilibre",
-        pourQui: "Le choix par défaut pour presque tout le monde, surtout si ton plan met une part importante sur le fonds en euros (profil prudent ou équilibré, apport à protéger).",
+      { nom: "Linxea Spirit 2", assureur: "Spirica (Crédit Agricole Assurances), via le courtier Linxea", titre: "Un fonds en euros au-dessus de la moyenne",
+        pourQui: "Si ton plan met une part importante sur le fonds en euros (profil prudent ou équilibré, apport à protéger).",
         chiffres: ["0 % sur versement", "0,50 % par an sur les unités de compte", "Fonds en euros 3,08 à 3,26 % en 2025", "Plus de 80 ETF", "Dès 500 €"],
         pour: [
           "Un des meilleurs fonds en euros du marché en 2025 (3,08 % et 3,26 %, contre 2,63 % en moyenne), accessible à 100 % sans obligation de prendre des unités de compte.",
           "Aucun frais sur les versements ni sur les arbitrages : ton plan peut rééquilibrer gratuitement entre fonds en euros et ETF.",
           "Frais de transaction sur les ETF très bas (0,06 %) et un large choix d'ETF monde, S&P 500 et Europe, ceux de ton plan.",
           "22 SCPI au catalogue sans pénalité de sortie, pour la part immobilière quand le plan l'activera.",
-          "Même famille que Linxea Spirit PER, le PER recommandé par le plan : un seul site pour les deux.",
         ],
         contre: [
           "Fonds en euros garanti à 98 % (et non 100 %) : une perte de 2 % est possible en théorie, jamais arrivée à ce jour.",
           "Le bonus sur le fonds en euros est réservé aux versements d'au moins 100 000 €.",
           "Frais élevés sur les actions en direct (0,60 %), mais ton plan n'en achète pas : il utilise des ETF.",
         ] },
-      { nom: "Lucya CNP", assureur: "CNP Assurances (groupe La Banque Postale), via le courtier Lucya", titre: "Les frais les plus bas",
+      { nom: "Lucya CNP", assureur: "CNP Assurances (groupe La Banque Postale), via le courtier Lucya", titre: "Des frais annuels bas",
         pourQui: "Si l'essentiel de ton assurance-vie est investi en bourse (profil dynamique, horizon long) : c'est là que 0,2 point de frais en moins rapporte le plus.",
         chiffres: ["0 % sur versement et arbitrage", "0,30 % par an sur les unités de compte", "Plus de 120 ETF", "Fonds en euros avec bonus en 2026-2027", "Dès 500 €"],
         pour: [
@@ -1078,7 +1063,7 @@ export const FICHES = [
           "Fonds en euros de base modeste (environ 2,33 % simulé) : sans le bonus temporaire, moins bon que Linxea Spirit 2 pour la part prudente.",
           "Bonus exclu si tu as fait un retrait sur un autre contrat CNP depuis le 1er janvier 2026.",
         ] },
-      { nom: "Lucya Cardif", assureur: "BNP Paribas Cardif, via le courtier Lucya (assurancevie.com)", titre: "La garantie la plus solide",
+      { nom: "Lucya Cardif", assureur: "BNP Paribas Cardif, via le courtier Lucya (assurancevie.com)", titre: "Un fonds en euros garanti à 100 %",
         pourQui: "Si tu veux un fonds en euros garanti à 100 %, ou comme second contrat chez un autre assureur une fois 70 000 € dépassés sur le premier.",
         chiffres: ["0 % sur versement et arbitrage", "0,50 % par an sur les unités de compte", "Fonds en euros 2,75 % en 2025, garanti à 100 %", "Plus de 2 300 supports", "Dès 500 €"],
         pour: [
@@ -1094,8 +1079,8 @@ export const FICHES = [
         ] },
     ],
     sections: [
-      { titre: "Notre top 3 pour ton plan", special: "top3" },
-      { titre: "Les contrats les mieux classés (octobre 2026)", tableau: {
+      { titre: "Trois contrats comparés", special: "top3" },
+      { titre: "Six contrats en chiffres (octobre 2026)", tableau: {
         entetes: ["Contrat (assureur)", "Frais sur versement", "Frais par an sur unités de compte", "Fonds en euros 2025", "ETF", "Minimum"],
         lignes: [
           ["Lucya CNP (CNP Assurances)", "0 %", "0,30 %", "2,33 % (bonus possible en 2026-2027 avec au moins 40 % d'unités de compte)", "127", "500 €"],
@@ -1111,16 +1096,16 @@ export const FICHES = [
         "Un taux très élevé avec une limite (comme 10 % de chaque versement) ne sert que pour une petite partie de l'argent.",
         "Pour comparer : la moyenne du marché en 2025 était de 2,63 % (ACPR) ; certains contrats de banques traditionnelles ont servi moins de 2 %.",
         "Les banques en ligne (BoursoBank Vie, Fortuneo Vie) sont un bon second choix : 0 % sur versement, environ 0,6 à 0,75 % par an.",
-        "Ce classement vient d'un comparatif indépendant mais il évolue chaque année : vérifie les chiffres dans le DIC avant d'ouvrir.",
+        "Ces chiffres viennent d'un comparatif indépendant mais ils évoluent chaque année : vérifie les chiffres dans le DIC avant d'ouvrir.",
       ] },
-      { titre: "Pourquoi pas les autres", points: [
+      { titre: "Les limites des autres contrats du tableau", points: [
         "Placement-direct Vie (Swiss Life) : bons frais, mais fonds en euros à 1,90 % seulement si moins de 40 % du contrat est en unités de compte.",
         "Louve Infinity (Corum Life) : le meilleur fonds en euros affiché (4,10 %), mais limité à 10 % de chaque versement et très peu d'ETF : inutilisable pour la part prudente de ton plan.",
         "Lucya by AXA : seulement 25 ETF et 1 000 € minimum.",
         "Les contrats de banques traditionnelles : frais sur versement de 2 à 5 % et fonds maison chers (voir la fiche Les frais).",
       ] },
       { titre: "Bien combiner", points: [
-        "Un seul contrat suffit pour commencer. Au-delà de 70 000 € chez un même assureur, ouvre le deuxième chez un autre (par exemple Linxea Spirit 2 puis Lucya Cardif) : la garantie FGAP est de 70 000 € par assureur et par personne.",
+        "Un seul contrat suffit pour commencer. Au-delà de 70 000 € chez un même assureur, prends le deuxième chez un autre assureur : la garantie FGAP est de 70 000 € par assureur et par personne.",
         "Pour un couple, chacun ouvre son propre contrat : les avantages fiscaux et la transmission sont par personne.",
         "Ouvrir deux contrats tôt, même avec le minimum, fait courir les 8 ans sur les deux.",
       ] },
@@ -1255,7 +1240,7 @@ export const FICHES = [
     ],
     etapes: [
       "Relever sa tranche marginale d'imposition et son plafond épargne retraite sur le dernier avis d'impôt, et les saisir dans « Mon profil ».",
-      "Ouvrir un PER en ligne en gestion libre (par exemple Linxea Spirit PER).",
+      "Ouvrir un PER en ligne en gestion libre, après avoir comparé les frais.",
       "Programmer le versement mensuel indiqué par le plan, investi sur des ETF.",
       "Vérifier avant le 31 décembre que le total de l'année ne dépasse pas le plafond.",
       "Au printemps, reporter les versements dans la déclaration de revenus (cases des versements sur un plan d'épargne retraite).",

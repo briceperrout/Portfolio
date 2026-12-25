@@ -28,6 +28,10 @@ for (const [cle, min] of Object.entries(MATRICE.profil)) {
   const ligne = iLegende >= 0 && iId < 0 ? lignes[iLegende - 1] : lignes[iId];
   egal(dm(ligne), min, `data-min de « ${cle} » dans index.html`);
 }
+// PEA du conjoint : la case et ses détails se saisissent au même niveau (« Foyer » : intermédiaire)
+for (const id of ["c-pea", "c-pea-date", "c-pea-etab", "c-pea-vers"]) {
+  verifier(!MATRICE.profil[id] && !dm(lignes.find((l) => l.includes(`id="${id}"`))), `${id} : visible dès que le bloc « Foyer » l'est`);
+}
 // Rééquilibrage : chaque clé de MATRICE.reequilibrage a son id et son data-min dans le gabarit de app.js
 // Source des gabarits de rendu : app.js + ui/commun.js + vues/*.js (ordre trié), depuis le découpage en modules de vue
 const sourcesRendu = ["app.js", "ui/commun.js", ...readdirSync(new URL("./vues/", import.meta.url)).filter((f) => f.endsWith(".js")).sort().map((f) => `vues/${f}`)];

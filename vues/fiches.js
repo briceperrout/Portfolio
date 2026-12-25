@@ -114,7 +114,7 @@ function blocDansTonPlanCommun(f, res) {
     const i = res.achat.ideal;
     html += `<p class="small" style="margin:0">${i ? `Âge idéal pour un bien à ${eur(res.achat.prix)} : <b>${i.age} ans</b> (apport ${eur(i.apportRequis)}, prêt ${eur(i.pret)} sur ${i.duree} ans, ${eur(i.mensualite)} par mois).` : `Bien à ${eur(res.achat.prix)} : hors de portée avant la limite du plan.`}</p>`;
   }
-  if (cons.length) html += `<ul class="consignes" style="margin-top:10px">${cons.map((c) => `<li><span class="niveau ${c.niveau}">${{ action: "À faire", info: "Bon à savoir", alerte: "Attention" }[c.niveau]}</span><span>${texteLie(c.texte, f.id)}</span></li>`).join("")}</ul>`;
+  if (cons.length) html += `<ul class="consignes" style="margin-top:10px">${cons.map((c) => `<li><span class="niveau ${c.niveau}">${{ action: "À étudier", info: "Bon à savoir", alerte: "Attention" }[c.niveau]}</span><span>${texteLie(c.texte, f.id)}</span></li>`).join("")}</ul>`;
   return html || `<p class="small muted" style="margin:0">Ce placement n'apparaît pas dans la répartition actuelle du profil.</p>`;
 }
 
@@ -167,7 +167,7 @@ function produitsIdeaux(res) {
     pourquoi: `Le moteur de ton patrimoine : des ETF qui suivent des milliers d'entreprises, environ ${pct(H.rendements?.bourse ?? 7)} par an en moyenne sur le long terme, et plus d'impôt sur le revenu après 5 ans.`,
     chips: [`≈ ${pct(H.rendements?.bourse ?? 7)} par an (moyenne)`, `${pct(PRELEVEMENTS.PS_CAPITAL)} sur les gains après 5 ans`, `Plafond ${eur(PLAFONDS.pea)} versés`, "Ouvrir tôt pour prendre date"],
     ...(p.pea?.ouvert ? { statut: "fait", texte: `Ouvert${p.pea.dateOuverture ? ` depuis ${new Date(p.pea.dateOuverture + "-01T12:00").toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}` : ""}${(P.pea ?? 0) > 0 ? `, ${eur(P.pea)} dessus` : ""}.` }
-      : { statut: "afaire", texte: "À ouvrir maintenant, même avec 10 € : le compteur des 5 ans démarre à l'ouverture." }) });
+      : { statut: "afaire", texte: "À étudier, même avec 10 € : le compteur des 5 ans démarre à l'ouverture." }) });
 
   // 4. Les cadeaux fiscaux
   const per = res.per;
@@ -190,7 +190,7 @@ function produitsIdeaux(res) {
     pourquoi: "Le couteau suisse : disponible à tout moment, impôts allégés après 8 ans, et jusqu'à 152 500 € par enfant transmis sans droits de succession.",
     chips: ["Fiscalité douce après 8 ans", "152 500 € transmis sans droits", "Fonds euros garanti ou ETF", "Ouvrir tôt pour prendre date"],
     ...(avOuverte ? { statut: "fait", texte: `Ouverte${(P.assuranceVie ?? 0) + (P.assuranceVieUC ?? 0) > 0 ? ` (${eur((P.assuranceVie ?? 0) + (P.assuranceVieUC ?? 0))})` : ""}.` }
-      : { statut: "afaire", texte: "À ouvrir maintenant avec un petit montant, en ligne et sans frais d'entrée : le compteur des 8 ans démarre à l'ouverture. Voir la fiche « Les meilleures assurances-vie »." }) });
+      : { statut: "afaire", texte: "À étudier : un petit montant suffit, en ligne et sans frais d'entrée : le compteur des 8 ans démarre à l'ouverture. Voir la fiche « Comparer les assurances-vie »." }) });
 
   // 5. Quand le reste est plein
   L.push({ etape: 5, id: "cto", nom: "Compte-titres", fiche: "cto", badge: "Plus tard",
@@ -313,26 +313,25 @@ function blocEntreprises() {
     <ul class="points">${OFFRES_ACTIONS.map(([n, a, t, src]) => `<li><b>${echapper(n)}</b> (${echapper(a)}) : ${echapper(t)}. ${lien(src)}</li>`).join("")}</ul>
     <p class="note" style="margin:8px 0 0">Ces barèmes sont renégociés tous les 1 à 3 ans et peuvent varier selon la filiale ou le statut : ce sont des ordres de grandeur pour se projeter, par exemple avant de postuler. Le règlement de ton plan fait foi. Pour les barèmes par tranches, « Tester dans mon profil » utilise un taux moyen qui donne le même abondement maximum.</p>`;
 }
-// Top 3 des assurances-vie, avec la recommandation pour le profil
+// Trois assurances-vie comparées, avec le critère qui compte le plus pour le profil (aucun contrat désigné)
 function blocTop3(f) {
   const res = etat.resultat, P = normaliserProfil(etat.profil).placements ?? {};
   let reco = "";
   if (res) {
     const a = res.alloc ?? {}, prudent = (a.prudent ?? 0) + (a.projet ?? 0), bourse = a.bourse ?? 0;
     const part = prudent + bourse > 0 ? (100 * prudent) / (prudent + bourse) : 0;
-    const choix = part >= 30 ? f.top3[0] : f.top3[1];
     const av = (P.assuranceVie ?? 0) + (P.assuranceVieUC ?? 0);
-    reco = `<p class="verdict ok" style="margin:0 0 12px"><b>Pour ton profil : ${echapper(choix.nom)}.</b> ${part >= 30 ? `Ton plan met environ ${pct(part)} de ta part placée (hors livrets) sur la partie prudente : le fonds en euros compte beaucoup, et celui de Linxea Spirit 2 est l'un des meilleurs.` : `Ton plan met surtout ta part placée en bourse (${pct(100 - part)}) : les frais de 0,30 % de Lucya CNP sur les ETF font la plus grande différence.`}${av > 70000 ? ` Avec ${eur(av)} en assurance-vie, ouvre aussi un contrat chez un autre assureur (Lucya Cardif par exemple) pour rester sous la garantie de 70 000 € par assureur.` : ""}</p>`;
+    reco = `<p class="verdict ok" style="margin:0 0 12px"><b>Pour ton profil, regarde d'abord ${part >= 30 ? "le fonds en euros" : "les frais sur les ETF"}.</b> ${part >= 30 ? `Ton plan met environ ${pct(part)} de ta part placée (hors livrets) sur la partie prudente : son rendement et sa garantie comptent plus que le reste.` : `Ton plan met surtout ta part placée en bourse (${pct(100 - part)}) : les frais annuels sur les unités de compte font la plus grande différence.`}${av > 70000 ? ` Avec ${eur(av)} en assurance-vie, un second contrat chez un autre assureur permet de rester sous la garantie de 70 000 € par assureur.` : ""}</p>`;
   }
-  return reco + `<div class="produits">${f.top3.map((x, i) => `<article class="produit${i === 0 ? " fait" : ""}">
-      <div class="tete"><h4><span class="num-top">${i + 1}</span> ${echapper(x.nom)}</h4><span class="etiquette ${i === 0 ? "projet" : "action"}">${echapper(x.titre)}</span></div>
+  return reco + `<div class="produits">${f.top3.map((x) => `<article class="produit">
+      <div class="tete"><h4>${echapper(x.nom)}</h4><span class="etiquette action">${echapper(x.titre)}</span></div>
       <p class="small muted" style="margin:0">${echapper(x.assureur)}</p>
       <ul class="chips">${x.chiffres.map((c) => `<li>${echapper(c)}</li>`).join("")}</ul>
       <p class="pourquoi"><b>Pour qui :</b> ${texteLie(x.pourQui, f.id)}</p>
-      <div><b class="small">Pourquoi on le choisit</b><ul class="arguments pour">${x.pour.map((t) => `<li>${texteLie(t, f.id)}</li>`).join("")}</ul></div>
+      <div><b class="small">Ses points forts</b><ul class="arguments pour">${x.pour.map((t) => `<li>${texteLie(t, f.id)}</li>`).join("")}</ul></div>
       <div><b class="small">Ses limites</b><ul class="arguments contre">${x.contre.map((t) => `<li>${texteLie(t, f.id)}</li>`).join("")}</ul></div>
     </article>`).join("")}</div>
-    <p class="note" style="margin:8px 0 0">Classement établi pour ce plan (gestion libre, ETF, fonds en euros, arbitrages gratuits) à partir des comparatifs d'octobre et novembre 2026. Aucun lien commercial avec ces contrats. Les taux et bonus changent chaque année : vérifie le DIC avant d'ouvrir.</p>`;
+    <p class="note" style="margin:8px 0 0">Exemples retenus selon les critères du plan (gestion libre, ETF, fonds en euros, arbitrages gratuits) à partir des comparatifs d'octobre et novembre 2026. Aucun lien commercial avec ces contrats. Les taux et bonus changent chaque année : vérifie le DIC avant d'ouvrir.</p>`;
 }
 // Intéressement et participation versés par de grandes entreprises
 function blocPrimes() {
@@ -440,7 +439,6 @@ export function rendreFiches() {
     <section class="panneau encart"><h3>Dans ton plan, pour ce profil</h3>${res ? blocDansTonPlan(f, res) : ""}</section>`}
     <section><h3>L'essentiel</h3><dl class="essentiel">${f.essentiel.map(([k, v]) => `<div><dt>${k}</dt><dd>${L(v)}</dd></div>`).join("")}</dl></section>
     ${f.sections.map((sec) => `<section><h3>${sec.titre}</h3>${sec.special === "entreprises" ? blocEntreprises() : sec.special === "top3" ? blocTop3(f) : sec.special === "primes" ? blocPrimes() : sec.special === "simulateurFrais" ? blocSimulateurFrais() : ""}${sec.points ? `<${sec.ordonne ? "ol" : "ul"} class="points">${sec.points.map((p) => `<li>${L(p)}</li>`).join("")}</${sec.ordonne ? "ol" : "ul"}>` : ""}${sec.tableau ? `<div class="table-wrap"><table class="tableau-fiche"><thead><tr>${sec.tableau.entetes.map((h) => `<th>${echapper(h)}</th>`).join("")}</tr></thead><tbody>${sec.tableau.lignes.map((l) => `<tr>${l.map((c, i) => `<td${i === 0 ? ' class="fort"' : ""}>${L(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : ""}</section>`).join("")}
-    ${f.videos?.length ? `<section><h3>En vidéo</h3><ul class="points">${f.videos.map(([t, u, n]) => `<li><a class="lien-video" href="${u}" target="_blank" rel="noopener">▶ ${echapper(t)}</a>${n ? ` <span class="muted small">${echapper(n)}</span>` : ""}</li>`).join("")}</ul></section>` : ""}
     ${f.etapes?.length ? `<section><h3>Étapes</h3><ol class="points">${f.etapes.map((p) => `<li>${L(p)}</li>`).join("")}</ol></section>` : ""}
     ${f.attention?.length ? `<section class="vigilance"><h3>Points de vigilance</h3><ul class="points">${f.attention.map((p) => `<li>${L(p)}</li>`).join("")}</ul></section>` : ""}
     <p class="note">${f.guide || f.id === "lexique" ? `Mis à jour le ${verifie}.` : `Informations vérifiées le ${verifie}. Taux, plafonds et fiscalité évoluent : les revérifier avant d'agir. Les plateformes citées sont des exemples, pas des recommandations.`}${f.sources.length ? ` Sources : ${f.sources.map(([t, u]) => `<a href="${u}" target="_blank" rel="noopener">${echapper(t)}</a>`).join(" · ")}.` : ""}</p>

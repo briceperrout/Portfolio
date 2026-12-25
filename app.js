@@ -21,7 +21,7 @@ import { monterSaisie, lireSaisieNumerique, saisieNumerique, brutDe, uniteDe, bo
 import { monterDonnees } from "./ui/donnees.js";
 import { donneesBrutes } from "./ui/secours.js";
 import { monterSynchro, demarrerSynchro } from "./ui/synchro.js";
-import { monterDecouverte, profilEstVierge, ouvrirDecouverte } from "./ui/decouverte.js";
+import { monterDecouverte, profilEstVierge, ouvrirDecouverte, exempleAffiche } from "./ui/decouverte.js";
 import { monterProches, profilModifie, chargerDansFormulaire, planifierSauvegardeProfil, sauverProfilCourant, rendreEtatProfil, rendreProches, brancherProches, nouvelId } from "./ui/proches.js";
 import { monterProfil, rendreChoixEtablissements, rendreChoixProfil, rendreChampsPlacements, rendreArbitrageCredit, rendreScpi, blocExpositionChange, remplirProfil, apresSaisieProfil, majAideRetraite0, rendreEquilibre } from "./vues/profil.js";
 import { rendreTransmission, monterTransmission } from "./vues/transmission.js";
@@ -621,7 +621,7 @@ export function rendreResultats() {
       ? `Tu verses <b>${eur(V)}</b> : tes ${eur(E)} d'épargne du mois et ${eur(R)} retirés ou vendus.`
       : `Épargne du mois ${eur(E)} · retraits et ventes ${eur(R)} · versements ${eur(V)}.`;
   })();
-  const item = (c) => `<li><span>${texteLie(c.texte)}</span>${blocPourquoi(c.pourquoi)}${(c.fiche && FICHES[c.fiche]) || VIDEOS[c.video] ? `<span class="fiche small">${c.fiche && FICHES[c.fiche] ? lienFiche(c.fiche) : ""}${VIDEOS[c.video] ? `${c.fiche ? " · " : ""}<a class="lien-video" href="${VIDEOS[c.video].url}" target="_blank" rel="noopener">▶ Vidéo : ${echapper(VIDEOS[c.video].titre)}</a>` : ""}</span>` : ""}</li>`;
+  const item = (c) => `<li><span>${texteLie(c.texte)}</span>${blocPourquoi(c.pourquoi)}${c.fiche && FICHES[c.fiche] ? `<span class="fiche small">${lienFiche(c.fiche)}</span>` : ""}</li>`;
   const parNiveau = (n) => res.consignes.filter((c) => c.niveau === n);
   const aFaire = parNiveau("action"), alertes = parNiveau("alerte"), infos = parNiveau("info");
   const titre = (t, n) => `<h2 class="compte-titre">${t} <span class="compteur">${n}</span></h2>`;
@@ -645,7 +645,8 @@ export function rendreResultats() {
     + siNiveau("intermediaire", () => `<section class="panneau" id="res-infos" data-min="intermediaire">${titre("Bon à savoir", infos.length)}
           ${infos.length ? `<ul class="infos">${infos.map(item).join("")}</ul>` : '<p class="muted small" style="margin:10px 0 0">Rien de plus à signaler.</p>'}</section>`);
   $("#resultats").innerHTML = `
-    <div class="etape" style="margin:0"><p><b>Étape 2 sur 4.</b> Ce que le plan propose pour ce profil : d'abord les actions, dans l'ordre, puis les versements du mois${deb ? "" : " et le montant visé sur chaque compte"}.</p></div>
+    <div class="etape" style="margin:0"><p><b>Étape 2 sur 4.</b> Ce que le plan propose pour ce profil : d'abord les pistes à étudier, dans l'ordre, puis les versements du mois${deb ? "" : " et le montant visé sur chaque compte"}.</p></div>
+    ${exempleAffiche() ? `<div class="cta-decouverte" id="res-exemple"><p><b>Ceci est un profil d'exemple, pas le tien.</b> Les montants et les pistes ci-dessous sont ceux de l'exemple.</p><button type="button" class="principal" id="btn-exemple-decouverte">Faire mon plan en 5 questions</button></div>` : ""}
     ${bandeauFutur}
     <div class="panneau entete-res">
       <div class="qui-res"><b>${echapper(nomProfil || "Profil")}</b><span class="small muted">${p.agePrincipal ?? p.age} ans · ${eur(res.capital)} placés · ${eur(p.epargneMensuelle)} d'épargne par mois<span id="res-profil-risque" data-min="intermediaire"> · profil ${echapper(profilRisque(plan, p).libelle ?? "")}</span></span></div>
@@ -654,8 +655,8 @@ export function rendreResultats() {
     </div>
     <div class="grille-res${colDroite ? "" : " une-colonne"}">
       <div class="pile">
-        <section class="panneau">${titre("À faire", aFaire.length)}
-          <p class="note" style="margin:4px 0 0">Les actions à mener, de la plus importante à la moins urgente. Les mots soulignés en pointillé mènent à leur fiche.</p>
+        <section class="panneau">${titre("À étudier", aFaire.length)}
+          <p class="note" style="margin:4px 0 0">Des pistes calculées par les règles du plan, de la plus importante à la moins urgente. Ce ne sont pas des recommandations personnalisées : à toi de décider. Les mots soulignés en pointillé mènent à leur fiche.</p>
           ${aFaireHTML}</section>
         <section class="panneau"><h2>Ce mois-ci · exemple de répartition de ${eur(p.epargneMensuelle)} d'épargne</h2>
           <p class="note" style="margin:4px 0 0">Une répartition possible, calculée par le plan pour rapprocher chaque compte de sa cible. À adapter à ta situation.</p>
@@ -688,12 +689,6 @@ function blocPourquoi(P) {
     + (source ? `<p class="muted">Source : ${source}</p>` : "") + "</div>");
   return `<details class="pourquoi"><summary>Pourquoi ?</summary><p>${texteLie(P.regle)}</p>${detail}</details>`;
 }
-
-// Vidéos (tutoriels YouTube) liées à certaines actions
-const VIDEOS = {
-  ouverture: { titre: "ouvrir son compte et son PEA Trade Republic", url: "https://www.youtube.com/watch?v=LI4CdWFgSjM" },
-  transfert: { titre: "transférer son PEA chez Trade Republic", url: "https://www.youtube.com/watch?v=6vPVakNBpy0" },
-};
 
 // Rythme du rééquilibrage : automatique (selon les montants) ou choisi
 function blocRythme(res) {
@@ -729,6 +724,7 @@ export async function telechargerFichier(fichier, blob) {
 let recapMessage = "";
 export function slug(s) { return (s || "profil").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); }
 $("#resultats").addEventListener("click", async (e) => {
+  if (e.target.id === "btn-exemple-decouverte") { ouvrirDecouverte(); return; }
   if (e.target.id !== "btn-recap") return;
   const bouton = e.target; bouton.disabled = true; bouton.textContent = "Préparation…";
   try {
@@ -992,7 +988,7 @@ $("#badge-avances-voir").addEventListener("click", () => {
   appliquerNiveau($("#badge-avances").dataset.niveauCible || "avance");
   if (location.hash.split("?")[0] !== "#mon-profil") location.hash = "#mon-profil"; else window.scrollTo(0, 0);
 });
-// Premier lancement : écran de choix (Avancé présélectionné pour qui a déjà des données, Débutant sinon)
+// Données déjà présentes mais niveau jamais choisi : écran de choix, Avancé présélectionné. Sans données, la Découverte s'ouvre directement.
 function ouvrirChoixNiveau() {
   const pre = niveauCourant();
   $("#choix-niveau-cartes").innerHTML = NIVEAUX.map((n) => `<label><input type="radio" name="niveau-choix" value="${n}"${n === pre ? " checked" : ""}><span><b>${INFOS_NIVEAUX[n].nom}${n === "avance" && DONNEES_EXISTANTES ? " (ton affichage actuel)" : ""}</b><span class="niv-desc">${INFOS_NIVEAUX[n].description}</span></span></label>`).join("");
@@ -1005,7 +1001,7 @@ $("#choix-niveau-form").addEventListener("submit", (e) => {
   const n = $("#choix-niveau-form input[name='niveau-choix']:checked")?.value ?? niveauCourant();
   const d = $("#choix-niveau"); if (typeof d.close === "function") d.close(); else d.removeAttribute("open");
   appliquerNiveau(n);
-  if (n === "debutant" && (profilEstVierge(etat.profil) || !DONNEES_EXISTANTES)) ouvrirDecouverte(); // pas de données perso : on enchaîne sur la Découverte
+  if (n === "debutant" && profilEstVierge(etat.profil)) ouvrirDecouverte(); // profil encore vide : on enchaîne sur la Découverte
 });
 
 // ---------------------------------------------------------------- événements de vie
@@ -1203,18 +1199,18 @@ const GROUPES = [
     { c: "per.plafondMax", l: "Plafond de déduction maximal", u: "€/an" },
     { c: "per.tmiRetraite", l: "TMI supposée à la retraite", u: "%" },
     { c: "per.reinvestirEconomie", l: "Réépargner l'économie d'impôt", type: "coche" },
-    { c: "etablissements.per.recommande", l: "PER recommandé", type: "texte" },
+    { c: "etablissements.per.recommande", l: "PER : ton choix (facultatif)", type: "texte" },
   ] },
   { titre: "Calendrier et suivi", aide: "Échéances affichées dans l'onglet Suivi.", champs: [
     { c: "calendrier.moisRevue", l: "Mois de la revue annuelle (1 à 12)", u: "mois" },
     { c: "calendrier.frequenceReleveMois", l: "Un relevé de suivi tous les", u: "mois" },
     { c: "calendrier.horizonAnnees", l: "Échéances affichées sur", u: "ans" },
   ] },
-  { titre: "Établissements", aide: "Où ouvrir, garder ou transférer. Listes séparées par des virgules ; les noms doivent correspondre aux choix proposés dans le formulaire.", champs: [
-    { c: "etablissements.pea.recommande", l: "PEA : établissement recommandé", type: "texte" },
-    { c: "etablissements.pea.aConserver", l: "PEA : établissements à conserver", type: "liste" },
+  { titre: "Établissements", aide: "Le site ne désigne aucun établissement. Si tu indiques le tien, il est cité comme ton choix. Listes séparées par des virgules ; les noms doivent correspondre aux choix proposés dans le formulaire.", champs: [
+    { c: "etablissements.pea.recommande", l: "PEA : ton établissement (facultatif)", type: "texte" },
+    { c: "etablissements.pea.aConserver", l: "PEA : établissements aux frais bas", type: "liste" },
     { c: "etablissements.pea.choix", l: "PEA : choix du formulaire", type: "liste" },
-    { c: "etablissements.assuranceVie.recommande", l: "Assurance-vie : contrat recommandé", type: "texte" },
+    { c: "etablissements.assuranceVie.recommande", l: "Assurance-vie : ton contrat (facultatif)", type: "texte" },
     { c: "etablissements.assuranceVie.aConserver", l: "Assurance-vie : types à conserver", type: "liste" },
   ] },
   { titre: "Assurance-vie et plafonds", aide: "Répartition de la part prudente, et plafonds de versement réglementaires (à mettre à jour si la loi change).", champs: [
@@ -1763,13 +1759,13 @@ function afficherAlertes() {
   }
   bloc.hidden = visibles.length === 0;
 }
-// `gele` : situation future simulée. Profil partagé : aucune alerte. Simulation What-If ou situation future : on garde
+// `gele` : situation future simulée. Profil partagé ou exemple intact : aucune alerte. Simulation What-If ou situation future : on garde
 // les dernières alertes du profil réel, sans rien recalculer.
 function majAlertes(analyse, gele = false) {
   try {
     const bloc = $("#bloc-alertes");
     if (!bloc) return;
-    if (etat.partage) { alertesCourantes = []; alertesProfil = null; bloc.replaceChildren(); bloc.hidden = true; return; }
+    if (etat.partage || exempleAffiche()) { alertesCourantes = []; alertesProfil = null; bloc.replaceChildren(); bloc.hidden = true; return; }
     if (etat.simulation || gele) {
       if (alertesProfil !== cleProfilCourant()) { alertesCourantes = []; alertesProfil = null; }
       afficherAlertes();
@@ -1804,6 +1800,6 @@ const stockageBranche = brancherStockage();
 demarrerSynchro();
 majSelecteurNiveau();
 majLibelles();
-if (PREMIER_LANCEMENT) ouvrirChoixNiveau();
+if (PREMIER_LANCEMENT) { if (DONNEES_EXISTANTES || etat.partage) ouvrirChoixNiveau(); else ouvrirDecouverte(); } // une seule fenêtre à la première visite
 // Démarrage réussi une fois les profils chargés ; un rejet reste non géré, donc signalé à l'écran de secours
 stockageBranche.then(() => { document.documentElement.dataset.demarre = "1"; });

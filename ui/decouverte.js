@@ -3,7 +3,7 @@
 import { PLAN } from "../plan.js";
 import { capitalDe, profilDepuisDecouverte } from "../moteur.js";
 import { NIVEAUX, libelleOnglet } from "../niveaux.js";
-import { $, clone, memo, etat, proches, echapper, PROFIL_VIDE } from "./commun.js";
+import { $, clone, memo, etat, proches, echapper, PROFIL_VIDE, estExempleIntact } from "./commun.js";
 import { profilModifie, sauverProfilCourant, nouvelId, ecrireDoc, choisirProfil, chargerDansFormulaire, rendreEtatProfil } from "./proches.js";
 import { niveauCourant, appliquerNiveau, rendreVue } from "../app.js";
 // ---------------------------------------------------------------- parcours « Découverte en 60 s »
@@ -23,7 +23,14 @@ const ETAPES_DECOUVERTE = [
 const decouverte = { etape: 0, rep: {} };
 
 export function profilEstVierge(p) { return !(Number(p.salaireNetMensuel) > 0) && capitalDe(p) === 0; } // fonction (et non const) : appelée dès le premier rendu du profil
-export function majCtaDecouverte() { const el = $("#cta-decouverte"); if (el) el.hidden = !profilEstVierge(etat.profil); }
+/** Le profil d'exemple est affiché tel quel : ni alertes, ni conseils présentés comme personnels. */
+export function exempleAffiche() { return proches.courant.col === "exemple" && !etat.partage && !etat.simulation && estExempleIntact(etat.profil); }
+export function majCtaDecouverte() {
+  const el = $("#cta-decouverte"); if (!el) return;
+  const exemple = exempleAffiche();
+  el.hidden = !exemple && !profilEstVierge(etat.profil);
+  $("#cta-decouverte-titre").textContent = exemple ? "Ceci est un profil d'exemple, pas le tien." : "Nouveau ici ?";
+}
 
 function rendreDecouverte() {
   const E = ETAPES_DECOUVERTE[decouverte.etape], n = ETAPES_DECOUVERTE.length, derniere = decouverte.etape === n - 1;
@@ -37,6 +44,7 @@ function rendreDecouverte() {
   }
   corps += `<p class="dec-erreur" id="dec-erreur" role="alert"></p>`;
   $("#decouverte-corps").innerHTML = corps;
+  $("#decouverte-accueil").hidden = !(premierLancement() && decouverte.etape === 0);
   $("#decouverte-retour").style.visibility = decouverte.etape === 0 ? "hidden" : "visible";
   $("#decouverte-suivant").textContent = derniere ? "Voir mon plan ✓" : "Suivant →";
   setTimeout(() => ($("#dec-champ") ?? $("#decouverte-corps input:checked") ?? $("#decouverte-corps input"))?.focus(), 0);
@@ -65,11 +73,13 @@ export function ouvrirDecouverte() {
   const d = $("#decouverte");
   if (typeof d.showModal === "function") { if (!d.open) d.showModal(); } else d.setAttribute("open", "");
 }
+// Niveau jamais choisi : la Découverte est la première fenêtre que voit l'utilisateur
+function premierLancement() { return !NIVEAUX.includes(memo.get("niveau")); }
 function fermerDecouverte() { const d = $("#decouverte"); if (typeof d.close === "function") d.close(); else d.removeAttribute("open"); }
 
 async function validerDecouverte() {
   const p = profilDepuisDecouverte(PLAN, decouverte.rep, PROFIL_VIDE);
-  const premierChoix = !NIVEAUX.includes(memo.get("niveau")); // niveau jamais choisi : la Découverte vaut choix du niveau Débutant
+  const premierChoix = premierLancement(); // niveau jamais choisi : la Découverte vaut choix du niveau Débutant
   let message;
   if (proches.auteur && proches.mode !== "lecture") {
     if (profilModifie()) sauverProfilCourant(); // les modifications en cours du profil actuel sont enregistrées avant de le quitter
@@ -114,6 +124,9 @@ export function monterDecouverte() {
     if (decouverte.etape > 0) { decouverte.etape--; rendreDecouverte(); }
   });
   $("#decouverte-fermer").addEventListener("click", fermerDecouverte);
+  $("#decouverte-exemple").addEventListener("click", () => { fermerDecouverte(); location.hash = "#reequilibrage"; });
+  // Fermée sans répondre (bouton, Échap, clic à côté) : le niveau affiché (Débutant) est retenu, la fenêtre ne revient pas à chaque visite
+  $("#decouverte").addEventListener("close", () => { if (premierLancement()) appliquerNiveau(niveauCourant()); });
   $("#decouverte").addEventListener("click", (e) => { if (e.target.id === "decouverte") fermerDecouverte(); }); // clic sur le fond
   $("#btn-decouverte").addEventListener("click", ouvrirDecouverte);
   $("#cta-decouverte-bouton").addEventListener("click", ouvrirDecouverte);

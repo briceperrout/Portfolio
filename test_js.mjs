@@ -7,6 +7,7 @@ import worker, { QuotaIA, MODEL_FAST, MODEL_REASONING, choisirModele, choixRepli
 import { CONSIGNE_VOCALE, CONSIGNES_NIVEAU, DELAI_SILENCE_MS, choisirVoixFr, decouperPhrases, apercuRequeteCloud, extraireBalises, libelleModele, preparerRequeteCloud, texteParle, resumerProfilPourLLM } from "./assistant.js";
 
 import { PLAN } from "./plan.js";
+import { echeancesProfil } from "./calendrier.js";
 import { planifierRetraits, impotsAuDeces, STRATEGIES_DECUMULATION } from "./pension.js";
 import { impotBaremeIndexe, margeTranche } from "./fiscal.js";
 import { FICHES, PARCOURS_DEBUTANT } from "./fiches.js";
@@ -19,7 +20,7 @@ import { DEVISES, DEVISES_COMPTES, TAUX_REFERENCE, TYPES_COMPTES_ETRANGERS, anal
 import { eur, capitalDe, repartirEnEnveloppes, accepteArgentNeuf, consequencesDepart, allocationCible, analyser, profilDepuisDecouverte, recordBitcoinPerime } from "./moteur.js";
 import { optionFiscale } from "./evolution-fiscale.js";
 import { encoderProfilPartage, decoderProfilPartage, genererRecapHTML } from "./recap.js";
-import { validerProfil, migrerProfil, VERSION_SCHEMA_PROFIL, SCHEMA_PROFIL, BORNES_PROFIL, PROFIL_EXEMPLE, PROFIL_VIDE, fusion, decrireCorrections, verifierNombre, verifierChamp, bornesDuChemin, incoherencesProfil, mettreDeCoteIllisibles, equilibrerBudget, saisisInitiaux } from "./ui/commun.js";
+import { validerProfil, migrerProfil, VERSION_SCHEMA_PROFIL, SCHEMA_PROFIL, BORNES_PROFIL, PROFIL_EXEMPLE, PROFIL_VIDE, fusion, decrireCorrections, verifierNombre, verifierChamp, bornesDuChemin, incoherencesProfil, mettreDeCoteIllisibles, equilibrerBudget, saisisInitiaux, estExempleIntact } from "./ui/commun.js";
 import { BITCOIN_DEBUT, comparerFrais, FRAIS_CHARGE, FRAIS_OPTIMISE, RENDEMENT_BRUT_FRAIS, projeter, projeterCentral, libertePatrimoine, moisPrecaution, capitalNecessaire, generateur, fenetresHistoriques, backtesterHistorique, MATRICES_CORRELATION, REGIMES, cholesky, etalonnerRegimes, preparerCorrelations, rendementsCorreles, SCENARIO_INFLATION, scenarioInflation, executerCalcul, retraitePessimiste, contexteRetraite, evaluerRetraite, resumerScenario, sensibilite, ECARTS_SENSIBILITE } from "./projection.js";
 import { calculer, definirFabriqueWorker } from "./ui/calcul.js";
 
@@ -764,6 +765,63 @@ egal(libelleModele(undefined), "", "libellé absent");
       if (nom === "exemple") verifier(notes.some((n) => /Exemple de répartition : /.test(n)), `formulation (${nom}) : la part bourse est présentée comme un exemple de répartition`);
     }
     verifier(/Selon le plan : achat seulement si le bitcoin vaut moins de/.test(crypto(resRecent)?.note ?? ""), "formulation : condition bitcoin présentée comme la règle du plan");
+  }
+
+  // Conseils sans marque ni ordre : des pistes à étudier, jamais un produit ou un établissement désigné par le site
+  {
+    const date = new Date(2026, 10, 19);
+    const marques = /Trade Republic|Linxea|Lucya|BoursoBank|Boursorama|Fortuneo|Bourse Direct|Saxo|XTB|Placement-direct|Yomoni|Nalo|Amundi|iShares|BNP Paribas/;
+    const couple = { foyer: { actif: true, statut: "marie" } };
+    const peaChez = (etablissement) => ({ ouvert: true, dateOuverture: "2024-03", versements: 5000, etablissement });
+    const conj = (pea) => ({ prenom: "Alix", age: 31, salaireNetMensuel: 2400, pea });
+    const base = { ...PROFIL_EXEMPLE, projetRP: { ...PROFIL_EXEMPLE.projetRP, actif: false } };
+    const cas = {
+      "PEA en banque": base,
+      "sans PEA": { ...base, pea: { ouvert: false }, placements: { livretA: 20000 } },
+      "sans assurance-vie": { ...base, age: 60, profilRisque: "prudent", assuranceVie: { ouverte: false }, placements: { livretA: 22950, livretBancaire: 90000 } },
+      "couple, conjoint sans PEA": { ...base, ...couple, conjoint: conj({ ouvert: false }) },
+      "couple, PEA du conjoint en banque": { ...base, ...couple, conjoint: conj(peaChez("Banque traditionnelle")) },
+    };
+    const textes = {};
+    for (const [nom, p] of Object.entries(cas)) {
+      const consignes = analyser(PLAN, p, { aujourdhui: date }).consignes;
+      textes[nom] = consignes.map((c) => c.texte).join("\n");
+      const cite = consignes.filter((c) => marques.test(JSON.stringify(c)));
+      verifier(cite.length === 0, `conseils (${nom}) : aucune marque citée — « ${cite.map((c) => c.texte.slice(0, 90)).join(" | ")} »`);
+      verifier(!/dès maintenant|le transférer chez/.test(textes[nom]), `conseils (${nom}) : pas de formulation pressante`);
+      verifier(!consignes.some((c) => c.video), `conseils (${nom}) : aucune vidéo liée à un établissement`);
+      const agenda = JSON.stringify(echeancesProfil(PLAN, p, { aujourdhui: date }));
+      verifier(!marques.test(agenda), `calendrier (${nom}) : aucune marque citée`);
+    }
+    verifier(/PEA dans une banque traditionnelle : comparer ses frais/.test(textes["PEA en banque"]), "PEA en banque : comparer les frais avant d'envisager un transfert");
+    verifier(/PEA de Alix dans une banque traditionnelle : comparer ses frais/.test(textes["couple, PEA du conjoint en banque"]), "PEA du conjoint en banque : même piste");
+    verifier(/Ouvrir une assurance-vie/.test(textes["sans assurance-vie"]), "le profil sans assurance-vie produit bien la piste d'ouverture");
+    // Un établissement choisi par l'utilisateur dans « Mon plan » reste cité, présenté comme son choix
+    const planPerso = structuredClone(PLAN); planPerso.etablissements.pea.recommande = "Bourse Direct";
+    const perso = analyser(planPerso, cas["sans PEA"], { aujourdhui: date }).consignes.map((c) => c.texte).join("\n");
+    verifier(/ton choix dans « Mon plan » : Bourse Direct/.test(perso), "établissement réglé par l'utilisateur : cité comme son choix");
+
+    // Fiches : le rôle, les étapes et les points d'attention ne désignent pas de marque ; les tableaux comparatifs restent
+    for (const f of FICHES) {
+      const actes = [f.role, ...(f.etapes ?? []), ...(f.attention ?? [])].filter(Boolean);
+      const cite = actes.filter((t) => marques.test(t));
+      verifier(cite.length === 0, `fiche ${f.id} : étapes et rôle sans marque — « ${cite.map((t) => t.slice(0, 80)).join(" | ")} »`);
+      verifier(!/lien de parrainage/i.test(JSON.stringify(f)), `fiche ${f.id} : aucun lien de parrainage`);
+    }
+    const pea = JSON.stringify(FICHES.find((f) => f.id === "pea"));
+    verifier(!/Pourquoi Trade Republic|chez Trade Republic|vers Trade Republic|retenu : Trade/.test(pea), "fiche PEA : aucun courtier désigné");
+    for (const f of FICHES) verifier(!/top 3|meilleures assurances-vie/i.test(JSON.stringify({ ...f, sources: null })), `fiche ${f.id} : une comparaison, pas un palmarès`);
+    const vue = readFileSync(new URL("./vues/fiches.js", import.meta.url), "utf8");
+    verifier(!/Pour ton profil : \$\{echapper\(choix\.nom/.test(vue) && !marques.test(vue), "comparatif d'assurances-vie : pas de contrat désigné « pour ton profil »");
+  }
+
+  // Profil d'exemple intact : ni alertes personnelles ni confusion avec une vraie situation
+  {
+    verifier(estExempleIntact(structuredClone(PROFIL_EXEMPLE)), "exemple intact : reconnu");
+    const complete = structuredClone(PROFIL_EXEMPLE); complete.foyer.situation = "seul"; complete.credits = []; complete.simulationDepart = { actif: false };
+    verifier(estExempleIntact(complete), "exemple intact : les champs ajoutés au chargement ne comptent pas");
+    for (const [nom, change] of [["âge", { age: 33 }], ["livret", { placements: { ...PROFIL_EXEMPLE.placements, livretA: 1 } }], ["événement", { evenements: [{ type: "etudes" }] }], ["crédit", { credits: [{ id: "a", capitalRestant: 100 }] }]])
+      verifier(!estExempleIntact({ ...structuredClone(PROFIL_EXEMPLE), ...change }), `exemple modifié (${nom}) : ce n'est plus l'exemple`);
   }
 
   // « Pourquoi ce conseil ? » : chaque action du plan du mois et de « À faire » s'explique, avec les chiffres de l'action

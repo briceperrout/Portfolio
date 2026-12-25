@@ -30,7 +30,7 @@ export function echeancesProfil(plan, profil, { releves = null, aujourdhui = new
   if (profil.pea?.ouvert && profil.pea.dateOuverture) {
     ajouter(plusMois(depuisAAAAMM(profil.pea.dateOuverture), 60), "PEA : 5 ans", "Gains exonérés d'impôt sur le revenu (prélèvements sociaux dus) ; retraits possibles sans clôturer le plan.", "fiscal", "pea");
   } else if (bourse && plan.enveloppes.pea) {
-    ajouter(maintenant, "Ouvrir le PEA", `Le délai de 5 ans démarre à l'ouverture${reco ? ` ; établissement retenu : ${reco}` : ""}.`, "action", "pea");
+    ajouter(maintenant, "Ouvrir le PEA", `Le délai de 5 ans démarre à l'ouverture${reco ? ` ; ton choix dans « Mon plan » : ${reco}` : ""}.`, "action", "pea");
   }
   const plafond = plan.enveloppes.pea?.plafond;
   if (plafond && bourse) {

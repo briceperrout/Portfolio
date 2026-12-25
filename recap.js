@@ -143,7 +143,7 @@ export function genererRecapHTML({ plan, nom, profil, res, proj, echeances, fich
   </div>
   <div class="situation">${situation.map(([k, v]) => `<div><span>${e(k)}</span><b>${e(v)}</b></div>`).join("")}</div>
 
-  <h2>À faire</h2>
+  <h2>À étudier</h2>
   ${aFaire.length ? `<ol class="actions">${aFaire.map((c) => `<li>${e(c.texte)}</li>`).join("")}</ol>` : `<p>Rien d'urgent : continuer les versements du mois.</p>`}
   ${autres.length ? `<p class="sous">À savoir</p><ul>${autres.map((c) => `<li>${c.niveau === "alerte" ? '<span class="niv alerte">Attention</span>' : ""}${e(c.texte)}</li>`).join("")}</ul>` : ""}
 

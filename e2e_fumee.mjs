@@ -473,6 +473,75 @@ try {
     await ctx.close();
   }
 
+  // PEA du conjoint : tout se saisit au niveau Intermédiaire, et le solde attendu est expliqué
+  {
+    const c = "PEA du conjoint";
+    const { ctx, page } = await nouvellePage(browser, "intermediaire", c);
+    await page.goto(`${BASE}/#mon-profil`, { waitUntil: "load" });
+    await page.waitForSelector("#p-salaire", { state: "visible", timeout: 10000 });
+    await page.selectOption("#p-situation", "marie");
+    await page.check("#c-pea");
+    for (const id of ["#c-pea-date", "#c-pea-etab", "#c-pea-vers"]) verifier(await page.isVisible(id) && await page.isEnabled(id), c, `${id} visible et modifiable`);
+    if (await page.isVisible("#c-pea-vers")) {
+      await page.fill("#c-pea-date", "2022-05");
+      await page.selectOption("#c-pea-etab", "Banque traditionnelle");
+      await page.fill("#c-pea-vers", "12000");
+      await pause(300);
+      const pea = await page.evaluate(() => JSON.parse(localStorage.getItem("profil-v2"))?.conjoint?.pea);
+      verifier(pea?.ouvert && pea.dateOuverture === "2022-05" && pea.versements === 12000 && pea.etablissement === "Banque traditionnelle", c, `saisie enregistrée (${JSON.stringify(pea)})`);
+    }
+    verifier(/vos deux PEA/.test(await page.innerText("#note-pl-pea").catch(() => "")), c, "sous le solde du PEA : additionner les deux PEA");
+    await page.selectOption("#p-situation", "seul");
+    verifier(!(await page.isVisible("#note-pl-pea")), c, "seul : pas de consigne de couple");
+    await ctx.close();
+  }
+
+  // Premier lancement : une seule fenêtre, et aucune alerte calculée sur le profil d'exemple
+  for (const viewport of [null, { width: 375, height: 812 }]) {
+    const c = `premier lancement${viewport ? " 375 px" : ""}`;
+    const ctx = await browser.newContext(viewport ? { viewport } : {});
+    const page = await ctx.newPage();
+    page.on("pageerror", (e) => echecs.push(`[${c}] erreur de page : ${e.message}`));
+    const niveau = () => page.evaluate(() => localStorage.getItem("niveau"));
+    const fenetres = () => page.$$eval("dialog[open]", (L) => L.map((d) => d.id).join(","));
+    await page.goto(`${BASE}/`, { waitUntil: "load" });
+    await attendre(page, () => document.documentElement.dataset.demarre === "1");
+    verifier((await fenetres()) === "decouverte", c, `une seule fenêtre, la Découverte (obtenu : ${await fenetres()})`);
+    verifier(!(await page.isVisible("#bloc-alertes")), c, "aucune alerte sur le profil d'exemple");
+    if ((await fenetres()) === "decouverte") {
+      await controlerAxe(page, c);
+      verifier(await page.isVisible("#decouverte-exemple"), c, "bouton « Voir d'abord un exemple »");
+      if (await page.isVisible("#decouverte-exemple")) {
+        await page.click("#decouverte-exemple");
+        await pause(300);
+        verifier((await fenetres()) === "" && (await niveau()) === '"debutant"', c, `exemple : fenêtre fermée, niveau Débutant (${await niveau()})`);
+        verifier(/exemple/i.test(await page.innerText("#res-exemple").catch(() => "")), c, "le plan affiché est signalé comme un exemple");
+        await page.reload({ waitUntil: "load" });
+        await attendre(page, () => document.documentElement.dataset.demarre === "1");
+        verifier((await fenetres()) === "", c, "rien ne s'ouvre à la visite suivante");
+        await page.click("#btn-exemple-decouverte");
+      }
+      for (const v of ["35", "2500", "300", "8000"]) { await page.fill("#dec-champ", v); await page.click("#decouverte-suivant"); }
+      await page.check('#decouverte-corps input[value="epargne"]');
+      await page.click("#decouverte-suivant");
+      await pause(600);
+      verifier((await fenetres()) === "" && !(await page.isVisible("#res-exemple")), c, "après les 5 questions : son propre plan, sans mention d'exemple");
+      const noms = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem("local-profils") ?? "{}")).map((d) => d.nom).join());
+      verifier(noms === "Découverte", c, `un seul profil créé (${noms})`);
+    }
+    await ctx.close();
+  }
+
+  // Des données déjà là mais aucun niveau choisi : on demande seulement le niveau
+  {
+    const c = "niveau à choisir";
+    const { ctx, page } = await nouvellePage(browser, "", c, null, { "profil-v2": { ...{ age: 44, salaireNetMensuel: 2800, epargneMensuelle: 300 } } });
+    await page.goto(`${BASE}/`, { waitUntil: "load" });
+    await attendre(page, () => document.documentElement.dataset.demarre === "1");
+    verifier((await page.$$eval("dialog[open]", (L) => L.map((d) => d.id).join(","))) === "choix-niveau", c, "données existantes : choix du niveau seul");
+    await ctx.close();
+  }
+
   // Saisie hors bornes (audit 2.4) : message en ligne accessible, aucune valeur invalide enregistrée
   {
     const c = "saisie hors bornes";

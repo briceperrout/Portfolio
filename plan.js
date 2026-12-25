@@ -260,17 +260,17 @@ export const PLAN = {
 
   // -------------------------------------------------------------------
   // 6 bis. ÉTABLISSEMENTS
-  //    Où ouvrir, garder ou transférer chaque enveloppe.
+  //    Le site ne désigne aucun établissement : « recommande » reste vide tant que tu n'y mets pas ton propre choix.
   // -------------------------------------------------------------------
   etablissements: {
     pea: {
-      recommande: "Trade Republic",                              // ton choix
+      recommande: "",                                            // facultatif : ton établissement, cité comme « ton choix »
       aConserver: ["Trade Republic", "BoursoBank", "Fortuneo"],  // un PEA ici reste où il est
       choix: ["Trade Republic", "BoursoBank", "Fortuneo", "Bourse Direct", "Saxo", "XTB", "Autre courtier en ligne", "Banque traditionnelle"],
     },
-    per: { recommande: "Linxea Spirit PER" },                 // PROPOSITION : PER en ligne en gestion libre
+    per: { recommande: "" },                                  // facultatif : ton PER, cité comme « ton choix »
     assuranceVie: {
-      recommande: "Linxea Spirit 2",                             // PROPOSITION : contrat en ligne en gestion libre
+      recommande: "",                                            // facultatif : ton contrat, cité comme « ton choix »
       choix: ["Contrat en ligne (gestion libre)", "Banque en ligne", "Gestion pilotée en ligne", "Banque traditionnelle", "Assureur ou mutuelle"],
       aConserver: ["Contrat en ligne (gestion libre)", "Banque en ligne"],
     },
