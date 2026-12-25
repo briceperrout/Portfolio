@@ -2,7 +2,7 @@
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { PLAN } from "./plan.js";
 import { analyser, GROUPES_PLACEMENTS, totalGroupe, repartirGroupe, repartirCapitalPrudent } from "./moteur.js";
-import { NIVEAUX, INFOS_NIVEAUX, MATRICE, COMPTES_AUTRES, LIBELLES_VUES, nomVue, libelleOnglet, suiteVue, rang, visible, reglagesAvancesActifs, niveauLePlusBas } from "./niveaux.js";
+import { NIVEAUX, INFOS_NIVEAUX, MATRICE, COMPTES_AUTRES, LIBELLES_VUES, nomVue, libelleOnglet, suiteVue, rang, visible, reglagesAvancesActifs, niveauLePlusBas, texteAuNiveau } from "./niveaux.js";
 
 export const resultats = { ok: 0, echecs: [] };
 const verifier = (condition, message) => { if (condition) resultats.ok++; else resultats.echecs.push(message); };
@@ -16,6 +16,25 @@ verifier(visible(undefined, "debutant") && visible("", "debutant"), "sans data-m
 verifier(!visible("intermediaire", "debutant") && visible("intermediaire", "intermediaire") && visible("intermediaire", "avance"), "visibilité intermédiaire");
 verifier(!visible("avance", "debutant") && !visible("avance", "intermediaire") && visible("avance", "avance"), "visibilité avancée");
 verifier(NIVEAUX.every((n) => INFOS_NIVEAUX[n]?.nom && INFOS_NIVEAUX[n]?.description), "libellés et descriptions présents");
+
+// ---------------------------------------------------------------- pistes et notes : jamais de renvoi vers un bloc masqué
+{
+  const depart = { ...PLAN, bitcoin: { ...PLAN.bitcoin, dateRecord: "2025-10-06", recordVerifieLe: "" } };
+  const profil = { age: 30, salaireNetMensuel: 3000, epargneMensuelle: 1500, depensesMensuelles: 1500, pays: "FR", profilRisque: "dynamique", proprietaire: true, logement: { usage: "rp" }, abondement: { acces: "?" }, placements: { livretA: 20000, pea: 20000 } };
+  const res = analyser(depart, profil, { aujourdhui: new Date(2027, 6, 1) });
+  const textes = (n) => [...res.consignes.map((c) => texteAuNiveau(c, n)), ...res.mouvements.map((m) => texteAuNiveau({ texte: m.note ?? "", horsNiveau: m.horsNiveau }, n))];
+  const dit = (n, re) => textes(n).filter((t) => re.test(t));
+  verifier(dit("avance", /bloc « Ton employeur »/).length === 1 && dit("avance", /réglages du plan/).length >= 2 && dit("avance", /valeur estimée de ton logement/).length === 1, "consignes : le profil de test produit bien les trois renvois (employeur, record, logement)");
+  egal(dit("debutant", /puis indique-le dans « Mon profil »/), [], "débutant : pas de renvoi direct vers le bloc « Ton employeur », masqué");
+  egal(dit("debutant", /épargne salariale.*Intermédiaire/i).length, 1, "débutant : la piste dit de passer en Intermédiaire");
+  egal(dit("debutant", /valeur estimée de ton logement.*Intermédiaire/).length, 1, "débutant : la valeur du logement se saisit en Intermédiaire");
+  for (const n of ["debutant", "intermediaire"]) {
+    egal(dit(n, /réglages du plan \(« Bitcoin|mets-le à jour dans les réglages/), [], `${n} : pas de réglage Bitcoin à modifier, l'onglet « Mon plan » est masqué`);
+    verifier(dit(n, /record.*(vérifié|suspendue)/i).length >= 2, `${n} : le record à revérifier reste signalé`);
+  }
+  verifier(dit("intermediaire", /bloc « Ton employeur »/).length === 1, "intermédiaire : consigne directe vers le bloc visible");
+  egal(texteAuNiveau({ texte: "a" }, "debutant"), "a", "texteAuNiveau : sans variante, texte inchangé");
+}
 
 // ---------------------------------------------------------------- cohérence MATRICE ↔ index.html
 const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");

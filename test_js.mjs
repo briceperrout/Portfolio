@@ -11,7 +11,7 @@ import { echeancesProfil } from "./calendrier.js";
 import { planifierRetraits, impotsAuDeces, STRATEGIES_DECUMULATION } from "./pension.js";
 import { impotBaremeIndexe, margeTranche } from "./fiscal.js";
 import { FICHES, PARCOURS_DEBUTANT } from "./fiches.js";
-import { FAMILLES_ALLOCATION, grouperAllocation, GROUPES_PLACEMENTS, totalGroupe, groupePersonnalise, repartirGroupe, contratsApresRepartition, repartirCapitalPrudent } from "./moteur.js";
+import { objectifDepuisProjet, FAMILLES_ALLOCATION, grouperAllocation, GROUPES_PLACEMENTS, totalGroupe, groupePersonnalise, repartirGroupe, contratsApresRepartition, repartirCapitalPrudent } from "./moteur.js";
 import { HISTORIQUE } from "./historique.js";
 import { echapper, arrondiLisible, eurArrondi, eurEnviron, formulerChances, pourcentChances, AVERTISSEMENT } from "./utilitaires.js";
 import { lierTermes } from "./lexique.js";
@@ -20,7 +20,7 @@ import { DEVISES, DEVISES_COMPTES, TAUX_REFERENCE, TYPES_COMPTES_ETRANGERS, anal
 import { eur, capitalDe, repartirEnEnveloppes, accepteArgentNeuf, consequencesDepart, allocationCible, analyser, profilDepuisDecouverte, recordBitcoinPerime } from "./moteur.js";
 import { optionFiscale } from "./evolution-fiscale.js";
 import { encoderProfilPartage, decoderProfilPartage, genererRecapHTML } from "./recap.js";
-import { validerProfil, migrerProfil, VERSION_SCHEMA_PROFIL, SCHEMA_PROFIL, BORNES_PROFIL, PROFIL_EXEMPLE, PROFIL_VIDE, fusion, decrireCorrections, verifierNombre, verifierChamp, bornesDuChemin, incoherencesProfil, mettreDeCoteIllisibles, equilibrerBudget, saisisInitiaux, estExempleIntact } from "./ui/commun.js";
+import { migrerPlan, validerProfil, migrerProfil, VERSION_SCHEMA_PROFIL, SCHEMA_PROFIL, BORNES_PROFIL, PROFIL_EXEMPLE, PROFIL_VIDE, fusion, decrireCorrections, verifierNombre, verifierChamp, bornesDuChemin, incoherencesProfil, mettreDeCoteIllisibles, equilibrerBudget, saisisInitiaux, estExempleIntact } from "./ui/commun.js";
 import { BITCOIN_DEBUT, comparerFrais, FRAIS_CHARGE, FRAIS_OPTIMISE, RENDEMENT_BRUT_FRAIS, projeter, projeterCentral, libertePatrimoine, moisPrecaution, capitalNecessaire, generateur, fenetresHistoriques, backtesterHistorique, MATRICES_CORRELATION, REGIMES, cholesky, etalonnerRegimes, preparerCorrelations, rendementsCorreles, SCENARIO_INFLATION, scenarioInflation, executerCalcul, retraitePessimiste, contexteRetraite, evaluerRetraite, resumerScenario, sensibilite, ECARTS_SENSIBILITE } from "./projection.js";
 import { calculer, definirFabriqueWorker } from "./ui/calcul.js";
 
@@ -741,11 +741,16 @@ egal(libelleModele(undefined), "", "libellé absent");
 
   // Record du bitcoin : donnée datée, la condition de cours est suspendue au-delà de validiteRecordMois
   {
-    const recent = new Date(2025, 11, 1), ancien = new Date(2026, 10, 19);
+    const recent = new Date(2025, 11, 1), ancien = new Date(2027, 6, 1);
+    const btc = (x) => ({ ...PLAN, bitcoin: { ...PLAN.bitcoin, ...x } });
     egal(recordBitcoinPerime(PLAN, recent), false, "record du 6 octobre 2025 : à jour le 1er décembre 2025");
-    egal(recordBitcoinPerime(PLAN, ancien), true, "record du 6 octobre 2025 : périmé le 19 novembre 2026 (plus de 6 mois)");
+    egal(recordBitcoinPerime(PLAN, ancien), true, "record vérifié le 24 décembre 2026 : à revérifier le 1er juillet 2027 (plus de 6 mois)");
+    // La péremption part de la dernière vérification : un record ancien mais toujours valable n'est pas « périmé »
+    egal(recordBitcoinPerime(btc({ recordVerifieLe: "2026-12-24" }), new Date(2027, 2, 1)), false, "record ancien mais vérifié il y a 2 mois : à jour");
+    egal(recordBitcoinPerime(btc({ recordVerifieLe: "" }), new Date(2026, 10, 19)), true, "record jamais revérifié : la date du record compte (plus de 6 mois)");
+    egal(recordBitcoinPerime(btc({ recordVerifieLe: "2026-12-24", dateRecord: "2027-05-01" }), ancien), false, "record plus récent que la vérification : la date du record compte");
     egal(recordBitcoinPerime({ ...PLAN, bitcoin: { ...PLAN.bitcoin, dateRecord: "" } }, recent), true, "record sans date : à vérifier");
-    egal(recordBitcoinPerime({ ...PLAN, bitcoin: { ...PLAN.bitcoin, dateRecord: "2026-10-01" } }, ancien), false, "record mis à jour il y a 2 mois : à jour");
+    egal(recordBitcoinPerime({ ...PLAN, bitcoin: { ...PLAN.bitcoin, dateRecord: "2027-05-01" } }, ancien), false, "record mis à jour il y a 2 mois : à jour");
     const p = { ...profilDepuisDecouverte(PLAN, { age: 30, salaireNetMensuel: 3000, epargneMensuelle: 1500, capital: 40000, objectif: "epargne" }, PROFIL_VIDE, ancien), profilRisque: "dynamique" };
     const crypto = (res) => res.mouvements.find((m) => m.sens === "versement" && ["plateformeCrypto", "coldWallet"].includes(m.enveloppe));
     const resAncien = analyser(PLAN, p, { aujourdhui: ancien }), resRecent = analyser(PLAN, p, { aujourdhui: recent });
@@ -1645,6 +1650,51 @@ for (const [libelle, texte] of [["forme brute", "Les frais d'entrée sont variab
   verifier(html.includes(`<div><span>Patrimoine net à ${C[iF].age} ans</span><b>${reel(C[iF].net, iF)}</b></div>`), "bilan : patrimoine net en euros d'aujourd'hui");
   verifier(html.includes(`<td class="m">${reel(C[iF].apresImpots, iF)}</td></tr>`), "bilan : tableau en euros d'aujourd'hui");
   verifier(/euros d'aujourd'hui/.test(html) && !/euros de l'époque/.test(html), "bilan : unité annoncée");
+  // Bilan en Débutant : ni piste ni note ne renvoie vers un réglage masqué
+  const q = { ...profil, epargneMensuelle: 1500, profilRisque: "dynamique", abondement: { acces: "?" } };
+  const resQ = analyser(PLAN, q, { aujourdhui: new Date(2028, 0, 1) });
+  const bilan = (niveau) => genererRecapHTML({ plan: PLAN, nom: "Test", profil: resQ.profil, res: resQ, proj: null, echeances: [], fiches: [], planDate: null, niveau, niveauNom: "" });
+  verifier(/dans les réglages du plan/.test(bilan("avance")), "bilan avancé : le record à revérifier renvoie aux réglages");
+  verifier(!/dans les réglages du plan/.test(bilan("debutant")) && !/puis indique-le dans/.test(bilan("debutant")), "bilan débutant : aucun renvoi vers un réglage masqué");
+}
+
+// ---------------------------------------------------------------- apport protégé, achat impératif ou non
+{
+  const jour = new Date(2026, 11, 24);
+  const avec = (rp, reste = {}) => ({ ...PROFIL_EXEMPLE, ...reste, projetRP: { ...PROFIL_EXEMPLE.projetRP, ...rp } });
+  const calcul = (p) => analyser(PLAN, p, { aujourdhui: jour });
+  // Achat visé dans 2 ans au plus : même protection que la case « impératif » cochée pour la même date
+  const proche = avec({ prix: 280000 }), r = calcul(proche), n = r.achat.ideal?.annees;
+  verifier(n >= 1 && n <= 2, `apport : l'âge idéal du profil de test est dans 1 ou 2 ans (obtenu ${n})`);
+  const imperatif = calcul(avec({ prix: 280000, imperatif: true, horizonAnnees: n }));
+  verifier(r.alloc.projet > 1000, `apport : achat non impératif dans ${n} an(s), une part est mise à l'abri (obtenu ${Math.round(r.alloc.projet ?? 0)} €)`);
+  verifier(Math.abs((r.alloc.projet ?? 0) - imperatif.alloc.projet) < 1, `apport : même montant que pour un achat impératif à la même date (${Math.round(r.alloc.projet ?? 0)} / ${Math.round(imperatif.alloc.projet)} €)`);
+  // Entre 3 et 5 ans : la moitié de ce qu'il faudra prendre sur les placements (plan.apport.protection)
+  const ex = calcul(PROFIL_EXEMPLE), o = objectifDepuisProjet(PLAN, ex.profil, ex.achat);
+  verifier(ex.achat.ideal.annees >= 3 && ex.achat.ideal.annees <= 5, `apport : l'exemple achète dans 3 à 5 ans (obtenu ${ex.achat.ideal.annees})`);
+  verifier(o?.montant > 1000 && Math.abs((ex.alloc.projet ?? 0) - o.montant / 2) < 1, `apport : 50 % protégés entre 3 et 5 ans (obtenu ${Math.round(ex.alloc.projet ?? 0)} € pour ${Math.round(o?.montant ?? 0)} €)`);
+  // L'âge choisi l'emporte sur l'âge idéal
+  const loin = calcul(avec({ prix: 280000, ageChoisi: PROFIL_EXEMPLE.age + 9 }));
+  egal([objectifDepuisProjet(PLAN, loin.profil, loin.achat)?.horizonAnnees, Math.round(loin.alloc.projet ?? 0)], [9, 0], "apport : âge choisi dans 9 ans, rien à protéger aujourd'hui");
+  // Achat déjà possible : la phrase le dit simplement
+  const tout = calcul(avec({ prix: 150000 }));
+  egal(tout.achat.ideal?.annees, 0, "apport : profil de test finançable tout de suite");
+  verifier(tout.etapes.some((t) => /Apport à protéger.*achat possible dès maintenant/.test(t)) && !tout.etapes.some((t) => /dans 0 an/.test(t)), "apport : pas de « dans 0 an(s) » quand l'achat est déjà possible");
+  // Hors de portée ou sans projet : aucune protection, aucune erreur
+  egal(Math.round(calcul(avec({ prix: 5_000_000 })).alloc.projet ?? 0), 0, "apport : achat hors de portée, aucune protection");
+  egal(objectifDepuisProjet(PLAN, {}, null), null, "apport : sans projet, pas d'objectif");
+}
+
+// ---------------------------------------------------------------- plans enregistrés avec une version plus ancienne
+{
+  const ancien = (x = {}) => fusion({ ...PLAN, version: 11 }, x);
+  egal(migrerPlan(ancien({ fiscalite: { gains: { pel: 31.4 } } })).fiscalite.gains.pel, PLAN.fiscalite.gains.pel, "plan v11 : l'ancien taux par défaut du PEL est corrigé");
+  egal(migrerPlan(ancien({ fiscalite: { gains: { pel: 25 } } })).fiscalite.gains.pel, 25, "plan v11 : un taux du PEL saisi est conservé");
+  egal(migrerPlan({ ...PLAN, fiscalite: { ...PLAN.fiscalite, gains: { ...PLAN.fiscalite.gains, pel: 31.4 } } }).fiscalite.gains.pel, 31.4, "plan à jour : un taux de 31,4 % saisi ensuite est conservé");
+  const v11 = (b) => { const p = ancien({ bitcoin: b }); delete p.bitcoin.recordVerifieLe; return migrerPlan(p); };
+  egal(v11({}).bitcoin.recordVerifieLe, PLAN.bitcoin.recordVerifieLe, "plan v11 : record par défaut, la vérification du site s'applique");
+  egal(v11({ recordDollars: 100000 }).bitcoin.recordVerifieLe, "", "plan v11 : un record saisi n'est pas annoncé comme vérifié par le site");
+  egal(migrerPlan(ancien({})).version, PLAN.version, "plan v11 : version mise à jour");
 }
 
 // ---------------------------------------------------------------- performance de la projection sans changement de résultat

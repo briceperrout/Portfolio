@@ -1,6 +1,7 @@
 // Règle d'architecture : une vue exporte rendre<Nom>() et monter<Nom>() (écouteurs, appelée une seule fois par app.js
 // au démarrage) et n'a aucun effet de bord au niveau module. Elle importe ui/commun.js et les modules métier, et des
 // fonctions (jamais de const/let) d'app.js : import circulaire sûr car ces fonctions sont hissées.
+import { nomVue } from "../niveaux.js";
 import { $, etat, memo, echapper, keur, ORDRE, COULEUR } from "../ui/commun.js";
 import { eur, pct } from "../moteur.js";
 import { eurArrondi, eurEnviron, formulerChances } from "../utilitaires.js";
@@ -243,7 +244,7 @@ let jetonSuggestion = 0;
 function htmlSuggestionRetraite(s) {
   if (!s) return `<p class="small muted" style="margin:0">Je cherche la solution la plus simple… calcul en cours.</p>`;
   const { age, revenu } = s;
-  if (age == null && revenu == null) return `<p class="note" style="margin:0">Aucun départ plus tardif ni revenu plus bas ne suffit avec ce plan. Pour aller plus loin, épargne davantage dans « Mon profil » : le détail est dans le niveau Intermédiaire.</p>`;
+  if (age == null && revenu == null) return `<p class="note" style="margin:0">Aucun départ plus tardif ni revenu plus bas ne suffit avec ce plan. Pour aller plus loin, augmente ton épargne par mois dans « ${nomVue("profil", niveauCourant())} » : le détail est dans le niveau Intermédiaire.</p>`;
   const phrase = age != null && revenu != null ? `En t'arrêtant à ${age} ans, ou avec un revenu de ${eur(revenu)} par mois, ça tient.`
     : age != null ? `En t'arrêtant à ${age} ans, ça tient.` : `Avec un revenu de ${eur(revenu)} par mois, ça tient.`;
   return `<p style="margin:0 0 8px"><b>${phrase}</b></p>

@@ -299,7 +299,7 @@ export const FICHES = [
           ["Livret A", "1,7 %", "22 950 €", "Aucun", "Tout le monde, même un enfant"],
           ["LDDS", "1,7 %", "12 000 €", "Aucun", "Tout majeur résident en France"],
           ["Livret bancaire fiscalisé", "Libre, souvent bas", "Souvent aucun", "31,4 %", "Tout le monde"],
-          ["PEL", "2 % brut (ouvert en 2026)", "61 200 €", "31,4 %", "Pour un projet immobilier, argent bloqué"],
+          ["PEL", "2 % brut (ouvert en 2026)", "61 200 €", "30 %", "Pour un projet immobilier, argent bloqué"],
         ],
       } },
       { titre: "Comment choisir", points: [
@@ -486,7 +486,7 @@ export const FICHES = [
       ["C'est quoi", "Un livret d'épargne proposé librement par chaque banque, souvent appelé « super livret », « livret+ » ou « compte sur livret »."],
       ["Ce que ce n'est pas", "Pas un compte courant (il ne sert pas à payer) et pas des obligations : l'argent est garanti et disponible à tout moment."],
       ["Taux", "Libre, choisi par la banque, souvent bas ; parfois un taux « boosté » pendant quelques mois pour les nouveaux clients"],
-      ["Impôt", "Intérêts imposés à 31,4 % (flat tax)"],
+      ["Impôt", "Intérêts imposés à 30 % (12,8 % d'impôt et 17,2 % de prélèvements sociaux)"],
       ["Plafond", "Souvent aucun, ou fixé par la banque"],
     ],
     sections: [
@@ -579,7 +579,7 @@ export const FICHES = [
       ["Taux", "2 % brut pour un PEL ouvert en 2026, garanti toute la durée (environ 1,4 % après impôt)"],
       ["Plafond", "61 200 €"],
       ["Versements", "225 € à l'ouverture, puis au moins 540 € par an"],
-      ["Impôt", "Intérêts imposés à 31,4 % (flat tax)"],
+      ["Impôt", "Intérêts imposés à 30 % (12,8 % d'impôt et 17,2 % de prélèvements sociaux)"],
       ["Disponibilité", "Bloqué : un retrait, même partiel, ferme le PEL"],
     ],
     sections: [
@@ -1635,7 +1635,7 @@ export const FICHES = [
       ] },
       { titre: "Préparer l'apport", points: [
         "Selon ton plan, l'apport vient de ce qui dépasse l'épargne de sécurité sur les livrets, plus l'épargne du mois mise de côté.",
-        "Pour un achat impératif dans les 5 ans, le plan met à l'abri dès maintenant la part de l'apport que l'épargne future ne couvrira pas.",
+        "Le plan met à l'abri dès maintenant la part de l'apport que l'épargne future ne couvrira pas : en entier si l'achat est dans 2 ans ou moins (5 ans si la date est impérative), à moitié entre 3 et 5 ans, pas au-delà.",
         "Un PEL existant compte dans l'apport : ne pas y toucher avant l'achat (un retrait le clôture).",
         "Garder l'épargne de sécurité intacte après l'achat : les premiers mois coûtent souvent plus que prévu (travaux, meubles).",
       ] },
@@ -1750,7 +1750,7 @@ export const FICHES = [
         lignes: [
           ["Micro-foncier (vide)", "Loyers jusqu'à 15 000 € par an", "70 % des loyers", "Aucune comptabilité : une case sur la déclaration", "Intérêts, travaux et charges réelles ignorés ; pas de déficit possible"],
           ["Réel foncier (vide)", "Obligatoire au-delà de 15 000 € ; sur option sinon (pour 3 ans)", "Loyers − charges, intérêts, travaux, taxe foncière, assurance", "Déficit foncier : jusqu'à 10 700 € par an déduits de tes autres revenus (hors intérêts)", "Déclaration 2044 à remplir ; pas d'amortissement (sauf statut du bailleur privé)"],
-          ["Micro-BIC (meublé)", "Recettes jusqu'à 77 700 € par an en longue durée ou en meublé de tourisme classé, 15 000 € en meublé de tourisme non classé (revenus 2025) ; régime réel après deux années de suite au-delà", "50 % des loyers (meublé de tourisme non classé : 70 %)", "Simple, aucune comptabilité", "Souvent moins bon que le réel dès qu'il y a un crédit"],
+          ["Micro-BIC (meublé)", "Recettes jusqu'à 83 600 € par an en longue durée ou en meublé de tourisme classé, 15 000 € en meublé de tourisme non classé (revenus 2026) ; régime réel après deux années de suite au-delà", "50 % des loyers (meublé de tourisme non classé : 70 %)", "Simple, aucune comptabilité", "Souvent moins bon que le réel dès qu'il y a un crédit"],
           ["LMNP au réel (meublé)", "Sur option, ou au-delà du seuil du micro-BIC", "Loyers − charges − intérêts − amortissement du bâti (25 à 40 ans) et des meubles (5 à 10 ans)", "Souvent 0 € d'impôt pendant de longues années ; le déficit se reporte sur les loyers suivants", "Comptable conseillé (300 à 600 € par an) ; amortissements ajoutés à la plus-value à la revente depuis 2025"],
         ],
       } },

@@ -13,11 +13,12 @@
 
 import { PRELEVEMENTS, PFU, PLAFONDS } from "./fiscal.js";
 
+const PEL = PRELEVEMENTS.IR_PFU + PRELEVEMENTS.PS_PATRIMOINE; // 30 % : les intérêts du PEL gardent 17,2 % de prélèvements sociaux
 const AV_8ANS = Math.round((PRELEVEMENTS.IR_AV_8ANS + PRELEVEMENTS.PS_PATRIMOINE) * 10) / 10; // 24,7 %
 
 export const PLAN = {
-  version: 11,
-  misAJourLe: "2026-11-17",
+  version: 12,
+  misAJourLe: "2026-12-24",
 
   // -------------------------------------------------------------------
   // 1. CLASSES D'ACTIFS
@@ -336,12 +337,14 @@ export const PLAN = {
   //   On n'achète que si le cours est au moins « baisseMinPourAcheter » %
   //   sous son record ; sinon l'argent prévu attend sur le livret.
   //   L'app ne peut pas vérifier le record : c'est une donnée datée. Au-delà
-  //   de « validiteRecordMois » après dateRecord, la condition est suspendue
+  //   de « validiteRecordMois » après la dernière vérification (recordVerifieLe,
+  //   ou dateRecord si elle est plus récente), la condition est suspendue
   //   et une alerte demande de la mettre à jour (recordBitcoinPerime).
   // -------------------------------------------------------------------
   bitcoin: {
     recordDollars: 126000,        // record historique en dollars, 6 octobre 2025 (à mettre à jour après un nouveau record)
     dateRecord: "2025-10-06",
+    recordVerifieLe: "2026-12-24", // dernière fois que ce record a été confirmé (il peut être ancien et toujours valable)
     baisseMinPourAcheter: 30,     // n'acheter que 30 % ou plus sous le record
     validiteRecordMois: 6,        // PROPOSITION : record à revérifier au moins tous les 6 mois
   },
@@ -411,7 +414,7 @@ export const PLAN = {
   fiscalite: {
     verifieeLe: "2026-11-11",
     gains: {
-      livretA: 0, ldds: 0, lep: 0, livretJeune: 0, livretBancaire: PFU, pel: PFU,
+      livretA: 0, ldds: 0, lep: 0, livretJeune: 0, livretBancaire: PFU, pel: PEL,
       assuranceVie: AV_8ANS, assuranceVieUC: AV_8ANS,
       pea: PRELEVEMENTS.PS_CAPITAL, cto: PFU, comptesEtrangers: PFU,
       plateformeCrypto: PFU, coldWallet: PFU,

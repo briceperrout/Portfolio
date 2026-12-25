@@ -14,9 +14,9 @@ import { monterAssistant } from "./assistant.js";
 import { masquerTexte, contientMontant } from "./discretion.js";
 import { detecterAlertes } from "./alertes.js";
 import { creditsMensuelsDe } from "./credits.js";
-import { NIVEAUX, INFOS_NIVEAUX, visible, reglagesAvancesActifs, niveauLePlusBas, nomVue, libelleOnglet, suiteVue } from "./niveaux.js";
+import { NIVEAUX, INFOS_NIVEAUX, visible, reglagesAvancesActifs, niveauLePlusBas, nomVue, libelleOnglet, suiteVue, texteAuNiveau, niveauAProposer } from "./niveaux.js";
 
-import { $, clone, lire, ecrire, fusion, memo, cleProfilCourant, horsSauvegarde, keur, etat, echapper, DEPART_DEFAUT, PTZ_DEFAUT, SUCCESSION_DEFAUT, PROFIL_EXEMPLE, PROFIL_VIDE, proches, cle, docCourant, GEOM, ORDRE, COULEUR, TYPES_EV, validerProfil, decrireCorrections, mettreDeCoteIllisibles, copiesIllisibles, verifierNombre, BORNES_PROFIL } from "./ui/commun.js";
+import { $, clone, lire, ecrire, fusion, memo, cleProfilCourant, horsSauvegarde, keur, etat, echapper, DEPART_DEFAUT, PTZ_DEFAUT, SUCCESSION_DEFAUT, PROFIL_EXEMPLE, PROFIL_VIDE, proches, cle, docCourant, GEOM, ORDRE, COULEUR, TYPES_EV, validerProfil, migrerPlan, decrireCorrections, mettreDeCoteIllisibles, copiesIllisibles, verifierNombre, BORNES_PROFIL } from "./ui/commun.js";
 import { monterSaisie, lireSaisieNumerique, saisieNumerique, brutDe, uniteDe, bornesDe } from "./ui/saisie.js";
 import { monterDonnees } from "./ui/donnees.js";
 import { donneesBrutes } from "./ui/secours.js";
@@ -443,7 +443,7 @@ export function blocAchat(res) {
           : `<p class="verdict ko"><b>Achat à ${ch.age} ans : budget dépassé.</b> Il manquerait <b>${eur(ch.manqueTotal)}</b> d'apport, même en vendant tes autres placements : ${eur(ch.apport)} de livrets, d'épargne${ch.aide > 0 ? ` et d'aide familiale (${eur(ch.aide)})` : ""} et ${eur(ch.aVendre)} de placements, pour ${eur(ch.apportRequis)} nécessaires.${ch.limiteParEndettement ? ` À cet âge, ton salaire permet une mensualité de ${eur(ch.mensualiteMax)} au plus (${A.tauxEndettementMax} % des revenus${a.credits > 0 ? `, moins tes crédits en cours` : ""}) : la banque prêterait ${eur(ch.pretMax)} au maximum, le reste doit venir de l'apport.` : ""}${diff}</p>`;
       }
     }
-  } else test = `<p class="note" style="margin:12px 0 0">Achat impératif fixé dans « Mon profil ». Pour comparer plusieurs âges, décoche « Achat impératif à une date fixée ».</p>`;
+  } else test = `<p class="note" style="margin:12px 0 0">Achat impératif fixé dans « ${nomVue("profil", niveauCourant())} ». Pour comparer plusieurs âges, décoche « Achat impératif à une date fixée ».</p>`;
 
   // Comparaison année par année autour de l'âge idéal
   const centre = (i ?? ch ?? a.serie[Math.min(5, a.serie.length - 1)])?.age ?? res.profil.age;
@@ -611,7 +611,7 @@ export function rendreResultats() {
   const mouvementsTries = [...res.mouvements].sort((a, b) => ordreMvt(a) - ordreMvt(b));
   const aRetraits = mouvementsTries.some((m) => m.sens === "retrait");
   const idxVersement = mouvementsTries.findIndex((m) => m.sens === "versement");
-  const mvts = mouvementsTries.map((m, i) => (aRetraits && i === idxVersement ? '<tr><td class="muted small" colspan="2">Puis verser :</td></tr>' : "") + `<tr><td>${texteLie(libMvt(m))}${m.note ? `<div class="note">${texteLie(m.note)}</div>` : ""}${blocPourquoi(m.pourquoi)}</td>
+  const mvts = mouvementsTries.map((m, i) => (aRetraits && i === idxVersement ? '<tr><td class="muted small" colspan="2">Puis verser :</td></tr>' : "") + `<tr><td>${texteLie(libMvt(m))}${m.note ? `<div class="note">${texteLie(texteAuNiveau({ texte: m.note, horsNiveau: m.horsNiveau }, niveau))}</div>` : ""}${blocPourquoi(m.pourquoi)}</td>
     <td class="m"><span class="${m.sens === "retrait" ? "ecart-moins" : m.sens === "versement" ? "ecart-plus" : "muted"}">${m.sens === "retrait" ? "−" : m.sens === "versement" ? "+" : "⇄ "}${eur(m.montant)}</span></td></tr>`).join("");
   const sommeMvt = (sens) => res.mouvements.filter((m) => m.sens === sens).reduce((s, m) => s + m.montant, 0);
   const bilanMvts = (() => {
@@ -621,7 +621,8 @@ export function rendreResultats() {
       ? `Tu verses <b>${eur(V)}</b> : tes ${eur(E)} d'épargne du mois et ${eur(R)} retirés ou vendus.`
       : `Épargne du mois ${eur(E)} · retraits et ventes ${eur(R)} · versements ${eur(V)}.`;
   })();
-  const item = (c) => `<li><span>${texteLie(c.texte)}</span>${blocPourquoi(c.pourquoi)}${c.fiche && FICHES[c.fiche] ? `<span class="fiche small">${lienFiche(c.fiche)}</span>` : ""}</li>`;
+  const boutonNiveau = (c) => { const n = niveauAProposer(c, niveau); return n ? ` <button type="button" class="lien" data-aller-niveau="${n}">Passer en ${INFOS_NIVEAUX[n].nom}</button>` : ""; };
+  const item = (c) => `<li><span>${texteLie(texteAuNiveau(c, niveau))}${boutonNiveau(c)}</span>${blocPourquoi(c.pourquoi)}${c.fiche && FICHES[c.fiche] ? `<span class="fiche small">${lienFiche(c.fiche)}</span>` : ""}</li>`;
   const parNiveau = (n) => res.consignes.filter((c) => c.niveau === n);
   const aFaire = parNiveau("action"), alertes = parNiveau("alerte"), infos = parNiveau("info");
   const titre = (t, n) => `<h2 class="compte-titre">${t} <span class="compteur">${n}</span></h2>`;
@@ -735,7 +736,7 @@ $("#resultats").addEventListener("click", async (e) => {
     const { suivi } = suiviCourant();
     const echeances = [...echeancesProfil(plan, profilPourMoteur(), { releves: suivi?.releves ?? [] }), ...echeancesGenerales(plan)].sort((a, b) => a.date - b.date);
     const planDate = etat.source === "partage" && etat.majLe ? new Date(etat.majLe).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : null;
-    const html = genererRecapHTML({ plan, nom, profil: res.profil, res, proj, echeances, fiches: CONTENU_FICHES, planDate, niveauNom: INFOS_NIVEAUX[niveauCourant()].nom, tauxDuJour: etat.tauxDuJour });
+    const html = genererRecapHTML({ plan, nom, profil: res.profil, res, proj, echeances, fiches: CONTENU_FICHES, planDate, niveau: niveauCourant(), niveauNom: INFOS_NIVEAUX[niveauCourant()].nom, tauxDuJour: etat.tauxDuJour });
     const d = new Date();
     await telechargerFichier(`plan-action-${slug(nom)}-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}.html`, new Blob([html], { type: "text/html" }));
     recapMessage = "Fichier enregistré : ouvre-le dans un navigateur, puis « Imprimer ou enregistrer en PDF ».";
@@ -1111,9 +1112,10 @@ const GROUPES = [
     { c: "retraitePublique.netSurBrutSalaire", l: "Salaire net / brut", u: "%" },
     { c: "retraitePublique.netSurBrutPension", l: "Pension nette / brute", u: "%" },
   ] },
-  { titre: "Bitcoin : quand acheter", aide: "On n'achète que si le cours est au moins X % sous le record ; sinon l'argent prévu attend sur le livret. Le site ne peut pas vérifier le record : mets-le à jour après un nouveau plus haut. Passé le délai de validité après la date du record, la condition est suspendue et une alerte te demande de le vérifier.", champs: [
+  { titre: "Bitcoin : quand acheter", aide: "On n'achète que si le cours est au moins X % sous le record ; sinon l'argent prévu attend sur le livret. Le site ne peut pas vérifier le record : mets-le à jour après un nouveau plus haut, ou change la date de vérification s'il tient toujours. Passé le délai de validité après la date du record, la condition est suspendue et une alerte te demande de le vérifier.", champs: [
     { c: "bitcoin.recordDollars", l: "Record historique", u: "$" },
     { c: "bitcoin.dateRecord", l: "Date du record (AAAA-MM-JJ)", type: "texte" },
+    { c: "bitcoin.recordVerifieLe", l: "Record vérifié le (AAAA-MM-JJ)", type: "texte" },
     { c: "bitcoin.baisseMinPourAcheter", l: "Acheter seulement à partir de", u: "% sous le record" },
     { c: "bitcoin.validiteRecordMois", l: "Record à revérifier après", u: "mois" },
   ] },
@@ -1133,7 +1135,7 @@ const GROUPES = [
     { c: "age.vitesseRelative.bitcoin", l: "Vitesse de réduction du bitcoin", u: "×", pas: 0.5 },
     { c: "age.vitesseRelative.bourse", l: "Vitesse de réduction de la bourse", u: "×", pas: 0.5 },
   ] },
-  { titre: "Protection de l'apport", aide: "Part de l'apport mise à l'abri selon le nombre d'années avant l'achat. Horizon vide = au-delà. Pour un achat impératif, seule la part que l'épargne future ne couvrira pas est protégée.", special: "apport", champs: [
+  { titre: "Protection de l'apport", aide: "Part de l'apport mise à l'abri selon le nombre d'années avant l'achat. Horizon vide = au-delà. Seule la part que l'épargne future ne couvrira pas est protégée ; sans date impérative, l'âge choisi (ou l'âge idéal) fixe le nombre d'années.", special: "apport", champs: [
     { c: "apport.horizonImperatifMax", l: "Achat impératif : dans au plus", u: "ans" },
     { c: "apport.partSiImperatif", l: "Achat impératif : part protégée", u: "%", pas: 5 },
   ] },
@@ -1442,42 +1444,8 @@ document.addEventListener("niveau:change", majDebordementOnglets);
 window.addEventListener("hashchange", () => { ouvrirLienPartage(); rendreVue(); });
 
 // ---------------------------------------------------------------- chargement du plan enregistré
-// Plans enregistrés avec une version plus ancienne du modèle : on garde tes
-// valeurs, mais l'ordre de remplissage des comptes reprend celui du modèle.
-function migrer(stocke) {
-  const plan = fusion(PLAN, stocke);
-  // Les liens vers les fiches suivent toujours la version du site
-  for (const [id, e] of Object.entries(PLAN.enveloppes)) if (plan.enveloppes[id]) plan.enveloppes[id].fiche = e.fiche;
-  if ((stocke?.version ?? 1) < PLAN.version) {
-    // Version 5 : Livret Jeune ajouté aux listes de comptes
-    for (const chemin of ["residence.reserveesFrance", "achatRP.enveloppesApport"]) {
-      const l = lire(plan, chemin);
-      if (Array.isArray(l) && !l.includes("livretJeune")) l.splice(Math.max(0, l.indexOf("lep") + 1), 0, "livretJeune");
-    }
-    const maxBtc = stocke?.remplissage?.bitcoin?.find?.((e) => typeof e === "object")?.max;
-    plan.remplissage = clone(PLAN.remplissage);
-    // Version 6 : cold wallet à partir de 5 000 € (au lieu de 2 000 €), taux de crédit actualisé
-    if (maxBtc != null && (stocke?.version ?? 1) >= 6) plan.remplissage.bitcoin[0].max = maxBtc;
-    if ((stocke?.version ?? 1) < 6 && plan.achatRP?.tauxCredit === 3.3) plan.achatRP.tauxCredit = PLAN.achatRP.tauxCredit;
-    // Version 7 : immobilier valorisé comme l'inflation (au lieu de 1 %), bitcoin suivi en dollars
-    if ((stocke?.version ?? 1) < 7 && plan.hypotheses?.valorisationImmobiliere === 1) plan.hypotheses.valorisationImmobiliere = PLAN.hypotheses.valorisationImmobiliere;
-    // Version 10 : « Comptes à l'étranger » (traités comme un compte-titres) ajoutés aux listes de comptes
-    if ((stocke?.version ?? 1) < 10) {
-      if (Array.isArray(plan.reequilibrage?.venteGroupee) && !plan.reequilibrage.venteGroupee.includes("comptesEtrangers")) {
-        const k = plan.reequilibrage.venteGroupee.indexOf("cto");
-        plan.reequilibrage.venteGroupee.splice(k >= 0 ? k + 1 : plan.reequilibrage.venteGroupee.length, 0, "comptesEtrangers");
-      }
-      if (plan.fiscalite?.gains && plan.fiscalite.gains.comptesEtrangers == null) plan.fiscalite.gains.comptesEtrangers = PLAN.fiscalite.gains.comptesEtrangers;
-    }
-    // Version 11 : la fiscalité des SCPI suit la tranche réelle du foyer (l'ancienne valeur figée, 30 % + prélèvements sociaux, redevient « automatique »)
-    if ((stocke?.version ?? 1) < 11 && plan.fiscalite?.gains && plan.fiscalite.gains.scpi === 30 + PRELEVEMENTS.PS_PATRIMOINE) plan.fiscalite.gains.scpi = null;
-    plan.version = PLAN.version;
-  }
-  return plan;
-}
-
 function appliquerPlanEnregistre(doc, source) {
-  const plan = migrer(doc.plan);
+  const plan = migrerPlan(doc.plan);
   const etaitModifie = modifie();
   etat.reference = plan; etat.source = source; etat.majLe = doc.majLe;
   if (!etaitModifie) { etat.brouillon = clone(plan); rendreReglages(); }
@@ -1519,7 +1487,7 @@ async function brancherStockage() {
       // Rien de partagé : reprendre un plan enregistré auparavant dans ce navigateur
       const local = memo.get("planLocal");
       if (local?.plan && !modifie() && etat.auteur) {
-        etat.brouillon = migrer(local.plan); rendreReglages();
+        etat.brouillon = migrerPlan(local.plan); rendreReglages();
         $("#info-droits").textContent = "Plan retrouvé dans ce navigateur : enregistre-le pour que tes proches le voient.";
       }
       apresChangementPlan();

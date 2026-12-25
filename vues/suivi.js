@@ -4,7 +4,7 @@
 import { $, clone, fusion, memo, etat, echapper, keur, proches, cle, docCourant, GEOM, PROFIL_VIDE, PROFIL_EXEMPLE } from "../ui/commun.js";
 import { referenceSuivi, moisEntre, prevuA } from "../projection.js";
 import { releveDepuisImport, lireReleveColle, eur, pct, COMPTES_PRU, analyser, comparerReleve, etatReleve, calculerPRU } from "../moteur.js";
-import { nomVue } from "../niveaux.js";
+import { nomVue, texteAuNiveau } from "../niveaux.js";
 import { lierTermes } from "../lexique.js";
 import { versCSV, echeancesProfil, echeancesGenerales } from "../calendrier.js";
 import { normaliserProfil, profilPourMoteur, lienFiche, rendreResultats, texteLie, niveauCourant, telechargerFichier, echelle, colonnesSurvol } from "../app.js";
@@ -326,7 +326,7 @@ function htmlMoisProchain() {
   const note = provisoire ? "Calculé sur les montants saisis ci-dessus, relevé pas encore noté : virements du mois et achats d'ETF qui en découlent." : "D'après ton dernier relevé, voici les virements qui rapprochent chaque compte de sa cible.";
   return `<section class="panneau"><h2>${titre}</h2>
       <p class="note" style="margin:4px 0 8px">${note}</p>
-      <div class="table-wrap"><table><tbody>${mvts.map((m) => `<tr><td>${texteLie(libMvt(m))}${m.note ? `<div class="note">${texteLie(m.note)}</div>` : ""}</td><td class="m"><span class="${m.sens === "retrait" ? "ecart-moins" : m.sens === "versement" ? "ecart-plus" : "muted"}">${m.sens === "retrait" ? "−" : m.sens === "versement" ? "+" : "⇄ "}${eur(m.montant)}</span></td></tr>`).join("") || '<tr><td class="muted">Aucun mouvement.</td></tr>'}</tbody></table></div>
+      <div class="table-wrap"><table><tbody>${mvts.map((m) => `<tr><td>${texteLie(libMvt(m))}${m.note ? `<div class="note">${texteLie(texteAuNiveau({ texte: m.note, horsNiveau: m.horsNiveau }, niveauCourant()))}</div>` : ""}</td><td class="m"><span class="${m.sens === "retrait" ? "ecart-moins" : m.sens === "versement" ? "ecart-plus" : "muted"}">${m.sens === "retrait" ? "−" : m.sens === "versement" ? "+" : "⇄ "}${eur(m.montant)}</span></td></tr>`).join("") || '<tr><td class="muted">Aucun mouvement.</td></tr>'}</tbody></table></div>
       <p class="small" style="margin:8px 0 0"><a class="lien-fiche" href="#reequilibrage">Voir le détail et les actions dans « ${nomVue("reequilibrage", niveauCourant())} » →</a></p></section>`;
 }
 

@@ -2,6 +2,8 @@
 import { alerteMillesime, FISCALITE, MILLESIME, PLAFONDS, BAREME, PFU, PRELEVEMENTS, DECOTE, PLAFOND_DEMI_PART, partsEnfants, impotBareme, impotBaremeIndexe, revenuImposablePension, margeTranche, impotRachatAV, impotRetraitPEA, impotRetraitPER, microEntreprise, remunerationSociete, optimiserRemuneration, plafondPERIndependant, impotSurLesSocietes, exitTax, economieDeduction, tauxMarginalEffectif, impotSelonStatut, revenusImposablesConjoints } from "./fiscal.js";
 import { conseilPER, tauxGains, revenuImposableDe, normaliserFoyer } from "./moteur.js";
 import { PLAN } from "./plan.js";
+import { FICHES } from "./fiches.js";
+import { comparerTaux } from "./evolution-fiscale.js";
 import { estimerPension } from "./pension.js";
 import { comparerMillesimes } from "./outils/comparer-millesimes.mjs";
 import { readFileSync } from "node:fs";
@@ -70,6 +72,17 @@ verifier("PFU", PFU, 31.4, 0);
 verifier("PRELEVEMENTS gelé", Object.isFrozen(PRELEVEMENTS), true);
 verifier("plan cto", PLAN.fiscalite.gains.cto, 31.4, 0);
 verifier("plan pea", PLAN.fiscalite.gains.pea, 18.6, 0);
+// Intérêts du PEL : 12,8 % d'impôt + 17,2 % de prélèvements sociaux (exclu de la hausse de CSG de 2026) — service-public F2329
+verifier("plan pel", PLAN.fiscalite.gains.pel, 30, 0);
+{
+  const fiches = Object.values(FICHES), ligne = JSON.stringify(fiches).match(/\["PEL",[^\]]*\]/)?.[0] ?? "";
+  verifier("fiche PEL : taux d'impôt à jour", JSON.stringify(fiches.find((f) => f.id === "pel")).includes("31,4"), false);
+  verifier("tableau des livrets : taux du PEL à jour", ligne.includes('"30 %"'), true);
+}
+verifier("comparateur de réformes : PEL sur sa propre ligne", comparerTaux(PLAN, {}).find((l) => l.e === "pel")?.avant, 30, 0);
+verifier("comparateur : livret bancaire inchangé", comparerTaux(PLAN, {}).find((l) => l.e === "livretBancaire")?.avant, 31.4, 0);
+// Déduction forfaitaire de 10 % : plafond de 14 555 € — service-public F1989
+verifier("plafond des frais professionnels de 10 %", FISCALITE.independants.abattement10.plafond, 14555, 0);
 verifier("plan assurance-vie", PLAN.fiscalite.gains.assuranceVie, 24.7, 0);
 verifier("plan scpi : suit la tranche du foyer (null), TMI 30 % → 47,2 %", tauxGains(PLAN, { tmi: "30" }, "scpi"), 47.2, 0.01);
 verifier("plan abondement", PLAN.abondement.prelevements, 9.7, 0);

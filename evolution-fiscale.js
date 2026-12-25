@@ -88,7 +88,7 @@ export function comparerTaux(plan, hSaisi, tauxScpi = 0) {
   const h = { ...NEUTRE, ...hSaisi };
   const a = plan.fiscalite?.gains ?? {}, b = planFiscal(plan, h).fiscalite.gains;
   const lignes = [
-    ["Livret A, LDDS, LEP", "livretA"], ["Livret bancaire, PEL", "livretBancaire"], ["PEA (après 5 ans)", "pea"],
+    ["Livret A, LDDS, LEP", "livretA"], ["Livret bancaire", "livretBancaire"], ["PEL", "pel"], ["PEA (après 5 ans)", "pea"],
     ["Assurance-vie (après 8 ans)", "assuranceVie"], ["Compte-titres, bitcoin", "cto"], ["PER (gains à la sortie)", "per"], ["SCPI (loyers et gains)", "scpi"],
   ].map(([nom, e]) => e === "scpi" && a.scpi == null ? { nom, e, avant: tauxScpi, apres: tauxScpi + h.dPS } : { nom, e, avant: a[e] ?? 0, apres: b[e] ?? 0 });
   lignes.push({ nom: "Loyers (prélèvements sociaux)", e: "locatif", avant: plan.fiscalite?.locatif?.ps ?? PRELEVEMENTS.PS_PATRIMOINE, apres: (plan.fiscalite?.locatif?.ps ?? PRELEVEMENTS.PS_PATRIMOINE) + h.dPS });

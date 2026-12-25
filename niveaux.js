@@ -21,6 +21,14 @@ export const rang = (niveau) => { const i = NIVEAUX.indexOf(niveau); return i < 
 export const visible = (min, niveau) => !min || rang(niveau) >= rang(min);
 
 /**
+ * Texte d'une piste ou d'une note du moteur au niveau donné. Quand elle renvoie vers un réglage masqué sous le niveau
+ * horsNiveau.min, horsNiveau.texte la remplace (horsNiveau.bouton : proposer aussi de passer à ce niveau).
+ */
+export const texteAuNiveau = (c, niveau) => (c.horsNiveau && !visible(c.horsNiveau.min, niveau) ? c.horsNiveau.texte : c.texte);
+/** Niveau à proposer pour suivre cette piste, ou null si elle peut l'être au niveau courant. */
+export const niveauAProposer = (c, niveau) => (c.horsNiveau?.bouton && !visible(c.horsNiveau.min, niveau) ? c.horsNiveau.min : null);
+
+/**
  * Libellés des vues par niveau : SEULE source des noms d'onglets, des bandeaux « Étape N sur 4 » et des boutons « Étape N : … ».
  * Les ancres (#mon-profil, #reequilibrage, #trajectoire, #retraite…) ne changent jamais : seul le texte affiché varie.
  *  - n : numéro d'étape (absent = onglet hors parcours) ;

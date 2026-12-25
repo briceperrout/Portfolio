@@ -1,6 +1,8 @@
 // Règle d'architecture : ui/commun.js porte l'état partagé et les helpers DOM transverses ;
 // il n'importe JAMAIS app.js ni vues/*. Chaque vue (vues/<nom>.js) exporte rendre<Nom>() et
 // monter<Nom>() (écouteurs, appelée une fois par app.js au démarrage) sans effet de bord au niveau module.
+import { PLAN } from "../plan.js";
+import { PRELEVEMENTS, PFU } from "../fiscal.js";
 export { echapper } from "../utilitaires.js";
 
 // État global de l'application : rempli par app.js (Object.assign) une fois le profil par défaut connu.
@@ -23,6 +25,43 @@ export function fusion(base, sur) {
   const r = clone(base);
   for (const k of Object.keys(sur)) if (!CLES_INTERDITES.has(k)) r[k] = Object.hasOwn(base, k) ? fusion(base[k], sur[k]) : clone(sur[k]);
   return r;
+}
+// Plans enregistrés avec une version plus ancienne du modèle : on garde tes
+// valeurs, mais l'ordre de remplissage des comptes reprend celui du modèle.
+export function migrerPlan(stocke) {
+  const plan = fusion(PLAN, stocke);
+  // Les liens vers les fiches suivent toujours la version du site
+  for (const [id, e] of Object.entries(PLAN.enveloppes)) if (plan.enveloppes[id]) plan.enveloppes[id].fiche = e.fiche;
+  if ((stocke?.version ?? 1) < PLAN.version) {
+    // Version 5 : Livret Jeune ajouté aux listes de comptes
+    for (const chemin of ["residence.reserveesFrance", "achatRP.enveloppesApport"]) {
+      const l = lire(plan, chemin);
+      if (Array.isArray(l) && !l.includes("livretJeune")) l.splice(Math.max(0, l.indexOf("lep") + 1), 0, "livretJeune");
+    }
+    const maxBtc = stocke?.remplissage?.bitcoin?.find?.((e) => typeof e === "object")?.max;
+    plan.remplissage = clone(PLAN.remplissage);
+    // Version 6 : cold wallet à partir de 5 000 € (au lieu de 2 000 €), taux de crédit actualisé
+    if (maxBtc != null && (stocke?.version ?? 1) >= 6) plan.remplissage.bitcoin[0].max = maxBtc;
+    if ((stocke?.version ?? 1) < 6 && plan.achatRP?.tauxCredit === 3.3) plan.achatRP.tauxCredit = PLAN.achatRP.tauxCredit;
+    // Version 7 : immobilier valorisé comme l'inflation (au lieu de 1 %), bitcoin suivi en dollars
+    if ((stocke?.version ?? 1) < 7 && plan.hypotheses?.valorisationImmobiliere === 1) plan.hypotheses.valorisationImmobiliere = PLAN.hypotheses.valorisationImmobiliere;
+    // Version 10 : « Comptes à l'étranger » (traités comme un compte-titres) ajoutés aux listes de comptes
+    if ((stocke?.version ?? 1) < 10) {
+      if (Array.isArray(plan.reequilibrage?.venteGroupee) && !plan.reequilibrage.venteGroupee.includes("comptesEtrangers")) {
+        const k = plan.reequilibrage.venteGroupee.indexOf("cto");
+        plan.reequilibrage.venteGroupee.splice(k >= 0 ? k + 1 : plan.reequilibrage.venteGroupee.length, 0, "comptesEtrangers");
+      }
+      if (plan.fiscalite?.gains && plan.fiscalite.gains.comptesEtrangers == null) plan.fiscalite.gains.comptesEtrangers = PLAN.fiscalite.gains.comptesEtrangers;
+    }
+    // Version 11 : la fiscalité des SCPI suit la tranche réelle du foyer (l'ancienne valeur figée, 30 % + prélèvements sociaux, redevient « automatique »)
+    if ((stocke?.version ?? 1) < 11 && plan.fiscalite?.gains && plan.fiscalite.gains.scpi === 30 + PRELEVEMENTS.PS_PATRIMOINE) plan.fiscalite.gains.scpi = null;
+    // Version 12 : intérêts du PEL à 30 % (17,2 % de prélèvements sociaux) au lieu de la flat tax de 31,4 %
+    if ((stocke?.version ?? 1) < 12 && plan.fiscalite?.gains?.pel === PFU) plan.fiscalite.gains.pel = PLAN.fiscalite.gains.pel;
+    // Version 12 : date de vérification du record du bitcoin ; un record saisi n'a pas été vérifié par le site
+    if ((stocke?.version ?? 1) < 12 && plan.bitcoin && (plan.bitcoin.recordDollars !== PLAN.bitcoin.recordDollars || plan.bitcoin.dateRecord !== PLAN.bitcoin.dateRecord)) plan.bitcoin.recordVerifieLe = "";
+    plan.version = PLAN.version;
+  }
+  return plan;
 }
 export const crochets = { ecriture: null }; // synchronisation multi-appareils (plus bas) : prévenue après chaque écriture locale
 export const memo = {

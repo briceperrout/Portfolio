@@ -92,8 +92,8 @@ export const FISCALITE_2026 = deepFreeze({
     sasu: { tauxSalarial: 22, tauxPatronal: 42, csgNonDeductible: 2.9, assietteCsg: 98.25 },
     // Gérant majoritaire d'EURL (TNS) : taux effectif simplifié sur la rémunération nette
     tns: { tauxSurNet: 45, csgNonDeductible: 2.9, abattementAssiette: 26 },
-    // Frais professionnels forfaitaires de 10 % (plafond à vérifier chaque année) : salaires SASU et gérant EURL (art. 62)
-    abattement10: { taux: 10, plafond: 14426 },
+    // Frais professionnels forfaitaires de 10 % (plafond à vérifier chaque année ; 14 555 € : service-public F1989, vérifié le 15 avril 2026) : salaires SASU et gérant EURL (art. 62)
+    abattement10: { taux: 10, plafond: 14555 },
     // Dividendes d'EURL soumis aux cotisations TNS au-delà de 10 % du capital + primes d'émission + comptes courants d'associés
     seuilDividendesEURL: 10,
   },
@@ -119,13 +119,13 @@ export const FISCALITE_2026 = deepFreeze({
     // Micro-foncier — art. 32 CGI : abattement forfaitaire de 30 %, ouvert si les loyers bruts ne dépassent pas 15 000 € par an
     microFoncier: { abattement: 30, seuil: 15000 },
     // Micro-BIC, location meublée (LMNP) — art. 50-0 CGI, rédaction de la loi n° 2024-1039 du 19/11/2024 (dite « Le Meur »),
-    // applicable aux revenus 2025. Plafond en € de recettes annuelles, abattement forfaitaire en %, avec un minimum de 305 €.
-    // Le plafond de 77 700 € porte sur l'ensemble des locations meublées ; celui de 15 000 € sur les seuls meublés de tourisme non classés (1° bis).
+    // applicable depuis les revenus 2025. Plafond en € de recettes annuelles, abattement forfaitaire en %, avec un minimum de 305 €.
+    // Le plafond de 83 600 € (revenus 2026 ; 77 700 € pour ceux de 2025, BOFiP ACTU-2025-00127) porte sur l'ensemble des locations meublées ; celui de 15 000 € sur les seuls meublés de tourisme non classés (1° bis).
     // Au-delà, régime réel, mais seulement après deux années civiles consécutives de dépassement (art. 50-0, 1 : le régime
     // de l'année N dépend des recettes de N−1 et N−2 ; FAQ LMNP impots.gouv, 03/2026).
     microBic: {
-      longueDuree: { abattement: 50, plafond: 77700 },       // 1° et 2° : location meublée de longue durée
-      tourismeClasse: { abattement: 50, plafond: 77700 },    // 1° et 2° : meublés de tourisme classés et chambres d'hôtes
+      longueDuree: { abattement: 50, plafond: 83600 },       // 1° et 2° : location meublée de longue durée
+      tourismeClasse: { abattement: 50, plafond: 83600 },    // 1° et 2° : meublés de tourisme classés et chambres d'hôtes
       tourismeNonClasse: { abattement: 30, plafond: 15000 }, // 1° bis et 2° : meublés de tourisme non classés
       abattementMinimum: 305,
     },
