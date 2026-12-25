@@ -112,6 +112,14 @@ export const PROFIL_EXEMPLE = {
   succession: clone(SUCCESSION_DEFAUT),
 };
 
+/** Vrai tant que rien n'a été changé dans le profil d'exemple : ses chiffres ne sont pas ceux de l'utilisateur. */
+export function estExempleIntact(p) {
+  const pareil = (ref, x) => Array.isArray(ref) ? Array.isArray(x) && JSON.stringify(ref) === JSON.stringify(x)
+    : ref && typeof ref === "object" ? Object.entries(ref).every(([k, v]) => pareil(v, x?.[k]))
+    : (ref ?? null) === (x ?? null);
+  return !!p && pareil(PROFIL_EXEMPLE, p) && !(p.evenements?.length > 0);
+}
+
 export const PROFIL_VIDE = {
   age: 30, salaireNetMensuel: 0, epargneMensuelle: 0, depensesMensuelles: 0, proprietaire: false, loyerMensuel: 0,
   pays: "FR", statutPro: "", eligibleLEP: false, creditsMensuels: 0, credits: [],

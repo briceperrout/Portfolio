@@ -184,7 +184,7 @@ export function rendreChampsPlacements() {
     pel: "Plan d'épargne logement : compté dans l'apport pour la résidence principale.",
   };
   $("#placements").innerHTML = Object.entries(plan.enveloppes).filter(([id]) => id !== "assuranceVieUC" && id !== "comptesEtrangers").map(([id, e]) => id === "assuranceVie" ? champsAV(plan) :
-    `<div class="champ"><label for="pl-${id}">${echapper(e.libelle)}${aideFiche(e.fiche, e.libelle)}</label><div class="saisie"><input id="pl-${id}" type="number" min="0" step="500" data-p="placements.${id}"><span>€</span></div></div>${AIDE[id] ? `<p class="note" style="margin:-4px 0 0">${AIDE[id]}</p>` : ""}`).join("");
+    `<div class="champ"><label for="pl-${id}">${echapper(e.libelle)}${aideFiche(e.fiche, e.libelle)}</label><div class="saisie"><input id="pl-${id}" type="number" min="0" step="500" data-p="placements.${id}"><span>€</span></div></div>${AIDE[id] ? `<p class="note" style="margin:-4px 0 0">${AIDE[id]}</p>` : ""}${id === "pea" ? '<p class="note" id="note-pl-pea" style="margin:-4px 0 0" hidden></p>' : ""}`).join("");
 }
 // ---------------------------------------------------------------- Comptes à l'étranger (calculs dans devises.js)
 // Le solde est saisi dans la devise du compte et stocké dans profil.comptesEtrangers ; son équivalent en euros est dérivé
@@ -751,7 +751,7 @@ function majSituation() {
   $("#aide-budget-conjoint").textContent = marie ? "Il s'ajoute au tien : salaire du couple = épargne du couple + dépenses du couple."
     : vueFoyer ? `Calcul pour le couple : l'épargne des deux (${eur((Number(p.epargneMensuelle) || 0) + (Number(p.conjoint?.epargneMensuelle) || 0))} par mois) et les placements des deux. Dans « Tes placements », indique donc vos comptes à tous les deux.`
     : "Calcul pour toi seul : seuls ton salaire, ton épargne et tes placements comptent. Le budget de ton conjoint sert seulement si tu passes au calcul pour le couple.";
-  $("#note-conjoint").textContent = marie ? "Le salaire de ton conjoint se saisit dans « Ton budget ». Son PEA compte en plus du tien (deux plafonds)." : vueFoyer ? "Son budget se saisit dans « Ton budget ». Son PEA compte en plus du tien (deux plafonds)." : "Son budget se saisit dans « Ton budget ».";
+  $("#note-conjoint").textContent = marie ? "Le salaire de ton conjoint se saisit dans « Ton budget ». Son PEA compte en plus du tien (deux plafonds) ; sa valeur actuelle s'ajoute à la tienne dans « Placements actuels », ligne PEA." : vueFoyer ? "Son budget se saisit dans « Ton budget ». Son PEA compte en plus du tien (deux plafonds) ; sa valeur actuelle s'ajoute à la tienne dans « Placements actuels », ligne PEA." : "Son budget se saisit dans « Ton budget ».";
   $("#bloc-conjoint").closest(".panneau").querySelector("legend").textContent = s === "seul" ? "Foyer" : "Foyer et conjoint";
 }
 
@@ -863,6 +863,8 @@ function majVisibiliteProfil() {
   if (chezSoi && p.projetRP?.actif && L.vendrePourAchat) $("#note-logement").textContent += " Au moment du nouvel achat, ce logement est revendu : sa valeur nette du crédit restant rejoint l'apport.";
   planifierEndettement(p);
   $("#bloc-conjoint").hidden = !p.foyer?.actif || (p.foyer.statut === "concubin" && p.foyer.vue === "moi");
+  { const n = $("#note-pl-pea"), couple = !$("#bloc-conjoint").hidden; // un seul champ pour le couple : le solde des deux PEA
+    if (n) { n.hidden = !couple; n.textContent = couple ? "En couple : la valeur de vos deux PEA additionnés." : ""; } }
   $("#c-pea-date").disabled = $("#c-pea-vers").disabled = $("#c-pea-etab").disabled = !p.conjoint?.pea?.ouvert;
   $("#p-pea-date").disabled = $("#p-pea-vers").disabled = $("#p-pea-etab").disabled = !p.pea?.ouvert;
   const rp = !!p.projetRP?.actif;

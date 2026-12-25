@@ -67,7 +67,7 @@ export const MATRICE = {
     // Blocs entiers
     "Tes impôts": I, "p-plafond-per": A,
     "Ton employeur": I,
-    "Foyer": I, "c-pea-date": A, "c-pea-etab": A, "c-pea-vers": A,
+    "Foyer": I,
     "Tester une situation future": A,
     "bloc-comptes-etrangers": A,
     "bloc-scpi": A, "bloc-nue-propriete": A,

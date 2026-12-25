@@ -361,8 +361,6 @@ ul.bascules li b.quand { font-family: var(--font-display); }
 .verdict.ko { background: var(--warn-soft); border-left: 3px solid var(--warn); }
 tr.ligne-choisie td { background: var(--act-soft); }
 tr.ligne-ideale td:first-child { font-weight: 700; }
-.lien-video { font-weight: 600; color: var(--act); text-decoration: none; }
-.lien-video:hover { text-decoration: underline; }
 ul.objectifs { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 ul.objectifs li { display: grid; grid-template-columns: minmax(0, 1fr) 120px 52px 90px; gap: 10px; align-items: center; font-size: 0.92rem; }
 @media (max-width: 640px) { ul.objectifs li { grid-template-columns: minmax(0, 1fr) 60px; } ul.objectifs li .jauge { grid-column: 1 / -1; grid-row: 2; } ul.objectifs li .small { grid-column: 2; } }
@@ -424,7 +422,6 @@ html.discret .apercu-brut td.nombre { filter: blur(6px); }
 .etat-pt.non, .etat-pt.plustard { background: var(--bg); color: var(--muted); }
 .table-perdu td.m { font-weight: 600; }
 @media (max-width: 560px) { .ideal-tete { grid-template-columns: 1fr; } .score { text-align: left; } }
-.num-top { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 0.8rem; margin-right: 4px; vertical-align: 1px; }
 ul.arguments { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 0.88rem; }
 ul.arguments li { padding-left: 20px; position: relative; }
 ul.arguments.pour li::before { content: "+"; position: absolute; left: 4px; font-weight: 700; color: var(--accent); }
@@ -689,7 +686,7 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
     <div class="etape"><p><b>Étape 1 sur 4.</b> Décris ta situation d'aujourd'hui. Les résultats se mettent à jour à chaque saisie, dans « <span data-lib="reequilibrage">Rééquilibrage</span> » et « <span data-lib="trajectoire">Trajectoire</span> ».</p></div>
     <p class="conseil" data-seul="debutant" id="intro-debutant">Quelques questions suffisent : tout le reste est réglé avec des hypothèses prudentes. Tu pourras affiner plus tard en passant en mode Intermédiaire.</p>
     <div class="cta-decouverte" id="cta-decouverte" hidden>
-      <p><b>Nouveau ici ?</b> Réponds à 5 questions rapides : ton profil est pré-rempli avec des hypothèses prudentes et ton plan d'action s'affiche tout de suite.</p>
+      <p><b id="cta-decouverte-titre">Nouveau ici ?</b> Réponds à 5 questions rapides : ton profil est pré-rempli avec des hypothèses prudentes et ton plan d'action s'affiche tout de suite.</p>
       <button type="button" class="principal" id="cta-decouverte-bouton">⚡ Découverte en 60 s</button>
     </div>
     <div class="badge-avances" id="badge-avances" role="status" hidden>
@@ -834,9 +831,9 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
               <div class="champ"><label for="c-prenom">Prénom du conjoint</label><input id="c-prenom" type="text" class="texte" maxlength="40" data-p="conjoint.prenom"></div>
               <div class="champ"><label for="c-age">Âge du conjoint</label><div class="saisie"><input id="c-age" type="number" min="18" max="120" step="1" data-p="conjoint.age"><span>ans</span></div></div>
               <label class="coche"><input id="c-pea" type="checkbox" data-p="conjoint.pea.ouvert"> PEA du conjoint déjà ouvert</label>
-              <div class="champ" data-min="avance"><label for="c-pea-date">Son PEA ouvert en</label><input id="c-pea-date" type="month" data-p="conjoint.pea.dateOuverture"></div>
-              <div class="champ" data-min="avance"><label for="c-pea-etab">Son PEA chez</label><select id="c-pea-etab" data-p="conjoint.pea.etablissement"></select></div>
-              <div class="champ" data-min="avance"><label for="c-pea-vers">Total versé sur son PEA</label><div class="saisie"><input id="c-pea-vers" type="number" min="0" step="500" data-p="conjoint.pea.versements"><span>€</span></div></div>
+              <div class="champ"><label for="c-pea-date">Son PEA ouvert en</label><input id="c-pea-date" type="month" data-p="conjoint.pea.dateOuverture"></div>
+              <div class="champ"><label for="c-pea-etab">Son PEA chez</label><select id="c-pea-etab" data-p="conjoint.pea.etablissement"></select></div>
+              <div class="champ"><label for="c-pea-vers">Total versé sur son PEA</label><div class="saisie"><input id="c-pea-vers" type="number" min="0" step="500" data-p="conjoint.pea.versements"><span>€</span></div></div>
               <p class="note" id="note-conjoint" style="margin:0"></p>
             </div>
           </fieldset></div>
@@ -1147,6 +1144,10 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
 <dialog class="decouverte" id="decouverte" aria-labelledby="decouverte-titre">
   <form id="decouverte-form" novalidate>
     <div class="dec-entete"><h2 id="decouverte-titre">⚡ Découverte en 60 s</h2><button type="button" class="lien" id="decouverte-fermer" aria-label="Fermer">✕</button></div>
+    <div class="dec-corps" id="decouverte-accueil" hidden>
+      <p style="margin:0">Bienvenue. Réponds à 5 questions pour voir un premier plan avec tes chiffres. Tout reste modifiable, et le niveau de détail se change en haut de la page.</p>
+      <button type="button" class="lien" id="decouverte-exemple" style="justify-self:start;margin-left:-6px">Voir d'abord un exemple</button>
+    </div>
     <div class="dec-progres" id="decouverte-progres" aria-hidden="true"></div>
     <div class="dec-corps" id="decouverte-corps" aria-live="polite"></div>
     <div class="dec-pied"><button type="button" id="decouverte-retour">← Retour</button><button type="submit" class="principal" id="decouverte-suivant">Suivant →</button></div>
