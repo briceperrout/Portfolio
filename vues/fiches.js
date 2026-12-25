@@ -2,7 +2,7 @@
 // au démarrage) et n'a aucun effet de bord au niveau module. Elle importe ui/commun.js et les modules métier, et des
 // fonctions (jamais de const/let) d'app.js : import circulaire sûr car ces fonctions sont hissées.
 import { nomVue, texteAuNiveau } from "../niveaux.js";
-import { $, etat, echapper, GEOM, graduation, keur } from "../ui/commun.js";
+import { montrer, $, etat, echapper, GEOM, graduation, keur } from "../ui/commun.js";
 import { eur, pct, economieInteressement, capitalDe } from "../moteur.js";
 import { PFU, PRELEVEMENTS, foyerFiscal, decomposerSalaire, PLAFONDS } from "../fiscal.js";
 import { OFFRES_ACTIONS, PRIMES, ENTREPRISES } from "../entreprises.js";
@@ -422,16 +422,16 @@ export function rendreFiches() {
       <h3 class="annee" style="margin:20px 0 8px">Une fiche par compte</h3>
       <div class="cartes">${CONTENU_FICHES.filter((x) => !x.guide && !HAUT_FICHES.includes(x.id)).map((x) => `<a class="carte" href="#fiche-${x.id}"><h2>${x.titre}</h2><p>${echapper(x.accroche)}</p></a>`).join("")}</div>`;
     const niv = niveauCourant();
-    if (niv !== "debutant") { $("#fiches").innerHTML = intro + tout; return; }
+    if (niv !== "debutant") { $("#contenu-fiches").innerHTML = intro + tout; return; }
     // Débutant : un parcours de 6 fiches d'abord, toutes les autres repliées (aucune fiche n'est retirée)
     const parcours = PARCOURS_DEBUTANT.map((e, i) => { const x = CONTENU_FICHES.find((y) => y.id === e.id); return x ? `<a class="carte carte-guide" href="#fiche-${x.id}"><span class="etiquette projet">Étape ${i + 1} sur ${PARCOURS_DEBUTANT.length}</span><h2>${x.titre}</h2><p>${echapper(e.phrase)}</p></a>` : ""; }).join("");
-    $("#fiches").innerHTML = intro + `<h3 class="annee" style="margin:0 0 8px">Par où commencer</h3><div class="cartes" id="parcours-fiches">${parcours}</div>
+    $("#contenu-fiches").innerHTML = intro + `<h3 class="annee" style="margin:0 0 8px">Par où commencer</h3><div class="cartes" id="parcours-fiches">${parcours}</div>
       <details class="toutes-fiches" style="margin-top:20px"><summary><b>Toutes les fiches</b></summary><div style="margin-top:12px">${tout}</div></details>`;
     return;
   }
   const res = etat.resultat;
   const L = (t) => texteLie(t, f.id);
-  $("#fiches").innerHTML = `<article class="fiche-detail">
+  $("#contenu-fiches").innerHTML = `<article class="fiche-detail">
     <a class="retour" href="#fiches">← Toutes les fiches</a>
     <h2 class="titre-fiche">${f.titre}</h2>
     <p class="accroche">${L(f.accroche)}</p>
@@ -453,12 +453,12 @@ export function monterFiches() {
     if (!b) return;
     appliquerEntreprise(b.dataset.entreprise);
     location.hash = "#mon-profil";
-    setTimeout(() => $("#ab-acces")?.scrollIntoView({ block: "center" }), 50);
+    setTimeout(() => montrer($("#ab-acces")), 50);
   });
   $("#ab-exemple").innerHTML = `<option value="">Choisir une entreprise…</option>${ENTREPRISES_TRIEES.filter((e) => e.profil).map((e) => `<option value="${echapper(e.nom)}">${echapper(e.nom)} : jusqu'à ${eur(e.max)} par an</option>`).join("")}`;
   $("#ab-exemple").addEventListener("change", (ev) => { const v = ev.target.value; ev.target.value = ""; if (v) appliquerEntreprise(v); });
   document.addEventListener("profil:change", () => { fraisSim.capital = fraisSim.mensuel = fraisSim.annees = null; });
-  $("#fiches").addEventListener("input", (e) => {
+  $("#contenu-fiches").addEventListener("input", (e) => {
     const cle = e.target.dataset?.fs;
     if (!cle) return;
     const racine = e.target.closest("#frais-sim");
@@ -473,7 +473,7 @@ export function monterFiches() {
     }
     racine.querySelector("#fs-resultat").innerHTML = resultatFrais(valeursFraisSim());
   });
-  $("#fiches").addEventListener("click", (e) => {
+  $("#contenu-fiches").addEventListener("click", (e) => {
     if (!e.target.closest?.("[data-fs-reset]")) return;
     fraisSim.capital = fraisSim.mensuel = fraisSim.annees = null;
     rendreFiches();

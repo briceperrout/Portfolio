@@ -2,7 +2,7 @@
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { PLAN } from "./plan.js";
 import { analyser, GROUPES_PLACEMENTS, totalGroupe, repartirGroupe, repartirCapitalPrudent } from "./moteur.js";
-import { NIVEAUX, INFOS_NIVEAUX, MATRICE, COMPTES_AUTRES, LIBELLES_VUES, nomVue, libelleOnglet, suiteVue, rang, visible, reglagesAvancesActifs, niveauLePlusBas, texteAuNiveau } from "./niveaux.js";
+import { NIVEAUX, INFOS_NIVEAUX, MATRICE, COMPTES_AUTRES, LIBELLES_VUES, nomVue, nomCourt, libelleOnglet, suiteVue, rang, visible, reglagesAvancesActifs, niveauLePlusBas, texteAuNiveau } from "./niveaux.js";
 
 export const resultats = { ok: 0, echecs: [] };
 const verifier = (condition, message) => { if (condition) resultats.ok++; else resultats.echecs.push(message); };
@@ -41,8 +41,8 @@ const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
 const lignes = html.split("\n");
 const dm = (l) => l?.match(/data-min="([a-z]+)"/)?.[1];
 for (const [cle, min] of Object.entries(MATRICE.profil)) {
-  // Un fieldset est repéré par sa légende (le data-min est sur le panneau, ligne précédente) ; le reste par son id.
-  const iLegende = lignes.findIndex((l) => l.includes("<legend") && l.replace(/<[^>]*>/g, "").trim().startsWith(cle));
+  // Un bloc est repéré par sa légende ou par le titre de sa section repliable (le data-min est sur le panneau, ligne précédente) ; le reste par son id.
+  const iLegende = lignes.findIndex((l) => /<(legend|summary)/.test(l) && l.replace(/<[^>]*>/g, "").trim().startsWith(cle));
   const iId = lignes.findIndex((l) => l.includes(`id="${cle}"`) || l.includes(`for="${cle}"`));
   const ligne = iLegende >= 0 && iId < 0 ? lignes[iLegende - 1] : lignes[iId];
   egal(dm(ligne), min, `data-min de « ${cle} » dans index.html`);
@@ -130,6 +130,11 @@ verifier(Object.values(LIBELLES_VUES).every((e) => NIVEAUX.every((n) => e[n]?.no
 egal([nomVue("inconnue", "debutant"), libelleOnglet("profil", "n'importe quoi")], ["", "1. Mon profil"], "vue inconnue vide ; niveau inconnu traité comme avancé");
 // Ancres et identifiants inchangés ; chaque data-lib du HTML désigne une vue de la table
 for (const [ancre, id] of [["#mon-profil", "lien-profil"], ["#reequilibrage", "lien-reequilibrage"], ["#trajectoire", "lien-trajectoire"], ["#retraite", "lien-retraite"], ["#epargne-ideale", "lien-ideale"], ["#fiches", "lien-fiches"]]) verifier(html.includes(`<a href="${ancre}" id="${id}"`), `ancre ${ancre} et id ${id} inchangés`);
+verifier(html.includes('<a href="#accueil" id="lien-accueil"'), "onglet Accueil présent");
+egal(["accueil", "reequilibrage", "trajectoire", "profil"].map((v) => nomCourt(v, "debutant")), ["Accueil", "Plan du mois", "Avenir", "Situation"], "barre du bas en débutant");
+for (const n of ["intermediaire", "avance"]) egal(["accueil", "reequilibrage", "trajectoire", "profil"].map((v) => nomCourt(v, n)), ["Accueil", "Rééquilibrage", "Trajectoire", "Profil"], `barre du bas en ${n}`);
+// Un conteneur qui porte le nom d'une ancre d'onglet fait défiler la page jusqu'à lui à l'ouverture
+for (const [, ancre] of html.matchAll(/<a href="#([a-z-]+)" id="lien-/g)) verifier(!html.includes(`id="${ancre}"`), `aucun élément ne porte l'identifiant « ${ancre} » (ancre d'onglet)`);
 const refs = [...html.matchAll(/data-lib(?:-suite)?="([a-z]+)"/g)].map((m) => m[1]);
 verifier(refs.length >= 8 && refs.every((v) => LIBELLES_VUES[v]), "data-lib / data-lib-suite : toutes les vues existent dans la table");
 

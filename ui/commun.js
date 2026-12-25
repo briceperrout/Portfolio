@@ -639,3 +639,29 @@ export const TYPES_EV = [["entree", "Rentrée d'argent"], ["depense", "Dépense"
 
 // Cède la main au navigateur entre deux calculs longs
 export const pause = () => new Promise((r) => setTimeout(r, 0));
+
+// Sections repliables : un titre, son chiffre clé, le détail au clic. L'état ouvert survit aux nouveaux rendus.
+const plisOuverts = new Set();
+const insecable = (t) => t.replace(/ (k€|M€|€|%|ans)/g, "\u00a0$1");
+export const ouvrirPli = (id, titre, cle = "") => `<details class="pli" data-pli="${id}"${plisOuverts.has(id) ? " open" : ""}><summary><h3>${titre}</h3><span class="pli-cle" id="cle-${id}">${insecable(cle)}</span></summary>`;
+export const poserCle = (id, texte) => { const e = document.getElementById(`cle-${id}`); if (e) e.textContent = insecable(texte); };
+/** Un tableau à faire glisser se parcourt aussi au clavier : il reçoit le focus et un nom. */
+export function tableauxAuClavier(racine) {
+  for (const t of racine.querySelectorAll(".table-wrap")) {
+    const glisse = t.scrollWidth > t.clientWidth;
+    if (glisse) { t.tabIndex = 0; t.setAttribute("role", "group"); t.setAttribute("aria-label", "Tableau à faire glisser"); }
+    else if (t.hasAttribute("tabindex")) for (const a of ["tabindex", "role", "aria-label"]) t.removeAttribute(a);
+  }
+}
+/** Amène un élément à l'écran, en ouvrant les sections repliées qui le contiennent. */
+export function montrer(el) {
+  for (let d = el?.closest("details"); d; d = d.parentElement?.closest("details")) d.open = true;
+  el?.scrollIntoView({ block: "center" });
+}
+export function suivrePlis(racine) {
+  racine.addEventListener("toggle", (e) => {
+    const id = e.target.dataset?.pli; if (!id) return;
+    plisOuverts[e.target.open ? "add" : "delete"](id);
+    if (e.target.open) tableauxAuClavier(e.target);
+  }, true);
+}

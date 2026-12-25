@@ -428,7 +428,7 @@ export function rendreSuivi() {
       const T = pruRes.total;
       html += `<section class="panneau"><h2>Prix de revient et plus-values latentes</h2>
         <p class="note" style="margin:4px 0 8px">Part de ton argent versé (le capital) et gains ou pertes non réalisés sur tes comptes de bourse et d'assurance-vie.</p>
-        <div class="table-wrap"><table><thead><tr><th>Compte</th><th class="m">Valeur actuelle</th><th class="m">Capital versé</th><th class="m">Plus-value latente</th><th class="m">%</th></tr></thead><tbody>${lignesPRU}</tbody>
+        <div class="table-wrap"><table class="col-fixe"><thead><tr><th>Compte</th><th class="m">Valeur actuelle</th><th class="m">Capital versé</th><th class="m">Plus-value latente</th><th class="m">%</th></tr></thead><tbody>${lignesPRU}</tbody>
         ${T ? `<tfoot><tr><td><b>Total${T.complet ? "" : " (comptes connus)"}</b></td><td class="m">${eur(T.solde)}</td><td class="m">${eur(T.verse)}</td><td class="m"><b>${fmtPV(T.pv)}</b></td><td class="m">${fmtPct(T.pvPct)}</td></tr></tfoot>` : ""}</table></div>
         <p class="note" style="margin:8px 0 0">Le capital versé est celui de ton fichier (colonne « versements cumulés ») quand il existe. Sinon il est <b>estimé</b> : solde du premier relevé, plus les versements prévus par le plan depuis. Importe un fichier avec les versements cumulés pour un chiffre exact. Gains avant impôt et prélèvements sociaux.</p></section>`;
     }
@@ -445,7 +445,7 @@ export function rendreSuivi() {
     html += `<section class="panneau"><h2>Évolution compte par compte</h2>
       <p class="note" style="margin:4px 0 8px">Chaque barre est un relevé, découpée par famille de comptes. Survole une barre pour le détail.</p>
       ${graphiqueComptes(releves)}
-      <div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>Compte</th>${avant ? `<th class="m">${libMois(avant.date)}</th>` : ""}<th class="m">${libMois(der.date)}</th>${avant ? '<th class="m">Variation</th>' : ""}<th class="m">Cible du plan</th><th class="m">Reste à faire</th></tr></thead><tbody>${lignesComptes}</tbody></table></div>
+      <div class="table-wrap" style="margin-top:12px"><table class="col-fixe"><thead><tr><th>Compte</th>${avant ? `<th class="m">${libMois(avant.date)}</th>` : ""}<th class="m">${libMois(der.date)}</th>${avant ? '<th class="m">Variation</th>' : ""}<th class="m">Cible du plan</th><th class="m">Reste à faire</th></tr></thead><tbody>${lignesComptes}</tbody></table></div>
       <p class="note" style="margin:8px 0 0">« Reste à faire » : ce qu'il manque (+) ou ce qu'il y a en trop (−) sur chaque compte par rapport à la cible d'aujourd'hui. L'épargne des prochains mois le comble petit à petit.</p></section>`;
 
     const lignes = releves.slice().reverse().map((r) => {
@@ -456,14 +456,14 @@ export function rendreSuivi() {
         <td class="m"><button type="button" class="lien" data-suppr-releve="${r.date}" aria-label="Supprimer le relevé de ${libMois(r.date)}">Supprimer</button></td></tr>`;
     }).join("");
     html += `<section class="panneau"><h2>Tous les relevés</h2>
-        <div class="table-wrap" style="margin-top:8px"><table><thead><tr><th>Mois</th><th class="m">Total réel</th><th class="m">Prévu</th><th class="m">Écart</th><th></th></tr></thead><tbody>${lignes}</tbody></table></div>
+        <div class="table-wrap" style="margin-top:8px"><table class="col-fixe"><thead><tr><th>Mois</th><th class="m">Total réel</th><th class="m">Prévu</th><th class="m">Écart</th><th></th></tr></thead><tbody>${lignes}</tbody></table></div>
         <p class="note" style="margin:10px 0 0">La prévision part du relevé de ${libMois(ref.date)}, avec le plan de l'époque. Après un changement de plan ou un gros événement (achat, héritage), recale-la sur le dernier relevé.
         <button type="button" class="lien" id="btn-recaler">Recaler la prévision sur le dernier relevé</button></p>
       </section>`;
   } else {
     html += `<section class="panneau"><p class="muted" style="margin:0">Aucun relevé pour l'instant. Le premier relevé fixe le point de départ de la prévision ; les suivants montrent si ton patrimoine avance comme prévu.</p></section>`;
   }
-  $("#suivi").innerHTML = html + blocCalendrier();
+  $("#contenu-suivi").innerHTML = html + blocCalendrier();
   rendreImportReleve("suivi");
 }
 
@@ -473,8 +473,8 @@ export function ouvrirSuivi() { messageSuivi = ""; rendreSuivi(); }
 
 // Écouteurs de l'onglet Suivi (relevés, fichier déposé, calendrier), attachés une seule fois au démarrage par app.js
 export function monterSuivi() {
-  $("#suivi").addEventListener("change", (e) => { if (e.target.id === "cal-vue") { calendrier.vue = e.target.value; calendrier.message = ""; rendreSuivi(); } });
-  $("#suivi").addEventListener("click", async (e) => {
+  $("#contenu-suivi").addEventListener("change", (e) => { if (e.target.id === "cal-vue") { calendrier.vue = e.target.value; calendrier.message = ""; rendreSuivi(); } });
+  $("#contenu-suivi").addEventListener("click", async (e) => {
     if (e.target.id === "cal-tout") { calendrier.complet = !calendrier.complet; rendreSuivi(); }
     if (e.target.id === "cal-export") {
       try {
@@ -486,9 +486,9 @@ export function monterSuivi() {
       rendreSuivi();
     }
   });
-  $("#suivi").addEventListener("change", (e) => { if (e.target.id === "suivi-mois") { moisReleve = e.target.value || null; planifierApercuSuivi(); } });
-  monterImportReleve("suivi", { racine: () => $("#suivi"), libelleAppliquer: "Utiliser ces montants", appliquer: appliquerImportSuivi });
-  $("#suivi").addEventListener("input", (e) => {
+  $("#contenu-suivi").addEventListener("change", (e) => { if (e.target.id === "suivi-mois") { moisReleve = e.target.value || null; planifierApercuSuivi(); } });
+  monterImportReleve("suivi", { racine: () => $("#contenu-suivi"), libelleAppliquer: "Utiliser ces montants", appliquer: appliquerImportSuivi });
+  $("#contenu-suivi").addEventListener("input", (e) => {
     const id = e.target.dataset?.releve; if (!id) return;
     const v = lireSaisieNumerique(e.target, { vide: 0 });
     if (v === undefined) return; // solde refusé (négatif, illisible…) : message sous le champ, relevé inchangé
@@ -498,5 +498,5 @@ export function monterSuivi() {
     const el = $("#releve-total"); if (el) el.textContent = eur(total);
     planifierApercuSuivi();
   });
-  $("#suivi").addEventListener("click", actionSuivi);
+  $("#contenu-suivi").addEventListener("click", actionSuivi);
 }

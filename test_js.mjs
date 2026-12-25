@@ -13,14 +13,14 @@ import { impotBaremeIndexe, margeTranche } from "./fiscal.js";
 import { FICHES, PARCOURS_DEBUTANT } from "./fiches.js";
 import { objectifDepuisProjet, FAMILLES_ALLOCATION, grouperAllocation, GROUPES_PLACEMENTS, totalGroupe, groupePersonnalise, repartirGroupe, contratsApresRepartition, repartirCapitalPrudent } from "./moteur.js";
 import { HISTORIQUE } from "./historique.js";
-import { echapper, arrondiLisible, eurArrondi, eurEnviron, formulerChances, pourcentChances, AVERTISSEMENT } from "./utilitaires.js";
+import { echapper, premierePhrase, arrondiLisible, eurArrondi, eurEnviron, formulerChances, pourcentChances, AVERTISSEMENT } from "./utilitaires.js";
 import { lierTermes } from "./lexique.js";
 import { RE_MONTANT, contientMontant, masquerTexte } from "./discretion.js";
 import { DEVISES, DEVISES_COMPTES, TAUX_REFERENCE, TYPES_COMPTES_ETRANGERS, analyserTaux, tauxEffectifs, convertir, consoliderEtrangers, avecComptesEtrangers, expositionChange } from "./devises.js";
 import { eur, capitalDe, repartirEnEnveloppes, accepteArgentNeuf, consequencesDepart, allocationCible, analyser, profilDepuisDecouverte, recordBitcoinPerime } from "./moteur.js";
 import { optionFiscale } from "./evolution-fiscale.js";
 import { encoderProfilPartage, decoderProfilPartage, genererRecapHTML } from "./recap.js";
-import { geometrieGraphe, graduation, repereAge, migrerPlan, validerProfil, migrerProfil, VERSION_SCHEMA_PROFIL, SCHEMA_PROFIL, BORNES_PROFIL, PROFIL_EXEMPLE, PROFIL_VIDE, fusion, decrireCorrections, verifierNombre, verifierChamp, bornesDuChemin, incoherencesProfil, mettreDeCoteIllisibles, equilibrerBudget, saisisInitiaux, estExempleIntact } from "./ui/commun.js";
+import { ouvrirPli, geometrieGraphe, graduation, repereAge, migrerPlan, validerProfil, migrerProfil, VERSION_SCHEMA_PROFIL, SCHEMA_PROFIL, BORNES_PROFIL, PROFIL_EXEMPLE, PROFIL_VIDE, fusion, decrireCorrections, verifierNombre, verifierChamp, bornesDuChemin, incoherencesProfil, mettreDeCoteIllisibles, equilibrerBudget, saisisInitiaux, estExempleIntact } from "./ui/commun.js";
 import { BITCOIN_DEBUT, comparerFrais, FRAIS_CHARGE, FRAIS_OPTIMISE, RENDEMENT_BRUT_FRAIS, projeter, projeterCentral, libertePatrimoine, moisPrecaution, capitalNecessaire, generateur, fenetresHistoriques, backtesterHistorique, MATRICES_CORRELATION, REGIMES, cholesky, etalonnerRegimes, preparerCorrelations, rendementsCorreles, SCENARIO_INFLATION, scenarioInflation, executerCalcul, retraitePessimiste, contexteRetraite, evaluerRetraite, resumerScenario, sensibilite, ECARTS_SENSIBILITE } from "./projection.js";
 import { calculer, definirFabriqueWorker } from "./ui/calcul.js";
 
@@ -1846,11 +1846,11 @@ for (const [libelle, texte] of [["forme brute", "Les frais d'entrée sont variab
   const lireSource = (f) => readFileSync(new URL(`./${f}`, import.meta.url), "utf8");
   const dossiers = ["ui", "vues"].flatMap((d) => readdirSync(new URL(`./${d}/`, import.meta.url)).filter((f) => f.endsWith(".js") && !/ \d+\.js$/.test(f)).map((f) => `${d}/${f}`));
   const page = lireSource("index.html"), sources = ["index.html", "app.js", "assistant.js", "fiches.js", ...dossiers].map((f) => [f, lireSource(f)]);
-  // Sept crans, définis une fois ; ailleurs, uniquement var(--t-…) (hors impression, en points)
+  // Huit crans, définis une fois ; ailleurs, uniquement var(--t-…) (hors impression, en points)
   const crans = [...page.matchAll(/--(t-[a-z0-9]+): [\d.]+rem/g)].map((m) => m[1]);
-  egal(crans.length, 7, "charte : sept tailles de texte");
+  egal(crans.length, 8, "charte : huit tailles de texte");
   const hors = sources.flatMap(([f, s]) => [...s.matchAll(/font-size: *([\d.]+(?:rem|em|px))/g)].filter((m) => !(f === "index.html" && m[1] === "12px")).map((m) => `${f} ${m[1]}`));
-  egal(hors, [], "charte : aucune taille de texte hors des sept crans");
+  egal(hors, [], "charte : aucune taille de texte hors des huit crans");
   // Bordure des champs : 3:1 au moins sur chaque fond, dans chaque thème (WCAG 1.4.11)
   const lum = (h) => { const [r, v, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * v + 0.0722 * b; };
   const contraste = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
@@ -1867,6 +1867,21 @@ for (const [libelle, texte] of [["forme brute", "Les frais d'entrée sont variab
   verifier(symboles.size >= 10 && refs.length >= 10, `charte : jeu d'icônes présent (${symboles.size} symboles, ${refs.length} usages)`);
   egal(refs.filter(([, n]) => !symboles.has(n)), [], "charte : aucune icône sans symbole");
   egal(sources.flatMap(([f, s]) => [...s.matchAll(/[\u{1F300}-\u{1FAFF}\u26A1\u2600\u2699\u2715]|\u26A0(?!\uFE0E)/gu)].map((m) => `${f} ${m[0]}`)), [], "charte : aucun emoji dans l'interface");
+}
+
+// ---------------------------------------------------------------- sections repliables (ouvrirPli)
+{
+  const h = ouvrirPli("essai", "Titre", "940 083 € à 64 ans");
+  verifier(/^<details class="pli" data-pli="essai"><summary><h3>Titre<\/h3>/.test(h), "section repliable : fermée au départ, titre dans le résumé");
+  verifier(h.includes('id="cle-essai">940 083\u00a0€ à 64\u00a0ans</span></summary>'), "section repliable : chiffre clé dans le résumé, unité jamais séparée du nombre");
+  verifier(ouvrirPli("vide", "Titre").includes('id="cle-vide"></span>'), "section repliable : sans chiffre clé, l'emplacement reste prêt");
+}
+
+// ---------------------------------------------------------------- première phrase d'une piste (accueil)
+{
+  verifier(premierePhrase("Verse 100 € (ex. PEA). Puis attends.") === "Verse 100 € (ex. PEA).", "première phrase : une abréviation suivie d'une majuscule entre parenthèses ne coupe pas");
+  verifier(premierePhrase("Vise 1.5 % env. par an. Ensuite, vérifie.") === "Vise 1.5 % env. par an.", "première phrase : ni un nombre ni une abréviation ne coupent");
+  verifier(premierePhrase("Une seule phrase") === "Une seule phrase", "première phrase : texte sans point rendu tel quel");
 }
 
 if (typeof process !== "undefined" && process.argv?.[1]?.endsWith("test_js.mjs")) {

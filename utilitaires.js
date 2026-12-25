@@ -6,6 +6,14 @@ const ENTITES_HTML = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'
 export function echapper(s) {
   return String(s).replace(/[&<>"']/g, (c) => ENTITES_HTML[c]);
 }
+/** Première phrase d'un texte : ponctuation suivie d'une majuscule, hors parenthèses. @param {string} t */
+export function premierePhrase(t) {
+  for (const m of t.matchAll(/[.!?](?=\s+[«A-ZÀ-Ý])/g)) {
+    const debut = t.slice(0, m.index + 1);
+    if (debut.split("(").length === debut.split(")").length) return debut;
+  }
+  return t;
+}
 /** @param {string} s */
 export function echapperRegex(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

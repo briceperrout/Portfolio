@@ -190,7 +190,7 @@ export function repartirCapitalPrudent(plan, capital, depensesMensuelles, risque
 }
 
 /**
- * Découverte en 60 s : réponses → profil complet (hypothèses prudentes). Pur : `profilVide` (PROFIL_VIDE) est injecté.
+ * Découverte (« Mon plan en 5 questions ») : réponses → profil complet (hypothèses prudentes). Pur : `profilVide` (PROFIL_VIDE) est injecté.
  * @param {{ age?: number, salaireNetMensuel?: number, epargneMensuelle?: number, capital?: number, objectif?: "rp"|"epargne"|"retraite" }} r
  */
 export function profilDepuisDecouverte(plan, r, profilVide, aujourdhui = new Date()) {

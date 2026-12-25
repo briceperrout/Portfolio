@@ -62,7 +62,7 @@ export const PLAN = {
   //    moisDepenses   : épargne de sécurité d'au moins N mois de dépenses (s'ajoute à la règle de securite)
   //    bitcoinApresPrecaution : aucun bitcoin tant que les livrets de précaution n'atteignent pas leur cible
   //    plafondBitcoinPct      : bitcoin limité à N % du capital, en fin d'allocation (le reste va en classeReste)
-  //    Prudent est le profil des proches créés par la Découverte en 60 s.
+  //    Prudent est le profil des proches créés par la Découverte (« Mon plan en 5 questions »).
   // -------------------------------------------------------------------
   profilsRisque: {
     defaut: "dynamique",
