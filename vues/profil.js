@@ -13,7 +13,7 @@ import { estimerPension, ageEnTexte } from "../pension.js";
 import { decomposerSalaire, foyerFiscal, impotBareme, tauxMarginalEffectif, BAREME, PLAFONDS, PLUS_VALUES_IMMO, LOCATIF } from "../fiscal.js";
 import { plafondPEREstime, revenuImposableDe, economieInteressement, lepEstime, simulerIndependant, releveDepuisImport } from "../moteur.js";
 import { TYPES_CREDIT, creditsDuProfil, mensualitesConso, prioriserCredits, arbitrerRemboursement } from "../credits.js";
-import { $, lire, ecrire, memo, etat, echapper, cle, verifierNombre, verifierChamp, bornesDuChemin, incoherencesProfil, marquerChamp, BORNES_PROFIL } from "../ui/commun.js";
+import { $, lire, ecrire, memo, etat, echapper, cle, verifierNombre, verifierChamp, bornesDuChemin, incoherencesProfil, marquerChamp, BORNES_PROFIL, equilibrerBudget, saisisInitiaux } from "../ui/commun.js";
 import { saisieNumerique, valeurSaisie, brutDe, uniteDe, erreurSaisie, oublierErreurSaisie } from "../ui/saisie.js";
 import { majCtaDecouverte } from "../ui/decouverte.js";
 import { planifierSauvegardeProfil } from "../ui/proches.js";
@@ -673,39 +673,60 @@ export function remplirProfil() {
   afficherEtatsProfil();
 }
 
-// Salaire = épargne + dépenses : le champ modifié le moins récemment est calculé
+// Salaire = épargne + dépenses : un montant jamais saisi se calcule, un montant saisi ne bouge plus (equilibrerBudget).
+// Suivi des saisies par objet profil : un autre profil chargé (nouvel objet) repart de ses propres montants.
 const BUDGET = ["salaireNetMensuel", "epargneMensuelle", "depensesMensuelles"];
-let ordreBudget = null; // lu au montage (monterProfil), pas au chargement du module
-function marquerBudget() {
-  document.querySelectorAll("[data-budget]").forEach((el) => el.classList.toggle("auto", el.dataset.budget === ordreBudget[0]));
-}
-function completerBudget(champ) {
-  if (champ) { ordreBudget = ordreBudget.filter((x) => x !== champ).concat(champ); memo.set("ordre-budget", ordreBudget); }
+const suiviBudget = { toi: { de: null }, conjoint: { de: null } };
+function lireBudget(qui) {
   const p = etat.profil;
-  const conjoint = p.foyer?.actif && p.foyer.statut !== "concubin" ? Number(p.conjoint?.salaireNetMensuel) || 0 : 0;
-  const sal = (Number(p.salaireNetMensuel) || 0) + conjoint, ep = Number(p.epargneMensuelle) || 0, dep = Number(p.depensesMensuelles) || 0;
-  const c = ordreBudget[0];
-  const v = c === "epargneMensuelle" ? sal - dep : c === "depensesMensuelles" ? sal - ep : ep + dep - conjoint;
-  p[c] = Math.max(0, Math.round(v));
-  const el = document.querySelector(`#profil [data-p="${c}"]`); if (el) el.value = p[c];
+  if (qui === "conjoint") return { ...p.conjoint, conjoint: 0 };
+  return { salaireNetMensuel: p.salaireNetMensuel, epargneMensuelle: p.epargneMensuelle, depensesMensuelles: p.depensesMensuelles, conjoint: situationDe(p) === "marie" ? p.conjoint?.salaireNetMensuel : 0 };
+}
+function budgetSuivi(qui) {
+  const s = suiviBudget[qui];
+  if (s.de !== etat.profil) {
+    const saisis = saisisInitiaux(lireBudget(qui));
+    Object.assign(s, { de: etat.profil, saisis, auto: saisis.length ? null : "depensesMensuelles" });
+  }
+  return s;
+}
+function calculerBudget(qui, champ) {
+  const s = budgetSuivi(qui);
+  if (champ && !s.saisis.includes(champ)) s.saisis.push(champ);
+  const r = equilibrerBudget(lireBudget(qui), s.saisis, s.auto);
+  s.auto = r.auto;
+  if (r.auto) {
+    const chemin = qui === "conjoint" ? `conjoint.${r.auto}` : r.auto;
+    ecrire(etat.profil, chemin, r.valeur);
+    const el = document.querySelector(`#profil [data-p="${chemin}"]`); if (el) el.value = r.valeur;
+  }
   marquerBudget();
 }
-// Budget du conjoint en concubinage : même règle, salaire = épargne + dépenses
-const BUDGET_C = ["conjoint.salaireNetMensuel", "conjoint.epargneMensuelle", "conjoint.depensesMensuelles"];
-let ordreBudgetC = null; // lu au montage (monterProfil), pas au chargement du module
-function completerBudgetC(champ) {
-  const p = etat.profil;
-  if (!(p.foyer?.actif && p.foyer.statut === "concubin")) return;
-  if (champ) { ordreBudgetC = ordreBudgetC.filter((x) => x !== champ).concat(champ); memo.set("ordre-budget-c", ordreBudgetC); }
-  const c = (p.conjoint ??= {});
-  const sal = Number(c.salaireNetMensuel) || 0, ep = Number(c.epargneMensuelle) || 0, dep = Number(c.depensesMensuelles) || 0;
-  const k = ordreBudgetC[0], cle = k.split(".")[1];
-  // Rien de saisi encore : on ne calcule pas
-  if (!sal && !ep && !dep) return;
-  c[cle] = Math.max(0, Math.round(cle === "epargneMensuelle" ? sal - dep : cle === "depensesMensuelles" ? sal - ep : ep + dep));
-  const el = document.querySelector(`#profil [data-p="${k}"]`); if (el) el.value = c[cle];
-  document.querySelectorAll("[data-budget-c]").forEach((e) => e.classList.toggle("auto", `conjoint.${e.dataset.budgetC}` === ordreBudgetC[0]));
+// Champ « calculé » et écart non réparti (trois montants saisis) : signalé avec deux corrections possibles, jamais appliqué tout seul
+function marquerBudget() {
+  const concubin = situationDe(etat.profil) === "concubin";
+  for (const [qui, attribut, id] of [["toi", "budget", "#note-budget"], ["conjoint", "budgetC", "#note-budget-conjoint"]]) {
+    const s = budgetSuivi(qui);
+    document.querySelectorAll(qui === "toi" ? "[data-budget]" : "[data-budget-c]").forEach((el) => el.classList.toggle("auto", el.dataset[attribut] === s.auto));
+    const ecart = s.auto || (qui === "conjoint" && !concubin) ? 0 : equilibrerBudget(lireBudget(qui), BUDGET).ecart;
+    const note = $(id), m = eur(Math.abs(ecart));
+    note.hidden = !ecart;
+    note.innerHTML = !ecart ? "" : `<p style="margin:0 0 6px">${ecart > 0 ? `<b>${m} par mois ne sont pas répartis</b> : les revenus dépassent l'épargne et les dépenses réunies.` : `<b>Il manque ${m} par mois</b> : l'épargne et les dépenses réunies dépassent les revenus.`}</p>
+      <div class="ligne-actions">${[["depensesMensuelles", "aux dépenses", "les dépenses"], ["epargneMensuelle", "à l'épargne", "l'épargne"]].map(([k, plus, moins]) => `<button type="button" data-ecart="${k}">${ecart > 0 ? `Ajouter ${plus}` : `Baisser ${moins}`}</button>`).join("")}</div>`;
+  }
 }
+// Correction choisie : même chemin qu'une saisie au clavier (validation, recalcul, enregistrement)
+function repartirEcart(bouton) {
+  const qui = bouton.closest("#note-budget-conjoint") ? "conjoint" : "toi", b = lireBudget(qui), k = bouton.dataset.ecart;
+  const el = document.querySelector(`#profil [data-p="${qui === "conjoint" ? "conjoint." : ""}${k}"]`);
+  el.value = Math.max(0, (Number(b[k]) || 0) + equilibrerBudget(b, BUDGET).ecart);
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+  el.focus();
+}
+const completerBudget = (champ) => calculerBudget("toi", champ);
+// Budget du conjoint en concubinage : même règle
+const BUDGET_C = BUDGET.map((k) => `conjoint.${k}`);
+const completerBudgetC = (champ) => { if (situationDe(etat.profil) === "concubin") { etat.profil.conjoint ??= {}; calculerBudget("conjoint", champ.split(".")[1]); } };
 // Situation familiale : un seul choix, demandé dès le début
 function situationDe(p) { return p.foyer?.actif ? (p.foyer.statut === "concubin" ? "concubin" : "marie") : "seul"; }
 function majSituation() {
@@ -1034,10 +1055,7 @@ export function monterProfil() {
     else { etat.profil.logement.valeur = montant; $("#lg-valeur").value = montant; }
     apresSaisieProfil(); majEstimations();
   });
-  ordreBudget = memo.get("ordre-budget") ?? ["depensesMensuelles", "epargneMensuelle", "salaireNetMensuel"];
-  if (!Array.isArray(ordreBudget) || ordreBudget.length !== 3) ordreBudget = ["depensesMensuelles", "epargneMensuelle", "salaireNetMensuel"];
-  ordreBudgetC = memo.get("ordre-budget-c") ?? ["conjoint.depensesMensuelles", "conjoint.epargneMensuelle", "conjoint.salaireNetMensuel"];
-  if (!Array.isArray(ordreBudgetC) || ordreBudgetC.length !== 3) ordreBudgetC = ["conjoint.depensesMensuelles", "conjoint.epargneMensuelle", "conjoint.salaireNetMensuel"];
+  $("#profil").addEventListener("click", (e) => { const b = e.target.closest?.("[data-ecart]"); if (b) repartirEcart(b); });
   $("#resultat-independant")?.addEventListener("click", (e) => {
     if (!e.target.closest("#btn-net-independant")) return;
     let r = null;

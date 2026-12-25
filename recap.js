@@ -59,18 +59,19 @@ export function genererRecapHTML({ plan, nom, profil, res, proj, echeances, fich
   let trajectoire = "";
   if (proj) {
     const H = plan.hypotheses, Cc = proj.central, E = proj.eventail;
+    const reel = (v, i) => eur(v / Math.pow(1 + (H.inflation ?? 0) / 100, i)); // mêmes euros que l'écran : inflation déduite
     const iR = Math.max(0, Math.min(Cc.length - 1, (H.ageRetraite ?? 64) - Cc[0].age)), iF = Cc.length - 1;
     const idx = [...new Set(Cc.map((p, i) => i).filter((i) => i === 0 || Cc[i].age % 5 === 0 || i === iR || i === iF))];
     trajectoire = `<section><h2>Trajectoire du patrimoine</h2>
-      <p class="note">Le plan est réappliqué chaque année. Rendements moyens du plan pour le scénario central ; ${proj.simulations} scénarios tirés au hasard pour la fourchette (8 sur 10 entre pessimiste et optimiste). Montants en euros de l'époque.</p>
+      <p class="note">Le plan est réappliqué chaque année. Rendements moyens du plan pour le scénario central ; ${proj.simulations} scénarios tirés au hasard pour la fourchette (8 sur 10 entre pessimiste et optimiste). Montants en euros d'aujourd'hui (inflation déduite).</p>
       <div class="tuiles">
-        <div><span>À ${Cc[iR].age} ans (médiane)</span><b>${eur(E[iR].p50)}</b></div>
-        <div><span>Fourchette à ${Cc[iR].age} ans</span><b>${eur(E[iR].p10)} – ${eur(E[iR].p90)}</b></div>
-        <div><span>Patrimoine net à ${Cc[iF].age} ans</span><b>${eur(Cc[iF].net)}</b></div>
-        <div><span>Après impôts à ${Cc[iF].age} ans</span><b>${eur(Cc[iF].apresImpots)}</b></div>
+        <div><span>À ${Cc[iR].age} ans (médiane)</span><b>${reel(E[iR].p50, iR)}</b></div>
+        <div><span>Fourchette à ${Cc[iR].age} ans</span><b>${reel(E[iR].p10, iR)} – ${reel(E[iR].p90, iR)}</b></div>
+        <div><span>Patrimoine net à ${Cc[iF].age} ans</span><b>${reel(Cc[iF].net, iF)}</b></div>
+        <div><span>Après impôts à ${Cc[iF].age} ans</span><b>${reel(Cc[iF].apresImpots, iF)}</b></div>
       </div>
       <table><thead><tr><th>Âge</th><th class="m">Pessimiste</th><th class="m">Médiane</th><th class="m">Optimiste</th><th class="m">Résidence nette</th><th class="m">Net après impôts</th></tr></thead><tbody>
-      ${idx.map((i) => `<tr><td>${Cc[i].age} ans${Cc[i].evenement === "achat" ? " · achat" : ""}</td><td class="m">${eur(E[i].p10)}</td><td class="m">${eur(E[i].p50)}</td><td class="m">${eur(E[i].p90)}</td><td class="m">${eur(Cc[i].bien - Cc[i].dette)}</td><td class="m">${eur(Cc[i].apresImpots)}</td></tr>`).join("")}
+      ${idx.map((i) => `<tr><td>${Cc[i].age} ans${Cc[i].evenement === "achat" ? " · achat" : ""}</td><td class="m">${reel(E[i].p10, i)}</td><td class="m">${reel(E[i].p50, i)}</td><td class="m">${reel(E[i].p90, i)}</td><td class="m">${reel(Cc[i].bien - Cc[i].dette, i)}</td><td class="m">${reel(Cc[i].apresImpots, i)}</td></tr>`).join("")}
       </tbody></table></section>`;
   }
 

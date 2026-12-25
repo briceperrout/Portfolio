@@ -50,7 +50,8 @@ export function programmerRendu(fn, delai) {
   minuteurTrajectoire = setTimeout(fn, delai);
 }
 
-// En Débutant : l'achat de la résidence est inclus s'il est actif, et les montants sont toujours en euros d'aujourd'hui
+// En Débutant : l'achat de la résidence est inclus s'il est actif, et les montants sont toujours en euros d'aujourd'hui.
+// Aux autres niveaux, c'est aussi le réglage de départ (#t-reel coché) : un même profil donne les mêmes montants partout.
 const achatInclus = () => niveauCourant() === "debutant" || $("#t-achat").checked;
 const montantsReels = () => niveauCourant() === "debutant" || $("#t-reel").checked;
 
