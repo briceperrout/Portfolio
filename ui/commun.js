@@ -653,6 +653,15 @@ export function tableauxAuClavier(racine) {
     else if (t.hasAttribute("tabindex")) for (const a of ["tabindex", "role", "aria-label"]) t.removeAttribute(a);
   }
 }
+/** Garde à jour les tableaux de la page : après un rendu, un changement de largeur ou l'ouverture d'une section. */
+export function surveillerTableaux(racine) {
+  let prevu = 0;
+  const revoir = () => { prevu ||= requestAnimationFrame(() => { prevu = 0; tableauxAuClavier(racine); }); };
+  new MutationObserver(revoir).observe(racine, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
+  racine.addEventListener("toggle", revoir, true);
+  window.addEventListener("resize", revoir);
+  revoir();
+}
 /** Amène un élément à l'écran, en ouvrant les sections repliées qui le contiennent. */
 export function montrer(el) {
   for (let d = el?.closest("details"); d; d = d.parentElement?.closest("details")) d.open = true;
@@ -662,6 +671,5 @@ export function suivrePlis(racine) {
   racine.addEventListener("toggle", (e) => {
     const id = e.target.dataset?.pli; if (!id) return;
     plisOuverts[e.target.open ? "add" : "delete"](id);
-    if (e.target.open) tableauxAuClavier(e.target);
   }, true);
 }

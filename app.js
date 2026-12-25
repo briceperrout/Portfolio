@@ -16,7 +16,7 @@ import { detecterAlertes } from "./alertes.js";
 import { creditsMensuelsDe } from "./credits.js";
 import { NIVEAUX, INFOS_NIVEAUX, visible, reglagesAvancesActifs, niveauLePlusBas, nomVue, nomCourt, libelleOnglet, suiteVue, texteAuNiveau, niveauAProposer } from "./niveaux.js";
 
-import { $, ouvrirPli, poserCle, suivrePlis, clone, lire, ecrire, fusion, memo, cleProfilCourant, horsSauvegarde, keur, etat, echapper, DEPART_DEFAUT, PTZ_DEFAUT, SUCCESSION_DEFAUT, PROFIL_EXEMPLE, PROFIL_VIDE, proches, cle, docCourant, icone, changerIcone, GEOM, majGeometrie, graduation, repereAge, ORDRE, COULEUR, TYPES_EV, validerProfil, migrerPlan, decrireCorrections, mettreDeCoteIllisibles, copiesIllisibles, verifierNombre, BORNES_PROFIL } from "./ui/commun.js";
+import { $, ouvrirPli, poserCle, suivrePlis, surveillerTableaux, clone, lire, ecrire, fusion, memo, cleProfilCourant, horsSauvegarde, keur, etat, echapper, DEPART_DEFAUT, PTZ_DEFAUT, SUCCESSION_DEFAUT, PROFIL_EXEMPLE, PROFIL_VIDE, proches, cle, docCourant, icone, changerIcone, GEOM, majGeometrie, graduation, repereAge, ORDRE, COULEUR, TYPES_EV, validerProfil, migrerPlan, decrireCorrections, mettreDeCoteIllisibles, copiesIllisibles, verifierNombre, BORNES_PROFIL } from "./ui/commun.js";
 import { monterSaisie, lireSaisieNumerique, saisieNumerique, brutDe, uniteDe, bornesDe } from "./ui/saisie.js";
 import { monterDonnees } from "./ui/donnees.js";
 import { donneesBrutes } from "./ui/secours.js";
@@ -541,11 +541,11 @@ function blocPocheBourse(res) {
     <p style="margin:4px 0 6px">Ce mois-ci, le plan prévoit ${ouAcheter} pour la partie bourse.</p>
     <p class="note" style="margin:0 0 8px">Indique combien tu as déjà sur chaque ETF (en euros, tous comptes confondus) : le site calcule combien en acheter avec le virement du mois pour te rapprocher des poids du plan, sans rien vendre.</p>
     <div class="ligne-actions" style="margin-bottom:8px"><label for="dca-montant" class="small">Montant à investir ce mois-ci</label><div class="saisie" style="max-width:160px"><input id="dca-montant" type="number" min="0" max="${BORNES_PROFIL.capitalMax}" step="10" value="${M}"><span>€</span></div>${montantDCA != null ? `<button type="button" class="lien" id="dca-auto">Reprendre le montant du plan (${eur(duMois)})</button>` : `<span class="small muted">versements bourse du mois prévus par le plan</span>`}</div>
-    <div class="table-wrap"><table><thead><tr><th>ETF</th><th class="m">Poids cible</th><th class="m">Tu as déjà (en €)</th>${besoinPrix ? '<th class="m">Prix d\'une part</th>' : ""}${parC.map((x) => `<th class="m">${enteteCompte(x)}</th>`).join("")}<th class="m">Après</th></tr></thead><tbody>
-    ${L.map((x, i) => `<tr><td>${texteLie(x.nom)}<div class="small muted">${echapper(x.exemples ?? "")}</div></td><td class="m">${pct(w[i] * 100)}</td>
-      <td class="m"><div class="saisie" style="max-width:130px;margin-left:auto"><input type="number" min="0" max="${BORNES_PROFIL.capitalMax}" step="50" data-ligne-bourse="${echapper(x.nom)}" value="${actuel[i] || ""}" placeholder="0" aria-label="Montant déjà investi sur ${echapper(x.nom)}"><span>€</span></div></td>
-      ${besoinPrix ? `<td class="m"><div class="saisie" style="max-width:120px;margin-left:auto"><input type="number" min="0" max="${BORNES_PROFIL.capitalMax}" step="0.01" data-prix-etf="${echapper(x.nom)}" value="${prix[i] || ""}" placeholder="?" aria-label="Prix d'une part de ${echapper(x.nom)}"><span>€</span></div></td>` : ""}
-      ${parC.map((c) => `<td class="m">${celluleAchat(c, i)}</td>`).join("")}<td class="m">${eur(apres[i])}${totApres > 0 ? `<div class="small muted">${pct((100 * apres[i]) / totApres)}</div>` : ""}</td></tr>`).join("")}
+    <div class="table-wrap"><table class="empile"><thead><tr><th>ETF</th><th class="m">Poids cible</th><th class="m">Tu as déjà (en €)</th>${besoinPrix ? '<th class="m">Prix d\'une part</th>' : ""}${parC.map((x) => `<th class="m">${enteteCompte(x)}</th>`).join("")}<th class="m">Après</th></tr></thead><tbody>
+    ${L.map((x, i) => `<tr><td>${texteLie(x.nom)}<div class="small muted">${echapper(x.exemples ?? "")}</div></td><td class="m" data-th="Poids cible">${pct(w[i] * 100)}</td>
+      <td class="m" data-th="Tu as déjà (en €)"><div class="saisie"><input type="number" min="0" max="${BORNES_PROFIL.capitalMax}" step="50" data-ligne-bourse="${echapper(x.nom)}" value="${actuel[i] || ""}" placeholder="0" aria-label="Montant déjà investi sur ${echapper(x.nom)}"><span>€</span></div></td>
+      ${besoinPrix ? `<td class="m" data-th="Prix d'une part"><div class="saisie"><input type="number" min="0" max="${BORNES_PROFIL.capitalMax}" step="0.01" data-prix-etf="${echapper(x.nom)}" value="${prix[i] || ""}" placeholder="?" aria-label="Prix d'une part de ${echapper(x.nom)}"><span>€</span></div></td>` : ""}
+      ${parC.map((c) => `<td class="m" data-th="${enteteCompte(c)}"><div>${celluleAchat(c, i)}</div></td>`).join("")}<td class="m" data-th="Après"><div>${eur(apres[i])}${totApres > 0 ? `<div class="small muted">${pct((100 * apres[i]) / totApres)}</div>` : ""}</div></td></tr>`).join("")}
     </tbody></table></div>
     <p class="note" style="margin:6px 0 0">« Tu as déjà » : la valeur de ce que tu possèdes sur cet ETF aujourd'hui (pas le prix d'une part). ${noteCompte}${restes.length ? ` Il restera ${restes.map((x) => `${eur(x.reste)} sur le ${NOM_COMPTE[x.c]}`).join(" et ")} : laisse-les sur le compte, ils serviront le mois prochain.` : ""}</p>
     <h3 style="margin:14px 0 6px;font-size:var(--t-l)">Exposition par devise${totApres > 0 ? " (après les achats)" : " (poids cibles)"}</h3>
@@ -566,6 +566,9 @@ const ACTIONS_DEBUTANT = 3; // actions affichées d'emblée en débutant
 let niveauPlis = null;
 let autresActionsOuvertes = false; // le <details> des autres actions reste ouvert d'un rendu à l'autre
 suivrePlis($("#resultats"));
+surveillerTableaux($("#contenu"));
+// Lien d'évitement : l'adresse désigne la vue affichée, elle ne doit donc pas changer
+document.querySelector(".evitement").addEventListener("click", (e) => { e.preventDefault(); $("#contenu").focus(); });
 $("#resultats").addEventListener("toggle", (e) => { if (e.target.id === "res-autres-actions") autresActionsOuvertes = e.target.open; }, true);
 
 // Version débutant de « Répartition cible » : 3 familles (regroupement d'affichage, res.alloc n'est pas modifié)
@@ -638,7 +641,7 @@ export function rendreResultats() {
       : `Épargne du mois ${eur(E)} · retraits et ventes ${eur(R)} · versements ${eur(V)}.`;
   })();
   const boutonNiveau = (c) => { const n = niveauAProposer(c, niveau); return n ? ` <button type="button" class="lien" data-aller-niveau="${n}">Passer en ${INFOS_NIVEAUX[n].nom}</button>` : ""; };
-  const item = (c) => `<li><span>${texteLie(texteAuNiveau(c, niveau))}${boutonNiveau(c)}</span>${blocPourquoi(c.pourquoi)}${c.fiche && FICHES[c.fiche] ? `<span class="fiche small">${lienFiche(c.fiche)}</span>` : ""}</li>`;
+  const item = (c) => `<li><span>${texteLie(texteAuNiveau(c, niveau))}${boutonNiveau(c)}</span>${blocPourquoi(c.pourquoi)}${c.fiche && FICHES[c.fiche] ? `<span class="fiche small">${lienFiche(c.fiche, `Fiche ${FICHES[c.fiche].replace(/ \(.*\)$/, "")}`)}</span>` : ""}</li>`;
   const parNiveau = (n) => res.consignes.filter((c) => c.niveau === n);
   const aFaire = parNiveau("action"), alertes = parNiveau("alerte"), infos = parNiveau("info");
   const titre = (t, n) => `<h2 class="compte-titre">${t} <span class="compteur">${n}</span></h2>`;
@@ -1155,7 +1158,7 @@ const GROUPES = [
     { c: "bitcoin.recordDollars", l: "Record historique", u: "$" },
     { c: "bitcoin.dateRecord", l: "Date du record (AAAA-MM-JJ)", type: "texte" },
     { c: "bitcoin.recordVerifieLe", l: "Record vérifié le (AAAA-MM-JJ)", type: "texte" },
-    { c: "bitcoin.baisseMinPourAcheter", l: "Acheter seulement à partir de", u: "% sous le record" },
+    { c: "bitcoin.baisseMinPourAcheter", l: "Acheter seulement si le cours est sous son record d'au moins", u: "%" },
     { c: "bitcoin.validiteRecordMois", l: "Record à revérifier après", u: "mois" },
   ] },
   { titre: "Bourse : ce qu'on achète", aide: "Répartition de chaque versement destiné à la bourse (PEA, compte-titres, assurance-vie en unités de compte, PER). Affichée dans les mouvements du mois et la fiche PEA.", champs: [
@@ -1303,13 +1306,13 @@ function rendreReglages() {
     let corps = "";
     if (g.special === "paliers") {
       const cols = colonnesPaliers(plan);
-      corps = `<div class="table-wrap"><table><thead><tr><th>Capital</th>${cols.map((c) => `<th>${plan.classes[c].libelle}</th>`).join("")}<th></th></tr></thead><tbody>
+      corps = `<div class="table-wrap"><table><thead><tr><th>Capital</th>${cols.map((c) => `<th>${plan.classes[c].libelle}</th>`).join("")}<th><span class="sr">Action</span></th></tr></thead><tbody>
         ${plan.paliers.map((p, i) => `<tr><td>${saisie(`id="pal-${i}-capital" data-palier="${i}" data-k="capital" step="5000" min="0" max="${BORNES_PROFIL.capitalMax}" aria-label="Capital du palier ${i + 1}"`, "€", p.capital)}</td>
           ${cols.map((c) => `<td>${saisie(`id="pal-${i}-${c}" data-palier="${i}" data-k="${c}" step="1" min="0" max="100" aria-label="${plan.classes[c].libelle}, palier ${i + 1}"`, "%", p.cibles[c] ?? 0)}</td>`).join("")}
           <td><button type="button" class="lien" data-suppr-palier="${i}" aria-label="Supprimer le palier ${i + 1}">Supprimer</button></td></tr>`).join("")}
         </tbody></table></div><button type="button" id="ajout-palier" style="margin-top:8px">Ajouter un palier</button>`;
     } else if (g.special === "apport") {
-      corps = `<div class="table-wrap"><table><thead><tr><th>Achat dans (au plus)</th><th>Part protégée</th><th></th></tr></thead><tbody>
+      corps = `<div class="table-wrap"><table><thead><tr><th>Achat dans (au plus)</th><th>Part protégée</th><th><span class="sr">Action</span></th></tr></thead><tbody>
         ${plan.apport.protection.map((t, i) => `<tr><td>${saisie(`id="app-${i}-h" data-tranche="${i}" data-k="horizonMaxAnnees" step="1" ${attrsBornes("apport.protection.horizonMaxAnnees", "ans")} placeholder="au-delà" aria-label="Horizon de la tranche ${i + 1}"`, "ans", t.horizonMaxAnnees)}</td>
           <td>${saisie(`id="app-${i}-p" data-tranche="${i}" data-k="part" step="5" min="0" max="100" aria-label="Part protégée, tranche ${i + 1}"`, "%", t.part)}</td>
           <td><button type="button" class="lien" data-suppr-tranche="${i}" aria-label="Supprimer la tranche ${i + 1}">Supprimer</button></td></tr>`).join("")}

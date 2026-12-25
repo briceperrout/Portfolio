@@ -425,7 +425,7 @@ export function rendreFiches() {
     if (niv !== "debutant") { $("#contenu-fiches").innerHTML = intro + tout; return; }
     // Débutant : un parcours de 6 fiches d'abord, toutes les autres repliées (aucune fiche n'est retirée)
     const parcours = PARCOURS_DEBUTANT.map((e, i) => { const x = CONTENU_FICHES.find((y) => y.id === e.id); return x ? `<a class="carte carte-guide" href="#fiche-${x.id}"><span class="etiquette projet">Étape ${i + 1} sur ${PARCOURS_DEBUTANT.length}</span><h2>${x.titre}</h2><p>${echapper(e.phrase)}</p></a>` : ""; }).join("");
-    $("#contenu-fiches").innerHTML = intro + `<h3 class="annee" style="margin:0 0 8px">Par où commencer</h3><div class="cartes" id="parcours-fiches">${parcours}</div>
+    $("#contenu-fiches").innerHTML = intro + `<h2 class="annee" style="margin:0 0 8px">Par où commencer</h2><div class="cartes" id="parcours-fiches">${parcours}</div>
       <details class="toutes-fiches" style="margin-top:20px"><summary><b>Toutes les fiches</b></summary><div style="margin-top:12px">${tout}</div></details>`;
     return;
   }

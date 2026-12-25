@@ -456,7 +456,7 @@ export function rendreSuivi() {
         <td class="m"><button type="button" class="lien" data-suppr-releve="${r.date}" aria-label="Supprimer le relevé de ${libMois(r.date)}">Supprimer</button></td></tr>`;
     }).join("");
     html += `<section class="panneau"><h2>Tous les relevés</h2>
-        <div class="table-wrap" style="margin-top:8px"><table class="col-fixe"><thead><tr><th>Mois</th><th class="m">Total réel</th><th class="m">Prévu</th><th class="m">Écart</th><th></th></tr></thead><tbody>${lignes}</tbody></table></div>
+        <div class="table-wrap" style="margin-top:8px"><table class="col-fixe"><thead><tr><th>Mois</th><th class="m">Total réel</th><th class="m">Prévu</th><th class="m">Écart</th><th><span class="sr">Action</span></th></tr></thead><tbody>${lignes}</tbody></table></div>
         <p class="note" style="margin:10px 0 0">La prévision part du relevé de ${libMois(ref.date)}, avec le plan de l'époque. Après un changement de plan ou un gros événement (achat, héritage), recale-la sur le dernier relevé.
         <button type="button" class="lien" id="btn-recaler">Recaler la prévision sur le dernier relevé</button></p>
       </section>`;

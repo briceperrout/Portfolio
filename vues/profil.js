@@ -986,7 +986,7 @@ export function rendreEquilibre() {
       ? ` Sur ${r.horizonAns} ans, ${nom === "Toi" ? "tu n'accumules pas" : `${echapper(prenom)} n'accumule pas`} environ <b>${eur(r.manqueAGagner)}</b> (rendement prudent du plan, ${pct(r.rendement)} par an) : en séparation de biens, en PACS ou en concubinage, l'épargne reste à celui qui la constitue.`
       : " En communauté, l'épargne issue des revenus appartient au couple : cet écart ne crée pas de différence de patrimoine.";
   }
-  sortie.innerHTML = `<div class="table-wrap"><table><thead><tr><th></th><th class="m">Contribution à proportion des revenus</th><th class="m">Payé aujourd'hui</th></tr></thead><tbody>
+  sortie.innerHTML = `<div class="table-wrap"><table><thead><tr><th><span class="sr">Personne</span></th><th class="m">Contribution à proportion des revenus</th><th class="m">Payé aujourd'hui</th></tr></thead><tbody>
     <tr><td>Toi</td><td class="m">${eur(r.theoriqueA)}</td><td class="m">${eur(r.payeA)}</td></tr>
     <tr><td>${echapper(prenom)}</td><td class="m">${eur(r.theoriqueB)}</td><td class="m">${eur(r.payeB)}</td></tr></tbody></table></div>
     <p class="small" style="margin:8px 0 0">${texte}</p>`;
