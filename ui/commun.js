@@ -594,7 +594,36 @@ export function cle(c) { return `${c.col}:${c.id}`; }
 export function docCourant() { return (proches.courant.col === "profils" ? proches.liste : proches.courant.col === "situations" ? proches.situations : []).find((d) => d.id === proches.courant.id); }
 
 // Géométrie commune des graphiques SVG (trajectoire, Suivi)
-export const GEOM = { W: 680, H: 280, g: 62, d: 16, h: 18, b: 30 };
+/**
+ * Géométrie des graphiques pour une largeur de page : 1 unité du SVG = 1 pixel, donc un texte de 12 px mesure 12 px
+ * sur téléphone comme sur ordinateur. Largeur inconnue (tests, hors navigateur) : 680.
+ * g, d, h, b : marges gauche, droite, haute et basse ; pasAge : années entre deux âges affichés ; etroit : téléphone.
+ */
+export function geometrieGraphe(largeurPage) {
+  const marges = largeurPage > 1180 ? 34 : largeurPage > 640 ? 66 : 82; // bords de la page et du panneau
+  const W = largeurPage > 0 ? Math.max(238, Math.min(1180, largeurPage) - marges) : 680;
+  const etroit = W < 480;
+  return { W, H: etroit ? 220 : W < 800 ? 270 : 320, g: etroit ? 50 : 62, d: 20, h: 18, b: 30, pasAge: etroit ? 10 : 5, etroit };
+}
+/** Géométrie courante, lue par tous les graphiques au moment du tracé ; majGeometrie() la recale sur la page. */
+export const GEOM = geometrieGraphe(0);
+/** Recale GEOM sur la largeur de la page. Vrai si elle a changé : les graphiques affichés sont à redessiner. */
+export function majGeometrie() {
+  const avant = GEOM.W;
+  Object.assign(GEOM, geometrieGraphe(document.documentElement.clientWidth));
+  return GEOM.W !== avant;
+}
+/** Montant d'une graduation : « 1,5 k€ », « 400 k€ », « 1,2 M€ ». */
+export const graduation = (v) => {
+  const [n, unite] = Math.abs(v) >= 1e6 ? [v / 1e6, "M€"] : [v / 1000, "k€"];
+  return `${n.toLocaleString("fr-FR", { maximumFractionDigits: Math.abs(n) < 10 ? 1 : 0 })} ${unite}`;
+};
+/** Âge à écrire sous le point i, ou "" : un repère tous les `pas` ans ; sur téléphone (10 ans), l'unité n'est écrite qu'au dernier. */
+export function repereAge(ages, i, pas = GEOM.pasAge) {
+  const a = ages[i];
+  if (a % pas !== 0) return "";
+  return pas <= 5 || a + pas > ages[ages.length - 1] ? `${a} ans` : `${a}`;
+}
 
 // Couleurs : ordre catégoriel validé (adjacent), bourse → SCPI
 export const ORDRE = ["bourse", "bitcoin", "prudent", "or", "projet", "securite", "scpi"];

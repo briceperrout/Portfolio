@@ -155,7 +155,7 @@ legend { font-family: var(--font-display); font-weight: 700; padding: 0; margin-
 .tuile span { font-size: 0.78rem; color: var(--muted); }
 .tuile b { font-family: var(--font-display); font-size: 1.15rem; }
 .graphe { width: 100%; height: auto; display: block; }
-.graphe text { fill: var(--muted); font-size: 11px; font-family: var(--font-body); }
+.graphe text { fill: var(--muted); font-size: 12px; font-family: var(--font-body); }
 .graphe .grille-l { stroke: var(--line); stroke-width: 1; }
 .graphe .axe { stroke: var(--faint); stroke-width: 1; }
 .legende-g { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 0.85rem; margin-top: 6px; }
@@ -611,18 +611,26 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
   table.table-cartes td:first-child { display: block; text-align: left; font-weight: 600; padding-bottom: 6px; margin-bottom: 2px; border-bottom: 1px solid var(--line); }
   table.table-cartes td[data-label]::before { content: attr(data-label); color: var(--muted); font-size: 0.78rem; font-weight: 500; text-align: left; flex: none; }
 }
-/* En-tête compact sur mobile : sous-titre limité à deux lignes, boutons plus petits sur une même rangée qui passe à la ligne */
+/* En-tête compact sur mobile : titre, œil et menu sur une rangée, niveau de lecture sur la suivante ; le reste s'ouvre avec « Menu » (app.js, ouvrirMenu).
+   Restent toujours visibles : « Hors ligne » et « Modifications non enregistrées ». */
+#btn-menu { display: none; }
 @media (max-width: 640px) {
-  header.top { gap: 6px; }
+  .wrap { padding-top: 10px; }
+  header.top { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 6px 8px; }
   header.top h1 { font-size: 1.35rem; margin: 0; }
-  header.top .sous-titre { margin: 2px 0 0; font-size: 0.82rem; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  header.top .ligne-actions { gap: 4px 6px; }
-  header.top .ligne-actions > button.lien, header.top .ligne-actions > a.lien-fiche, header.top .ligne-actions .statut { font-size: 0.78rem; }
-  header.top .ligne-actions > button.lien { padding: 4px 8px; min-height: 32px; }
-  header.top .ligne-actions > a.lien-fiche { padding: 6px 4px; }
-  header.top .ligne-actions .statut { padding: 3px 8px; }
-  .sel-niveau button { min-height: 30px; }
-  nav.onglets { margin: 10px 0 12px; }
+  header.top .sous-titre { display: none; }
+  header.top .ligne-actions { display: contents; }
+  header.top .ligne-actions > * { order: 5; grid-column: 1 / -1; }
+  #btn-menu { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 14px; order: 2; }
+  header.top #btn-discret { order: 1; grid-column: auto; min-width: 44px; min-height: 44px; font-size: 1.05rem; }
+  #btn-discret .txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  #btn-discret[aria-pressed="true"] { background: var(--accent-soft); border-radius: var(--r); }
+  header.top #selecteur-niveau { order: 3; }
+  header.top #selecteur-niveau button { min-height: 44px; font-size: 0.85rem; }
+  header.top .indicateur-horsligne, header.top .statut { justify-self: start; }
+  header.top:not(.ouvert) :is(#btn-decouverte, #btn-theme, a.lien-fiche, .statut:not(.sale)) { display: none; }
+  header.top.ouvert :is(#btn-decouverte, #btn-theme, a.lien-fiche) { display: flex; align-items: center; justify-content: flex-start; min-height: 44px; padding: 0 8px; font-size: 0.95rem; border-bottom: 1px solid var(--line); border-radius: 0; }
+  nav.onglets { margin: 4px 0 12px; }
 }
 @media print { .indicateur-horsligne { display: none !important; } }
   /* Avertissement global, visible à tous les niveaux ; marge basse pour le bouton flottant « Une question ? » */
@@ -637,7 +645,8 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
       <h1>Plan Patrimoine</h1>
       <p class="sous-titre">Répartition cible d'un portefeuille selon le capital, l'âge et les projets, calculée uniquement à partir de mon plan.</p>
     </div>
-    <div class="ligne-actions"><button type="button" class="lien" id="btn-decouverte" title="5 questions rapides : ton profil est pré-rempli avec des hypothèses prudentes et ton plan s'affiche tout de suite">⚡ Découverte en 60 s</button><span class="sel-niveau" id="selecteur-niveau" role="radiogroup" aria-label="Niveau de lecture"><button type="button" role="radio" aria-checked="false" data-niveau="debutant">Débutant</button><button type="button" role="radio" aria-checked="false" data-niveau="intermediaire">Intermédiaire</button><button type="button" role="radio" aria-checked="false" data-niveau="avance">Avancé</button></span><button type="button" class="lien" id="btn-discret" aria-pressed="false" title="Masquer les montants en euros (les pourcentages restent visibles). Raccourci : Alt + H (⌥ + H sur Mac)" aria-keyshortcuts="Alt+H">👁 Masquer les montants</button><button type="button" class="lien" id="btn-theme" title="Passer en mode clair ou sombre">🌙 Mode sombre</button><a class="lien-fiche" href="#fiche-mode-emploi">Mode d'emploi</a><a class="lien-fiche" href="#fiche-a-propos">À propos</a><span id="indicateur-horsligne" class="indicateur-horsligne" role="status" title="Pas de connexion : les simulateurs et graphiques restent 100 % actifs, seul l'assistant IA en ligne est suspendu." hidden>Hors ligne</span><span id="statut" class="statut">Plan par défaut</span></div>
+    <button type="button" id="btn-menu" aria-expanded="false" aria-controls="menu-entete">Menu</button>
+    <div class="ligne-actions" id="menu-entete"><button type="button" class="lien" id="btn-decouverte" title="5 questions rapides : ton profil est pré-rempli avec des hypothèses prudentes et ton plan s'affiche tout de suite">⚡ Découverte en 60 s</button><span class="sel-niveau" id="selecteur-niveau" role="radiogroup" aria-label="Niveau de lecture"><button type="button" role="radio" aria-checked="false" data-niveau="debutant">Débutant</button><button type="button" role="radio" aria-checked="false" data-niveau="intermediaire">Intermédiaire</button><button type="button" role="radio" aria-checked="false" data-niveau="avance">Avancé</button></span><button type="button" class="lien" id="btn-discret" aria-pressed="false" title="Masquer les montants en euros (les pourcentages restent visibles). Raccourci : Alt + H (⌥ + H sur Mac)" aria-keyshortcuts="Alt+H"><span aria-hidden="true">👁</span><span class="txt"> Masquer les montants</span></button><button type="button" class="lien" id="btn-theme" title="Passer en mode clair ou sombre">🌙 Mode sombre</button><a class="lien-fiche" href="#fiche-mode-emploi">Mode d'emploi</a><a class="lien-fiche" href="#fiche-a-propos">À propos</a><span id="indicateur-horsligne" class="indicateur-horsligne" role="status" title="Pas de connexion : les simulateurs et graphiques restent 100 % actifs, seul l'assistant IA en ligne est suspendu." hidden>Hors ligne</span><span id="statut" class="statut">Plan par défaut</span></div>
   </header>
 
   <nav class="onglets" aria-label="Vues">

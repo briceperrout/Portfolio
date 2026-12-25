@@ -1,7 +1,7 @@
 // Règle d'architecture : une vue exporte rendre<Nom>() et monter<Nom>() (écouteurs, appelée une seule fois par app.js
 // au démarrage) et n'a aucun effet de bord au niveau module. Elle importe ui/commun.js et les modules métier, et des
 // fonctions (jamais de const/let) d'app.js : import circulaire sûr car ces fonctions sont hissées.
-import { $, clone, fusion, memo, etat, echapper, keur, proches, cle, docCourant, GEOM, PROFIL_VIDE, PROFIL_EXEMPLE } from "../ui/commun.js";
+import { $, clone, fusion, memo, etat, echapper, keur, proches, cle, docCourant, GEOM, graduation, PROFIL_VIDE, PROFIL_EXEMPLE } from "../ui/commun.js";
 import { referenceSuivi, moisEntre, prevuA } from "../projection.js";
 import { releveDepuisImport, lireReleveColle, eur, pct, COMPTES_PRU, analyser, comparerReleve, etatReleve, calculerPRU } from "../moteur.js";
 import { nomVue, texteAuNiveau } from "../niveaux.js";
@@ -244,9 +244,10 @@ function graphiqueSuivi(ref, releves) {
   const x = (m) => g + (m * (W - g - d)) / N;
   const y = (v) => H - b - (Math.max(0, v) * (H - b - h)) / ymax;
   let svg = `<svg class="graphe" viewBox="0 0 ${W} ${H}" role="img" aria-label="Placements réels comparés à la prévision">`;
-  for (let k = 0; k <= 4; k++) { const v = (ymax * k) / 4; svg += `<line class="grille-l" x1="${g}" x2="${W - d}" y1="${y(v)}" y2="${y(v)}"/><text x="${g - 8}" y="${y(v) + 4}" text-anchor="end">${keur(v)}</text>`; }
-  const pasX = N <= 24 ? 3 : N <= 60 ? 6 : 12;
-  for (let m = 0; m <= N; m += pasX) svg += `<text x="${x(m)}" y="${H - 9}" text-anchor="middle">${libMois(ajouterMois(ref.date, m))}</text>`;
+  for (let k = 0; k <= 4; k++) { const v = (ymax * k) / 4; svg += `<line class="grille-l" x1="${g}" x2="${W - d}" y1="${y(v)}" y2="${y(v)}"/><text x="${g - 8}" y="${y(v) + 4}" text-anchor="end">${graduation(v)}</text>`; }
+  const place = Math.floor((W - g - d) / 72); // libellés de mois qui tiennent sans se toucher
+  const pasX = [3, 6, 12, 24, 36, 60].find((p) => N / p <= place) ?? 120;
+  for (let m = 0; m <= N; m += pasX) { const bord = x(m) + 32 > W; svg += `<text x="${bord ? W - 1 : x(m)}" y="${H - 9}" text-anchor="${bord ? "end" : "middle"}">${libMois(ajouterMois(ref.date, m))}</text>`; } // le dernier s'aligne sur le bord
   svg += `<line class="axe" x1="${g}" x2="${W - d}" y1="${H - b}" y2="${H - b}"/>`;
   const bande = prev.map((p, m) => `${x(m).toFixed(1)},${y(p.p90).toFixed(1)}`).concat(prev.map((p, m) => `${x(m).toFixed(1)},${y(p.p10).toFixed(1)}`).reverse()).join(" ");
   svg += `<polygon points="${bande}" fill="var(--s1)" fill-opacity="0.13"/>`;
@@ -271,7 +272,7 @@ function graphiqueComptes(releves) {
   const larg = Math.min(46, pas * 0.62);
   const y = (v) => H - b - (v * (H - b - h)) / ymax;
   let svg = `<svg class="graphe" viewBox="0 0 ${W} ${H}" role="img" aria-label="Montant de chaque famille de comptes à chaque relevé">`;
-  for (let k = 0; k <= 4; k++) { const v = (ymax * k) / 4; svg += `<line class="grille-l" x1="${g}" x2="${W - d}" y1="${y(v)}" y2="${y(v)}"/><text x="${g - 8}" y="${y(v) + 4}" text-anchor="end">${keur(v)}</text>`; }
+  for (let k = 0; k <= 4; k++) { const v = (ymax * k) / 4; svg += `<line class="grille-l" x1="${g}" x2="${W - d}" y1="${y(v)}" y2="${y(v)}"/><text x="${g - 8}" y="${y(v) + 4}" text-anchor="end">${graduation(v)}</text>`; }
   liste.forEach((r, i) => {
     const cx = g + pas * (i + 0.5), x0 = cx - larg / 2;
     const pf = parFamille(r.placements);
@@ -283,7 +284,7 @@ function graphiqueComptes(releves) {
       if (haut > 0) svg += `<rect x="${x0.toFixed(1)}" y="${(y1).toFixed(1)}" width="${larg.toFixed(1)}" height="${haut.toFixed(1)}" rx="2" fill="var(${f.couleur})"/>`;
       cumul += v;
     }
-    if (liste.length <= 8 || (liste.length - 1 - i) % 2 === 0) svg += `<text x="${cx}" y="${H - 9}" text-anchor="middle">${libMois(r.date)}</text>`;
+    if ((liste.length - 1 - i) % Math.ceil(62 / pas) === 0) svg += `<text x="${cx}" y="${H - 9}" text-anchor="middle">${libMois(r.date)}</text>`;
     const detail = familles.map((f) => [f.nom, pf.get(f.nom) ?? 0]).filter(([, v]) => v > 0.5).map(([n, v]) => `${n} : ${eur(v)}`).join("\n");
     svg += `<rect x="${(cx - pas / 2).toFixed(1)}" y="${h}" width="${pas.toFixed(1)}" height="${H - b - h}" fill="transparent" data-bulle="${echapper(`${libMois(r.date)} · total ${eur(r.total)}\n${detail}`)}"/>`;
   });

@@ -16,7 +16,7 @@ import { detecterAlertes } from "./alertes.js";
 import { creditsMensuelsDe } from "./credits.js";
 import { NIVEAUX, INFOS_NIVEAUX, visible, reglagesAvancesActifs, niveauLePlusBas, nomVue, libelleOnglet, suiteVue, texteAuNiveau, niveauAProposer } from "./niveaux.js";
 
-import { $, clone, lire, ecrire, fusion, memo, cleProfilCourant, horsSauvegarde, keur, etat, echapper, DEPART_DEFAUT, PTZ_DEFAUT, SUCCESSION_DEFAUT, PROFIL_EXEMPLE, PROFIL_VIDE, proches, cle, docCourant, GEOM, ORDRE, COULEUR, TYPES_EV, validerProfil, migrerPlan, decrireCorrections, mettreDeCoteIllisibles, copiesIllisibles, verifierNombre, BORNES_PROFIL } from "./ui/commun.js";
+import { $, clone, lire, ecrire, fusion, memo, cleProfilCourant, horsSauvegarde, keur, etat, echapper, DEPART_DEFAUT, PTZ_DEFAUT, SUCCESSION_DEFAUT, PROFIL_EXEMPLE, PROFIL_VIDE, proches, cle, docCourant, GEOM, majGeometrie, graduation, repereAge, ORDRE, COULEUR, TYPES_EV, validerProfil, migrerPlan, decrireCorrections, mettreDeCoteIllisibles, copiesIllisibles, verifierNombre, BORNES_PROFIL } from "./ui/commun.js";
 import { monterSaisie, lireSaisieNumerique, saisieNumerique, brutDe, uniteDe, bornesDe } from "./ui/saisie.js";
 import { monterDonnees } from "./ui/donnees.js";
 import { donneesBrutes } from "./ui/secours.js";
@@ -113,6 +113,7 @@ const PROFIL_INITIAL = PARTAGE_INITIAL ?? entrerProfil(
   (() => { const de = memo.get("profil-v2-de"); return de == null || de === `${COURANT_INITIAL.col}:${COURANT_INITIAL.id}` ? memo.get("profil-v2") : null; })(),
   { base: COURANT_INITIAL.col === "exemple" ? PROFIL_EXEMPLE : PROFIL_VIDE });
 
+majGeometrie(); // largeur de la page connue avant le premier tracé
 Object.assign(etat, {
   partage: PARTAGE_INITIAL?.code ?? null, // code du scénario ouvert par un lien (non enregistré), sinon null
   simulation: null,                       // { base } pendant une simulation What-If (non enregistrée)
@@ -292,15 +293,15 @@ function graphiqueAchat(achat) {
   const fin = Math.min(achat.serie.length, achat.ideal ? achat.ideal.annees + 8 : 25);
   const pts = achat.serie.slice(0, Math.max(2, fin));
   if (pts.length < 2) return "";
-  const W = 640, H = 240, g = 58, d = 16, h = 14, b = 28;
-  const ymax = Math.max(...pts.map((p) => Math.max(p.apport, p.apportRequis))) * 1.08 || 1;
+  const { W, H, g, d, h, b } = GEOM;
+  const ymax = echelle(Math.max(...pts.map((p) => Math.max(p.apport, p.apportRequis))));
   const x = (i) => g + (i * (W - g - d)) / (pts.length - 1);
   const y = (v) => H - b - (v * (H - b - h)) / ymax;
   const ligne = (k) => pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p[k]).toFixed(1)}`).join("");
-  const graduations = [0, 0.25, 0.5, 0.75, 1].map((t) => ymax * t / 1.08);
-  const pasX = Math.ceil(pts.length / 8);
+  const graduations = [0, 0.25, 0.5, 0.75, 1].map((t) => ymax * t);
+  const pasX = Math.ceil(pts.length / Math.min(12, Math.floor((W - g - d) / 52)));
   let svg = `<svg class="graphe" viewBox="0 0 ${W} ${H}" role="img" aria-label="Apport disponible et apport nécessaire selon l'âge">`;
-  for (const v of graduations) svg += `<line class="grille-l" x1="${g}" x2="${W - d}" y1="${y(v)}" y2="${y(v)}"/><text x="${g - 8}" y="${y(v) + 4}" text-anchor="end">${keur(v)}</text>`;
+  for (const v of graduations) svg += `<line class="grille-l" x1="${g}" x2="${W - d}" y1="${y(v)}" y2="${y(v)}"/><text x="${g - 8}" y="${y(v) + 4}" text-anchor="end">${graduation(v)}</text>`;
   pts.forEach((p, i) => { if (i % pasX === 0) svg += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${p.age} ans</text>`; });
   svg += `<line class="axe" x1="${g}" x2="${W - d}" y1="${H - b}" y2="${H - b}"/>`;
   if (achat.ideal) {
@@ -323,16 +324,19 @@ function graphiqueAchat(achat) {
 function graphiqueAcheterLouer(r) {
   const pts = r.serie;
   if (pts.length < 2) return "";
-  const W = 640, H = 240, g = 58, d = 16, h = 14, b = 28;
+  const { W, H, g, d, h, b } = GEOM;
   const tous = pts.flatMap((p) => [p.patrimoineAcheteur, p.patrimoineLocataire]);
-  const ymax = Math.max(1, ...tous) * 1.08, ymin = Math.min(0, ...tous);
+  // Graduations rondes, y compris sous zéro (patrimoine négatif au début d'un achat)
+  const pasY = echelle(Math.max(1, ...tous.map(Math.abs))) / 4;
+  const ymin = Math.floor(Math.min(0, ...tous) / pasY) * pasY, ymax = Math.ceil(Math.max(1, ...tous) / pasY) * pasY;
   const x = (i) => g + (i * (W - g - d)) / (pts.length - 1);
   const y = (v) => H - b - ((v - ymin) * (H - b - h)) / (ymax - ymin);
   const ligne = (k) => pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p[k]).toFixed(1)}`).join("");
-  const pasX = Math.ceil(pts.length / 8);
+  const n = pts.length - 1, place = (W - g - d) / 52; // 52 px par libellé d'année
+  const pasX = [1, 2, 5, 10, 15, 20].find((p) => n / p <= place) ?? n;
   let svg = `<svg class="graphe" viewBox="0 0 ${W} ${H}" role="img" aria-label="Patrimoine de l'acheteur et du locataire selon la durée">`;
-  for (const t of [0, 0.25, 0.5, 0.75, 1]) { const v = ymin + ((ymax - ymin) * t) / 1.08; svg += `<line class="grille-l" x1="${g}" x2="${W - d}" y1="${y(v)}" y2="${y(v)}"/><text x="${g - 8}" y="${y(v) + 4}" text-anchor="end">${keur(v)}</text>`; }
-  pts.forEach((p, i) => { if (i === pts.length - 1 || (i % pasX === 0 && pts.length - 1 - i >= pasX)) svg += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${p.annee} ans</text>`; });
+  for (let v = ymin; v <= ymax + pasY / 2; v += pasY) { svg += `<line class="grille-l" x1="${g}" x2="${W - d}" y1="${y(v)}" y2="${y(v)}"/><text x="${g - 8}" y="${y(v) + 4}" text-anchor="end">${graduation(v)}</text>`; }
+  pts.forEach((p, i) => { if (i === n || (i % pasX === 0 && x(n) - x(i) >= 52)) svg += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${p.annee} ans</text>`; });
   svg += `<line class="axe" x1="${g}" x2="${W - d}" y1="${y(0)}" y2="${y(0)}"/>`;
   if (r.pointMort != null) {
     const i = r.pointMort;
@@ -561,7 +565,7 @@ $("#resultats").addEventListener("toggle", (e) => { if (e.target.id === "res-aut
 
 // Version débutant de « Répartition cible » : 3 familles (regroupement d'affichage, res.alloc n'est pas modifié)
 function blocFamilles(res) {
-  const COULEUR_FAMILLE = { abri: "--s6", prudent: "--s3", dynamique: "--s1" };
+  const COULEUR_FAMILLE = { abri: "--s6", prudent: "--s4", dynamique: "--s1" };
   const DETAIL = { abri: "disponible tout de suite, sans risque de perte (livrets, apport de ton projet)", prudent: "évolue peu (assurance-vie, obligations, or)", dynamique: "fait grandir ton capital sur le long terme, avec des hauts et des bas (bourse, bitcoin, immobilier SCPI)" };
   const F = grouperAllocation(res.alloc).filter((f) => f.montant > 0.5);
   const parId = Object.fromEntries(F.map((f) => [f.id, f]));
@@ -777,9 +781,9 @@ export function cadre(ages, ymax) {
   let s = "";
   for (let k = 0; k <= 4; k++) {
     const v = (ymax * k) / 4;
-    s += `<line class="grille-l" x1="${g}" x2="${W - d}" y1="${y(v)}" y2="${y(v)}"/><text x="${g - 8}" y="${y(v) + 4}" text-anchor="end">${keur(v)}</text>`;
+    s += `<line class="grille-l" x1="${g}" x2="${W - d}" y1="${y(v)}" y2="${y(v)}"/><text x="${g - 8}" y="${y(v) + 4}" text-anchor="end">${graduation(v)}</text>`;
   }
-  ages.forEach((a, i) => { if (a % 5 === 0 || (i === 0 && 5 - (a % 5) >= 4)) s += `<text x="${x(i)}" y="${H - 9}" text-anchor="middle">${a} ans</text>`; }); // pas de chevauchement avec le prochain multiple de 5
+  ages.forEach((a, i) => { const t = repereAge(ages, i); if (t) s += `<text x="${x(i)}" y="${H - 9}" text-anchor="middle">${t}</text>`; });
   s += `<line class="axe" x1="${g}" x2="${W - d}" y1="${H - b}" y2="${H - b}"/>`;
   return { x, y, s };
 }
@@ -898,7 +902,7 @@ const observateurDiscret = new MutationObserver((ms) => {
 function appliquerDiscret(on) {
   discret = on;
   document.documentElement.classList.toggle("discret", on);
-  const b = $("#btn-discret"); b.setAttribute("aria-pressed", String(on)); b.textContent = on ? "👁 Afficher les montants" : "👁 Masquer les montants";
+  const b = $("#btn-discret"); b.setAttribute("aria-pressed", String(on)); b.querySelector(".txt").textContent = ` ${on ? "Afficher" : "Masquer"} les montants`;
   memo.set("discret", on);
   if (on) { masquerDans(document.body); observateurDiscret.observe(document.body, OPTIONS_OBSERVATEUR_DISCRET); }
   else {
@@ -913,6 +917,18 @@ $("#btn-discret").addEventListener("click", () => appliquerDiscret(!discret));
 document.addEventListener("keydown", (e) => {
   if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === "KeyH") { e.preventDefault(); appliquerDiscret(!discret); }
 });
+
+// ---------------------------------------------------------------- menu de l'en-tête (téléphone)
+// Sous 640 px, seuls le titre, l'œil et le niveau restent visibles ; le reste s'ouvre avec « Menu » (CSS : header.top.ouvert).
+function ouvrirMenu(ouvert, { focus = false } = {}) {
+  document.querySelector("header.top").classList.toggle("ouvert", ouvert);
+  $("#btn-menu").setAttribute("aria-expanded", String(ouvert));
+  if (focus) $("#btn-menu").focus();
+}
+const menuOuvert = () => $("#btn-menu").getAttribute("aria-expanded") === "true";
+$("#btn-menu").addEventListener("click", () => ouvrirMenu(!menuOuvert()));
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && menuOuvert()) ouvrirMenu(false, { focus: true }); });
+document.addEventListener("click", (e) => { if (menuOuvert() && !e.target.closest("#btn-menu, #btn-discret, #selecteur-niveau, #statut, #btn-theme")) ouvrirMenu(false); });
 
 // ---------------------------------------------------------------- thème clair / sombre
 // Par défaut : celui de l'appareil. Le bouton force l'autre, et le choix est retenu sur cet appareil.
@@ -1440,6 +1456,12 @@ function majDebordementOnglets() {
 }
 document.querySelector("nav.onglets")?.addEventListener("scroll", majDebordementOnglets, { passive: true });
 window.addEventListener("resize", majDebordementOnglets);
+// Rotation du téléphone, fenêtre redimensionnée : les graphiques sont redessinés à la nouvelle largeur
+let minuterieLargeur = 0;
+window.addEventListener("resize", () => {
+  clearTimeout(minuterieLargeur);
+  minuterieLargeur = setTimeout(() => { if (majGeometrie()) { rendreVue(); planifierTrajectoire(); } }, 200);
+});
 document.addEventListener("niveau:change", majDebordementOnglets);
 window.addEventListener("hashchange", () => { ouvrirLienPartage(); rendreVue(); });
 

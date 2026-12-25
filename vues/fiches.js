@@ -2,13 +2,13 @@
 // au démarrage) et n'a aucun effet de bord au niveau module. Elle importe ui/commun.js et les modules métier, et des
 // fonctions (jamais de const/let) d'app.js : import circulaire sûr car ces fonctions sont hissées.
 import { nomVue, texteAuNiveau } from "../niveaux.js";
-import { $, etat, echapper, keur } from "../ui/commun.js";
+import { $, etat, echapper, GEOM, graduation, keur } from "../ui/commun.js";
 import { eur, pct, economieInteressement, capitalDe } from "../moteur.js";
 import { PFU, PRELEVEMENTS, foyerFiscal, decomposerSalaire, PLAFONDS } from "../fiscal.js";
 import { OFFRES_ACTIONS, PRIMES, ENTREPRISES } from "../entreprises.js";
 import { FRAIS_CHARGE, FRAIS_OPTIMISE, comparerFrais } from "../projection.js";
 import { FICHES as CONTENU_FICHES, VERIFIE_LE, PARCOURS_DEBUTANT } from "../fiches.js";
-import { texteLie, normaliserProfil, lienFiche, comparerPERPEA, profilDeCalcul, niveauCourant } from "../app.js";
+import { echelle, texteLie, normaliserProfil, lienFiche, comparerPERPEA, profilDeCalcul, niveauCourant } from "../app.js";
 import { remplirProfil, apresSaisieProfil } from "./profil.js";
 
 // ---------------------------------------------------------------- fiches mémo
@@ -371,14 +371,14 @@ function depensesPourFrais() {
   return reste > 0 ? reste : 0;
 }
 function graphiqueFrais(r) {
-  const W = 640, H = 240, g = { l: 56, r: 12, t: 12, b: 26 };
-  const max = Math.max(1, r.capitalOptimise);
+  const { W, H } = GEOM, g = { l: GEOM.g, r: 12, t: 12, b: 26 };
+  const max = echelle(r.capitalOptimise);
   const x = (a) => g.l + ((W - g.l - g.r) * a) / r.annees;
   const y = (v) => H - g.b - ((H - g.t - g.b) * v) / max;
   const ligne = (s) => s.map((v, a) => `${a ? "L" : "M"}${x(a).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
   const aire = `${ligne(r.optimise)} ${r.charge.map((v, a) => `L${x(r.annees - a).toFixed(1)},${y(r.charge[r.annees - a]).toFixed(1)}`).join(" ")} Z`;
   let axes = "";
-  for (const f of [0, 0.5, 1]) axes += `<line class="axe" x1="${g.l}" x2="${W - g.r}" y1="${y(max * f)}" y2="${y(max * f)}"/><text x="${g.l - 6}" y="${y(max * f) + 4}" text-anchor="end">${keur(max * f)}</text>`;
+  for (const f of [0, 0.25, 0.5, 0.75, 1]) axes += `<line class="axe" x1="${g.l}" x2="${W - g.r}" y1="${y(max * f)}" y2="${y(max * f)}"/><text x="${g.l - 6}" y="${y(max * f) + 4}" text-anchor="end">${graduation(max * f)}</text>`;
   for (const f of [0, 0.5, 1]) axes += `<text x="${x(r.annees * f)}" y="${H - 6}" text-anchor="${f === 0 ? "start" : f === 1 ? "end" : "middle"}">${f === 0 ? "départ" : `${Math.round(r.annees * f)} ans`}</text>`;
   return `<svg class="graphe fs-graphe" viewBox="0 0 ${W} ${H}" role="img" aria-label="Évolution du capital sur ${r.annees} ans avec ${FRAIS_CHARGE} % de frais par an, comparée à ${FRAIS_OPTIMISE} % de frais par an">${axes}<path class="c-ecart" d="M${aire.slice(1)}"/><path class="c-cher" d="${ligne(r.charge)}"/><path class="c-bon" d="${ligne(r.optimise)}"/></svg>`;
 }

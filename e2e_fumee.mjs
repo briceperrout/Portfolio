@@ -125,6 +125,29 @@ const masquesParAssistant = (vue) => {
   return masques;
 };
 
+// Graphiques : texte lisible (11 à 14 px réels), sans chevauchement ni coupure, à toutes les largeurs
+async function verifierGraphes(page, vue, ctx) {
+  const L = await page.$$eval(`${vue} svg.graphe`, (els) => els.filter((s) => s.checkVisibility()).map((s) => {
+    const T = [...s.querySelectorAll("text")], B = T.map((t) => t.getBoundingClientRect()), k = s.getBoundingClientRect();
+    const tailles = T.map((t) => parseFloat(getComputedStyle(t).fontSize) * (t.getScreenCTM()?.a ?? 1));
+    let chevauchements = 0;
+    for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++)
+      if (B[i].left < B[j].right - 1 && B[j].left < B[i].right - 1 && B[i].top < B[j].bottom - 3 && B[j].top < B[i].bottom - 3) chevauchements++;
+    // Graduation ronde : deux chiffres significatifs au plus (« 240 k€ », « 1,5 M€ », jamais « 758 k€ »)
+    const nonRondes = T.map((t) => t.textContent.trim()).filter((t) => /^[\d,]+\s[kM]€$/.test(t) && t.replace(/\D/g, "").replace(/^0+|0+$/g, "").length > 2);
+    // Repère vertical pointillé qui barre un texte
+    const barres = [...s.querySelectorAll("line[stroke-dasharray]")].map((l) => l.getBoundingClientRect()).filter((l) => l.width < 3);
+    const nbBarres = B.filter((t) => barres.some((l) => l.left > t.left + 1 && l.left < t.right - 1 && l.top < t.bottom - 3 && l.bottom > t.top + 3)).length;
+    return { nonRondes, barres: nbBarres, nom: s.getAttribute("aria-label").slice(0, 50), min: Math.min(...tailles), max: Math.max(...tailles), chevauchements, coupes: B.filter((b) => b.left < k.left - 1 || b.right > k.right + 1).length };
+  }));
+  for (const g of L) {
+    verifier(g.min >= 11 && g.max <= 14, ctx, `${vue} « ${g.nom} » : texte de ${g.min.toFixed(1)} à ${g.max.toFixed(1)} px (11 à 14 attendus)`);
+    verifier(!g.chevauchements && !g.coupes, ctx, `${vue} « ${g.nom} » : ${g.chevauchements} chevauchement(s), ${g.coupes} texte(s) coupé(s)`);
+    verifier(!g.nonRondes.length && !g.barres, ctx, `${vue} « ${g.nom} » : graduations non rondes (${g.nonRondes.join(", ")}), ${g.barres} texte(s) barré(s) par un repère`);
+  }
+  return L.length;
+}
+
 async function parcourir(page, niveau, ctx, mobile, { axe = false } = {}) {
   const liste = await onglets(page);
   verifier(liste.length >= 4, ctx, `au moins 4 onglets visibles (trouvés : ${liste.length})`);
@@ -141,6 +164,7 @@ async function parcourir(page, niveau, ctx, mobile, { axe = false } = {}) {
       const n = (await page.innerText(vue)).trim().length;
       verifier(n > 200, ctx, `${id} : ${vue} contient du texte (${n} caractères, 200 attendus)`);
     }
+    await verifierGraphes(page, vue, ctx);
     // Tout champ numérique affiché porte des bornes min et max (audit 2.4)
     const sansBornes = await page.$$eval(`${vue} input[type="number"]`, (els) => els.filter((e) => !e.hasAttribute("min") || !e.hasAttribute("max")).map((e) => e.id || e.dataset.p || e.outerHTML.slice(0, 80)));
     verifier(sansBornes.length === 0, ctx, `${id} : champs numériques sans min ou max (${sansBornes.length}) : ${sansBornes.slice(0, 8).join(", ")}`);
@@ -241,6 +265,44 @@ try {
     await page.waitForSelector('a[id^="lien-"]', { state: "attached" });
     await pause(500);
     await parcourir(page, "debutant", c, true);
+    // En-tête compact : le contenu commence haut, les actions secondaires sont dans le menu
+    const bas = await page.evaluate(() => document.querySelector("nav.onglets").getBoundingClientRect().bottom + scrollY);
+    verifier(bas <= 185, c, `en-tête : les onglets finissent à ${Math.round(bas)} px (185 au plus)`);
+    const menuOuvert = () => page.evaluate(() => document.querySelector("#btn-menu")?.getAttribute("aria-expanded") === "true" && document.querySelector("#btn-theme").checkVisibility());
+    verifier((await page.isVisible("#btn-menu")) && !(await page.isVisible("#btn-theme")), c, "en-tête : bouton Menu visible, menu fermé au départ");
+    verifier(await page.getByRole("button", { name: "Masquer les montants" }).isVisible(), c, "en-tête : l'œil garde son nom accessible");
+    if (await page.isVisible("#btn-menu")) {
+      await page.click("#btn-menu");
+      verifier(await menuOuvert(), c, "en-tête : le menu s'ouvre");
+      const petites = await page.$$eval("header.top button, header.top a", (els) => els.filter((e) => e.checkVisibility() && e.getBoundingClientRect().height < 44).map((e) => e.id || e.textContent));
+      verifier(petites.length === 0, c, `en-tête : cibles de 44 px au moins (trop petites : ${petites.join(", ")})`);
+      await page.keyboard.press("Escape");
+      verifier(!(await menuOuvert()) && (await page.evaluate(() => document.activeElement?.id)) === "btn-menu", c, "en-tête : Échap ferme le menu et rend le focus au bouton");
+      await page.click("#btn-menu");
+      await page.click('header.top a[href="#fiche-mode-emploi"]');
+      await pause(300);
+      verifier(!(await menuOuvert()) && (await page.isVisible("#vue-fiches")), c, "en-tête : choisir une entrée ferme le menu");
+    }
+    await ctx.close();
+  }
+
+  // Graphiques du niveau Avancé sur téléphone, puis après rotation de l'écran
+  {
+    const c = "graphiques 375 px (avancé)";
+    const { ctx, page } = await nouvellePage(browser, "avance", c, { width: 375, height: 812 });
+    await page.goto(`${BASE}/#trajectoire`, { waitUntil: "load" });
+    const calcule = () => attendre(page, () => document.querySelectorAll("#vue-trajectoire svg.graphe").length >= 6 && !document.querySelector('#vue-trajectoire [aria-busy="true"]'));
+    await calcule();
+    verifier((await verifierGraphes(page, "#vue-trajectoire", c)) >= 6, c, "au moins 6 graphiques vérifiés");
+    await page.setViewportSize({ width: 812, height: 375 });
+    await pause(600); await calcule();
+    await verifierGraphes(page, "#vue-trajectoire", `${c}, écran tourné`);
+    await page.setViewportSize({ width: 375, height: 812 });
+    for (const [lien, vue] of [["#suivi", "#vue-suivi"], ["#fiche-frais", "#vue-fiches"]]) {
+      await page.evaluate((h) => { location.hash = h; }, lien);
+      await pause(600);
+      verifier((await verifierGraphes(page, vue, c)) >= 1, c, `${lien} : au moins un graphique vérifié`);
+    }
     await ctx.close();
   }
 

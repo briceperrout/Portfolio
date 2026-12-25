@@ -1,7 +1,7 @@
 // Règle d'architecture : une vue exporte rendre<Nom>() et monter<Nom>() (écouteurs, appelée une seule fois par app.js
 // au démarrage) et n'a aucun effet de bord au niveau module. Elle importe ui/commun.js et les modules métier, et des
 // fonctions (jamais de const/let) d'app.js : import circulaire sûr car ces fonctions sont hissées.
-import { $, etat, memo, echapper, keur, cleProfilCourant, GEOM, ORDRE, COULEUR, TYPES_EV } from "../ui/commun.js";
+import { $, etat, memo, echapper, keur, cleProfilCourant, GEOM, graduation, repereAge, ORDRE, COULEUR, TYPES_EV } from "../ui/commun.js";
 import { eurArrondi, eurEnviron, arrondiLisible, pourcentChances } from "../utilitaires.js";
 import { eur, pct, diagnosticAchat, carriereDe, tauxGains, profilRisque } from "../moteur.js";
 import { libertePatrimoine, moisPrecaution, CRISES, simulerCrise, backtesterHistorique, scenarioInflation, SCENARIO_INFLATION, resumerScenario, ECARTS_SENSIBILITE } from "../projection.js";
@@ -66,7 +66,7 @@ function graphiqueTrajectoire(central, defl, r, iR) {
     ? `<line x1="${x(i)}" x2="${x(i)}" y1="${GEOM.h}" y2="${GEOM.H - GEOM.b}" stroke="var(--fg)" stroke-width="1.5" stroke-dasharray="4 4"/><text x="${Math.min(x(i) + 6, GEOM.W - 110)}" y="${GEOM.h + 10 + decalage}" style="fill:var(--fg);font-weight:600">${texte}</text>` : "";
   let svg = `<svg class="graphe" viewBox="0 0 ${GEOM.W} ${GEOM.H}" role="img" aria-label="Patrimoine net selon l'âge (scénario central)">${s}`;
   svg += ligne("financier", "var(--muted)", 1.5, true) + ligne("net", "var(--s1)", 2.5);
-  svg += repere(central.findIndex((p) => p.evenement === "achat"), "Achat de la résidence", 14) + repere(iR, "Retraite", 0);
+  svg += repere(central.findIndex((p) => p.evenement === "achat"), GEOM.etroit ? "Achat" : "Achat de la résidence", 14) + repere(iR, "Retraite", 0);
   svg += colonnesSurvol(ages, x, (i) => {
     const p = central[i], f = defl(i);
     return `${p.age} ans\nPatrimoine net : ${eur(p.net * f)}\nDont placements : ${eur(p.financier * f)}` + (p.bien - p.dette > 0.5 || p.bien > 0.5 ? `\nImmobilier net du crédit : ${eur((p.bien - p.dette) * f)}` : "");
@@ -420,8 +420,8 @@ function blocScenarios(r, reel) {
   const y = (v) => Hh - b - ((v - ymin) * (Hh - b - h)) / (ymax - ymin || 1);
   const chemin = (se) => se.map((p, i) => (p ? `${x(i).toFixed(1)},${y(val(p)).toFixed(1)}` : null)).filter(Boolean).join(" ");
   let svg = `<svg class="graphe" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Patrimoine net des scénarios figés et du profil actuel selon l'âge">`;
-  for (let k = 0; k <= 4; k++) { const v = ymin + ((ymax - ymin) * k) / 4; svg += `<line class="grille-l" x1="${g}" x2="${W - d}" y1="${y(v)}" y2="${y(v)}"/><text x="${g - 8}" y="${y(v) + 4}" text-anchor="end">${keur(v)}</text>`; }
-  ages.forEach((a, i) => { if (i % 5 === 0 || i === ages.length - 1) svg += `<text x="${x(i)}" y="${Hh - 9}" text-anchor="middle">${a} ans</text>`; });
+  for (let k = 0; k <= 4; k++) { const v = ymin + ((ymax - ymin) * k) / 4; svg += `<line class="grille-l" x1="${g}" x2="${W - d}" y1="${y(v)}" y2="${y(v)}"/><text x="${g - 8}" y="${y(v) + 4}" text-anchor="end">${graduation(v)}</text>`; }
+  ages.forEach((a, i) => { const t = repereAge(ages, i); if (t) svg += `<text x="${x(i)}" y="${Hh - 9}" text-anchor="middle">${t}</text>`; });
   svg += `<line class="axe" x1="${g}" x2="${W - d}" y1="${Hh - b}" y2="${Hh - b}"/>`;
   series.forEach((se, k) => { svg += `<polyline points="${chemin(se)}" fill="none" stroke="var(${COULEURS_SC[k]})" stroke-width="2" stroke-dasharray="${TIRETS_SC[k]}"/>`; });
   svg += `<polyline points="${chemin(B)}" fill="none" stroke="var(--s1)" stroke-width="2.5"/>`;
@@ -542,7 +542,8 @@ function tornade(s) {
   if (!s?.leviers?.length) return '<p class="muted small">La retraite est hors de la période projetée : rien à comparer.</p>';
   const E = s.ecarts, pc = Math.round(E.epargne * 100);
   const cotes = { rendement: [`−${E.rendement} pt`, `+${E.rendement} pt`], inflation: [`−${E.inflation} pt`, `+${E.inflation} pt`], epargne: [`−${pc} %`, `+${pc} %`], age: [`${E.age} an plus tôt`, `${E.age} an plus tard`] };
-  const W = GEOM.W, gauche = 190, droite = 16, pas = 40, haut = 26, Hh = haut + s.leviers.length * pas + 6;
+  const { W, etroit } = GEOM; // téléphone : le nom du levier passe au-dessus de ses barres
+  const gauche = etroit ? 0 : 190, droite = etroit ? 0 : 16, pas = etroit ? 58 : 40, dec = etroit ? 18 : 0, haut = 26, Hh = haut + s.leviers.length * pas + 6;
   const m = Math.max(1, ...s.leviers.flatMap((l) => [Math.abs(l.bas.ecart), Math.abs(l.haut.ecart)]));
   const cx = gauche + (W - gauche - droite) / 2, demi = (W - gauche - droite) / 2 - 56; // place pour les étiquettes
   const lx = (v) => cx + (v / m) * demi;
@@ -550,14 +551,15 @@ function tornade(s) {
   svg += `<text x="${cx}" y="${haut - 12}" text-anchor="middle">Base : ${keur(s.base)}</text>`;
   s.leviers.forEach((l, k) => {
     const y0 = haut + k * pas;
-    svg += `<text x="${gauche - 10}" y="${y0 + pas / 2 + 3}" text-anchor="end">${echapper(l.libelle)}</text>`;
+    svg += etroit ? `<text x="0" y="${y0 + 15}" style="fill:var(--fg);font-weight:600">${echapper(l.libelle)}</text>` : `<text x="${gauche - 10}" y="${y0 + pas / 2 + 3}" text-anchor="end">${echapper(l.libelle)}</text>`;
     [[l.haut, "--s1", 0], [l.bas, "--s2", 1]].forEach(([c, couleur, j]) => {
-      const x1 = lx(Math.min(0, c.ecart)), x2 = lx(Math.max(0, c.ecart)), y = y0 + 6 + j * 14;
+      const x1 = lx(Math.min(0, c.ecart)), x2 = lx(Math.max(0, c.ecart)), y = y0 + 6 + dec + j * 14;
       svg += `<rect x="${x1.toFixed(1)}" y="${y}" width="${Math.max(1, x2 - x1).toFixed(1)}" height="12" rx="2" fill="var(${couleur})"/>`;
       svg += `<text x="${(c.ecart >= 0 ? x2 + 4 : x1 - 4).toFixed(1)}" y="${y + 10}" text-anchor="${c.ecart >= 0 ? "start" : "end"}">${signe(c.ecart)}${keur(Math.abs(c.ecart))}</text>`;
     });
   });
-  svg += `<line class="axe" x1="${cx}" x2="${cx}" y1="${haut - 6}" y2="${Hh - 2}"/></svg>`;
+  // Sur téléphone, l'axe s'interrompt sous chaque nom de levier
+  svg += (etroit ? s.leviers.map((_, k) => [haut + k * pas + dec + 2, haut + (k + 1) * pas]) : [[haut - 6, Hh - 2]]).map(([a, z]) => `<line class="axe" x1="${cx}" x2="${cx}" y1="${a}" y2="${z}"/>`).join("") + "</svg>";
   const cellule = (c, lib) => `<td class="m">${lib} : <b>${eur(c.valeur)}</b><div class="small"><span class="${c.ecart >= 0 ? "ecart-plus" : "ecart-moins"}">${signe(c.ecart)}${eur(Math.abs(c.ecart))}</span></div></td>`;
   return `<div style="margin-top:6px">${svg}</div>
     <ul class="legende-g" aria-label="Légende du graphique" style="list-style:none;padding:0"><li><span class="pastille" style="background:var(--s1)"></span> Levier augmenté</li><li><span class="pastille" style="background:var(--s2)"></span> Levier diminué</li></ul>
@@ -680,14 +682,15 @@ function rendreInflation() {
     else { r = scenarioInflation(plan, p, { taux: uiInflation.taux, inclureAchat: achatInclus() }); cacheInflation = { cle, r }; }
   } catch (e) { console.error(e); out.innerHTML = `<p class="erreur">Simulation impossible : ${echapper(e.message)}</p>`; return; }
   const classes = [["securite", "Livrets"], ["prudent", "Fonds euros"], ["bourse", "Actions"], ["or", "Or"], ["scpi", "SCPI"], ["bitcoin", "Bitcoin"]];
-  const L = 680, ligneH = 26, gauche = 110, droite = 56, H = classes.length * ligneH + 22;
+  const L = GEOM.W, ligneH = 26, gauche = GEOM.etroit ? 84 : 110, droite = 56, H = classes.length * ligneH + 22;
   const finale = (k) => { const s = r.indicesReels[k]; return Array.isArray(s) && s.length ? s[s.length - 1] : 0; };
   const vmax = Math.max(120, ...classes.map(([k]) => finale(k))) * 1.05;
   const xv = (v) => gauche + (v / vmax) * (L - gauche - droite);
   let svg = `<svg class="graphe" viewBox="0 0 ${L} ${H}" role="img" aria-label="Pouvoir d'achat final par classe d'actifs, base 100">`;
   classes.forEach(([k, lib], i) => {
     const v = finale(k), yy = 8 + i * ligneH;
-    svg += `<text x="${gauche - 8}" y="${yy + 14}" text-anchor="end">${lib}</text><rect x="${gauche}" y="${yy + 2}" width="${Math.max(1, xv(v) - gauche).toFixed(1)}" height="${ligneH - 8}" fill="${v >= 100 ? "var(--s1)" : "var(--s2)"}" fill-opacity="0.85"/><text x="${xv(v) + 6}" y="${yy + 14}">${Math.round(v)}</text>`;
+    const xt = xv(v) + 6, xl = xt < xv(100) + 3 && xt + 24 > xv(100) ? xv(100) + 6 : xt; // jamais sous le repère « 100 »
+    svg += `<text x="${gauche - 8}" y="${yy + 14}" text-anchor="end">${lib}</text><rect x="${gauche}" y="${yy + 2}" width="${Math.max(1, xv(v) - gauche).toFixed(1)}" height="${ligneH - 8}" fill="${v >= 100 ? "var(--s1)" : "var(--s2)"}" fill-opacity="0.85"/><text x="${xl}" y="${yy + 14}">${Math.round(v)}</text>`;
   });
   svg += `<line x1="${xv(100)}" x2="${xv(100)}" y1="4" y2="${H - 14}" stroke="var(--fg)" stroke-width="1.5" stroke-dasharray="4 4"/><text x="${xv(100)}" y="${H - 2}" text-anchor="middle">100 = pouvoir d'achat d'aujourd'hui</text></svg>`;
   const E = r.patrimoine, R = r.retraite;

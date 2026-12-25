@@ -20,7 +20,7 @@ import { DEVISES, DEVISES_COMPTES, TAUX_REFERENCE, TYPES_COMPTES_ETRANGERS, anal
 import { eur, capitalDe, repartirEnEnveloppes, accepteArgentNeuf, consequencesDepart, allocationCible, analyser, profilDepuisDecouverte, recordBitcoinPerime } from "./moteur.js";
 import { optionFiscale } from "./evolution-fiscale.js";
 import { encoderProfilPartage, decoderProfilPartage, genererRecapHTML } from "./recap.js";
-import { migrerPlan, validerProfil, migrerProfil, VERSION_SCHEMA_PROFIL, SCHEMA_PROFIL, BORNES_PROFIL, PROFIL_EXEMPLE, PROFIL_VIDE, fusion, decrireCorrections, verifierNombre, verifierChamp, bornesDuChemin, incoherencesProfil, mettreDeCoteIllisibles, equilibrerBudget, saisisInitiaux, estExempleIntact } from "./ui/commun.js";
+import { geometrieGraphe, graduation, repereAge, migrerPlan, validerProfil, migrerProfil, VERSION_SCHEMA_PROFIL, SCHEMA_PROFIL, BORNES_PROFIL, PROFIL_EXEMPLE, PROFIL_VIDE, fusion, decrireCorrections, verifierNombre, verifierChamp, bornesDuChemin, incoherencesProfil, mettreDeCoteIllisibles, equilibrerBudget, saisisInitiaux, estExempleIntact } from "./ui/commun.js";
 import { BITCOIN_DEBUT, comparerFrais, FRAIS_CHARGE, FRAIS_OPTIMISE, RENDEMENT_BRUT_FRAIS, projeter, projeterCentral, libertePatrimoine, moisPrecaution, capitalNecessaire, generateur, fenetresHistoriques, backtesterHistorique, MATRICES_CORRELATION, REGIMES, cholesky, etalonnerRegimes, preparerCorrelations, rendementsCorreles, SCENARIO_INFLATION, scenarioInflation, executerCalcul, retraitePessimiste, contexteRetraite, evaluerRetraite, resumerScenario, sensibilite, ECARTS_SENSIBILITE } from "./projection.js";
 import { calculer, definirFabriqueWorker } from "./ui/calcul.js";
 
@@ -1656,6 +1656,21 @@ for (const [libelle, texte] of [["forme brute", "Les frais d'entrée sont variab
   const bilan = (niveau) => genererRecapHTML({ plan: PLAN, nom: "Test", profil: resQ.profil, res: resQ, proj: null, echeances: [], fiches: [], planDate: null, niveau, niveauNom: "" });
   verifier(/dans les réglages du plan/.test(bilan("avance")), "bilan avancé : le record à revérifier renvoie aux réglages");
   verifier(!/dans les réglages du plan/.test(bilan("debutant")) && !/puis indique-le dans/.test(bilan("debutant")), "bilan débutant : aucun renvoi vers un réglage masqué");
+}
+
+// ---------------------------------------------------------------- graphiques dessinés à leur largeur réelle
+{
+  const tel = geometrieGraphe(375), ordi = geometrieGraphe(1280);
+  verifier(tel.W < 375 && tel.W >= 280 && tel.H < tel.W, `graphique sur téléphone : tient dans la page (${tel.W} × ${tel.H})`);
+  verifier(ordi.W > 1000 && ordi.W < 1180 && ordi.H <= 340, `graphique sur ordinateur : pleine largeur, hauteur limitée (${ordi.W} × ${ordi.H})`);
+  egal(geometrieGraphe(2400).W, ordi.W, "graphique : la largeur s'arrête à celle de la page");
+  egal(geometrieGraphe(0), geometrieGraphe(undefined), "graphique : largeur inconnue, géométrie par défaut");
+  egal([graduation(0), graduation(1500), graduation(400000), graduation(1200000), graduation(2000000)].map((t) => t.replace(/[\u00a0\u202f]/g, " ")), ["0 k€", "1,5 k€", "400 k€", "1,2 M€", "2 M€"], "graduations : k€ puis M€");
+  verifier([400000, 1200000].every((v) => contientMontant(graduation(v)) && !/\d/.test(masquerTexte(graduation(v)))), "graduations : masquées par le mode discrétion");
+  const ages = Array.from({ length: 63 }, (_, i) => 32 + i);
+  const libelles = (pas) => ages.map((a, i) => repereAge(ages, i, pas)).filter(Boolean);
+  egal(libelles(10), ["40", "50", "60", "70", "80", "90 ans"], "âges sur téléphone : tous les 10 ans, unité une seule fois");
+  egal(libelles(5).slice(0, 3), ["35 ans", "40 ans", "45 ans"], "âges sur ordinateur : tous les 5 ans");
 }
 
 // ---------------------------------------------------------------- apport protégé, achat impératif ou non
