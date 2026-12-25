@@ -16,7 +16,7 @@ import { detecterAlertes } from "./alertes.js";
 import { creditsMensuelsDe } from "./credits.js";
 import { NIVEAUX, INFOS_NIVEAUX, visible, reglagesAvancesActifs, niveauLePlusBas, nomVue, libelleOnglet, suiteVue, texteAuNiveau, niveauAProposer } from "./niveaux.js";
 
-import { $, clone, lire, ecrire, fusion, memo, cleProfilCourant, horsSauvegarde, keur, etat, echapper, DEPART_DEFAUT, PTZ_DEFAUT, SUCCESSION_DEFAUT, PROFIL_EXEMPLE, PROFIL_VIDE, proches, cle, docCourant, GEOM, majGeometrie, graduation, repereAge, ORDRE, COULEUR, TYPES_EV, validerProfil, migrerPlan, decrireCorrections, mettreDeCoteIllisibles, copiesIllisibles, verifierNombre, BORNES_PROFIL } from "./ui/commun.js";
+import { $, clone, lire, ecrire, fusion, memo, cleProfilCourant, horsSauvegarde, keur, etat, echapper, DEPART_DEFAUT, PTZ_DEFAUT, SUCCESSION_DEFAUT, PROFIL_EXEMPLE, PROFIL_VIDE, proches, cle, docCourant, icone, changerIcone, GEOM, majGeometrie, graduation, repereAge, ORDRE, COULEUR, TYPES_EV, validerProfil, migrerPlan, decrireCorrections, mettreDeCoteIllisibles, copiesIllisibles, verifierNombre, BORNES_PROFIL } from "./ui/commun.js";
 import { monterSaisie, lireSaisieNumerique, saisieNumerique, brutDe, uniteDe, bornesDe } from "./ui/saisie.js";
 import { monterDonnees } from "./ui/donnees.js";
 import { donneesBrutes } from "./ui/secours.js";
@@ -70,7 +70,7 @@ export function signalerCorrections(corrections) {
   if (!lignes.length) { b.replaceChildren(); return; }
   const n = lignes.length, s = n > 1 ? "s" : "";
   const texte = document.createElement("span");
-  texte.textContent = `⚠ ${n} champ${s} corrigé${s} : ce profil contenait des valeurs invalides, remplacées par des valeurs sûres. Vérifie-les dans ton profil.`;
+  texte.textContent = `⚠︎ ${n} champ${s} corrigé${s} : ce profil contenait des valeurs invalides, remplacées par des valeurs sûres. Vérifie-les dans ton profil.`;
   const masquer = document.createElement("button");
   masquer.type = "button"; masquer.textContent = "Masquer";
   masquer.addEventListener("click", () => { b.hidden = true; });
@@ -89,7 +89,7 @@ function signalerIllisibles() {
   try { copies = copiesIllisibles(localStorage); } catch { /* stockage bloqué : rien à signaler */ }
   const masquees = memo.get("illisible-masque") ?? [];
   if (!b || (!SAUVETAGE.echec && copies.every((k) => masquees.includes(k)))) return;
-  $("#illisible-texte").textContent = "⚠ Des données enregistrées dans ce navigateur (profils ou scénarios) sont illisibles. " + (SAUVETAGE.echec
+  $("#illisible-texte").textContent = "⚠︎ Des données enregistrées dans ce navigateur (profils ou scénarios) sont illisibles. " + (SAUVETAGE.echec
     ? "Le stockage est plein : télécharge tes données maintenant, aucun profil ne sera enregistré d'ici là."
     : "Rien n'a été effacé : une copie est gardée, télécharge-la pour la mettre à l'abri.")
     + (SAUVETAGE.recupere ? " Le profil affiché a été retrouvé, sans ses relevés du Suivi : il s'appelle maintenant « Profil récupéré »." : "");
@@ -195,12 +195,12 @@ function rendreEndettement(p) {
       ? [l.charges - l.mensRP > 0.5 ? `crédits en cours ${eur(l.charges - l.mensRP)}` : null, `nouvelle résidence ${eur(l.mensRP)}`]
       : [l.conso > 0 ? `crédits à la consommation ${eur(l.conso)}` : null, l.mensLogement > 0 ? `logement actuel ${eur(l.mensLogement)}` : null, l.mensRP > 0 ? `résidence principale ${eur(l.mensRP)}` : null, l.mensLocatif > 0 ? `bien locatif ${eur(l.mensLocatif)}` : null]).filter(Boolean);
     const marge = (E.max / 100) * l.revenus - l.charges;
-    return `<li><div class="endet-tete"><span>${l.libelle}</span><span class="num">${pct(t)}<span class="endet-etat ${ok ? "ok" : "ko"}">${ok ? "✓ sous" : "⚠ au-dessus de"} ${E.max} %</span></span></div>
+    return `<li><div class="endet-tete"><span>${l.libelle}</span><span class="num">${pct(t)}<span class="endet-etat ${ok ? "ok" : "ko"}">${ok ? "✓ sous" : "⚠︎ au-dessus de"} ${E.max} %</span></span></div>
       <div class="endet-barre" role="img" aria-label="${pct(t)} pour ${E.max} % maximum"><span class="${ok ? "ok" : "ko"}" style="width:${Math.min(100, (100 * t) / echelle).toFixed(1)}%"></span><i style="left:${((100 * E.max) / echelle).toFixed(1)}%"></i></div>
       <div class="small muted">Revenus comptés : ${eur(l.revenus)} par mois (${revenus}). Crédits : ${credits.length > 1 ? `${credits.join(" + ")} = ${eur(l.charges)}` : credits.length ? credits[0] : "aucun"}. ${!ok ? `Dépassement : ${eur(-marge)} de mensualité en trop.` : marge < 20 ? "Au maximum autorisé : l'apport couvre le reste." : `Marge : encore ${eur(marge)} de mensualité possible.`}</div></li>`;
   }).join("");
   const Lk = E.lignes.find((l) => l.cle === "locatif" && l.taux > E.max + 0.05), noteL = $("#note-projet-locatif");
-  if (Lk && noteL && p.projetLocatif?.actif) noteL.insertAdjacentHTML("beforeend", `<br><b>⚠ Banque :</b> avec ce projet, ton taux d'endettement monterait à ${pct(Lk.taux)} (maximum ${E.max} %) : la banque refuserait ce prêt, donc <b>Trajectoire et Retraite ne le comptent pas</b>. Plus d'apport, un crédit plus long, un bien moins cher ou un achat plus tard le font baisser (voir « Ton taux d'endettement » plus bas).`);
+  if (Lk && noteL && p.projetLocatif?.actif) noteL.insertAdjacentHTML("beforeend", `<br><b>⚠︎ Banque :</b> avec ce projet, ton taux d'endettement monterait à ${pct(Lk.taux)} (maximum ${E.max} %) : la banque refuserait ce prêt, donc <b>Trajectoire et Retraite ne le comptent pas</b>. Plus d'apport, un crédit plus long, un bien moins cher ou un achat plus tard le font baisser (voir « Ton taux d'endettement » plus bas).`);
   el.innerHTML = `<ul class="endettement">${lignes}</ul>
     <p class="note" style="margin:10px 0 0">Le trait marque le maximum de ${E.max} % (assurance comprise). Au-dessus, la banque refuse en général ; elle peut déroger pour une partie de ses dossiers, surtout pour une résidence principale. Montants de chaque époque, salaire selon ton évolution de carrière${p.foyer?.actif ? ` ; foyer à deux salaires${p.foyer?.statut === "concubin" ? " (chacun imposé séparément)" : ""}` : ""}. Le détail de l'achat est dans « Trajectoire ».</p>`;
 }
@@ -545,7 +545,7 @@ function blocPocheBourse(res) {
       ${parC.map((c) => `<td class="m">${celluleAchat(c, i)}</td>`).join("")}<td class="m">${eur(apres[i])}${totApres > 0 ? `<div class="small muted">${pct((100 * apres[i]) / totApres)}</div>` : ""}</td></tr>`).join("")}
     </tbody></table></div>
     <p class="note" style="margin:6px 0 0">« Tu as déjà » : la valeur de ce que tu possèdes sur cet ETF aujourd'hui (pas le prix d'une part). ${noteCompte}${restes.length ? ` Il restera ${restes.map((x) => `${eur(x.reste)} sur le ${NOM_COMPTE[x.c]}`).join(" et ")} : laisse-les sur le compte, ils serviront le mois prochain.` : ""}</p>
-    <h3 style="margin:14px 0 6px;font-size:1rem">Exposition par devise${totApres > 0 ? " (après les achats)" : " (poids cibles)"}</h3>
+    <h3 style="margin:14px 0 6px;font-size:var(--t-l)">Exposition par devise${totApres > 0 ? " (après les achats)" : " (poids cibles)"}</h3>
     <div class="barre-devises" style="display:flex;height:12px;border-radius:6px;overflow:hidden;gap:2px">${devises.map(([d, v], i) => `<span title="${echapper(nomD(d))} : ${pct((100 * v) / totDev)}" style="flex:${v};background:var(${couleurs[i % couleurs.length]})"></span>`).join("")}</div>
     <ul class="legende-g" style="list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:wrap;gap:12px">${devises.map(([d, v], i) => `<li class="small"><span class="pastille" style="background:var(${couleurs[i % couleurs.length]})"></span>${echapper(nomD(d))} : <b>${pct((100 * v) / totDev)}</b></li>`).join("")}</ul>
     <details class="devises-etf" style="margin-top:10px"${expo.some((e) => !e) ? " open" : ""}><summary class="small"><b>Préciser l'exposition de chaque ETF</b> (en %, d'après sa fiche chez l'émetteur : « répartition géographique » ou « par devise »)</summary>
@@ -602,7 +602,7 @@ export function rendreResultats() {
   { const n = $("#total-capital-etranger"); if (n) { n.hidden = !(etranger > 0); n.textContent = etranger > 0 ? `dont ${eur(etranger)} à l'étranger` : ""; } }
   $("#total-capital-debutant").textContent = eur(res.capital);
   $("#total-capital-bas").textContent = eur(res.capital);
-  const env = (id) => (id ? plan.enveloppes[id]?.libelle ?? id : "⚠ aucun compte");
+  const env = (id) => (id ? plan.enveloppes[id]?.libelle ?? id : "⚠︎ aucun compte");
   const signe = (v) => (Math.abs(v) < 0.5 ? '<span class="muted">0 €</span>' : `<span class="${v > 0 ? "ecart-plus" : "ecart-moins"}">${v > 0 ? "+" : "−"}${eur(Math.abs(v))}</span>`);
 
   const comptes = res.reeq.comptes.map((l) => `<tr><td>${lienFiche(plan.enveloppes[l.enveloppe]?.fiche, env(l.enveloppe)) || env(l.enveloppe)}<div class="statut-compte">${texteLie(l.texte, plan.enveloppes[l.enveloppe]?.fiche)}</div></td>
@@ -902,7 +902,7 @@ const observateurDiscret = new MutationObserver((ms) => {
 function appliquerDiscret(on) {
   discret = on;
   document.documentElement.classList.toggle("discret", on);
-  const b = $("#btn-discret"); b.setAttribute("aria-pressed", String(on)); b.querySelector(".txt").textContent = ` ${on ? "Afficher" : "Masquer"} les montants`;
+  const b = $("#btn-discret"); b.setAttribute("aria-pressed", String(on)); changerIcone(b, on ? "oeil-barre" : "oeil"); b.querySelector(".txt").textContent = ` ${on ? "Afficher" : "Masquer"} les montants`;
   memo.set("discret", on);
   if (on) { masquerDans(document.body); observateurDiscret.observe(document.body, OPTIONS_OBSERVATEUR_DISCRET); }
   else {
@@ -936,7 +936,7 @@ const sombreSysteme = () => { try { return window.matchMedia("(prefers-color-sch
 function themeEffectif() { const t = document.documentElement.dataset.theme; return t === "dark" || t === "light" ? t : sombreSysteme() ? "dark" : "light"; }
 function majBoutonTheme() {
   const sombre = themeEffectif() === "dark", b = $("#btn-theme");
-  b.textContent = sombre ? "☀️ Mode clair" : "🌙 Mode sombre";
+  changerIcone(b, sombre ? "soleil" : "lune"); b.querySelector(".txt").textContent = sombre ? " Mode clair" : " Mode sombre";
   b.setAttribute("aria-pressed", String(sombre));
 }
 function appliquerTheme(t) {
@@ -975,7 +975,7 @@ function majBadgeAvances() {
   const L = reglagesAvancesActifs(etat.profil, niveauCourant(), exemple ? PROFIL_EXEMPLE : PROFIL_VIDE);
   el.hidden = L.length === 0;
   if (!L.length) { el.removeAttribute("title"); return; }
-  $("#badge-avances-titre").textContent = `⚙ ${L.length} réglage${L.length > 1 ? "s" : ""} avancé${L.length > 1 ? "s" : ""} actif${L.length > 1 ? "s" : ""}`;
+  $("#badge-avances-titre").innerHTML = `${icone("reglages")} ${L.length} réglage${L.length > 1 ? "s" : ""} avancé${L.length > 1 ? "s" : ""} actif${L.length > 1 ? "s" : ""}`;
   $("#badge-avances-liste").textContent = L.map((r) => r.libelle).join(" · ");
   el.title = L.map((r) => `• ${r.libelle}`).join("\n");
   el.dataset.niveauCible = niveauLePlusBas(L);
@@ -1532,8 +1532,8 @@ export function majBandeauScenario() {
   b.hidden = !(partage || sim);
   if (!b.hidden) {
     $("#bandeau-texte").textContent = partage
-      ? `🔗 Scénario partagé : tu peux le modifier et le simuler, rien n'est enregistré dans tes profils.${sim ? " Une simulation What-If est en cours." : ""}`
-      : "🧪 Simulation What-If en cours : rien n'est enregistré tant que tu ne gardes pas ces valeurs.";
+      ? `Scénario partagé : tu peux le modifier et le simuler, rien n'est enregistré dans tes profils.${sim ? " Une simulation What-If est en cours." : ""}`
+      : "Simulation What-If en cours : rien n'est enregistré tant que tu ne gardes pas ces valeurs.";
     $("#bandeau-annuler").hidden = !sim;
     $("#bandeau-garder").hidden = !(sim && !partage);
     $("#bandeau-retour").hidden = !partage;
@@ -1638,8 +1638,8 @@ $("#btn-partager").addEventListener("click", async () => {
     t.remove();
   }
   if (ok) {
-    bouton.textContent = "✓ Lien copié";
-    setTimeout(() => { bouton.textContent = "🔗 Partager ce profil"; }, 2200);
+    bouton.querySelector(".txt").textContent = " Lien copié ✓";
+    setTimeout(() => { bouton.querySelector(".txt").textContent = " Partager ce profil"; }, 2200);
     msg.textContent = "Lien copié. Il contient tes montants (revenus, placements…) mais ni prénom ni nom d'établissement : ne l'envoie qu'à des personnes de confiance. Les données restent dans l'adresse (après le #), elles ne sont envoyées à aucun serveur.";
   } else {
     msg.innerHTML = `Copie automatique impossible : copie ce lien à la main. <input class="texte" id="lien-partage" type="text" readonly value="${echapper(url)}" style="width:100%;margin-top:6px">`;

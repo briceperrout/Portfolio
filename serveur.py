@@ -1069,12 +1069,17 @@ class Handler(SimpleHTTPRequestHandler):
         sys.stderr.write("[plan-patrimoine] " + (fmt % args) + "\n")
 
 
+class ServeurLocal(ThreadingHTTPServer):
+    # File de 5 connexions par défaut : trop courte pour une page qui charge des dizaines de modules à la fois
+    request_queue_size = 128
+
+
 def main() -> None:
     try:
         port = int(sys.argv[1]) if len(sys.argv) > 1 else int(os.environ.get("PORT", 8080))
     except ValueError:
         sys.exit("Port invalide. Usage : python3 serveur.py [port]")
-    with ThreadingHTTPServer((HOTE, port), Handler) as httpd:
+    with ServeurLocal((HOTE, port), Handler) as httpd:
         print(f"Plan Patrimoine → http://localhost:{port}  (Ctrl+C pour arrêter)")
         if cle_openai():
             print(f"Assistant : OpenAI ({modele_chat()}) actif.")

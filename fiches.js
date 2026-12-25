@@ -22,7 +22,7 @@ export const FICHES = [
       ["Ce qui est enregistré", "Le plan, les profils des proches, les situations envoyées par les proches et leurs relevés de suivi, sur l'espace de stockage de la page."],
       ["Ce qui reste dans ton navigateur", "Le profil « Exemple » et la saisie en cours. Pour un visiteur non connecté à un compte Claude, tout reste uniquement dans son navigateur : rien n'est partagé."],
       ["Ce qu'il ne faut jamais saisir", "Numéros de compte, identifiants, mots de passe, mots de récupération bitcoin : le site n'a besoin que de montants et de dates."],
-      ["Raccourcis pratiques", "Alt + H (⌥ + H sur Mac) masque ou affiche tous les montants en euros d'un coup, par exemple pendant un partage d'écran. Le bouton ☀️ / 🌙 en haut passe en mode clair ou sombre. Cmd + P (Mac) ou Ctrl + P (PC) imprime proprement l'onglet ouvert, ou l'enregistre en PDF : sans les boutons ni la navigation, toujours en clair."],
+      ["Raccourcis pratiques", "Alt + H (⌥ + H sur Mac) masque ou affiche tous les montants en euros d'un coup, par exemple pendant un partage d'écran. Le bouton « Mode sombre », en haut (dans « Menu » sur téléphone), passe en mode clair ou sombre. Cmd + P (Mac) ou Ctrl + P (PC) imprime proprement l'onglet ouvert, ou l'enregistre en PDF : sans les boutons ni la navigation, toujours en clair."],
     ],
     sections: [
       { titre: "Les onglets", points: [

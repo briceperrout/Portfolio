@@ -7,6 +7,7 @@ Aucun appel réseau vers OpenAI : un faux serveur local joue le rôle de l'API. 
 quota utilisent un fichier temporaire (jamais `.quota-tokens.json`).
 """
 
+import contextlib
 import http.client
 import io
 import json
@@ -179,6 +180,36 @@ class RoutageUnitaire(unittest.TestCase):
         self.assertEqual(corps["messages"][0]["role"], "system")
         self.assertEqual((corps["temperature"], corps["max_tokens"]), (0.2, 800))
         self.assertNotIn("reasoning_effort", corps)
+
+
+class ServeurLocal(unittest.TestCase):
+    def test_soixante_connexions_simultanees(self):
+        """Une page ouvre des dizaines de connexions : avec la file de 5 par défaut, un tiers étaient refusées."""
+        with serveur.ServeurLocal(("127.0.0.1", 0), serveur.Handler) as httpd:
+            threading.Thread(target=httpd.serve_forever, daemon=True).start()
+            statuts, verrou = [], threading.Lock()
+
+            def charger():
+                try:
+                    c = http.client.HTTPConnection("127.0.0.1", httpd.server_address[1], timeout=10)
+                    c.request("GET", "/plan.js")
+                    r = c.getresponse()
+                    r.read()
+                    s = r.status
+                except OSError as e:
+                    s = type(e).__name__
+                with verrou:
+                    statuts.append(s)
+
+            with contextlib.redirect_stderr(io.StringIO()):
+                for _ in range(5):
+                    fils = [threading.Thread(target=charger) for _ in range(60)]
+                    for f in fils:
+                        f.start()
+                    for f in fils:
+                        f.join()
+            httpd.shutdown()
+        self.assertEqual(statuts, [200] * 300)
 
 
 class ConcordanceConfig(unittest.TestCase):

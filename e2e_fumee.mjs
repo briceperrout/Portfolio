@@ -148,6 +148,19 @@ async function verifierGraphes(page, vue, ctx) {
   return L.length;
 }
 
+// Charte : sept tailles de texte, icônes réellement dessinées, pas de défilement horizontal de la page
+async function verifierCharte(page, vue, ctx) {
+  const r = await page.evaluate((v) => {
+    const tailles = new Set(), marche = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (marche.nextNode()) { const e = marche.currentNode.parentElement; if (marche.currentNode.data.trim() && e.checkVisibility()) tailles.add(parseFloat(getComputedStyle(e).fontSize)); }
+    const vides = [...document.querySelectorAll("svg.icone")].filter((i) => i.checkVisibility() && !i.querySelector("use").getBBox().width).length;
+    return { hors: [...tailles].filter((t) => ![12, 13, 14, 16, 18, 22, 28].includes(t)), icones: document.querySelectorAll("svg.icone").length, vides, debord: document.documentElement.scrollWidth - innerWidth };
+  }, vue);
+  verifier(!r.hors.length, ctx, `${vue} : tailles de texte hors charte (${r.hors.join(", ")} px)`);
+  verifier(r.icones > 0 && !r.vides, ctx, `${vue} : ${r.icones} icône(s), dont ${r.vides} non dessinée(s)`);
+  verifier(r.debord <= 0, ctx, `${vue} : la page déborde de ${r.debord} px en largeur`);
+}
+
 async function parcourir(page, niveau, ctx, mobile, { axe = false } = {}) {
   const liste = await onglets(page);
   verifier(liste.length >= 4, ctx, `au moins 4 onglets visibles (trouvés : ${liste.length})`);
@@ -165,6 +178,7 @@ async function parcourir(page, niveau, ctx, mobile, { axe = false } = {}) {
       verifier(n > 200, ctx, `${id} : ${vue} contient du texte (${n} caractères, 200 attendus)`);
     }
     await verifierGraphes(page, vue, ctx);
+    await verifierCharte(page, vue, ctx);
     // Tout champ numérique affiché porte des bornes min et max (audit 2.4)
     const sansBornes = await page.$$eval(`${vue} input[type="number"]`, (els) => els.filter((e) => !e.hasAttribute("min") || !e.hasAttribute("max")).map((e) => e.id || e.dataset.p || e.outerHTML.slice(0, 80)));
     verifier(sansBornes.length === 0, ctx, `${id} : champs numériques sans min ou max (${sansBornes.length}) : ${sansBornes.slice(0, 8).join(", ")}`);
@@ -298,6 +312,11 @@ try {
     await pause(600); await calcule();
     await verifierGraphes(page, "#vue-trajectoire", `${c}, écran tourné`);
     await page.setViewportSize({ width: 375, height: 812 });
+    for (const { id } of await onglets(page)) {
+      await page.evaluate((i) => document.getElementById(i).click(), id);
+      await pause(300);
+      await verifierCharte(page, vueDe(id), c);
+    }
     for (const [lien, vue] of [["#suivi", "#vue-suivi"], ["#fiche-frais", "#vue-fiches"]]) {
       await page.evaluate((h) => { location.hash = h; }, lien);
       await pause(600);

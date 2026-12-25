@@ -613,7 +613,7 @@ export function choisirVoixFr(voix) {
 
 /**
  * Corps de la requête POST /api/chat. Les réponses locales (qui citent de vrais montants) n'en font jamais partie.
- * `approfondi` (toggle « 🧠 Analyse approfondie ») est transmis tel quel : le routage vers le modèle de raisonnement
+ * `approfondi` (toggle « Analyse approfondie ») est transmis tel quel : le routage vers le modèle de raisonnement
  * (toggle ou mot-clé complexe, quota journalier) est décidé côté serveur.
  */
 export function preparerRequeteCloud(question, historique, ctx, { approfondi = false, estVocal = false } = {}) {
@@ -1042,7 +1042,7 @@ export function monterAssistant({ getContexte, getCleProfil = () => "exemple:exe
     if (el.micro) el.micro.disabled = on;
     for (const b of racine.querySelectorAll(".assistant-puce")) b.disabled = on;
   }
-  /** Toggle « 🧠 Analyse approfondie » : état purement local (jamais persisté), transmis à chaque requête cloud. */
+  /** Toggle « Analyse approfondie » : état purement local (jamais persisté), transmis à chaque requête cloud. */
   function majApprofondi() {
     if (el.approfondi) el.approfondi.setAttribute("aria-pressed", String(etat.approfondi));
   }
@@ -1096,7 +1096,7 @@ export function monterAssistant({ getContexte, getCleProfil = () => "exemple:exe
 
   function majVoix() {
     if (!el.voix) return;
-    el.voix.textContent = etat.voix ? "🔊" : "🔇";
+    el.voix.querySelector("use")?.setAttribute("href", etat.voix ? "#i-son" : "#i-muet");
     el.voix.setAttribute("aria-pressed", String(etat.voix));
     el.voix.title = etat.voix
       ? `Lecture vocale activée : clique pour couper${discretActif() ? " (muette tant que les montants sont masqués)" : ""}`
@@ -1347,9 +1347,9 @@ export function monterAssistant({ getContexte, getCleProfil = () => "exemple:exe
       try { ok = document.execCommand("copy"); } catch { ok = false; }
       t.remove();
     }
-    const ancien = el.copier.textContent;
-    el.copier.textContent = ok ? "✓ Copié (profil anonymisé)" : "Copie impossible";
-    setTimeout(() => { el.copier.textContent = ancien; }, 2200);
+    const libelle = el.copier.querySelector(".txt") ?? el.copier, ancien = libelle.textContent;
+    libelle.textContent = ok ? " Copié (profil anonymisé) ✓" : " Copie impossible";
+    setTimeout(() => { libelle.textContent = ancien; }, 2200);
   }
 
   // -- ouverture / fermeture

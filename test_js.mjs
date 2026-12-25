@@ -2,7 +2,7 @@
 // Sans dépendance : `node test_js.mjs` (Node ≥ 18), ou import dynamique depuis un navigateur (retourne `resultats`).
 // Aucun appel réseau : le `fetch` vers OpenAI est remplacé par un faux amont.
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import worker, { QuotaIA, MODEL_FAST, MODEL_REASONING, choisirModele, choixRepli, corpsOpenAI, questionComplexe, tokensDuJour } from "./worker.js";
 import { CONSIGNE_VOCALE, CONSIGNES_NIVEAU, DELAI_SILENCE_MS, choisirVoixFr, decouperPhrases, apercuRequeteCloud, extraireBalises, libelleModele, preparerRequeteCloud, texteParle, resumerProfilPourLLM } from "./assistant.js";
 
@@ -1839,6 +1839,34 @@ for (const [libelle, texte] of [["forme brute", "Les frais d'entrée sont variab
   await calculer("v", "a", demande(50));
   egal(tentatives, 1, "calculer : après une erreur de chargement, aucun nouveau Worker n'est créé");
   definirFabriqueWorker(null);
+}
+
+// ---------------------------------------------------------------- charte : tailles de texte, bordures des champs, icônes
+{
+  const lireSource = (f) => readFileSync(new URL(`./${f}`, import.meta.url), "utf8");
+  const dossiers = ["ui", "vues"].flatMap((d) => readdirSync(new URL(`./${d}/`, import.meta.url)).filter((f) => f.endsWith(".js") && !/ \d+\.js$/.test(f)).map((f) => `${d}/${f}`));
+  const page = lireSource("index.html"), sources = ["index.html", "app.js", "assistant.js", "fiches.js", ...dossiers].map((f) => [f, lireSource(f)]);
+  // Sept crans, définis une fois ; ailleurs, uniquement var(--t-…) (hors impression, en points)
+  const crans = [...page.matchAll(/--(t-[a-z0-9]+): [\d.]+rem/g)].map((m) => m[1]);
+  egal(crans.length, 7, "charte : sept tailles de texte");
+  const hors = sources.flatMap(([f, s]) => [...s.matchAll(/font-size: *([\d.]+(?:rem|em|px))/g)].filter((m) => !(f === "index.html" && m[1] === "12px")).map((m) => `${f} ${m[1]}`));
+  egal(hors, [], "charte : aucune taille de texte hors des sept crans");
+  // Bordure des champs : 3:1 au moins sur chaque fond, dans chaque thème (WCAG 1.4.11)
+  const lum = (h) => { const [r, v, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * v + 0.0722 * b; };
+  const contraste = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+  const themes = page.split("--bg:").slice(1).map((t) => `--bg:${t.slice(0, 900)}`);
+  egal(themes.length, 4, "charte : clair, sombre (deux déclarations) et impression");
+  for (const [i, t] of themes.entries()) {
+    const v = (n) => t.match(new RegExp(`--${n}: (#[0-9a-f]{6})`))?.[1];
+    const pires = ["bg", "surface", "accent-soft"].map((n) => (v("bord-champ") ? contraste(v("bord-champ"), v(n)) : 0));
+    verifier(Math.min(...pires) >= 3, `charte : bordure des champs à 3:1 au moins, thème ${i + 1} (${Math.min(...pires).toFixed(2)})`);
+  }
+  // Icônes : chaque référence pointe vers un symbole défini, et aucun emoji ne reste dans l'interface
+  const symboles = new Set([...page.matchAll(/<symbol id="i-([a-z-]+)"/g)].map((m) => m[1]));
+  const refs = sources.flatMap(([f, s]) => [...s.matchAll(/#i-([a-z-]+)|icone\("([a-z-]+)"\)/g)].map((m) => [f, m[1] ?? m[2]]));
+  verifier(symboles.size >= 10 && refs.length >= 10, `charte : jeu d'icônes présent (${symboles.size} symboles, ${refs.length} usages)`);
+  egal(refs.filter(([, n]) => !symboles.has(n)), [], "charte : aucune icône sans symbole");
+  egal(sources.flatMap(([f, s]) => [...s.matchAll(/[\u{1F300}-\u{1FAFF}\u26A1\u2600\u2699\u2715]|\u26A0(?!\uFE0E)/gu)].map((m) => `${f} ${m[0]}`)), [], "charte : aucun emoji dans l'interface");
 }
 
 if (typeof process !== "undefined" && process.argv?.[1]?.endsWith("test_js.mjs")) {

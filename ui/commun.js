@@ -593,6 +593,11 @@ export const proches = {
 export function cle(c) { return `${c.col}:${c.id}`; }
 export function docCourant() { return (proches.courant.col === "profils" ? proches.liste : proches.courant.col === "situations" ? proches.situations : []).find((d) => d.id === proches.courant.id); }
 
+/** Icône du jeu défini dans index.html (<symbol id="i-…">), décorative : le bouton garde son texte ou son aria-label. */
+export const icone = (nom) => `<svg class="icone" aria-hidden="true"><use href="#i-${nom}"/></svg>`;
+/** Change l'icône d'un bouton existant. */
+export const changerIcone = (el, nom) => el.querySelector(".icone use")?.setAttribute("href", `#i-${nom}`);
+
 // Géométrie commune des graphiques SVG (trajectoire, Suivi)
 /**
  * Géométrie des graphiques pour une largeur de page : 1 unité du SVG = 1 pixel, donc un texte de 12 px mesure 12 px
