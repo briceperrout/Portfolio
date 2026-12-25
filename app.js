@@ -16,12 +16,13 @@ import { detecterAlertes } from "./alertes.js";
 import { creditsMensuelsDe } from "./credits.js";
 import { NIVEAUX, INFOS_NIVEAUX, visible, reglagesAvancesActifs, niveauLePlusBas, nomVue, libelleOnglet, suiteVue } from "./niveaux.js";
 
-import { $, clone, lire, ecrire, fusion, memo, cleProfilCourant, horsSauvegarde, keur, etat, echapper, DEPART_DEFAUT, PTZ_DEFAUT, SUCCESSION_DEFAUT, PROFIL_EXEMPLE, PROFIL_VIDE, proches, cle, docCourant, GEOM, ORDRE, COULEUR, TYPES_EV, validerProfil, decrireCorrections, verifierNombre, BORNES_PROFIL } from "./ui/commun.js";
+import { $, clone, lire, ecrire, fusion, memo, cleProfilCourant, horsSauvegarde, keur, etat, echapper, DEPART_DEFAUT, PTZ_DEFAUT, SUCCESSION_DEFAUT, PROFIL_EXEMPLE, PROFIL_VIDE, proches, cle, docCourant, GEOM, ORDRE, COULEUR, TYPES_EV, validerProfil, decrireCorrections, mettreDeCoteIllisibles, copiesIllisibles, verifierNombre, BORNES_PROFIL } from "./ui/commun.js";
 import { monterSaisie, lireSaisieNumerique, saisieNumerique, brutDe, uniteDe, bornesDe } from "./ui/saisie.js";
 import { monterDonnees } from "./ui/donnees.js";
+import { donneesBrutes } from "./ui/secours.js";
 import { monterSynchro, demarrerSynchro } from "./ui/synchro.js";
 import { monterDecouverte, profilEstVierge, ouvrirDecouverte } from "./ui/decouverte.js";
-import { monterProches, profilModifie, chargerDansFormulaire, planifierSauvegardeProfil, sauverProfilCourant, rendreEtatProfil, rendreProches, brancherProches } from "./ui/proches.js";
+import { monterProches, profilModifie, chargerDansFormulaire, planifierSauvegardeProfil, sauverProfilCourant, rendreEtatProfil, rendreProches, brancherProches, nouvelId } from "./ui/proches.js";
 import { monterProfil, rendreChoixEtablissements, rendreChoixProfil, rendreChampsPlacements, rendreArbitrageCredit, rendreScpi, blocExpositionChange, remplirProfil, apresSaisieProfil, majAideRetraite0, rendreEquilibre } from "./vues/profil.js";
 import { rendreTransmission, monterTransmission } from "./vues/transmission.js";
 import { rendreSuivi, monterSuivi, suiviCourant, ouvrirSuivi } from "./vues/suivi.js";
@@ -30,6 +31,10 @@ import { rendreTrajectoire, planifierTrajectoire, monterTrajectoire } from "./vu
 import { rendreRetraite, monterRetraite } from "./vues/retraite.js";
 
 // ---------------------------------------------------------------- outils
+
+// Avant toute lecture des profils : ce qui est illisible est mis de côté, jamais écrasé
+const SAUVETAGE = (() => { try { return mettreDeCoteIllisibles(localStorage, { id: nouvelId() }); } catch { return { copies: [], recupere: null, echec: false }; } })();
+if (SAUVETAGE.recupere) proches.courant = SAUVETAGE.recupere;
 
 // Niveau de lecture (Débutant / Intermédiaire / Avancé) : lu au plus tôt pour éviter un flash d'affichage complet.
 // Mémorisé par appareil (clé « niveau »), jamais synchronisé : estCleSynchronisable() ne l'accepte pas.
@@ -76,6 +81,23 @@ export function signalerCorrections(corrections) {
   details.append(resume, liste);
   b.replaceChildren(texte, masquer, details);
 }
+
+// Bandeau des profils illisibles : affiché tant qu'une copie n'a pas été masquée (la copie, elle, reste)
+function signalerIllisibles() {
+  const b = $("#bandeau-illisible");
+  let copies = [];
+  try { copies = copiesIllisibles(localStorage); } catch { /* stockage bloqué : rien à signaler */ }
+  const masquees = memo.get("illisible-masque") ?? [];
+  if (!b || (!SAUVETAGE.echec && copies.every((k) => masquees.includes(k)))) return;
+  $("#illisible-texte").textContent = "⚠ Des données enregistrées dans ce navigateur (profils ou scénarios) sont illisibles. " + (SAUVETAGE.echec
+    ? "Le stockage est plein : télécharge tes données maintenant, aucun profil ne sera enregistré d'ici là."
+    : "Rien n'a été effacé : une copie est gardée, télécharge-la pour la mettre à l'abri.")
+    + (SAUVETAGE.recupere ? " Le profil affiché a été retrouvé, sans ses relevés du Suivi : il s'appelle maintenant « Profil récupéré »." : "");
+  $("#btn-illisible-copie").addEventListener("click", () => telechargerFichier(`plan-patrimoine-donnees-brutes-${new Date().toISOString().slice(0, 10)}.json`, new Blob([JSON.stringify(donneesBrutes(), null, 2)], { type: "application/json" })));
+  $("#btn-illisible-masquer").addEventListener("click", () => { memo.set("illisible-masque", copies); b.hidden = true; });
+  b.hidden = false;
+}
+signalerIllisibles();
 
 // Lien magique : « #mon-profil?p=<code> » (voir recap.js). Retourne { code, profil, corrections } ou null si absent ou invalide.
 function lireProfilPartage(hash = location.hash) {

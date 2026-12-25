@@ -1,6 +1,6 @@
 // Profils des proches : sélecteur, stockage (base partagée ou ce navigateur), enregistrement automatique du profil courant.
 // Aucun effet de bord au niveau du module : les écouteurs sont posés par monterProches(), appelée une fois par app.js.
-import { $, clone, memo, fusion, etat, proches, cle, docCourant, horsSauvegarde, echapper, PROFIL_VIDE, PROFIL_EXEMPLE, validerProfil } from "./commun.js";
+import { $, clone, memo, fusion, etat, proches, cle, docCourant, horsSauvegarde, echapper, PROFIL_VIDE, PROFIL_EXEMPLE, validerProfil, mettreDeCoteIllisibles } from "./commun.js";
 import { rendreSuivi, reinitialiserBrouillonReleve } from "../vues/suivi.js";
 import { planifierTrajectoire } from "../vues/trajectoire.js";
 import { majCtaDecouverte } from "./decouverte.js";
@@ -13,13 +13,22 @@ export function profilModifie() { return !horsSauvegarde() && proches.courant.co
 export function nouvelId() { return etat.db ? etat.db.collection("profils").doc().id : `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`; }
 
 // Stockage : base partagée si disponible, sinon ce navigateur
+// Écriture locale : jamais par-dessus des fiches illisibles, et un refus du navigateur remonte à l'appelant (qui l'affiche)
+function modifierFiches(col, modifier) {
+  let illisible = false;
+  try { illisible = mettreDeCoteIllisibles(localStorage).echec; } catch { /* stockage bloqué : memo.set le signale */ }
+  const tout = memo.get(`local-${col}`) ?? {};
+  modifier(tout);
+  if (illisible || !memo.set(`local-${col}`, tout)) throw { code: "stockage du navigateur plein ou bloqué" };
+  chargerLocal();
+}
 export async function ecrireDoc(col, id, data) {
   if (etat.db) return etat.db.doc(`${col}/${id}`).set(data);
-  const tout = memo.get(`local-${col}`) ?? {}; tout[id] = data; memo.set(`local-${col}`, tout); chargerLocal();
+  modifierFiches(col, (tout) => { tout[id] = data; });
 }
 async function effacerDoc(col, id) {
   if (etat.db) return etat.db.doc(`${col}/${id}`).delete();
-  const tout = memo.get(`local-${col}`) ?? {}; delete tout[id]; memo.set(`local-${col}`, tout); chargerLocal();
+  modifierFiches(col, (tout) => { delete tout[id]; });
 }
 export function chargerLocal() {
   for (const col of ["profils", "situations"]) {

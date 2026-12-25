@@ -548,7 +548,7 @@ html.discret .num { letter-spacing: 0.05em; }
 .assistant-action:hover:not(:disabled) { background: var(--accent); color: var(--accent-ink); }
 .assistant-action-annuler { border-color: var(--line); background: var(--surface); font-weight: 500; }
 .bandeau-scenario { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; margin: 0 0 12px; padding: 9px 12px; border: 1px solid var(--warn); border-radius: var(--r); background: var(--warn-soft); color: var(--fg); font-size: 0.86rem; }
-#bandeau-corrections > span { flex: 1 1 260px; }
+#bandeau-corrections > span, #illisible-texte { flex: 1 1 260px; }
 #bandeau-corrections details { flex-basis: 100%; }
 #bandeau-corrections summary { cursor: pointer; }
 #bandeau-corrections ul { margin: 6px 0 0; padding-left: 18px; overflow-wrap: anywhere; }
@@ -664,6 +664,15 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
   <!-- Profil mal formé (stockage, import, synchro, lien) : champs corrigés par validerProfil, détail repliable (rempli par app.js) -->
   <div class="bandeau-scenario" id="bandeau-corrections" role="status" aria-live="polite" hidden></div>
 
+  <!-- Données enregistrées illisibles : copie gardée à part, jamais écrasée (app.js, signalerIllisibles) -->
+  <div class="bandeau-scenario" id="bandeau-illisible" role="status" aria-live="polite" hidden>
+    <span id="illisible-texte"></span>
+    <span class="ligne-actions">
+      <button type="button" class="principal" id="btn-illisible-copie">Télécharger mes données</button>
+      <button type="button" id="btn-illisible-masquer">Masquer</button>
+    </span>
+  </div>
+
   <!-- Scénario partagé (lien magique) ou simulation What-If : profil affiché ≠ profil enregistré -->
   <div class="bandeau-scenario" id="bandeau-scenario" role="status" aria-live="polite" hidden>
     <span id="bandeau-texte"></span>
@@ -720,10 +729,11 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
           </fieldset></div>
           <div class="panneau"><fieldset>
             <legend>Ton budget</legend>
-            <p class="note" style="margin:0">Salaire = épargne + dépenses : remplis deux des trois montants, le troisième se calcule.</p>
+            <p class="note" style="margin:0">Salaire = épargne + dépenses : remplis deux des trois montants, le troisième se calcule. Si tu remplis les trois, l'écart éventuel s'affiche.</p>
             <div class="champ"><label for="p-salaire" data-terme="net après impôt">Salaire net après impôt (versé sur ton compte)</label><div class="saisie" data-budget="salaireNetMensuel"><input id="p-salaire" type="number" min="0" step="100" data-p="salaireNetMensuel"><span>€/mois</span></div></div>
             <div class="champ"><label for="p-epargne">Épargne</label><div class="saisie" data-budget="epargneMensuelle"><input id="p-epargne" type="number" min="0" step="50" data-p="epargneMensuelle"><span>€/mois</span></div></div>
             <div class="champ"><label for="p-depenses">Dépenses (loyer et crédits compris)</label><div class="saisie" data-budget="depensesMensuelles"><input id="p-depenses" type="number" min="0" step="50" data-p="depensesMensuelles"><span>€/mois</span></div></div>
+            <div class="note" id="note-budget" role="status" hidden></div>
             <div class="champ" data-min="intermediaire"><label for="p-credits">Dont mensualités de crédits en cours (auto, conso…)</label><div class="saisie"><input id="p-credits" type="number" min="0" step="50" data-p="creditsMensuels"><span>€/mois</span></div></div>
             <p class="note" id="note-credits-derives" data-min="intermediaire" style="margin:-4px 0 0" hidden>Calculé depuis la liste de crédits ci-dessous.</p>
             <fieldset id="bloc-credits" data-min="intermediaire">
@@ -737,6 +747,7 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
               <div class="champ"><label for="c-salaire">Son salaire net après impôt</label><div class="saisie" data-budget-c="salaireNetMensuel"><input id="c-salaire" type="number" min="0" step="100" data-p="conjoint.salaireNetMensuel"><span>€/mois</span></div></div>
               <div class="champ ligne-concubin"><label for="c-epargne">Son épargne</label><div class="saisie" data-budget-c="epargneMensuelle"><input id="c-epargne" type="number" min="0" step="50" data-p="conjoint.epargneMensuelle"><span>€/mois</span></div></div>
               <div class="champ ligne-concubin"><label for="c-depenses">Ses dépenses (sa part du loyer et des crédits comprise)</label><div class="saisie" data-budget-c="depensesMensuelles"><input id="c-depenses" type="number" min="0" step="50" data-p="conjoint.depensesMensuelles"><span>€/mois</span></div></div>
+              <div class="note" id="note-budget-conjoint" role="status" hidden></div>
               <div class="champ ligne-concubin" data-min="avance"><label for="p-vue">Calculer ton patrimoine</label><select id="p-vue" data-p="foyer.vue"><option value="moi">Pour toi seul(e) : ton épargne et tes placements</option><option value="foyer">Pour le couple : épargnes et placements des deux</option></select></div>
               <div class="champ ligne-marie" data-min="intermediaire"><label for="c-part-charges">Part des dépenses du foyer payée par ton conjoint (%)</label><div class="saisie"><input id="c-part-charges" type="number" min="0" max="100" step="5" data-p="conjoint.partCharges" placeholder="non renseigné"><span>%</span></div><p class="note" style="margin:2px 0 0">Pour vérifier que chacun contribue à proportion de ses revenus.</p></div>
               <p class="note" id="aide-budget-conjoint" style="margin:0"></p>
@@ -1030,7 +1041,7 @@ dialog.assistant-apercu::backdrop { background: rgba(0, 0, 0, 0.5); }
     <div class="etape"><p><b>Étape 3 sur 4.</b> Quand acheter ta résidence principale, et comment ton patrimoine peut évoluer d'ici 70 ans, en suivant le plan.</p><a class="bouton" href="#reequilibrage">← <span data-lib="reequilibrage">Rééquilibrage</span></a></div>
     <div class="pile" id="achat-trajectoire" data-min="intermediaire" style="margin-bottom:16px"></div>
     <div class="barre-actions">
-      <label class="coche" data-min="intermediaire"><input type="checkbox" id="t-reel"> En euros d'aujourd'hui (inflation déduite)</label>
+      <label class="coche" data-min="intermediaire"><input type="checkbox" id="t-reel" checked> En euros d'aujourd'hui (inflation déduite)</label>
       <label class="coche" data-min="intermediaire"><input type="checkbox" id="t-achat" checked> Inclure l'achat de la résidence</label>
     </div>
     <div class="pile" id="trajectoire"></div>

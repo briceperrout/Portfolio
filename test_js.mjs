@@ -18,8 +18,8 @@ import { RE_MONTANT, contientMontant, masquerTexte } from "./discretion.js";
 import { DEVISES, DEVISES_COMPTES, TAUX_REFERENCE, TYPES_COMPTES_ETRANGERS, analyserTaux, tauxEffectifs, convertir, consoliderEtrangers, avecComptesEtrangers, expositionChange } from "./devises.js";
 import { eur, capitalDe, repartirEnEnveloppes, accepteArgentNeuf, consequencesDepart, allocationCible, analyser, profilDepuisDecouverte, recordBitcoinPerime } from "./moteur.js";
 import { optionFiscale } from "./evolution-fiscale.js";
-import { encoderProfilPartage, decoderProfilPartage } from "./recap.js";
-import { validerProfil, migrerProfil, VERSION_SCHEMA_PROFIL, SCHEMA_PROFIL, BORNES_PROFIL, PROFIL_EXEMPLE, PROFIL_VIDE, fusion, decrireCorrections, verifierNombre, verifierChamp, bornesDuChemin, incoherencesProfil } from "./ui/commun.js";
+import { encoderProfilPartage, decoderProfilPartage, genererRecapHTML } from "./recap.js";
+import { validerProfil, migrerProfil, VERSION_SCHEMA_PROFIL, SCHEMA_PROFIL, BORNES_PROFIL, PROFIL_EXEMPLE, PROFIL_VIDE, fusion, decrireCorrections, verifierNombre, verifierChamp, bornesDuChemin, incoherencesProfil, mettreDeCoteIllisibles, equilibrerBudget, saisisInitiaux } from "./ui/commun.js";
 import { BITCOIN_DEBUT, comparerFrais, FRAIS_CHARGE, FRAIS_OPTIMISE, RENDEMENT_BRUT_FRAIS, projeter, projeterCentral, libertePatrimoine, moisPrecaution, capitalNecessaire, generateur, fenetresHistoriques, backtesterHistorique, MATRICES_CORRELATION, REGIMES, cholesky, etalonnerRegimes, preparerCorrelations, rendementsCorreles, SCENARIO_INFLATION, scenarioInflation, executerCalcul, retraitePessimiste, contexteRetraite, evaluerRetraite, resumerScenario, sensibilite, ECARTS_SENSIBILITE } from "./projection.js";
 import { calculer, definirFabriqueWorker } from "./ui/calcul.js";
 
@@ -1511,6 +1511,82 @@ for (const [libelle, texte] of [["forme brute", "Les frais d'entrée sont variab
   for (const i of incoherencesProfil(base({ age: 50, salaireNetMensuel: 1000, epargneMensuelle: 2000, depensesMensuelles: 3000, retraite: { ageDepart: 45 } }))) {
     verifier(typeof i.message === "string" && /\b(tu|ton|ta|tes|indique|baisse|vérifie|corrige)\b/i.test(i.message), `incoherencesProfil : message tutoyé (${i.message})`);
   }
+}
+
+// ---------------------------------------------------------------- ui/commun.js : profils enregistrés illisibles, jamais écrasés
+{
+  class Stockage {
+    constructor(o = {}, refuse = () => false) { this.m = new Map(Object.entries(o)); this.refuse = refuse; }
+    get length() { return this.m.size; }
+    key(i) { return [...this.m.keys()][i] ?? null; }
+    getItem(k) { return this.m.has(k) ? this.m.get(k) : null; }
+    setItem(k, v) { if (this.refuse(k)) throw new Error("QuotaExceededError"); this.m.set(k, String(v)); }
+    removeItem(k) { this.m.delete(k); }
+  }
+  const date = new Date("2026-12-24T10:00:00Z"), opts = { date, id: "neuf" };
+  const tronque = '{"a1":{"nom":"Maman","profil":{"age":6';
+  const copie = "illisible:local-profils:2026-12-24T10:00:00.000Z";
+
+  const s1 = new Stockage({ "local-profils": tronque });
+  const r1 = mettreDeCoteIllisibles(s1, opts);
+  egal([r1.copies, s1.getItem(copie), s1.getItem("local-profils")], [[copie], tronque, null], "illisible : le texte brut est copié à part, puis la clé libérée");
+  egal(r1.recupere, null, "illisible : rien à récupérer sans brouillon de ce profil");
+
+  const sain = { "local-profils": '{"a1":{"nom":"Maman"}}', "scenarios:profils:a1": "[]", theme: "pas du json" };
+  const s2 = new Stockage(sain);
+  egal([mettreDeCoteIllisibles(s2, opts), Object.fromEntries(s2.m)], [{ copies: [], recupere: null, echec: false }, sain], "illisible : un stockage sain n'est pas touché");
+
+  for (const [nom, brut] of [["tableau", "[1]"], ["texte", '"x"'], ["null", "null"], ["vide", ""]]) {
+    const s = new Stockage({ "local-situations": brut });
+    egal(mettreDeCoteIllisibles(s, opts).copies.length, 1, `illisible : une liste de profils qui n'est pas un objet est mise de côté (${nom})`);
+  }
+  const s3 = new Stockage({ "scenarios:profils:a1": '[{"nom":"Loc' });
+  egal(mettreDeCoteIllisibles(s3, opts).copies, ["illisible:scenarios:profils:a1:2026-12-24T10:00:00.000Z"], "illisible : scénarios gardés mis de côté aussi");
+
+  // Copie impossible (stockage plein) : l'original reste en place
+  const s4 = new Stockage({ "local-profils": tronque }, (k) => k.startsWith("illisible:"));
+  egal([mettreDeCoteIllisibles(s4, opts).echec, s4.getItem("local-profils")], [true, tronque], "illisible : copie refusée, l'original n'est jamais effacé");
+
+  // Le profil ouvert a encore son brouillon : il est récupéré sous un nouvel identifiant (la synchro ne l'écrase pas, et inversement)
+  const brouillon = { "profil-courant": '{"col":"profils","id":"a1"}', "profil-v2": '{"age":61}', "profil-v2-de": '"profils:a1"' };
+  const s5 = new Stockage({ "local-profils": tronque, "scenarios:profils:a1": '[{"nom":"S"}]', ...brouillon });
+  const r5 = mettreDeCoteIllisibles(s5, opts);
+  egal(r5.recupere, { col: "profils", id: "neuf" }, "illisible : le profil ouvert est récupéré depuis son brouillon");
+  egal(JSON.parse(s5.getItem("local-profils")), { neuf: { nom: "Profil récupéré", profil: { age: 61 }, majLe: date.toISOString() } }, "illisible : fiche récupérée");
+  egal([s5.getItem("profil-courant"), s5.getItem("profil-v2-de"), s5.getItem("scenarios:profils:neuf")], ['{"col":"profils","id":"neuf"}', '"profils:neuf"', '[{"nom":"S"}]'], "illisible : profil courant, brouillon et scénarios suivent");
+  const s6 = new Stockage({ "local-profils": tronque, ...brouillon, "profil-v2-de": '"exemple:exemple"' });
+  egal(mettreDeCoteIllisibles(s6, opts).recupere, null, "illisible : le brouillon d'un autre profil n'est pas attribué");
+}
+
+// ---------------------------------------------------------------- ui/commun.js : budget (salaire = épargne + dépenses), aucune saisie écrasée
+{
+  const S = "salaireNetMensuel", E = "epargneMensuelle", D = "depensesMensuelles";
+  const b = (salaire, epargne, depenses, conjoint = 0) => ({ [S]: salaire, [E]: epargne, [D]: depenses, conjoint });
+  egal(equilibrerBudget(b(3400, 900, 0, 2600), [S, E]), { auto: D, valeur: 5100, ecart: 0 }, "budget : deux montants saisis, les dépenses se calculent (couple)");
+  // Constat de l'audit : 3 400 + 2 600, épargne 900, puis dépenses 4 300 ramenaient le salaire à 2 600
+  egal(equilibrerBudget(b(3400, 900, 4300, 2600), [S, E, D]), { auto: null, valeur: null, ecart: 800 }, "budget : trois montants saisis, rien n'est modifié et l'écart est donné");
+  egal(equilibrerBudget(b(3000, 1000, 2300), [S, E, D]).ecart, -300, "budget : épargne + dépenses au-delà des revenus, écart négatif");
+  egal(equilibrerBudget(b(3200, 1000, 2000), [D]), { auto: E, valeur: 1200, ecart: 0 }, "budget : dépenses modifiées, l'épargne se calcule et le salaire ne bouge pas");
+  egal(equilibrerBudget(b(3200, 900, 2000), [E, D]), { auto: null, valeur: null, ecart: 300 }, "budget : un salaire déjà connu n'est jamais recalculé");
+  egal(equilibrerBudget(b(0, 900, 1500), [E, D]), { auto: S, valeur: 2400, ecart: 0 }, "budget : salaire jamais renseigné, il se calcule");
+  egal(equilibrerBudget(b(2400, 1000, 1500), [E, D], S), { auto: S, valeur: 2500, ecart: 0 }, "budget : un salaire calculé continue de suivre");
+  egal(equilibrerBudget(b(0, 900, 0), [E]), { auto: null, valeur: null, ecart: 0 }, "budget : un seul montant, rien à calculer");
+  egal(equilibrerBudget(b(3000, 4000, 2000), [S, E]), { auto: D, valeur: 0, ecart: 0 }, "budget : épargne au-delà des revenus, déjà signalée par incoherencesProfil");
+  egal(saisisInitiaux(b(3200, 1000, 2200)), [], "budget : profil équilibré, rien n'est figé au chargement");
+  egal(saisisInitiaux(b(3200, 1000, 1800)), [S, E, D], "budget : un écart enregistré reste signalé après rechargement");
+  egal(saisisInitiaux(b(3200, 1000, 0)), [S, E], "budget : un montant absent reste à calculer");
+  egal(saisisInitiaux({ ...PROFIL_EXEMPLE, conjoint: 0 }), [], "budget : le profil d'exemple est équilibré");
+}
+
+// ---------------------------------------------------------------- recap.js : mêmes euros que l'écran (inflation déduite)
+{
+  const profil = { age: 35, salaireNet: 3000, epargneMensuelle: 500, depensesMensuelles: 2000, placements: { livretA: 10000, pea: 20000 } };
+  const res = analyser(PLAN, profil), proj = projeter(PLAN, profil), C = proj.central, iF = C.length - 1;
+  const html = genererRecapHTML({ plan: PLAN, nom: "Test", profil: { ...res.profil, salaireNetMensuel: 3000 }, res, proj, echeances: [], fiches: [], planDate: null, niveauNom: "Débutant" });
+  const reel = (v, i) => eur(v / Math.pow(1 + PLAN.hypotheses.inflation / 100, i));
+  verifier(html.includes(`<div><span>Patrimoine net à ${C[iF].age} ans</span><b>${reel(C[iF].net, iF)}</b></div>`), "bilan : patrimoine net en euros d'aujourd'hui");
+  verifier(html.includes(`<td class="m">${reel(C[iF].apresImpots, iF)}</td></tr>`), "bilan : tableau en euros d'aujourd'hui");
+  verifier(/euros d'aujourd'hui/.test(html) && !/euros de l'époque/.test(html), "bilan : unité annoncée");
 }
 
 // ---------------------------------------------------------------- performance de la projection sans changement de résultat

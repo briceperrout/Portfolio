@@ -398,6 +398,81 @@ try {
     await ctx.close();
   }
 
+  // Profils enregistrés illisibles : mis de côté, signalés, jamais écrasés
+  {
+    const c = "profils illisibles";
+    const { ctx, page } = await nouvellePage(browser, "intermediaire", c, null, {
+      "profil-courant": { col: "profils", id: "a1" }, "profil-v2": { age: 61 }, "profil-v2-de": "profils:a1",
+    });
+    const brut = '{"a1":{"nom":"Maman","profil":{"age":6';
+    await page.addInitScript((b) => { if (!sessionStorage.getItem("e2e-brut")) { sessionStorage.setItem("e2e-brut", "1"); localStorage.setItem("local-profils", b); } }, brut);
+    await page.goto(`${BASE}/#mon-profil`, { waitUntil: "load" });
+    await page.waitForSelector("#act-nouveau", { state: "visible", timeout: 10000 }).catch(() => {});
+    const copie = () => page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith("illisible:")).map(([, v]) => v));
+    verifier(await page.isVisible("#bandeau-illisible"), c, "un bandeau prévient que les profils sont illisibles");
+    verifier((await copie())[0] === brut, c, "le texte brut est gardé");
+    verifier((await page.inputValue("#p-age")) === "61", c, "le profil ouvert est récupéré depuis son brouillon");
+    if (await page.isVisible("#act-nouveau")) {
+      await page.click("#act-nouveau");
+      await page.fill("#nom-profil", "Test");
+      await page.click("#nom-ok");
+      await pause(500);
+    }
+    const noms = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem("local-profils"))).map((d) => d.nom).sort());
+    verifier(JSON.stringify(noms) === '["Profil récupéré","Test"]' && (await copie())[0] === brut, c, `créer un proche n'écrase rien (profils : ${noms})`);
+    if (await page.isVisible("#btn-illisible-copie")) {
+      const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 5000 }).catch(() => null), page.click("#btn-illisible-copie")]);
+      const contenu = dl ? readFileSync(await dl.path(), "utf8") : "";
+      verifier(contenu.includes("Maman"), c, "la copie se télécharge");
+      await page.click("#btn-illisible-masquer");
+      await page.reload({ waitUntil: "load" });
+      await pause(800);
+      verifier(!(await page.isVisible("#bandeau-illisible")) && (await copie())[0] === brut, c, "bandeau masqué pour de bon, copie toujours là");
+    }
+    await ctx.close();
+  }
+
+  // Un même profil donne les mêmes montants à tous les niveaux (euros d'aujourd'hui)
+  {
+    const lus = {};
+    for (const niveau of NIVEAUX) {
+      const { ctx, page } = await nouvellePage(browser, niveau, `montants ${niveau}`);
+      await page.goto(`${BASE}/#trajectoire`, { waitUntil: "load" });
+      const lire = () => (document.querySelector("#trajectoire")?.innerText.match(/\(retraite\) : patrimoine net ([^€]*€)/) ?? [])[1];
+      await attendre(page, lire);
+      lus[niveau] = await page.evaluate(lire);
+      await ctx.close();
+    }
+    verifier(!!lus.debutant && lus.debutant === lus.intermediaire && lus.debutant === lus.avance, "montants par niveau", `même patrimoine à la retraite (obtenu : ${JSON.stringify(lus)})`);
+  }
+
+  // Budget : trois montants saisis qui ne s'équilibrent pas → écart signalé, rien n'est modifié
+  {
+    const c = "budget";
+    const { ctx, page } = await nouvellePage(browser, "intermediaire", c);
+    await page.goto(`${BASE}/#mon-profil`, { waitUntil: "load" });
+    await page.waitForSelector("#p-salaire", { state: "visible", timeout: 10000 });
+    verifier(!(await page.isVisible("#note-budget")), c, "profil d'exemple équilibré : aucun écart affiché");
+    await page.selectOption("#p-situation", "marie");
+    await page.fill("#p-salaire", "3400");
+    await page.fill("#c-salaire", "2600");
+    await page.fill("#p-epargne", "900");
+    verifier((await page.inputValue("#p-depenses")) === "5100", c, "dépenses du couple calculées");
+    await page.fill("#p-depenses", "4300");
+    verifier((await page.inputValue("#p-salaire")) === "3400" && (await page.inputValue("#p-epargne")) === "900", c, `ni le salaire ni l'épargne ne bougent (salaire : ${await page.inputValue("#p-salaire")})`);
+    const note = (await page.isVisible("#note-budget")) ? await page.innerText("#note-budget") : "";
+    verifier(/800/.test(note), c, `écart de 800 € signalé (obtenu : « ${note} »)`);
+    if (note) {
+      await controlerAxe(page, c);
+      await page.reload({ waitUntil: "load" });
+      await page.waitForSelector("#p-salaire", { state: "visible", timeout: 10000 });
+      verifier(await page.isVisible("#note-budget"), c, "écart toujours signalé après rechargement");
+      await page.click('#note-budget [data-ecart="epargneMensuelle"]');
+      verifier((await page.inputValue("#p-epargne")) === "1700" && !(await page.isVisible("#note-budget")), c, "un clic ajoute l'écart à l'épargne");
+    }
+    await ctx.close();
+  }
+
   // Saisie hors bornes (audit 2.4) : message en ligne accessible, aucune valeur invalide enregistrée
   {
     const c = "saisie hors bornes";

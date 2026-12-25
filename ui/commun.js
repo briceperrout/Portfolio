@@ -27,17 +27,58 @@ export function fusion(base, sur) {
 export const crochets = { ecriture: null }; // synchronisation multi-appareils (plus bas) : prévenue après chaque écriture locale
 export const memo = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  // Retourne false si le navigateur a refusé l'écriture (stockage plein ou bloqué)
   set(k, v) {
     try {
       // Scénario partagé ou simulation What-If en cours : le brouillon enregistré du profil n'est jamais écrasé
-      if (k === "profil-v2" && horsSauvegarde()) return;
+      if (k === "profil-v2" && horsSauvegarde()) return true;
       localStorage.setItem(k, JSON.stringify(v));
       // Le brouillon du formulaire est rattaché au profil sélectionné : il ne se mélange pas avec un autre profil
       if (k === "profil-v2") localStorage.setItem("profil-v2-de", JSON.stringify(cleProfilCourant()));
-      crochets.ecriture?.(k);
-    } catch {}
+    } catch { return false; }
+    try { crochets.ecriture?.(k); } catch { /* la synchronisation ne doit pas faire échouer l'écriture locale */ }
+    return true;
   },
 };
+
+// ---------------------------------------------------------------- données enregistrées illisibles
+const PREFIXE_ILLISIBLE = "illisible:";
+const estIllisible = (k, brut) => {
+  try { const v = JSON.parse(brut); return k.startsWith("local-") ? !v || typeof v !== "object" || Array.isArray(v) : !Array.isArray(v); } catch { return true; }
+};
+const clesDe = (stockage) => Array.from({ length: stockage.length }, (_, i) => stockage.key(i));
+/** Copies brutes gardées dans ce navigateur (clés « illisible:… »), jamais synchronisées. */
+export function copiesIllisibles(stockage) { return clesDe(stockage).filter((k) => k.startsWith(PREFIXE_ILLISIBLE)); }
+/**
+ * Profils, situations et scénarios illisibles (JSON abîmé) : le texte brut est copié sous « illisible:<clé>:<date> » avant de libérer
+ * la clé, sinon la prochaine écriture l'écraserait. Copie refusée (stockage plein) : l'original reste en place et `echec` vaut true.
+ * Le profil ouvert, si son brouillon est intact, est recréé sous l'identifiant neuf `id` : la fiche d'origine, si elle revient par
+ * la synchronisation, reste distincte. Retourne { copies, recupere: { col, id } | null, echec }.
+ */
+export function mettreDeCoteIllisibles(stockage, { date = new Date(), id = null } = {}) {
+  const r = { copies: [], recupere: null, echec: false };
+  for (const k of clesDe(stockage).filter((c) => /^(local-(profils|situations)$|scenarios:)/.test(c))) {
+    const brut = stockage.getItem(k);
+    if (!estIllisible(k, brut)) continue;
+    const copie = `${PREFIXE_ILLISIBLE}${k}:${date.toISOString()}`;
+    try { stockage.setItem(copie, brut); stockage.removeItem(k); r.copies.push(copie); } catch { r.echec = true; }
+  }
+  if (!id) return r;
+  try {
+    const lireCle = (k) => JSON.parse(stockage.getItem(k));
+    const c = lireCle("profil-courant"), brouillon = lireCle("profil-v2");
+    const perdu = c && r.copies.some((k) => k.startsWith(`${PREFIXE_ILLISIBLE}local-${c.col}:`));
+    if (!perdu || !brouillon || typeof brouillon !== "object" || lireCle("profil-v2-de") !== `${c.col}:${c.id}`) return r;
+    const fiches = lireCle("local-profils") ?? {};
+    stockage.setItem("local-profils", JSON.stringify({ ...fiches, [id]: { nom: "Profil récupéré", profil: brouillon, majLe: date.toISOString() } }));
+    const scenarios = stockage.getItem(`scenarios:${c.col}:${c.id}`);
+    if (scenarios) stockage.setItem(`scenarios:profils:${id}`, scenarios);
+    stockage.setItem("profil-v2-de", JSON.stringify(`profils:${id}`));
+    stockage.setItem("profil-courant", JSON.stringify({ col: "profils", id }));
+    r.recupere = { col: "profils", id };
+  } catch { /* brouillon lui aussi illisible : la copie brute reste disponible */ }
+  return r;
+}
 
 // Profil sélectionné (« col:id »), lu dans ce navigateur : utilisable avant le chargement des profils des proches
 export function cleProfilCourant() {
@@ -53,7 +94,7 @@ export const DEPART_DEFAUT = { pays: "", destination: "ue", valeurTitres: null, 
 export const PTZ_DEFAUT = { actif: false, zone: "B1", tranche: 2, typeOperation: "collectifNeuf", personnes: null, travauxPctCout: 0 };
 export const SUCCESSION_DEFAUT = { union: "mariage", regime: "communaute_legale", optionConjoint: "auto", donationDernierVivant: false, enfantsNonCommuns: 0, testament: false, enfantMineurAuFoyer: false, biensPropres: 0, patrimoineConjointPropre: 0, clauseAV: "conjoint_puis_enfants", quotiteAssuranceEmprunteur: 100, donationAnterieure: { annee: null, montantParEnfant: 0 }, projetDonation: { valeur: 0, croissance: 3, annees: 15 } };
 export const PROFIL_EXEMPLE = {
-  age: 32, salaireNetMensuel: 3200, epargneMensuelle: 1000, depensesMensuelles: 1800, tmi: "30",
+  age: 32, salaireNetMensuel: 3200, epargneMensuelle: 1000, depensesMensuelles: 2200, tmi: "30",
   pays: "FR", statutPro: "stable", eligibleLEP: false, creditsMensuels: 0, credits: [],
   comptesEtrangers: [], tauxChange: {}, scpiDetail: { partEtrangere: 0, impotEtranger: 0, delaiJouissanceMois: null },
   futur: { actif: false, age: 40, capital: null, salaire: null, epargne: null },
@@ -417,7 +458,7 @@ export function incoherencesProfil(p) {
     const c = estObjet(p.conjoint) ? p.conjoint : {};
     const sal = num(p.salaireNetMensuel), ep = num(p.epargneMensuelle), dep = num(p.depensesMensuelles);
     const revenus = foyer === "marie" ? sal + num(c.salaireNetMensuel) : sal;
-    // Budget : salaire = épargne + dépenses (completerBudget) ; une épargne ou des dépenses au-delà des revenus ne s'équilibrent pas
+    // Budget : salaire = épargne + dépenses (equilibrerBudget) ; une épargne ou des dépenses au-delà des revenus ne s'équilibrent pas
     if (ep > revenus + 0.5) ajouter("epargneMensuelle", foyer === "marie"
       ? "L'épargne du couple dépasse vos deux salaires réunis : baisse l'épargne ou vérifie les salaires."
       : "Ton épargne dépasse ton salaire : baisse l'épargne ou corrige le salaire.");
@@ -433,7 +474,7 @@ export function incoherencesProfil(p) {
       const L = estObjet(p.logement) ? p.logement : {};
       const chezSoi = !!p.proprietaire && (L.usage ?? "rp") === "rp";
       const charges = num(p.creditsMensuels) + (p.proprietaire && num(L.creditRestant) > 0 ? num(L.mensualite) : 0) + (chezSoi ? 0 : num(p.loyerMensuel));
-      // Pas en cascade : une épargne au-delà des revenus ramène les dépenses calculées à 0 (completerBudget), seule la cause est signalée
+      // Pas en cascade : une épargne au-delà des revenus ramène les dépenses calculées à 0 (equilibrerBudget), seule la cause est signalée
       if (charges > dep + 0.5 && dep <= revenus + 0.5 && ep <= revenus + 0.5) ajouter("depensesMensuelles", "Ton loyer et tes mensualités de crédit dépassent tes dépenses, qui les comprennent pourtant : augmente les dépenses ou corrige ces montants.");
     }
     // Âges
@@ -443,6 +484,33 @@ export function incoherencesProfil(p) {
     if (PL.actif && PL.age != null && PL.age !== "" && num(PL.age) < age) ajouter("projetLocatif.age", `Cet âge est déjà passé : indique au moins ${age} ans pour l'achat.`);
   } catch { /* profil inattendu : aucune incohérence signalée plutôt qu'une exception */ }
   return r;
+}
+
+// Budget : salaire = épargne + dépenses. Un montant saisi n'est jamais remplacé ; le salaire ne se calcule que s'il n'a jamais été renseigné.
+const BUDGET_CALCULABLES = ["depensesMensuelles", "epargneMensuelle"];
+/** Montants à tenir pour saisis au chargement d'un profil : aucun s'il est équilibré, sinon ceux qui sont renseignés. */
+export function saisisInitiaux({ conjoint = 0, ...b }) {
+  const n = (k) => Number(b[k]) || 0, revenus = n("salaireNetMensuel") + (Number(conjoint) || 0);
+  if (Math.abs(revenus - n("epargneMensuelle") - n("depensesMensuelles")) <= 0.5) return [];
+  return ["salaireNetMensuel", "epargneMensuelle", "depensesMensuelles"].filter((k) => n(k) > 0);
+}
+/**
+ * `saisis` : champs saisis par la personne ; `auto` : champ calculé la fois précédente.
+ * Retourne { auto, valeur, ecart } : champ à calculer et sa valeur (null si aucun), et ce qui reste non réparti par mois (négatif si
+ * épargne + dépenses dépassent les revenus). ecart = 0 si l'épargne ou les dépenses dépassent à elles seules les revenus :
+ * incoherencesProfil le signale déjà sous le champ.
+ */
+export function equilibrerBudget({ conjoint = 0, ...b }, saisis = [], auto = null) {
+  const n = (k) => Number(b[k]) || 0, autres = Number(conjoint) || 0;
+  const ep = n("epargneMensuelle"), dep = n("depensesMensuelles"), revenus = n("salaireNetMensuel") + autres;
+  if (!saisis.includes("salaireNetMensuel") && (auto === "salaireNetMensuel" || revenus === 0)) {
+    if (auto !== "salaireNetMensuel" && !(ep > 0 && dep > 0)) return { auto: null, valeur: null, ecart: 0 };
+    return { auto: "salaireNetMensuel", valeur: Math.max(0, Math.round(ep + dep - autres)), ecart: 0 };
+  }
+  const cible = BUDGET_CALCULABLES.find((k) => !saisis.includes(k));
+  if (cible) return { auto: cible, valeur: Math.max(0, Math.round(revenus - (cible === "depensesMensuelles" ? ep : dep))), ecart: 0 };
+  const ecart = Math.round(revenus - ep - dep);
+  return { auto: null, valeur: null, ecart: ep > revenus + 0.5 || dep > revenus + 0.5 ? 0 : ecart };
 }
 
 // Message d'erreur en ligne d'un champ (DOM) : aria-invalid, <span class="erreur-champ"> (bloc, valide aussi dans un <label>) relié par aria-describedby.

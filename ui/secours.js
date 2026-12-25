@@ -2,13 +2,14 @@
 // app.js ou l'un de ses modules lève une exception pendant le chargement, le rendu initial ou le chargement des profils.
 // app.js pose data-demarre="1" sur <html> une fois démarré ; après, les erreurs ne déclenchent plus cet écran.
 // Exception assumée à « aucun effet de bord au niveau module » (règle des vues/) : c'est un point d'entrée, comme app.js.
+// donneesBrutes sert aussi au bandeau des profils illisibles (app.js).
 // Rien n'est supprimé sans confirmation : export brut d'abord, réinitialisation limitée au brouillon du profil affiché.
 
 const CLES_EXCLUES = new Set(["sync-config"]); // code et PIN de synchronisation : secrets, jamais écrits dans un fichier
 const demarre = () => document.documentElement.dataset.demarre === "1";
 let affiche = false;
 
-function donneesBrutes() {
+export function donneesBrutes() {
   const donnees = {};
   try {
     for (let i = 0; i < localStorage.length; i++) {
