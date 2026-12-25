@@ -37,6 +37,16 @@ function reinitialiser() {
   location.reload();
 }
 
+// Une nouvelle version déjà téléchargée est mise en service avant de recharger : c'est souvent elle qui répare le démarrage
+async function recharger() {
+  let attente = null;
+  try { attente = (await navigator.serviceWorker?.getRegistration())?.waiting ?? null; } catch { /* service worker indisponible */ }
+  if (!attente) { location.reload(); return; }
+  navigator.serviceWorker.addEventListener("controllerchange", () => location.reload(), { once: true });
+  attente.postMessage("passer-a-la-nouvelle-version");
+  setTimeout(() => location.reload(), 3000); // secours si le changement n'est pas annoncé
+}
+
 function bouton(texte, action, principal = false) {
   const b = document.createElement("button");
   b.type = "button"; b.textContent = texte;
@@ -64,7 +74,7 @@ function afficher() {
   actions.append(
     bouton("Exporter mes données brutes", () => exporter(message), true),
     bouton("Réinitialiser ce profil", reinitialiser),
-    bouton("Recharger", () => location.reload()),
+    bouton("Recharger", recharger),
   );
   const note = document.createElement("p");
   note.className = "note";

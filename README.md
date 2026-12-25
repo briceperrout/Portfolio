@@ -260,7 +260,8 @@ alors en mode local. `prix-m2.json` est mis en cache à la première estimation 
 > À chaque déploiement qui modifie un fichier du shell (HTML, JS, icônes, polices) ou de `dvf/`,
 > lancez `node outils/empreinte-shell.mjs`. Il réécrit `CACHE_VERSION` et `CACHE_DONNEES` dans
 > `service-worker.js` (ne les modifiez jamais à la main). L'ancien cache est purgé à l'activation, et
-> la CI vérifie les empreintes.
+> la CI vérifie les empreintes. Une page reçoit toujours une seule version du site : la nouvelle est
+> téléchargée en entier, vérifiée, puis proposée par le bandeau « Recharger ».
 
 ### Déploiement permanent (Cloudflare) et synchronisation
 

@@ -1,6 +1,6 @@
 import { PLAFONDS, ABATTEMENT_AV, decomposerSalaire, foyerFiscal, revenuImposableSalaires, impotBareme, economieDeduction, microEntreprise, remunerationSociete, optimiserRemuneration, plafondPERIndependant } from "./fiscal.js";
 import { echapperRegex as echapperRegexp } from "./utilitaires.js";
-import { projetLocatifDe } from "./locatif.js";
+import { projetLocatifDe, dureeCredit } from "./locatif.js";
 import { tauxFiscalScpi } from "./alternatifs.js";
 // =====================================================================
 //  MOTEUR — applique PLAN à un profil. Aucune valeur financière ici.
@@ -644,7 +644,7 @@ export function banqueDe(plan, profil, { sansLogementActuel = false } = {}) {
   const LG = profil.proprietaire ? profil.logement ?? {} : {};
   const partLg = (LG.part > 0 ? Math.min(100, LG.part) : 100) / 100;
   const loue = !!profil.proprietaire && LG.usage === "loue";
-  const ansCreditEx = Math.max(1, (Number(LG.finCredit) || new Date().getFullYear()) - new Date().getFullYear());
+  const ansCreditEx = dureeCredit(LG, plan.achatRP?.tauxCredit).annees;
   const credits = Math.max(0, profil.creditsMensuels ?? 0);
   const PL = projetLocatifDe(plan, profil);
   const max = plan.achatRP?.tauxEndettementMax ?? 35;
@@ -732,7 +732,7 @@ export function achatResidence(plan, profil) {
   const vendre = !!LG.vendrePourAchat && (LG.usage ?? "rp") === "rp" && Number(LG.valeur) > 0;
   const valeurPart = vendre ? Number(LG.valeur) * (LG.part > 0 ? Math.min(100, LG.part) : 100) / 100 : 0;
   const creditEx = vendre ? Math.max(0, Number(LG.creditRestant) || 0) : 0;
-  const ansCreditEx = Math.max(1, (Number(LG.finCredit) || new Date().getFullYear()) - new Date().getFullYear());
+  const ansCreditEx = dureeCredit(LG, plan.achatRP?.tauxCredit).annees;
   const venteA = (y) => (vendre ? Math.max(0, valeurPart * Math.pow(1 + (h.valorisationImmobiliere ?? 0) / 100, y) - Math.max(0, creditEx - (creditEx / ansCreditEx) * y)) : 0);
   // Règle bancaire (HCSF, 35 %) : revenus = salaire net avant impôt + 70 % des loyers perçus ; charges = tous les crédits en cours
   const banque = banqueDe(plan, profil, { sansLogementActuel: vendre });

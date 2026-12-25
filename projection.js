@@ -4,7 +4,7 @@
 //  Scénario central (rendements moyens) + éventail de scénarios tirés
 //  au hasard selon la volatilité de chaque classe.
 // =====================================================================
-import { fluxLocatif, projetLocatifDe, echeancier } from "./locatif.js";
+import { fluxLocatif, projetLocatifDe, echeancier, dureeCredit } from "./locatif.js";
 import { PRELEVEMENTS, PFU, PLAFONDS, foyerFiscal, revenuImposablePension } from "./fiscal.js";
 import { planifierRetraits, impotsAuDeces, STRATEGIES_DECUMULATION } from "./pension.js";
 import { droitsSurRegistre, reserveAVTransmissible } from "./succession.js";
@@ -379,7 +379,7 @@ function simuler(plan, profil, { achat, gauss, detail, per, retraite = null, cho
   const L = profil.proprietaire ? profil.logement ?? {} : {};
   let bienEx = Math.max(0, Number(L.valeur) || 0) * (L.part > 0 ? Math.min(100, L.part) : 100) / 100;
   let detteEx = Math.max(0, Number(L.creditRestant) || 0);
-  const anneesCreditEx = Math.max(1, (Number(L.finCredit) || new Date().getFullYear()) - new Date().getFullYear());
+  const anneesCreditEx = dureeCredit(L, plan.achatRP?.tauxCredit).annees;
   const remboursementEx = detteEx / anneesCreditEx;
   // Mensualité du crédit en cours (ta part) : libérée à la fin du crédit (ou à la revente) ; pour un bien loué, elle est dans le flux locatif
   const mensualiteEx = detteEx > 0 ? Math.max(0, Number(L.mensualite) || 0) * 12 : 0;

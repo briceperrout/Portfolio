@@ -22,6 +22,28 @@ export function mensualitePret(capital, tauxAnnuel, ans, assuranceAnnuelle = 0) 
   return hors + (capital * assuranceAnnuelle) / 100 / 12;
 }
 
+// Hypothèse de modélisation : durée retenue quand ni la fin du crédit ni une mensualité suffisante ne sont connues (signalée à l'écran)
+export const DUREE_CREDIT_SUPPOSEE = 20;
+const MOIS_MAX_CREDIT = 600; // au-delà de 50 ans, la mensualité saisie est jugée trop faible
+
+/**
+ * Années jusqu'à la fin du crédit du logement (au moins 1), comptées d'année civile en année civile comme une fin saisie.
+ * source : "saisie" (année ou « AAAA-MM »), "mensualite" (déduite du capital, du taux et de la mensualité),
+ * "insuffisante" (la mensualité ne rembourse pas le crédit) ou "inconnue" : dans ces deux cas, DUREE_CREDIT_SUPPOSEE.
+ */
+export function dureeCredit(logement, tauxParDefaut = 3.5, aujourdhui = new Date()) {
+  const L = logement ?? {}, an = aujourdhui.getFullYear();
+  const fin = parseInt(L.finCredit, 10);
+  if (fin > 0) return { annees: Math.max(1, fin - an), source: "saisie" };
+  const capital = Math.max(0, Number(L.creditRestant) || 0), m = Number(L.mensualite) || 0;
+  if (!(capital > 0)) return { annees: 1, source: "aucun" };
+  if (!(m > 0)) return { annees: DUREE_CREDIT_SUPPOSEE, source: "inconnue" };
+  const taux = L.tauxCredit == null || L.tauxCredit === "" ? tauxParDefaut : Number(L.tauxCredit) || 0, i = taux / 100 / 12;
+  const mois = i === 0 ? capital / m : m > capital * i ? -Math.log(1 - (capital * i) / m) / Math.log(1 + i) : Infinity;
+  if (!(mois <= MOIS_MAX_CREDIT)) return { annees: DUREE_CREDIT_SUPPOSEE, source: "insuffisante" };
+  return { annees: Math.max(1, Math.floor((aujourdhui.getMonth() + Math.ceil(mois - 1e-6)) / 12)), source: "mensualite" };
+}
+
 // Échéancier annuel : capital restant au début de chaque année, intérêts payés, mensualités payées
 export function echeancier(capital, tauxAnnuel, ans, mensualite = null) {
   const t = tauxAnnuel / 100, m = mensualite > 0 ? mensualite : mensualitePret(capital, tauxAnnuel, ans);
@@ -241,7 +263,7 @@ export function fluxLocatif(plan, profil, y = 0) {
   const loyers = loyersBien(plan, profil, y);
   const charges = Math.max(0, Number(L.chargesAn) || 0) * part * infl;
   const credit = Math.max(0, Number(L.creditRestant) || 0);
-  const ans = Math.max(1, (Number(L.finCredit) || new Date().getFullYear()) - new Date().getFullYear());
+  const ans = dureeCredit(L, plan.achatRP?.tauxCredit).annees;
   const ech = echeancier(credit, plan.achatRP?.tauxCredit ?? 3.5, ans, Number(L.mensualite) > 0 ? Number(L.mensualite) : null);
   const interetsAn = (j) => (credit > 0 ? ech.an(j).interets : 0);
   const { interets, paye } = credit > 0 ? ech.an(y) : { interets: 0, paye: 0 };

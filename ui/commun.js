@@ -3,6 +3,7 @@
 // monter<Nom>() (écouteurs, appelée une fois par app.js au démarrage) sans effet de bord au niveau module.
 import { PLAN } from "../plan.js";
 import { PRELEVEMENTS, PFU } from "../fiscal.js";
+import { dureeCredit, DUREE_CREDIT_SUPPOSEE } from "../locatif.js";
 export { echapper } from "../utilitaires.js";
 
 // État global de l'application : rempli par app.js (Object.assign) une fois le profil par défaut connu.
@@ -523,6 +524,12 @@ export function incoherencesProfil(p) {
       const charges = num(p.creditsMensuels) + (p.proprietaire && num(L.creditRestant) > 0 ? num(L.mensualite) : 0) + (chezSoi ? 0 : num(p.loyerMensuel));
       // Pas en cascade : une épargne au-delà des revenus ramène les dépenses calculées à 0 (equilibrerBudget), seule la cause est signalée
       if (charges > dep + 0.5 && dep <= revenus + 0.5 && ep <= revenus + 0.5) ajouter("depensesMensuelles", "Ton loyer et tes mensualités de crédit dépassent tes dépenses, qui les comprennent pourtant : augmente les dépenses ou corrige ces montants.");
+    }
+    // Crédit du logement sans fin connue ni déductible : la durée supposée est annoncée
+    if (p.proprietaire) {
+      const source = dureeCredit(estObjet(p.logement) ? p.logement : {}).source;
+      if (source === "inconnue") ajouter("logement.finCredit", `Indique l'année de fin ou la mensualité : sans elles, le calcul suppose un crédit remboursé en ${DUREE_CREDIT_SUPPOSEE} ans.`);
+      if (source === "insuffisante") ajouter("logement.finCredit", `Avec cette mensualité et ce taux, le crédit ne se rembourse pas : vérifie-les ou indique l'année de fin. En attendant, le calcul suppose ${DUREE_CREDIT_SUPPOSEE} ans.`);
     }
     // Âges
     const age = num(p.age), R = estObjet(p.retraite) ? p.retraite : {}, F = estObjet(p.futur) ? p.futur : {}, PL = estObjet(p.projetLocatif) ? p.projetLocatif : {};
