@@ -897,5 +897,21 @@ class CorpusAnonymisation(unittest.TestCase):
         self.assertIn('"anonymisation.json"', code)
 
 
+class CopiesLocales(unittest.TestCase):
+    def test_copies_macos_jamais_publiees(self):
+        """macOS crée des « nom 2.ext » : elles ne doivent pas partir avec `wrangler deploy`."""
+        import shutil, subprocess, tempfile
+        racine = os.path.dirname(os.path.abspath(__file__))
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run(["git", "init", "-q", d], check=True)
+            shutil.copy(os.path.join(racine, ".assetsignore"), os.path.join(d, ".gitignore"))
+            def ignore(nom):
+                return subprocess.run(["git", "-C", d, "check-ignore", "-q", "--no-index", nom]).returncode == 0
+            for nom in ("config-ia 2.json", "jsconfig 2.json", "anonymisation 2.json", "vues/profil 3.js"):
+                self.assertTrue(ignore(nom), nom)
+            for nom in ("index.html", "anonymisation.json", "fiscalite/2026.js", "icons/icon-192.png"):
+                self.assertFalse(ignore(nom), nom)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -4,7 +4,7 @@
 import { nomVue, texteAuNiveau } from "../niveaux.js";
 import { montrer, $, etat, echapper, GEOM, graduation, keur } from "../ui/commun.js";
 import { eur, pct, economieInteressement, capitalDe } from "../moteur.js";
-import { PFU, PRELEVEMENTS, foyerFiscal, decomposerSalaire, PLAFONDS } from "../fiscal.js";
+import { PFU, PRELEVEMENTS, foyerFiscal, decomposerSalaire, PLAFONDS, enTaux } from "../fiscal.js";
 import { OFFRES_ACTIONS, PRIMES, ENTREPRISES } from "../entreprises.js";
 import { FRAIS_CHARGE, FRAIS_OPTIMISE, comparerFrais } from "../projection.js";
 import { FICHES as CONTENU_FICHES, VERIFIE_LE, PARCOURS_DEBUTANT } from "../fiches.js";
@@ -196,7 +196,7 @@ function produitsIdeaux(res) {
   // 5. Quand le reste est plein
   L.push({ etape: 5, id: "cto", nom: "Compte-titres", fiche: "cto", badge: "Plus tard",
     pourquoi: "Pour continuer à investir en bourse sans limite quand le PEA est plein, ou pour les ETF qui n'entrent pas dans un PEA.",
-    chips: ["Sans plafond", "31,4 % sur les gains", "Disponible"],
+    chips: ["Sans plafond", `${enTaux(PFU)} sur les gains`, "Disponible"],
     ...(peaV >= 140000 || (P.cto ?? 0) > 0 ? { statut: (P.cto ?? 0) > 0 ? "fait" : "afaire", texte: (P.cto ?? 0) > 0 ? `${eur(P.cto)} dessus.` : "Ton PEA est presque plein : c'est le moment." }
       : { statut: "plustard", texte: `Quand ton PEA sera plein (${eur(peaV)} versés sur ${eur(PLAFONDS.pea)}).` }) });
   L.push({ etape: 5, id: "residence", nom: "Résidence principale", fiche: "residence", badge: "Projet de vie",

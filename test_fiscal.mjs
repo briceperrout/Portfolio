@@ -479,5 +479,25 @@ verifier("barème indexé 1,1", impotBaremeIndexe(33000, 2, 2, 1.1).impot, impot
   }, (c) => sommeDe(c.placements) + c.epargneMensuelle);
 }
 
+// ---------------------------------------------------------------- taux écrits une seule fois (fiscalite/<année>.js)
+{
+  const { readdirSync } = await import("node:fs");
+  const lire = (f) => readFileSync(new URL(f, import.meta.url), "utf8");
+  const sansCommentaires = (t) => t.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[\s;,{(])\/\/.*$/gm, "$1");
+  const { PS_CAPITAL, PS_PATRIMOINE, IR_AV_8ANS, IR_PFU } = FISCALITE.prelevements, virgule = (x) => String(Math.round(x * 10) / 10).replace(".", ",");
+  const taux = [PFU, PS_CAPITAL, PS_PATRIMOINE, IR_AV_8ANS + PS_PATRIMOINE, PLAN.fiscalite.or.taxeForfaitaire, PLAN.fiscalite.or.plusValue].map(virgule);
+  const re = new RegExp(`(?<![\\d,])(?:${taux.join("|")})[ \u00a0\u202f]%`, "g");
+  const modules = [...["app", "moteur", "projection", "succession", "locatif", "immobilier", "calendrier", "alertes", "assistant", "plan", "recap"].map((f) => `./${f}.js`), ...["vues", "ui"].flatMap((d) => readdirSync(new URL(`./${d}/`, import.meta.url)).filter((f) => /^[\w-]+\.js$/.test(f)).map((f) => `./${d}/${f}`))];
+  for (const f of modules) {
+    const trouves = sansCommentaires(lire(f)).split("\n").filter((l) => !/^- Écris les chiffres normalement/.test(l)).flatMap((l) => l.match(re) ?? []);
+    verifier(`${f} : aucun taux fiscal recopié (${trouves.join(", ")})`, trouves.length, 0, 0);
+  }
+  // Fiches et lexique : textes rédigés à la main, donc relus à chaque changement de millésime
+  for (const f of ["./fiches.js", "./lexique.js"]) {
+    const perimes = [...lire(f).matchAll(/(?:flat tax|PFU)[^.;,(%]{0,14}?(\d+(?:,\d)?)[ \u00a0\u202f]?%/gi)].filter((m) => ![virgule(PFU), virgule(IR_PFU + PS_PATRIMOINE)].includes(m[1])).map((m) => m[0]);
+    verifier(`${f} : flat tax au taux de ${FISCALITE.millesime} (${perimes.join(" ; ")})`, perimes.length, 0, 0);
+  }
+}
+
 console.log(`${ok} vérifications réussies, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

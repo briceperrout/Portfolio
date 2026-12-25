@@ -8,7 +8,7 @@ import { genererRecapHTML, encoderProfilPartage, decoderProfilPartage } from "./
 import { FICHES as CONTENU_FICHES } from "./fiches.js";
 import { lierTermes } from "./lexique.js";
 import { estimerPension } from "./pension.js";
-import { decomposerSalaire, foyerFiscal, PRELEVEMENTS, PFU, alerteMillesime } from "./fiscal.js";
+import { decomposerSalaire, foyerFiscal, PRELEVEMENTS, PFU, alerteMillesime, enTaux, MILLESIME } from "./fiscal.js";
 import { endettementBancaire, simulerIndependant } from "./moteur.js";
 import { monterAssistant } from "./assistant.js";
 import { masquerTexte, contientMontant } from "./discretion.js";
@@ -175,7 +175,7 @@ export function texteTauxLoyers(T, debut = "") {
     : T.franchit ? `tes loyers font passer une partie de tes revenus de la tranche à ${T.tmiSans} % à celle à ${T.tmiAvec} %`
     : Math.abs(T.taux - T.tmiSans) > 1 && T.tmiSans > 0 ? `tranche à ${T.tmiSans} %, plus la décote qui diminue quand les revenus montent`
     : `tranche à ${T.tmiSans} %${T.estimee ? ", estimée depuis ton salaire" : ""}`;
-  return `${debut}Impôt sur les loyers calculé à <b>${t}</b> (${pourquoi}), plus 17,2 % de prélèvements sociaux. Si tu as d'autres revenus que ton salaire, indique ta tranche dans « Ton budget ».`;
+  return `${debut}Impôt sur les loyers calculé à <b>${t}</b> (${pourquoi}), plus ${enTaux(PRELEVEMENTS.PS_PATRIMOINE)} de prélèvements sociaux. Si tu as d'autres revenus que ton salaire, indique ta tranche dans « Ton budget ».`;
 }
 
 // Taux d'endettement selon la règle des banques (HCSF) : aujourd'hui, puis après chaque projet
@@ -1209,7 +1209,7 @@ const GROUPES = [
     { c: "hypotheses.valorisationImmobiliere", l: "Valorisation de la résidence", u: "%/an", pas: 0.1 },
     { c: "hypotheses.simulations", l: "Scénarios tirés au hasard", u: "", pas: 100 },
   ] },
-  { titre: "Fiscalité à la sortie", aide: "Part des gains prélevée si l'on vendait tout (règles 2026 : flat tax 31,4 %, PEA de plus de 5 ans 18,6 %, assurance-vie de plus de 8 ans 7,5 % + 17,2 %, SCPI : TMI + 17,2 %). À revérifier chaque année.", champs: [
+  { titre: "Fiscalité à la sortie", aide: `Part des gains prélevée si l'on vendait tout (règles ${MILLESIME} : flat tax ${enTaux(PFU)}, PEA de plus de 5 ans ${enTaux(PRELEVEMENTS.PS_CAPITAL)}, assurance-vie de plus de 8 ans ${enTaux(PRELEVEMENTS.IR_AV_8ANS)} + ${enTaux(PRELEVEMENTS.PS_PATRIMOINE)}, SCPI : TMI + ${enTaux(PRELEVEMENTS.PS_PATRIMOINE)}). À revérifier chaque année.`, champs: [
     { c: "fiscalite.gains.pea", l: "PEA (plus de 5 ans)", u: "%", pas: 0.1 },
     { c: "fiscalite.gains.cto", l: "Compte-titres", u: "%", pas: 0.1 },
     { c: "fiscalite.gains.assuranceVie", l: "Assurance-vie (plus de 8 ans)", u: "%", pas: 0.1 },

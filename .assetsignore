@@ -10,6 +10,10 @@
 *.pem
 *.key
 
+# Copies locales « nom 2.ext » faites par macOS : elles échapperaient aux noms exacts ci-dessous
+* [0-9].*
+* [0-9]
+
 # Sources serveur, configuration et outillage (le Worker est déployé via « main », pas comme fichier statique)
 worker.js
 config-ia.json

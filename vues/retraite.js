@@ -6,7 +6,7 @@ import { $, ouvrirPli, poserCle, suivrePlis, etat, memo, echapper, keur, ORDRE, 
 import { eur, pct } from "../moteur.js";
 import { eurArrondi, eurEnviron, formulerChances } from "../utilitaires.js";
 import { libertePatrimoine, capitalNecessaire, contexteRetraite, evaluerRetraite } from "../projection.js";
-import { ABATTEMENT_AV, PRELEVEMENTS, SEUIL_PRIMES_AV } from "../fiscal.js";
+import { ABATTEMENT_AV, PRELEVEMENTS, PFU, SEUIL_PRIMES_AV, enTaux } from "../fiscal.js";
 import { reserveAVTransmissible } from "../succession.js";
 import { estimerPension, ageEnTexte } from "../pension.js";
 import { projectionCourante, projectionEnCache, obtenirProjection, marquerCalculEnCours, finCalcul, graphiqueEventail, blocObjectifs } from "./projection-commune.js";
@@ -222,8 +222,8 @@ ${economieRetraitsHtml(D)}
     <section class="panneau" id="ret-impots" data-min="avance">${ouvrirPli("ret-impots", "Impôts et transmission", `${eurEnviron(Math.max(0, medF))} à transmettre`)}
       <ul class="points" style="margin-top:10px">
         <li>${texteLie(`Assurance-vie de plus de 8 ans : l'abattement annuel (${eur(ABATTEMENT_AV.seul)} de gains, ${eur(ABATTEMENT_AV.couple)} pour un couple marié ou pacsé) est utilisé chaque année par des rachats partiels ; au-delà, les gains paient ${pct(PRELEVEMENTS.IR_AV_8ANS)} d'impôt (${pct(PRELEVEMENTS.IR_PFU)} sur la part des contrats dépassant ${eur(SEUIL_PRIMES_AV)} de versements) et ${pct(PRELEVEMENTS.PS_PATRIMOINE)} de prélèvements sociaux.`)}</li>
-        <li>${texteLie("PEA de plus de 5 ans : retraits sans impôt sur le revenu, seulement 18,6 % de prélèvements sociaux sur la part de gains. Il est consommé avant le compte-titres, imposé à 31,4 % sur la part de gains de chaque vente.")}</li>
-        <li>${texteLie("PER : la sortie en capital est lissée sur les années restantes, en restant dans ta tranche d'imposition (les versements déduits sont imposés au barème, les gains à 31,4 %), pour éviter une grosse facture d'un seul coup.")}</li>
+        <li>${texteLie(`PEA de plus de 5 ans : retraits sans impôt sur le revenu, seulement ${enTaux(PRELEVEMENTS.PS_CAPITAL)} de prélèvements sociaux sur la part de gains. Il est consommé avant le compte-titres, imposé à ${enTaux(PFU)} sur la part de gains de chaque vente.`)}</li>
+        <li>${texteLie(`PER : la sortie en capital est lissée sur les années restantes, en restant dans ta tranche d'imposition (les versements déduits sont imposés au barème, les gains à ${enTaux(PFU)}), pour éviter une grosse facture d'un seul coup.`)}</li>
         <li>${texteLie("Pour transmettre, l'assurance-vie est l'outil le plus avantageux : les sommes versées avant 70 ans sont transmises jusqu'à 152 500 € par bénéficiaire sans droits de succession ; après 70 ans, 30 500 € de versements au total (les gains sont exonérés). Le PEA, lui, est fermé au décès et entre dans la succession.")}</li>
         <li>${reserveAVTransmissible(etat.profil) > 0 ? texteLie(`L'assurance-vie des versements faits avant 70 ans est gardée pour la fin : elle se transmet jusqu'à 152 500 € par bénéficiaire sans droits de succession, soit ${eur(reserveAVTransmissible(etat.profil))} mis de côté pour ta situation (choix « Consommer » pour l'utiliser plus tôt). À faire valider par un conseiller ou un notaire selon ta situation.`) : `L'assurance-vie n'est pas mise de côté pour la transmission : ton conjoint ou partenaire est bénéficiaire de la clause et déjà exonéré de droits. Pour profiter de l'abattement de 152 500 € par bénéficiaire, désigne tes enfants dans la clause (réglage dans l'onglet <a class="lien-fiche" href="#transmission">Transmission</a>), puis l'assurance-vie sera gardée pour la fin.`}</li>
         <li>Droits de succession, abattements, donations : <a class="lien-fiche" href="#fiche-heritage">tout sur l'héritage</a>. Pour aller plus loin : <a class="lien-fiche" href="#fiche-optimisation-fiscale">optimisation fiscale</a>.</li>

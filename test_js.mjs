@@ -217,6 +217,9 @@ try {
   r = await worker.fetch(requeteChat({ ...ENTETES_CHAT, "CF-Connecting-IP": "203.0.113.7" }), { ...ENV, QUOTA_IA: espaceDO(instNeuve()), LIMITE_CHAT: { limit: async (o) => { cleLimite = o.key; return { success: true }; } } });
   await r.text();
   egal([r.status, cleLimite], [200, "203.0.113.7"], "débit : liaison LIMITE_CHAT acceptée, clé = IP");
+  const clesV6 = [];
+  for (const ip of ["2001:db8:1:2:aaaa::1", "2001:db8:1:2:bbbb::2"]) await worker.fetch(requeteChat({ ...ENTETES_CHAT, "CF-Connecting-IP": ip }), { ...ENV, QUOTA_IA: espaceDO(instNeuve()), LIMITE_CHAT: { limit: async (o) => { clesV6.push(o.key); return { success: true }; } } });
+  egal(clesV6, ["2001:db8:1:2::/64", "2001:db8:1:2::/64"], "débit : deux adresses IPv6 du même réseau partagent la même limite");
   r = await worker.fetch(requeteChat(), { ...ENV, QUOTA_IA: espaceDO(instNeuve()), LIMITE_CHAT: { limit: async () => { throw new Error("panne"); } } });
   await r.text();
   egal(r.status, 200, "débit : liaison défaillante → repli mémoire");

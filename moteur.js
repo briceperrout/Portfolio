@@ -1,4 +1,4 @@
-import { PLAFONDS, decomposerSalaire, foyerFiscal, revenuImposableSalaires, impotBareme, economieDeduction, microEntreprise, remunerationSociete, optimiserRemuneration, plafondPERIndependant } from "./fiscal.js";
+import { PLAFONDS, ABATTEMENT_AV, decomposerSalaire, foyerFiscal, revenuImposableSalaires, impotBareme, economieDeduction, microEntreprise, remunerationSociete, optimiserRemuneration, plafondPERIndependant } from "./fiscal.js";
 import { echapperRegex as echapperRegexp } from "./utilitaires.js";
 import { projetLocatifDe } from "./locatif.js";
 import { tauxFiscalScpi } from "./alternatifs.js";
@@ -1462,7 +1462,7 @@ export function consignes(plan, profil, { alloc, lignes, reeq, achat, per, abond
   if (avDetenue && profil.assuranceVie?.dateOuverture) {
     const age = anneesDepuis(profil.assuranceVie.dateOuverture);
     if (age != null && age < 8) out.push({ niveau: "info", fiche: "assurance-vie", texte: `Assurance-vie de moins de 8 ans : en cas de rachat, fiscalité moins favorable qu'après ${Math.ceil(8 - age)} an(s) supplémentaires.` });
-    if (profil.couple && profil.marie) out.push({ niveau: "info", fiche: "assurance-vie", texte: "Couple marié ou pacsé : après 8 ans, l'abattement sur les gains retirés est de 9 200 € par an au lieu de 4 600 €." });
+    if (profil.couple && profil.marie) out.push({ niveau: "info", fiche: "assurance-vie", texte: `Couple marié ou pacsé : après 8 ans, l'abattement sur les gains retirés est de ${eur(ABATTEMENT_AV.couple)} par an au lieu de ${eur(ABATTEMENT_AV.seul)}.` });
   }
 
   const etape = plan.remplissage.bitcoin?.find((e) => typeof e === "object" && e.max != null);
