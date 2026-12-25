@@ -175,7 +175,7 @@ export function rendreTransmission() {
       part.innerHTML = `<section class="panneau">
         <h2>En cas de séparation</h2>
         <p class="small muted" style="margin:0 0 8px">Situation actuelle : ${SITUATION_TEXTE[sep.situation] ?? sep.situation}${regime}.</p>
-        <div class="table-wrap"><table><thead><tr><th></th><th class="m">Biens propres</th><th class="m">Part des biens communs ou indivis</th><th class="m">Dettes</th><th class="m">Patrimoine net</th></tr></thead><tbody>${ligne("Toi", sep.A)}${ligne(prenom, sep.B)}</tbody></table></div>
+        <div class="table-wrap"><table><thead><tr><th><span class="sr">Personne</span></th><th class="m">Biens propres</th><th class="m">Part des biens communs ou indivis</th><th class="m">Dettes</th><th class="m">Patrimoine net</th></tr></thead><tbody>${ligne("Toi", sep.A)}${ligne(prenom, sep.B)}</tbody></table></div>
         <p style="margin:8px 0 0">${phraseEcart}</p>
         <details style="margin-top:8px"><summary class="small">Hypothèses et points non pris en compte</summary><ul class="points">${sep.hypotheses.map((h) => `<li>${echapper(h)}</li>`).join("")}</ul><p class="small" style="margin:6px 0 0">Non pris en compte :</p><ul class="points">${sep.horsPerimetre.map((h) => `<li>${echapper(h)}</li>`).join("")}</ul></details>
         <p class="note" style="margin:8px 0 0">Estimation indicative : seul un notaire ou un avocat chiffre un partage réel.</p>

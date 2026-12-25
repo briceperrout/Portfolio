@@ -534,6 +534,67 @@ try {
     await ctx.close();
   }
 
+  // Toucher et clavier : champs lisibles, zones assez grandes, tableaux et contenu atteignables sans souris
+  for (const [niveau, vues] of [["debutant", ["mon-profil", "reequilibrage", "fiches", "fiche-pea"]], ["avance", ["mon-profil", "reequilibrage", "trajectoire", "retraite", "transmission", "suivi", "mon-plan", "fiche-pea"]]]) {
+    const c = `toucher et clavier (${niveau}, 375 px)`;
+    const { ctx, page } = await nouvellePage(browser, niveau, c, { width: 375, height: 812 });
+    await page.goto(`${BASE}/`, { waitUntil: "load" });
+    await attendre(page, () => document.documentElement.dataset.demarre === "1");
+    for (const v of vues) {
+      await page.evaluate((h) => { location.hash = h; }, v); await pause(500);
+      await attendre(page, () => !document.querySelector('section:not([hidden]) [aria-busy="true"], section:not([hidden]) .calcul-en-cours')); await pause(v === "trajectoire" || v === "retraite" ? 1200 : 200);
+      await deplier(page, "section:not([hidden])"); await pause(150);
+      const m = await page.evaluate(() => {
+        const vus = (sel) => [...document.querySelectorAll(`section:not([hidden]) ${sel}`)].filter((e) => e.checkVisibility() && e.offsetWidth > 0);
+        return {
+          etroits: vus('input[type="number"]').filter((e) => e.offsetWidth < 60 || e.offsetHeight < 30).map((e) => `${e.id || e.getAttribute("aria-label")} ${e.offsetWidth}x${e.offsetHeight}`),
+          petits: vus("details > summary").filter((e) => e.offsetHeight < 44 && getComputedStyle(e).pointerEvents !== "none").map((e) => `${e.textContent.trim().slice(0, 30)} ${e.offsetHeight}`),
+          fiches: vus(":is(ol.a-faire, ul.infos) .fiche .lien-fiche, a.retour").filter((e) => e.getBoundingClientRect().height < 44).length,
+          tableaux: vus(".table-wrap").filter((t) => t.scrollWidth > t.clientWidth && t.tabIndex !== 0).length,
+        };
+      });
+      verifier(!m.etroits.length, c, `${v} : champs trop petits pour lire la saisie (${m.etroits.slice(0, 5).join(" ; ")})`);
+      verifier(!m.petits.length, c, `${v} : titres à déplier de moins de 44 px (${m.petits.slice(0, 4).join(" ; ")})`);
+      verifier(!m.fiches, c, `${v} : ${m.fiches} lien(s) de fiche de moins de 44 px`);
+      verifier(!m.tableaux, c, `${v} : ${m.tableaux} tableau(x) à faire glisser hors d'atteinte du clavier`);
+      if (AXE_SOURCE) {
+        if (!(await page.evaluate(() => typeof window.axe === "object"))) await page.evaluate(AXE_SOURCE);
+        const r = await page.evaluate(async () => (await window.axe.run(document, { runOnly: { type: "rule", values: ["landmark-one-main", "region", "empty-table-header", "heading-order", "scrollable-region-focusable"] }, resultTypes: ["violations"] })).violations.map((x) => `${x.id} ×${x.nodes.length} ${x.nodes[0].target.join(" ")}`));
+        verifier(!r.length, c, `${v} : repères, titres et tableaux (${r.join(" ; ")})`);
+      }
+    }
+    await ctx.close();
+  }
+  // Poche bourse : montant et prix lisibles, rien de caché à droite, à toutes les largeurs
+  for (const width of [320, 375, 820, 1000, 1280]) {
+    const c = `poche bourse (${width} px)`;
+    const { ctx, page } = await nouvellePage(browser, "avance", c, { width, height: 812 });
+    await page.goto(`${BASE}/#reequilibrage`, { waitUntil: "load" });
+    await attendre(page, () => document.querySelector("[data-ligne-bourse]")); await deplier(page, "#vue-reequilibrage");
+    for (const [sel, val] of [["[data-ligne-bourse]", "12500"], ["[data-prix-etf]", "52.35"]]) {
+      await page.locator(sel).first().fill(val); await page.keyboard.press("Tab"); await pause(400);
+      const e = await page.locator(sel).first().evaluate((x) => ({ v: x.value, entier: x.scrollWidth <= x.clientWidth + 1, l: x.offsetWidth }));
+      verifier(e.v === val && e.entier && e.l >= 60, c, `${sel} : saisie gardée et lisible en entier (${JSON.stringify(e)})`);
+    }
+    const reste = await page.locator("[data-ligne-bourse]").first().evaluate((x) => { const t = x.closest(".table-wrap"); return t.scrollWidth - t.clientWidth; });
+    verifier(reste <= 0, c, `tableau entier visible (${reste} px cachés à droite)`);
+    await ctx.close();
+  }
+  // Lien d'évitement : premier arrêt au clavier, il mène au contenu sans changer de vue
+  {
+    const c = "lien d'évitement";
+    const { ctx, page } = await nouvellePage(browser, "avance", c);
+    await page.goto(`${BASE}/#reequilibrage`, { waitUntil: "load" });
+    await attendre(page, () => document.documentElement.dataset.demarre === "1");
+    await page.keyboard.press("Tab");
+    verifier(await page.evaluate(() => document.activeElement.textContent.trim()) === "Aller au contenu", c, "premier élément atteint avec Tab");
+    await page.keyboard.press("Enter");
+    verifier(await page.evaluate(() => document.activeElement.id === "contenu" && location.hash === "#reequilibrage" && !document.getElementById("vue-reequilibrage").hidden), c, "le focus passe au contenu, la vue reste la même");
+    await page.keyboard.press("Tab");
+    verifier(await page.evaluate(() => !!document.activeElement.closest("#contenu section")), c, "l'arrêt suivant est dans la vue");
+    await ctx.close();
+  }
+
   // Hors ligne : après un premier chargement (service worker actif, Paris consulté), l'app redémarre et calcule sans réseau
   {
     const c = "hors-ligne";
