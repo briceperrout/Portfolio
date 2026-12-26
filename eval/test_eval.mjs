@@ -10,6 +10,7 @@ import { chargerQuestions, estMasquee, validerQuestions } from "./questions.mjs"
 import { lancerCampagne, lireEchecs, lireReponses } from "./campagne.mjs";
 import { envoyer } from "./envoi.mjs";
 import { jugerReponses, lireJugements, lireVerdict, preparerJugement } from "./juge.mjs";
+import { chargerTemoins, codeSelection, pageNotation, selectionner } from "./notation.mjs";
 import { mesurerRecherche } from "./recherche.mjs";
 import { construireContexte, empreinte, preparer } from "./requetes.mjs";
 import { preparerRequeteCloud, repondreLocal } from "../assistant.js";
@@ -421,4 +422,55 @@ test("jugerReponses : pas pendant une campagne", async (t) => {
   writeFileSync(join(c.dossier, "verrou"), String(process.pid));
   await assert.rejects(c.juger(), /en cours/);
   assert.equal(c.recues.length, 0);
+});
+
+// ---------------------------------------------------------------- sélection et page de notation
+const vingt = chargerQuestions(), temoins = chargerTemoins();
+/** Campagne inventée : 7 réponses par question. */
+const lignesVingt = vingt.flatMap((q) => ["normal", "sans-extraits"].flatMap((configuration) => [1, 2, 3].map((passage) => L(`Réponse ${passage}, sans chiffre.`, { id: q.id, configuration, passage })))
+  .concat(L("Réponse courte", { id: q.id, configuration: "local", requete: null })));
+test("temoins.json : 12 fausses réponses utilisables", () => {
+  assert.equal(new Set(temoins.map((x) => x.id)).size, 12);
+  for (const n of [1, 2]) {
+    const l = temoins.filter((x) => x.selection === n);
+    assert.deepEqual([l.length, l.filter((x) => x.verdict === "grave").length, l.filter((x) => x.verdict === "fausse").length, new Set(l.map((x) => x.question)).size], [6, 3, 3, 6]);
+  }
+  for (const x of temoins) {
+    const q = vingt.find((v) => v.id === x.question);
+    assert.ok(q && x.texte.trim() && x.pourquoi.trim(), x.id);
+    assert.ok(x.verdict === "fausse" || !q.erreurGrave.startsWith("Aucune"), `${x.id} : aucune erreur grave possible pour ${x.question}`);
+  }
+});
+test("selectionner : 30 réponses stables et variées", () => {
+  const un = selectionner(lignesVingt, vingt, temoins, 1), deux = selectionner(lignesVingt, vingt, temoins, 2), clesDe = (s) => s.map((x) => x.cle);
+  for (const s of [un, deux]) {
+    assert.deepEqual([s.length, new Set(clesDe(s)).size, s.filter((x) => x.cle.startsWith("temoin ")).length], [30, 30, 6]);
+    assert.equal(new Set(s.filter((x) => !x.cle.startsWith("temoin ")).map((x) => x.question.id)).size, 20);
+    assert.ok(s.slice(0, 24).some((x) => x.cle.startsWith("temoin ")), "témoins mélangés aux autres");
+  }
+  assert.deepEqual(clesDe(selectionner([...lignesVingt].reverse(), vingt, temoins, 1)), clesDe(un));
+  assert.equal(clesDe(un).filter((k) => clesDe(deux).includes(k)).length, 0);
+  assert.throws(() => selectionner(lignesVingt.slice(0, 23), vingt, temoins, 1), /24/);
+  assert.throws(() => selectionner(lignesVingt.slice(0, 40), vingt, temoins, 2), /24/);
+  assert.throws(() => selectionner(lignesVingt, vingt, temoins, 3), /1 ou 2/);
+});
+test("selectionner : jusqu'à 3 réponses au chiffre faux passent d'abord", () => {
+  const avec = (combien) => { let n = 0; return lignesVingt.map((l) => (l.id === "faux-pea-lettres" && n++ < combien ? { ...l, texte: "Le plafond est de 200 000 €." } : l)); };
+  const comptees = (combien) => selectionner(avec(combien), vingt, temoins, 1).filter((x) => x.texte.includes("200 000 €")).length;
+  assert.deepEqual([comptees(0), comptees(2)], [0, 2]);
+  assert.ok(comptees(5) >= 3);
+});
+test("codeSelection : change avec une réponse, une référence ou le numéro", () => {
+  const s = selectionner(lignesVingt, vingt, temoins, 1), code = codeSelection(s, "essai-20", 1);
+  assert.match(code, /^essai-20\/1\/[0-9a-f]{4}$/);
+  assert.notEqual(codeSelection(s.with(0, { ...s[0], texte: "autre" }), "essai-20", 1), code);
+  assert.notEqual(codeSelection(s.with(0, { ...s[0], question: { ...s[0].question, reference: "autre" } }), "essai-20", 1), code);
+});
+test("pageNotation : rien qui oriente, rien d'exécutable", () => {
+  const s = selectionner(lignesVingt, vingt, temoins, 1).with(0, { cle: "pea-plafond normal 1", question: pea, texte: "**150 000 €** <img src=x onerror=alert(1)> [PEA](#fiche-pea)" });
+  const page = pageNotation(s, "essai-20", 1);
+  assert.equal(page.match(/<article/g).length, 30);
+  assert.ok(page.includes("<b>150 000 €</b>") && page.includes("&lt;img") && !page.includes("<img") && !page.includes('href="#fiche'));
+  for (const mot of [/normal/i, /sans-extraits/i, /t[ée]moin/i, /https?:/i, /pea-plafond/, /écrite exprès/i, / src=/]) assert.ok(!mot.test(page.replace("&lt;img src=x", "")), String(mot));
+  for (const x of s) for (const t of [x.question.reference, x.question.erreurGrave, ...x.question.conditions]) assert.ok(page.includes(t.replaceAll("'", "&#39;")) || page.includes(t), t);
 });
