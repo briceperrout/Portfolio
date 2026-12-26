@@ -51,6 +51,8 @@ function apresChangementListes() {
   }
   rendreProches();
   if (!$("#vue-suivi").hidden) rendreSuivi();
+  // Premier affichage avant la lecture des profils, ou profil renommé ailleurs : ces deux pages citent son nom
+  if (etat.resultat && (!$("#vue-accueil").hidden || !$("#vue-reequilibrage").hidden)) rendreResultats();
 }
 
 export function chargerDansFormulaire(p) {

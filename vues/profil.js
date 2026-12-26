@@ -1009,7 +1009,7 @@ export function majClesProfil() {
   o("achat", p.projetRP?.actif ? (p.projetRP.prix > 0 ? eur(p.projetRP.prix) : "Prix à indiquer") : "Aucun projet");
   o("locatif", p.projetLocatif?.actif ? (p.projetLocatif.prix > 0 ? eur(p.projetLocatif.prix) : "Prix à indiquer") : "Aucun projet");
   const age = p.retraite?.ageDepart ?? etat.brouillon.hypotheses?.ageRetraite ?? 64;
-  o("retraite", `À ${age} ans${p.retraite?.revenu > 0 ? `, ${eur(p.retraite.revenu)} par mois` : ""}`);
+  o("retraite", `${p.statutPro === "retraite" ? "Déjà à la retraite" : `À ${age} ans`}${p.retraite?.revenu > 0 ? `, ${eur(p.retraite.revenu)} par mois` : ""}`);
   o("evenements", p.evenements?.length ? pluriel(p.evenements.length, "événement") : "Aucun");
   // Un champ refusé ou incohérent dans une section repliée se signale dans son titre
   for (const d of document.querySelectorAll("#profil details.pli")) if ([...d.querySelectorAll('[aria-invalid="true"]')].some((e) => !e.closest("[hidden]"))) poserCle(d.dataset.pli, "⚠︎ À corriger");

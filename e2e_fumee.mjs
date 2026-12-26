@@ -369,6 +369,26 @@ try {
   }
 
   // Accueil : première page, mêmes chiffres à tous les niveaux et que dans les autres onglets
+  // nom du profil dès le premier affichage, et personne déjà à la retraite (72 ans, pension de 2 200 €) aux trois niveaux
+  for (const niveau of NIVEAUX) {
+    const c = `déjà à la retraite (${niveau}, 375 px)`;
+    const profil = { age: 72, statutPro: "retraite", salaireNetMensuel: 2200, depensesMensuelles: 2400, epargneMensuelle: 0, placements: { livretA: 20000, assuranceVie: 60000, pea: 40000 } };
+    const { ctx, page } = await nouvellePage(browser, niveau, c, { width: 375, height: 812 }, {
+      "local-profils": { r: { nom: "Camille", profil, majLe: "2026-11-01T00:00:00Z" } }, "profil-courant": { col: "profils", id: "r" }, "profil-v2": profil, "profil-v2-de": "profils:r" });
+    await page.goto(`${BASE}/`, { waitUntil: "load" });
+    await attendre(page, () => document.querySelectorAll("#ac-lignes .ac-ligne").length >= 2);
+    verifier(/Camille · 72 ans/.test(await page.innerText("#ac-situation")), c, "le nom du profil est affiché dès l'ouverture");
+    const vue = async (hash, pretQuand) => { await page.evaluate((h) => { location.hash = h; }, hash); await attendre(page, pretQuand); return (await page.innerText(`main > section:not([hidden])`)).replace(/[\u202f\u00a0]/g, " "); };
+    const ret = await vue("#retraite", () => /94 ans/.test(document.querySelector("#contenu-retraite")?.innerText ?? ""));
+    verifier(/tient/i.test(ret) && /94 ans/.test(ret) && /2 200 €/.test(ret), c, "la page Retraite répond, avec la pension saisie");
+    verifier(!/Tu arrêtes de travailler|arrêter de travailler|à partir de \d+ ans|partir plus tard|undefined|NaN/i.test(ret), c, `aucun départ futur proposé (${ret.match(/.{30}(arrêt\w* de travailler|à partir de \d+ ans|partir plus tard).{20}/i)?.[0] ?? ""})`);
+    const avenir = await vue("#trajectoire", () => !!document.querySelector("#tr-ligne-retraite"));
+    verifier(/À 94 ans :/.test(avenir) && !/à la retraite\b.*≈|\(retraite\)/.test(avenir), c, "Trajectoire : repère en fin de projection, pas à un départ passé");
+    await vue("#mon-profil", () => !!document.querySelector("#p-statut-pro")?.checkVisibility());
+    verifier(await page.isVisible("#p-statut-pro") && /pension/i.test(await page.textContent('label[for="p-salaire"]')), c, "Mon profil : la situation « Retraité » se règle à tous les niveaux et le salaire devient la pension");
+    verifier(!(await page.locator("#r0-age").isVisible()), c, "Mon profil : plus d'âge de départ à choisir");
+    await ctx.close();
+  }
   {
     const vus = [];
     for (const niveau of NIVEAUX) {
