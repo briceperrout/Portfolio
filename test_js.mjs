@@ -1817,6 +1817,7 @@ for (const [libelle, texte] of [["forme brute", "Les frais d'entrée sont variab
   contient("Comment transférer mon PEA chez un courtier en ligne ?", "Un transfert n'est pas un retrait"); // la section la plus précise reste envoyée
   for (const q of ["J'ai 71 ans : que deviennent les sommes que je verse maintenant sur mon assurance-vie à mon décès ?", "Que devient mon assurance-vie si je décède, versements faits à 72 ans ?"]) contient(q, "30 500 € d'abattement");
   contient("À ma mort, combien mes enfants touchent de mon assurance-vie sans impôt ?", "152 500 €");
+  contient("Quelle taxe paie-t-on quand on revend des pièces d'or ?", "si tu as une facture nominative");
 }
 
 // ---------------------------------------------------------------- don familial : l'exonération temporaire n'est annoncée que tant qu'elle existe

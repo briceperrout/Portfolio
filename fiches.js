@@ -1424,7 +1424,7 @@ export const FICHES = [
     essentiel: [
       ["Format conseillé", "Pièces d'investissement (Napoléon 20 francs, Krugerrand, Maple Leaf) ; prime la plus basse sur le Napoléon"],
       ["Prime à l'achat", "Souvent 3 à 8 % au-dessus du cours, beaucoup plus sur les petits formats ou en période de tension"],
-      ["Fiscalité à la vente", "11,5 % du prix de vente, ou 36,2 % de la plus-value avec un abattement de 5 % par an après 2 ans (exonéré après 22 ans)"],
+      ["Fiscalité à la vente", "11,5 % du prix de vente, ou 36,2 % de la plus-value avec un abattement de 5 % par an après 2 ans (exonéré après 22 ans) si tu as une facture nominative"],
       ["Rendement", "Aucun revenu : l'or ne rapporte que par la hausse de son cours"],
     ],
     sections: [
