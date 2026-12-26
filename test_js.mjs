@@ -1354,8 +1354,9 @@ egal(libelleModele(undefined), "", "libellé absent");
 // ---------------------------------------------------------------- utilitaires.js : ponctuation jamais seule en début de ligne
 egal(coller("Dans « Mon plan » : 30 % ou 5 € ? Oui !"), "Dans «\u00a0Mon plan\u00a0»\u00a0: 30\u00a0% ou 5\u00a0€\u00a0? Oui\u00a0!", "coller : guillemets, deux-points, pourcentage, euro, ponctuation double");
 egal([coller(" : suite"), coller("cadre « ")], ["\u00a0: suite", "cadre «\u00a0"], "coller : signe au bord d'un texte coupé par une balise");
+egal(coller("jusqu'à 15 000 € par an, 1 250 000 € ; en 2026 12 mois, art. 990 I"), "jusqu'à 15\u00a0000\u00a0€ par an, 1\u00a0250\u00a0000\u00a0€\u00a0; en 2026 12 mois, art. 990 I", "coller : milliers jamais coupés en fin de ligne");
 egal(coller("fin\n   » et  : deux"), "fin\n   » et  : deux", "coller : les suites d'espaces du code restent réductibles à l'affichage");
-egal(coller("et ≈ 217 000 € ; sous 88 200 $."), "et ≈\u00a0217 000\u00a0€\u00a0; sous 88 200\u00a0$.", "coller : « ≈ » et le dollar restent avec leur montant");
+egal(coller("et ≈ 217 000 € ; sous 88 200 $."), "et ≈\u00a0217\u00a0000\u00a0€\u00a0; sous 88\u00a0200\u00a0$.", "coller : « ≈ » et le dollar restent avec leur montant");
 egal(coller("122 k€ – 445 k€ ou 1,2 M€"), "122\u00a0k€ – 445\u00a0k€ ou 1,2\u00a0M€", "coller : k€ et M€ restent avec leur montant");
 {
   const mvt = (sens, enveloppe, x = {}) => libelleMouvement({ sens, enveloppe, ...x }, PLAN);

@@ -419,6 +419,22 @@ function blocSimulateurFrais() {
   </div>`;
 }
 
+// Tableaux d'une fiche sur téléphone (styles sous 480 px seulement) : en cartes dès qu'une colonne contient un texte long,
+// qui serait sinon caché hors de l'écran ; les tableaux de chiffres glissent, première colonne fixe.
+function adapterTableaux(racine) {
+  for (const t of racine.querySelectorAll("table")) {
+    const titres = [...t.querySelectorAll("thead th")].map((h) => h.textContent.trim());
+    if (titres.length < 3) continue;
+    const lignes = [...t.querySelectorAll("tbody tr")].map((l) => [...l.cells]);
+    if (!lignes.some((l) => l.slice(1).some((d) => d.textContent.trim().length > 40))) { t.classList.add("col-fixe"); continue; }
+    t.classList.add("table-cartes");
+    for (const l of lignes) l.forEach((d, i) => {
+      if (!i) return;
+      d.dataset.label = titres[i] ?? "";
+      if (d.textContent.trim().length > 24 || d.children.length) d.classList.add("texte");
+    });
+  }
+}
 export function rendreFiches() {
   const id = location.hash.startsWith("#fiche-") ? location.hash.slice(7).split("?")[0] : null;
   const f = CONTENU_FICHES.find((x) => x.id === id);
@@ -452,6 +468,7 @@ export function rendreFiches() {
     <p class="note">${f.guide || f.id === "lexique" ? `Mis à jour le ${verifie}.` : `Informations vérifiées le ${verifie}. Taux, plafonds et fiscalité évoluent : les revérifier avant d'agir. Les plateformes citées sont des exemples, pas des recommandations.`}${f.sources.length ? ` Sources : ${f.sources.map(([t, u]) => `<a href="${u}" target="_blank" rel="noopener">${echapper(t)}</a>`).join(" · ")}.` : ""}</p>
   </article>`;
   $("#contenu-fiches").innerHTML = f.id === "mode-emploi" ? html : nomsAuNiveau(html, niveauCourant()); // le mode d'emploi explique les deux séries de noms
+  adapterTableaux($("#contenu-fiches"));
 }
 
 // Écouteurs des fiches, de l'épargne idéale (entreprises) et du simulateur de frais, attachés une seule fois au démarrage par app.js

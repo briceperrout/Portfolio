@@ -720,6 +720,9 @@ html[data-niveau="debutant"] #profil details.pli > summary::before, html[data-ni
   th.m { white-space: normal; }
   /* Tableaux de chiffres : la première colonne reste visible quand on fait glisser */
   table.col-fixe th:first-child, table.col-fixe td:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); box-shadow: 1px 0 0 var(--line); }
+  .tableau-fiche th { white-space: normal; }
+  .fiche-detail table.col-fixe :is(th, td):first-child { background: var(--bg); min-width: 90px; max-width: 45vw; }
+  .fiche-detail .encart table.col-fixe :is(th, td):first-child { background: inherit; }
   table.col-fixe tr.ligne-choisie td:first-child { background: var(--act-soft); }
   td.verdict-achat { min-width: 120px; }
   table.table-cartes td.texte { display: block; text-align: left; }

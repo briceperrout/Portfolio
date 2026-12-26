@@ -67,11 +67,12 @@ export function eurArrondi(v) {
   return FORMAT_EUR_ARRONDI.format(arrondiLisible(v));
 }
 /**
- * Espaces insécables de la typographie française : « » : ; ! ? % € k€ $ ≈ » ne se retrouvent jamais seuls en début de ligne.
+ * Espaces insécables de la typographie française : « » : ; ! ? % € k€ $ ≈ » ne se retrouvent jamais seuls en début de ligne,
+ * et un montant (« 15 000 ») n'est jamais coupé en deux.
  * Un seul espace à la fois : les suites d'espaces venues de la mise en forme du code restent réductibles.
  * @param {string} texte
  */
-export const coller = (texte) => texte.replace(/« (?=\S|$)/g, "«\u00a0").replace(/≈ (?=\S|$)/g, "≈\u00a0").replace(/(^|\S) (?=[»:;!?%€$]|[kM]€)/g, "$1\u00a0");
+export const coller = (texte) => texte.replace(/« (?=\S|$)/g, "«\u00a0").replace(/≈ (?=\S|$)/g, "≈\u00a0").replace(/(^|\S) (?=[»:;!?%€$]|[kM]€)/g, "$1\u00a0").replace(/(\d) (?=\d{3}(?!\d))/g, "$1\u00a0");
 
 // Comme eurArrondi, précédé de « ≈ » sauf si l'arrondi vaut zéro (« ≈ 0 € » serait absurde).
 /** @param {number} v */

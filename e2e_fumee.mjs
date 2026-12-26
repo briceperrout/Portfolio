@@ -385,6 +385,28 @@ try {
     verifier(/«\s?Mon profil\s?»/.test(await page.textContent("#contenu-fiches")), c, "le mode d'emploi garde les deux noms, puisqu'il les explique");
     await ctx.close();
   }
+  // tableaux des fiches sur téléphone : aucun texte long dans une colonne cachée hors de l'écran, première colonne fixe quand on glisse
+  {
+    const c = "tableaux des fiches (avance, 375 px)";
+    const { ctx, page } = await nouvellePage(browser, "avance", c, { width: 375, height: 812 });
+    await page.goto(`${BASE}/#fiches`, { waitUntil: "load" });
+    await attendre(page, () => document.querySelectorAll('#contenu-fiches a[href^="#fiche-"]').length > 20);
+    const ids = await page.evaluate(() => [...new Set([...document.querySelectorAll('#contenu-fiches a[href^="#fiche-"]')].map((x) => x.getAttribute("href")))]);
+    const caches = [], larges = []; let vus = 0;
+    for (const h of ids) {
+      await page.evaluate((x) => { location.hash = x; }, h); await pause(90);
+      const r = await page.evaluate(() => [...document.querySelectorAll("#contenu-fiches table")].map((t) => {
+        const w = t.closest(".table-wrap") ?? t.parentElement, bord = w.getBoundingClientRect().right + 2, glisse = w.scrollWidth - w.clientWidth > 8;
+        const long = [...t.querySelectorAll("tbody td")].find((d) => d.textContent.trim().length > 40 && d.getBoundingClientRect().right > bord);
+        const un = t.querySelector("tbody td");
+        return { long: glisse && long ? long.textContent.trim().slice(0, 40) : null, fixe: !glisse || (getComputedStyle(un).position === "sticky" && un.getBoundingClientRect().width < w.clientWidth * 0.6), titre: t.textContent.trim().slice(0, 30) };
+      }));
+      vus += r.length; for (const x of r) { if (x.long) caches.push(`${h} : ${x.long}`); if (!x.fixe) larges.push(`${h} : ${x.titre}`); }
+    }
+    verifier(ids.length > 20 && vus > 30 && caches.length === 0, c, `${vus} tableaux, texte caché hors de l'écran : ${caches.join(" | ") || "aucun"}`);
+    verifier(larges.length === 0, c, `tableaux qui glissent sans première colonne fixe : ${larges.join(" | ") || "aucun"}`);
+    await ctx.close();
+  }
   // Accueil : première page, mêmes chiffres à tous les niveaux et que dans les autres onglets
   // nom du profil dès le premier affichage, et personne déjà à la retraite (72 ans, pension de 2 200 €) aux trois niveaux
   for (const niveau of NIVEAUX) {
