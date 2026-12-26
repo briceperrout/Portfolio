@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { chargerQuestions, estMasquee, validerQuestions } from "./questions.mjs";
+import { mesurerRecherche } from "./recherche.mjs";
 import { contientChiffre } from "./verifier.mjs";
 
 // ---------------------------------------------------------------- chiffres
@@ -42,3 +43,17 @@ test("paires : même erreur, masquée en chiffres et visible en lettres", () => 
     assert.deepEqual(autre.chiffresAttendus, q.chiffresAttendus);
   }
 });
+
+// ---------------------------------------------------------------- recherche
+const Q = (o) => ({ id: "q", categorie: "regle", question: "?", fiches: ["pea"], chiffresAttendus: [{ valeur: 150000, unite: "€" }], ...o });
+test("mesurerRecherche : fiche et chiffre comptés séparément", () => {
+  const m = mesurerRecherche([Q(), Q({ id: "x", fiches: ["cto"] }), Q({ id: "h", categorie: "hors-sujet", fiches: [], chiffresAttendus: [] })],
+    () => [{ fiche: "pea", titre: "Les règles", texte: "Le plafond…" }]); // extrait coupé avant le chiffre
+  assert.deepEqual([m.fiche, m.chiffre, m.horsSujet], [{ trouves: 1, total: 2 }, { trouves: 0, total: 2 }, { avecExtraits: 1, total: 1 }]);
+  assert.deepEqual(m.lignes[2], { id: "h", extraits: ["pea / Les règles"], fiche: null, chiffre: null });
+});
+test("mesurerRecherche : le chiffre peut venir de l'un ou l'autre extrait", () => {
+  const m = mesurerRecherche([Q()], () => [{ fiche: "pea", titre: "A", texte: "Rien" }, { fiche: "pea", titre: "B", texte: "150 000 €" }]);
+  assert.deepEqual(m.chiffre, { trouves: 1, total: 1 });
+});
+test("mesurerRecherche : aucune question concernée", () => assert.deepEqual(mesurerRecherche([]).fiche, { trouves: 0, total: 0 }));
