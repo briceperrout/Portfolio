@@ -91,3 +91,11 @@ test("mesurerRecherche : la question est cherchée telle quelle, dans tous les e
   assert.deepEqual([demandes, m.fiche.trouves, m.chiffre.trouves], [["Mon PEA ?"], 1, 0]);
 });
 test("mesurerRecherche : aucune question concernée", () => assert.deepEqual(mesurerRecherche([]).fiche, { trouves: 0, total: 0 }));
+
+// Mesuré le 26 décembre 2026 sur les 20 premières questions. Alerte en cas de recul, pas un objectif de qualité.
+const PLANCHER_FICHES = 15 / 16;
+test("recherche : pas de recul sur les questions validées", () => {
+  const validees = chargerQuestions().filter((q) => q.valide), { trouves, total } = mesurerRecherche(validees).fiche;
+  assert.ok(total >= 16, `${total} question(s) validée(s) avec une fiche attendue`);
+  assert.ok(trouves / total >= PLANCHER_FICHES, `bonne fiche trouvée : ${trouves} sur ${total}`);
+});

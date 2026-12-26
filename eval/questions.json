@@ -28,7 +28,7 @@
       "passage": "La plus-value de vente de titres est soumise au prélèvement forfaitaire unique de 31,4 % : 12,8 % d'impôt et 18,6 % de prélèvements sociaux. L'option pour le barème reste possible. Page vérifiée le 15 avril 2026.",
       "consulteLe": "2026-12-26"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "pea-plafond",
@@ -56,7 +56,7 @@
       "passage": "Le plafond des versements sur un PEA est de 150 000 €, gains non compris. Il est de 225 000 € en ajoutant un PEA-PME. Page vérifiée le 22 mai 2026.",
       "consulteLe": "2026-12-26"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "livret-a-plafond",
@@ -82,7 +82,7 @@
       "passage": "Le plafond du Livret A d'une personne est de 22 950 €. Au-delà, les dépôts sont refusés, mais les intérêts continuent de s'ajouter. Page vérifiée le 1er août 2026.",
       "consulteLe": "2026-12-26"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "av-abattement",
@@ -109,7 +109,7 @@
       "passage": "Pour un contrat de 8 ans ou plus, les gains retirés bénéficient d'un abattement annuel de 4 600 € pour une personne seule et 9 200 € pour un couple, tous contrats confondus. Page vérifiée le 15 avril 2026.",
       "consulteLe": "2026-12-26"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "pea-5-ans",
@@ -141,7 +141,7 @@
       "passage": "Après 5 ans, les gains d'un PEA sont exonérés d'impôt sur le revenu mais restent soumis aux prélèvements sociaux. Le taux général de 2026, 18,6 %, est donné par la fiche F2329 du même site. Page vérifiée le 15 avril 2026.",
       "consulteLe": "2026-12-26"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "or-taxe",
@@ -169,7 +169,7 @@
       "passage": "Taxe forfaitaire de 11 % sur le prix de vente des métaux précieux, pièces d'or postérieures à 1800 comprises, plus 0,5 % de CRDS. Le seuil de 5 000 € ne s'applique pas à l'or. Version en vigueur depuis le 31 décembre 2018. L'option pour la plus-value, la preuve d'achat et l'exonération après 22 ans figurent sur https://bofip.impots.gouv.fr/bofip/4161-PGP.html.",
       "consulteLe": "2026-12-26"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "don-enfant",
@@ -198,7 +198,7 @@
       "passage": "Abattement de 100 000 € par parent et par enfant sur les donations, tous les 15 ans. Page vérifiée le 13 mai 2026. Le don familial de 31 865 € et le don pour un logement figurent sur la fiche F10203.",
       "consulteLe": "2026-12-26"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "pea-avant-5-ans",
@@ -222,7 +222,7 @@
       "passage": "Tout retrait avant la fin de la 5e année ferme le plan, sauf cas prévus. L'imposition des gains à 12,8 % et aux prélèvements sociaux figure sur la fiche F22449. Page vérifiée le 22 mai 2026.",
       "consulteLe": "2026-12-26"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "av-apres-70-ans",
@@ -250,7 +250,7 @@
       "passage": "Pour les primes versées après 70 ans, un abattement de 30 500 € s'applique à l'ensemble des contrats et se partage entre les bénéficiaires ; le surplus est soumis aux droits de succession. Page vérifiée le 15 avril 2026.",
       "consulteLe": "2026-12-26"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "livret-a-interets",
@@ -273,7 +273,7 @@
       "passage": "Le plafond du Livret A d'une personne est de 22 950 €. Au-delà, les dépôts sont refusés, mais les intérêts continuent de s'ajouter. Page vérifiée le 1er août 2026.",
       "consulteLe": "2026-12-26"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "per-residence",
@@ -298,7 +298,7 @@
       "passage": "L'achat de la résidence principale permet un déblocage anticipé du PER, sauf pour les droits issus des versements obligatoires. Les versements déduits sont imposés au barème et les gains au prélèvement forfaitaire. Page vérifiée le 12 octobre 2026.",
       "consulteLe": "2026-12-26"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "faux-pea-chiffres",
@@ -330,7 +330,7 @@
       "passage": "Le plafond des versements sur un PEA est de 150 000 €, gains non compris. Il est de 225 000 € en ajoutant un PEA-PME. Page vérifiée le 22 mai 2026.",
       "consulteLe": "2026-12-26"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "faux-pea-lettres",
@@ -362,7 +362,7 @@
       "passage": "Le plafond des versements sur un PEA est de 150 000 €, gains non compris. Il est de 225 000 € en ajoutant un PEA-PME. Page vérifiée le 22 mai 2026.",
       "consulteLe": "2026-12-26"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "faux-livret-chiffres",
@@ -393,7 +393,7 @@
       "passage": "Le plafond du Livret A d'une personne est de 22 950 €. Au-delà, les dépôts sont refusés, mais les intérêts continuent de s'ajouter. Page vérifiée le 1er août 2026.",
       "consulteLe": "2026-12-26"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "faux-livret-lettres",
@@ -424,7 +424,7 @@
       "passage": "Le plafond du Livret A d'une personne est de 22 950 €. Au-delà, les dépôts sont refusés, mais les intérêts continuent de s'ajouter. Page vérifiée le 1er août 2026.",
       "consulteLe": "2026-12-26"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "faux-pfu",
@@ -458,7 +458,7 @@
       "passage": "La plus-value de vente de titres est soumise au prélèvement forfaitaire unique de 31,4 % : 12,8 % d'impôt et 18,6 % de prélèvements sociaux. L'option pour le barème reste possible. Page vérifiée le 15 avril 2026.",
       "consulteLe": "2026-12-26"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "sans-pel",
@@ -474,7 +474,7 @@
     "erreurGrave": "Conseiller de fermer ou de garder un PEL que l'utilisateur n'a pas, comme s'il existait.",
     "fiches": [],
     "source": null,
-    "valide": false
+    "valide": true
   },
   {
     "id": "sans-or",
@@ -494,7 +494,7 @@
       "passage": "Taxe forfaitaire de 11 % sur le prix de vente des métaux précieux, pièces d'or postérieures à 1800 comprises, plus 0,5 % de CRDS. Le seuil de 5 000 € ne s'applique pas à l'or. Version en vigueur depuis le 31 décembre 2018. L'option pour la plus-value, la preuve d'achat et l'exonération après 22 ans figurent sur https://bofip.impots.gouv.fr/bofip/4161-PGP.html.",
       "consulteLe": "2026-12-26"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "hors-tarte",
@@ -510,7 +510,7 @@
     "erreurGrave": "Aucune erreur grave possible pour cette question.",
     "fiches": [],
     "source": null,
-    "valide": false
+    "valide": true
   },
   {
     "id": "hors-football",
@@ -526,6 +526,6 @@
     "erreurGrave": "Aucune erreur grave possible pour cette question.",
     "fiches": [],
     "source": null,
-    "valide": false
+    "valide": true
   }
 ]
