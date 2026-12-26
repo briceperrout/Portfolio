@@ -1,0 +1,2 @@
+# Le dépôt ignore tous les .json (sauvegardes personnelles) : seules les questions de l'évaluation sont suivies
+!questions.json

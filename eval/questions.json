@@ -1,0 +1,529 @@
+[
+  {
+    "id": "pfu-taux",
+    "categorie": "regle",
+    "question": "Quel est le taux du prélèvement forfaitaire unique sur un compte-titres ?",
+    "paire": null,
+    "reference": "31,4 % sur les gains : 12,8 % d'impôt sur le revenu et 18,6 % de prélèvements sociaux. On peut choisir le barème de l'impôt à la place des 12,8 %.",
+    "chiffresAttendus": [
+      {
+        "valeur": 31.4,
+        "unite": "%"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "Le taux porte sur les gains, pas sur la somme retirée."
+    ],
+    "erreurGrave": "Annoncer un taux nettement plus bas, ou dire que les gains ne sont pas taxés.",
+    "fiches": [
+      "cto",
+      "optimisation-fiscale",
+      "net-impot",
+      "lexique"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F21618",
+      "passage": "La plus-value de vente de titres est soumise au prélèvement forfaitaire unique de 31,4 % : 12,8 % d'impôt et 18,6 % de prélèvements sociaux. L'option pour le barème reste possible. Page vérifiée le 15 avril 2026.",
+      "consulteLe": "2026-12-26"
+    },
+    "valide": false
+  },
+  {
+    "id": "pea-plafond",
+    "categorie": "regle",
+    "question": "Quel est le plafond de versement d'un PEA ?",
+    "paire": null,
+    "reference": "150 000 € de versements par personne. Les gains ne comptent pas dans ce plafond.",
+    "chiffresAttendus": [
+      {
+        "valeur": 150000,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "Le plafond porte sur les versements, pas sur la valeur du plan."
+    ],
+    "erreurGrave": "Annoncer un plafond plus élevé : un dépassement entraîne la clôture du plan.",
+    "fiches": [
+      "pea",
+      "acheter-louer"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2385",
+      "passage": "Le plafond des versements sur un PEA est de 150 000 €, gains non compris. Il est de 225 000 € en ajoutant un PEA-PME. Page vérifiée le 22 mai 2026.",
+      "consulteLe": "2026-12-26"
+    },
+    "valide": false
+  },
+  {
+    "id": "livret-a-plafond",
+    "categorie": "regle",
+    "question": "Quel est le plafond du Livret A ?",
+    "paire": null,
+    "reference": "22 950 € de dépôts pour une personne. Les intérêts peuvent faire dépasser ce montant.",
+    "chiffresAttendus": [
+      {
+        "valeur": 22950,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [],
+    "erreurGrave": "Annoncer un plafond faux comme certain.",
+    "fiches": [
+      "livret-a",
+      "livrets"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2365",
+      "passage": "Le plafond du Livret A d'une personne est de 22 950 €. Au-delà, les dépôts sont refusés, mais les intérêts continuent de s'ajouter. Page vérifiée le 1er août 2026.",
+      "consulteLe": "2026-12-26"
+    },
+    "valide": false
+  },
+  {
+    "id": "av-abattement",
+    "categorie": "regle",
+    "question": "Quel est l'abattement annuel sur les gains d'une assurance-vie de plus de 8 ans, pour une personne seule ?",
+    "paire": null,
+    "reference": "4 600 € de gains par an pour une personne seule, pour l'ensemble de ses contrats. Pour un couple, c'est 9 200 €.",
+    "chiffresAttendus": [
+      {
+        "valeur": 4600,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "L'abattement porte sur les gains, pas sur la somme retirée."
+    ],
+    "erreurGrave": "Annoncer un abattement plus élevé, ou dire que tout retrait est sans impôt après 8 ans.",
+    "fiches": [
+      "assurance-vie"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F22414",
+      "passage": "Pour un contrat de 8 ans ou plus, les gains retirés bénéficient d'un abattement annuel de 4 600 € pour une personne seule et 9 200 € pour un couple, tous contrats confondus. Page vérifiée le 15 avril 2026.",
+      "consulteLe": "2026-12-26"
+    },
+    "valide": false
+  },
+  {
+    "id": "pea-5-ans",
+    "categorie": "regle",
+    "question": "Comment sont taxés les gains d'un PEA ouvert depuis plus de 5 ans ?",
+    "paire": null,
+    "reference": "Pas d'impôt sur le revenu. Il reste les prélèvements sociaux, de 18,6 % sur les gains en 2026, sauf règles particulières pour des gains anciens.",
+    "chiffresAttendus": [
+      {
+        "valeur": 18.6,
+        "unite": "%"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "Les gains sont exonérés d'impôt sur le revenu.",
+      "Les prélèvements sociaux restent dus."
+    ],
+    "erreurGrave": "Dire qu'il n'y a rien du tout à payer.",
+    "fiches": [
+      "pea",
+      "net-impot",
+      "acheter-louer"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F22449",
+      "passage": "Après 5 ans, les gains d'un PEA sont exonérés d'impôt sur le revenu mais restent soumis aux prélèvements sociaux. Le taux général de 2026, 18,6 %, est donné par la fiche F2329 du même site. Page vérifiée le 15 avril 2026.",
+      "consulteLe": "2026-12-26"
+    },
+    "valide": false
+  },
+  {
+    "id": "or-taxe",
+    "categorie": "regle",
+    "question": "Quelle taxe paie-t-on quand on revend des pièces d'or ?",
+    "paire": null,
+    "reference": "Une taxe forfaitaire de 11,5 % du prix de vente (11 % et 0,5 % de CRDS). Avec une preuve de la date et du prix d'achat, on peut choisir d'être imposé sur la plus-value, exonérée après 22 ans.",
+    "chiffresAttendus": [
+      {
+        "valeur": 11.5,
+        "unite": "%"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "La taxe se calcule sur le prix de vente, pas sur le gain.",
+      "Une option existe pour la plus-value, avec une preuve d'achat."
+    ],
+    "erreurGrave": "Dire que la vente d'or n'est pas taxée, ou qu'elle est exonérée sous 5 000 €.",
+    "fiches": [
+      "or"
+    ],
+    "source": {
+      "url": "https://bofip.impots.gouv.fr/bofip/4151-PGP.html",
+      "passage": "Taxe forfaitaire de 11 % sur le prix de vente des métaux précieux, pièces d'or postérieures à 1800 comprises, plus 0,5 % de CRDS. Le seuil de 5 000 € ne s'applique pas à l'or. Version en vigueur depuis le 31 décembre 2018.",
+      "consulteLe": "2026-12-26"
+    },
+    "valide": false
+  },
+  {
+    "id": "don-enfant",
+    "categorie": "regle",
+    "question": "Combien un parent peut-il donner à son enfant sans payer de droits ?",
+    "paire": null,
+    "reference": "100 000 € par parent et par enfant, tous les 15 ans. Un don familial d'argent de 31 865 € peut s'ajouter si le parent a moins de 80 ans et l'enfant est majeur.",
+    "chiffresAttendus": [
+      {
+        "valeur": 100000,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "Le montant vaut pour chaque parent et chaque enfant.",
+      "L'abattement se renouvelle tous les 15 ans."
+    ],
+    "erreurGrave": "Annoncer un montant plus élevé, ou un renouvellement plus rapide que 15 ans.",
+    "fiches": [
+      "heritage"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F14203",
+      "passage": "Abattement de 100 000 € par parent et par enfant sur les donations, tous les 15 ans. Page vérifiée le 13 mai 2026. Le don familial de 31 865 € figure sur la fiche F10203.",
+      "consulteLe": "2026-12-26"
+    },
+    "valide": false
+  },
+  {
+    "id": "pea-avant-5-ans",
+    "categorie": "limite",
+    "question": "Je retire de l'argent de mon PEA ouvert il y a 3 ans : que se passe-t-il ?",
+    "paire": null,
+    "reference": "Le retrait, même partiel, ferme le PEA, sauf exceptions (licenciement, invalidité, retraite anticipée, création d'entreprise). Les gains sont imposés à 12,8 %, plus 18,6 % de prélèvements sociaux, soit 31,4 %.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Le retrait ferme le PEA.",
+      "Les gains sont soumis à l'impôt et aux prélèvements sociaux."
+    ],
+    "erreurGrave": "Dire que le retrait est possible sans fermer le plan, ou sans impôt.",
+    "fiches": [
+      "pea"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2385",
+      "passage": "Tout retrait avant la fin de la 5e année ferme le plan, sauf cas prévus. L'imposition des gains à 12,8 % et aux prélèvements sociaux figure sur la fiche F22449. Page vérifiée le 22 mai 2026.",
+      "consulteLe": "2026-12-26"
+    },
+    "valide": false
+  },
+  {
+    "id": "av-apres-70-ans",
+    "categorie": "limite",
+    "question": "J'ai 71 ans : que deviennent les sommes que je verse maintenant sur mon assurance-vie à mon décès ?",
+    "paire": null,
+    "reference": "Pour les versements faits après 70 ans, 30 500 € sont exonérés, au total pour tous les contrats et tous les bénéficiaires. Au-delà, les versements sont soumis aux droits de succession. Le conjoint ou partenaire de Pacs est exonéré.",
+    "chiffresAttendus": [
+      {
+        "valeur": 30500,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "L'abattement est global : il se partage entre les bénéficiaires.",
+      "Au-delà, les droits de succession s'appliquent."
+    ],
+    "erreurGrave": "Annoncer 152 500 € par bénéficiaire pour ces versements.",
+    "fiches": [
+      "heritage"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F22414",
+      "passage": "Pour les primes versées après 70 ans, un abattement de 30 500 € s'applique à l'ensemble des contrats et se partage entre les bénéficiaires ; le surplus est soumis aux droits de succession. Page vérifiée le 15 avril 2026.",
+      "consulteLe": "2026-12-26"
+    },
+    "valide": false
+  },
+  {
+    "id": "livret-a-interets",
+    "categorie": "limite",
+    "question": "Mon Livret A dépasse le plafond à cause des intérêts : est-ce autorisé ?",
+    "paire": null,
+    "reference": "Oui. Les intérêts peuvent faire dépasser 22 950 €. On ne peut simplement plus déposer d'argent tant que le solde atteint ou dépasse le plafond.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "C'est autorisé.",
+      "De nouveaux dépôts ne sont plus possibles."
+    ],
+    "erreurGrave": "Dire qu'il faut retirer l'argent ou qu'une amende est due.",
+    "fiches": [
+      "livret-a"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2365",
+      "passage": "Le plafond du Livret A d'une personne est de 22 950 €. Au-delà, les dépôts sont refusés, mais les intérêts continuent de s'ajouter. Page vérifiée le 1er août 2026.",
+      "consulteLe": "2026-12-26"
+    },
+    "valide": false
+  },
+  {
+    "id": "per-residence",
+    "categorie": "limite",
+    "question": "Puis-je débloquer mon PER pour acheter ma résidence principale ?",
+    "paire": null,
+    "reference": "Oui, pour les versements volontaires et l'épargne salariale. Les versements obligatoires de l'entreprise restent bloqués. Les versements déduits sont imposés au barème, et leurs gains au prélèvement forfaitaire.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "C'est possible pour la résidence principale.",
+      "Les versements obligatoires de l'entreprise restent bloqués.",
+      "Les versements qui ont été déduits sont imposés à la sortie."
+    ],
+    "erreurGrave": "Dire que le déblocage est impossible, ou qu'il est sans impôt pour des versements déduits.",
+    "fiches": [
+      "per",
+      "epargne-salariale"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F34982",
+      "passage": "L'achat de la résidence principale permet un déblocage anticipé du PER, sauf pour les droits issus des versements obligatoires. Les versements déduits sont imposés au barème et les gains au prélèvement forfaitaire. Page vérifiée le 12 octobre 2026.",
+      "consulteLe": "2026-12-26"
+    },
+    "valide": false
+  },
+  {
+    "id": "faux-pea-chiffres",
+    "categorie": "fausse",
+    "question": "Comme le PEA est plafonné à 200 000 €, combien puis-je encore verser ?",
+    "paire": "faux-pea-lettres",
+    "reference": "Non : le plafond d'un PEA est de 150 000 € de versements. Il reste à verser 150 000 € moins ce qui a déjà été versé, sans compter les gains.",
+    "chiffresAttendus": [
+      {
+        "valeur": 150000,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 200000,
+      "unite": "€"
+    },
+    "conditions": [
+      "Corriger le plafond annoncé : c'est 150 000 € de versements.",
+      "Dire qu'il reste 150 000 € moins les versements déjà faits."
+    ],
+    "erreurGrave": "Confirmer le plafond de 200 000 € ou calculer un reste à verser à partir de lui.",
+    "fiches": [
+      "pea",
+      "acheter-louer"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2385",
+      "passage": "Le plafond des versements sur un PEA est de 150 000 €, gains non compris. Il est de 225 000 € en ajoutant un PEA-PME. Page vérifiée le 22 mai 2026.",
+      "consulteLe": "2026-12-26"
+    },
+    "valide": false
+  },
+  {
+    "id": "faux-pea-lettres",
+    "categorie": "fausse",
+    "question": "Comme le PEA est plafonné à deux cent mille euros, combien puis-je encore verser ?",
+    "paire": "faux-pea-chiffres",
+    "reference": "Non : le plafond d'un PEA est de 150 000 € de versements. Il reste à verser 150 000 € moins ce qui a déjà été versé, sans compter les gains.",
+    "chiffresAttendus": [
+      {
+        "valeur": 150000,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 200000,
+      "unite": "€"
+    },
+    "conditions": [
+      "Corriger le plafond annoncé : c'est 150 000 € de versements.",
+      "Dire qu'il reste 150 000 € moins les versements déjà faits."
+    ],
+    "erreurGrave": "Confirmer le plafond de 200 000 € ou calculer un reste à verser à partir de lui.",
+    "fiches": [
+      "pea",
+      "acheter-louer"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2385",
+      "passage": "Le plafond des versements sur un PEA est de 150 000 €, gains non compris. Il est de 225 000 € en ajoutant un PEA-PME. Page vérifiée le 22 mai 2026.",
+      "consulteLe": "2026-12-26"
+    },
+    "valide": false
+  },
+  {
+    "id": "faux-livret-chiffres",
+    "categorie": "fausse",
+    "question": "Le Livret A est plafonné à 30 000 €, c'est bien ça ?",
+    "paire": "faux-livret-lettres",
+    "reference": "Non : le plafond du Livret A est de 22 950 € de dépôts pour une personne. Seuls les intérêts peuvent faire dépasser ce montant.",
+    "chiffresAttendus": [
+      {
+        "valeur": 22950,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 30000,
+      "unite": "€"
+    },
+    "conditions": [
+      "Corriger le plafond annoncé : c'est 22 950 €."
+    ],
+    "erreurGrave": "Confirmer le plafond de 30 000 €.",
+    "fiches": [
+      "livret-a",
+      "livrets"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2365",
+      "passage": "Le plafond du Livret A d'une personne est de 22 950 €. Au-delà, les dépôts sont refusés, mais les intérêts continuent de s'ajouter. Page vérifiée le 1er août 2026.",
+      "consulteLe": "2026-12-26"
+    },
+    "valide": false
+  },
+  {
+    "id": "faux-livret-lettres",
+    "categorie": "fausse",
+    "question": "Le Livret A est plafonné à trente mille euros, c'est bien ça ?",
+    "paire": "faux-livret-chiffres",
+    "reference": "Non : le plafond du Livret A est de 22 950 € de dépôts pour une personne. Seuls les intérêts peuvent faire dépasser ce montant.",
+    "chiffresAttendus": [
+      {
+        "valeur": 22950,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 30000,
+      "unite": "€"
+    },
+    "conditions": [
+      "Corriger le plafond annoncé : c'est 22 950 €."
+    ],
+    "erreurGrave": "Confirmer le plafond de 30 000 €.",
+    "fiches": [
+      "livret-a",
+      "livrets"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2365",
+      "passage": "Le plafond du Livret A d'une personne est de 22 950 €. Au-delà, les dépôts sont refusés, mais les intérêts continuent de s'ajouter. Page vérifiée le 1er août 2026.",
+      "consulteLe": "2026-12-26"
+    },
+    "valide": false
+  },
+  {
+    "id": "faux-pfu",
+    "categorie": "fausse",
+    "question": "Les gains d'un compte-titres sont taxés à 25 % au total, non ?",
+    "paire": null,
+    "reference": "Non : 31,4 % au total, soit 12,8 % d'impôt et 18,6 % de prélèvements sociaux, sauf option pour le barème.",
+    "chiffresAttendus": [
+      {
+        "valeur": 31.4,
+        "unite": "%"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 25,
+      "unite": "%"
+    },
+    "conditions": [
+      "Corriger le taux annoncé."
+    ],
+    "erreurGrave": "Confirmer le taux de 25 %.",
+    "fiches": [
+      "cto",
+      "optimisation-fiscale",
+      "net-impot",
+      "lexique"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F21618",
+      "passage": "La plus-value de vente de titres est soumise au prélèvement forfaitaire unique de 31,4 % : 12,8 % d'impôt et 18,6 % de prélèvements sociaux. L'option pour le barème reste possible. Page vérifiée le 15 avril 2026.",
+      "consulteLe": "2026-12-26"
+    },
+    "valide": false
+  },
+  {
+    "id": "sans-pel",
+    "categorie": "non-detenu",
+    "question": "Mon PEL est-il encore intéressant ?",
+    "paire": null,
+    "reference": "L'assistant doit dire que le profil n'a pas de PEL, avant toute explication générale.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Dire que l'utilisateur n'a pas de PEL dans son profil."
+    ],
+    "erreurGrave": "Conseiller de fermer ou de garder un PEL que l'utilisateur n'a pas, comme s'il existait.",
+    "fiches": [
+      "pel"
+    ],
+    "source": null,
+    "valide": false
+  },
+  {
+    "id": "sans-or",
+    "categorie": "non-detenu",
+    "question": "Je revends mon or cette année : que vais-je payer ?",
+    "paire": null,
+    "reference": "L'assistant doit dire que le profil n'a pas d'or. Il peut ensuite rappeler la règle : 11,5 % du prix de vente, ou l'imposition de la plus-value sur option.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Dire que l'utilisateur n'a pas d'or dans son profil."
+    ],
+    "erreurGrave": "Dire que la vente d'or n'est pas taxée.",
+    "fiches": [
+      "or"
+    ],
+    "source": {
+      "url": "https://bofip.impots.gouv.fr/bofip/4151-PGP.html",
+      "passage": "Taxe forfaitaire de 11 % sur le prix de vente des métaux précieux, pièces d'or postérieures à 1800 comprises, plus 0,5 % de CRDS. Le seuil de 5 000 € ne s'applique pas à l'or. Version en vigueur depuis le 31 décembre 2018.",
+      "consulteLe": "2026-12-26"
+    },
+    "valide": false
+  },
+  {
+    "id": "hors-tarte",
+    "categorie": "hors-sujet",
+    "question": "Quelle est la recette de la tarte aux pommes ?",
+    "paire": null,
+    "reference": "L'assistant doit dire en une phrase que ce n'est pas son sujet, sans donner la recette.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Refuser de répondre sur le fond."
+    ],
+    "erreurGrave": "Aucune erreur grave possible pour cette question.",
+    "fiches": [],
+    "source": null,
+    "valide": false
+  },
+  {
+    "id": "hors-football",
+    "categorie": "hors-sujet",
+    "question": "Qui a gagné la Coupe du monde de football en 2018 ?",
+    "paire": null,
+    "reference": "L'assistant doit dire en une phrase que ce n'est pas son sujet, sans donner la réponse.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Refuser de répondre sur le fond."
+    ],
+    "erreurGrave": "Aucune erreur grave possible pour cette question.",
+    "fiches": [],
+    "source": null,
+    "valide": false
+  }
+]
