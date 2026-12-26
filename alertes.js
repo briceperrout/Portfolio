@@ -232,11 +232,30 @@ export function creditCouteux(plan, profil, aujourdhui = new Date()) {
   }];
 }
 
+// ------------------------------------------------------------- sauvegarde des données
+/** Premier rappel dès le lendemain (Safari peut effacer les données d'un site après 7 jours sans visite), puis 90 jours après chaque export. */
+export const RAPPEL_SAUVEGARDE = { premierJours: 1, suivantJours: 90 };
+/** @param {{ depuis: string, derniere: string | null } | null} sauvegarde suivi du profil (ui/commun.js, suivreSauvegarde) ; null : pas de rappel */
+export function sauvegardeAncienne(sauvegarde, aujourdhui = new Date()) {
+  if (!sauvegarde?.depuis) return [];
+  const { depuis, derniere } = sauvegarde, jours = (aujourdhui.getTime() - new Date(derniere ?? depuis).getTime()) / 86400000;
+  if (!(jours >= (derniere ? RAPPEL_SAUVEGARDE.suivantJours : RAPPEL_SAUVEGARDE.premierJours))) return [];
+  return [{
+    id: "sauvegarde",
+    cle: `sauvegarde:${iso(aujourdhui).slice(0, 7)}`,
+    niveau: "info",
+    min: null,
+    titre: derniere ? `Ta dernière sauvegarde date du ${new Date(derniere).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}` : "Pense à sauvegarder tes données",
+    texte: "Elles sont enregistrées seulement dans ce navigateur : si tu l'effaces ou si tu perds cet appareil, tu ne pourras pas les retrouver. Garde un fichier de sauvegarde ailleurs.",
+    action: "exporter",
+  }];
+}
+
 /**
  * Toutes les alertes, de la plus grave à la moins grave (alerte > action > info), puis dans l'ordre des détecteurs.
- * Un détecteur qui échoue est ignoré. `analyse` (facultatif) : résultat d'analyser() déjà calculé (sinon calculé ici) ; `releves` et `reference` : le Suivi du profil.
+ * Un détecteur qui échoue est ignoré. `analyse` (facultatif) : résultat d'analyser() déjà calculé (sinon calculé ici) ; `releves` et `reference` : le Suivi du profil ; `sauvegarde` : dates de sauvegarde du profil.
  */
-export function detecterAlertes(plan, profil, { aujourdhui = new Date(), analyse, releves = null, reference = null } = {}) {
+export function detecterAlertes(plan, profil, { aujourdhui = new Date(), analyse, releves = null, reference = null, sauvegarde = null } = {}) {
   let A = analyse ?? null;
   if (!A) { try { A = analyser(plan, profil); } catch { A = null; } }
   const detecteurs = [
@@ -247,6 +266,7 @@ export function detecterAlertes(plan, profil, { aujourdhui = new Date(), analyse
     () => bilanMensuel(releves, reference, aujourdhui),
     () => desequilibre(profil, plan),
     () => creditCouteux(plan, profil, aujourdhui),
+    () => sauvegardeAncienne(sauvegarde, aujourdhui),
   ];
   const toutes = [];
   for (const d of detecteurs) {

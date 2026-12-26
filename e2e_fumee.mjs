@@ -849,6 +849,34 @@ try {
     await ctx.close();
   }
 
+  // Rappel de sauvegarde : visible aux trois niveaux, il disparaît une fois le fichier téléchargé
+  for (const niveau of NIVEAUX) {
+    const c = `rappel de sauvegarde (${niveau}, 375 px)`;
+    const { ctx, page } = await nouvellePage(browser, niveau, c, { width: 375, height: 812 }, {
+      "profil-courant": { col: "situations", id: "moi" },
+      "local-situations": { moi: { nom: "Test", profil: { age: 35, salaireNetMensuel: 2500, epargneMensuelle: 300, depensesMensuelles: 2200, placements: { livretA: 30000, orPhysique: 10000 } }, majLe: "2026-01-01T00:00:00.000Z" } },
+      "sauvegarde:situations:moi": { depuis: "2026-01-01T00:00:00.000Z", derniere: null },
+    });
+    await page.goto(`${BASE}/`, { waitUntil: "load" });
+    await attendre(page, () => document.documentElement.dataset.demarre === "1");
+    await page.click("#ac-alertes-titre");
+    const rappel = page.locator("#bloc-alertes .alerte-carte", { hasText: "Pense à sauvegarder tes données" });
+    verifier(await rappel.isVisible(), c, "rappel affiché");
+    const lisibles = await page.locator("#bloc-alertes .alerte-carte:visible").count(), titre = await page.innerText("#ac-alertes-titre");
+    verifier(lisibles > 1 ? titre.startsWith(`${lisibles} points`) : !/points à surveiller/.test(titre), c, `le titre compte les points lisibles à ce niveau (${titre}, ${lisibles} visibles)`);
+    verifier(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), c, "pas de défilement horizontal");
+    await controlerAxe(page, c);
+    verifier(/jamais été sauvegardé/.test(await page.textContent("#etat-sauvegarde")), c, "« Tes données » : aucune sauvegarde");
+    const [fichier] = await Promise.all([page.waitForEvent("download"), rappel.getByRole("button", { name: "Exporter mes données" }).click()]);
+    verifier(/^plan-patrimoine-test-.*\.json$/.test(fichier.suggestedFilename()), c, `fichier téléchargé (${fichier.suggestedFilename()})`);
+    await attendre(page, () => !/Pense à sauvegarder/.test(document.querySelector("#bloc-alertes").textContent));
+    verifier(/Dernière sauvegarde de ce profil/.test(await page.textContent("#etat-sauvegarde")), c, "« Tes données » : date de la sauvegarde");
+    await page.reload({ waitUntil: "load" });
+    await attendre(page, () => document.documentElement.dataset.demarre === "1");
+    verifier(!/Pense à sauvegarder/.test(await page.textContent("#bloc-alertes")), c, "pas de rappel à la visite suivante");
+    await ctx.close();
+  }
+
   // Premier lancement : une seule fenêtre, et aucune alerte calculée sur le profil d'exemple
   for (const viewport of [null, { width: 375, height: 812 }]) {
     const c = `premier lancement${viewport ? " 375 px" : ""}`;

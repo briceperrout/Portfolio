@@ -7,9 +7,10 @@
 // =====================================================================
 
 import { PRELEVEMENTS, PFU as PFU_ACTUEL } from "./fiscal.js";
+import { psLoyers } from "./locatif.js";
 
 // Réglages d'un changement :
-//  dPS     : prélèvements sociaux, en points (18,6 % aujourd'hui sur la plupart des placements, 17,2 % sur l'assurance-vie et les loyers)
+//  dPS     : prélèvements sociaux, en points (18,6 % aujourd'hui sur la plupart des placements, 17,2 % sur l'assurance-vie et les loyers d'une location vide)
 //  dIR     : part « impôt sur le revenu » de la flat tax, en points (12,8 % aujourd'hui)
 //  peaIR   : le PEA de plus de 5 ans paie aussi l'impôt sur le revenu (comme un compte-titres)
 //  avFin   : l'assurance-vie de plus de 8 ans perd son taux réduit (7,5 %) et paie la flat tax entière
@@ -70,7 +71,7 @@ export function planFiscal(plan, hSaisi) {
   }
   const ajustementScpi = G.scpi == null ? h.dPS : undefined; // SCPI suivant la tranche du foyer : seule la variation des prélèvements sociaux s'ajoute (moteur.js, tauxGains)
   const or = F.or ? { ...F.or, plusValue: F.or.plusValue + h.dPS } : F.or;
-  const locatif = { ps: (F.locatif?.ps ?? PRELEVEMENTS.PS_PATRIMOINE) + h.dPS, amortissementLMNP: h.lmnp };
+  const locatif = { dPS: (F.locatif?.dPS ?? 0) + h.dPS, amortissementLMNP: h.lmnp };
   const per = { ...(plan.per ?? {}), ...(h.perSortie != null ? { tmiRetraite: h.perSortie } : {}) };
   return { ...plan, fiscalite: { ...F, gains, or, locatif, ...(ajustementScpi !== undefined ? { ajustementScpi } : {}) }, per };
 }
@@ -91,7 +92,10 @@ export function comparerTaux(plan, hSaisi, tauxScpi = 0) {
     ["Livret A, LDDS, LEP", "livretA"], ["Livret bancaire", "livretBancaire"], ["PEL", "pel"], ["PEA (après 5 ans)", "pea"],
     ["Assurance-vie (après 8 ans)", "assuranceVie"], ["Compte-titres, bitcoin", "cto"], ["PER (gains à la sortie)", "per"], ["SCPI (loyers et gains)", "scpi"],
   ].map(([nom, e]) => e === "scpi" && a.scpi == null ? { nom, e, avant: tauxScpi, apres: tauxScpi + h.dPS } : { nom, e, avant: a[e] ?? 0, apres: b[e] ?? 0 });
-  lignes.push({ nom: "Loyers (prélèvements sociaux)", e: "locatif", avant: plan.fiscalite?.locatif?.ps ?? PRELEVEMENTS.PS_PATRIMOINE, apres: (plan.fiscalite?.locatif?.ps ?? PRELEVEMENTS.PS_PATRIMOINE) + h.dPS });
+  const dLoyers = plan.fiscalite?.locatif?.dPS ?? 0;
+  for (const [nom, e, regime] of [["Loyers d'une location vide (prélèvements sociaux)", "locatif-vide", "micro"], ["Loyers d'une location meublée (prélèvements sociaux)", "locatif-meuble", "lmnp-micro"]]) {
+    lignes.push({ nom, e, avant: psLoyers(regime) + dLoyers, apres: psLoyers(regime) + dLoyers + h.dPS });
+  }
   return lignes;
 }
 export const estNeutre = (h) => JSON.stringify({ ...NEUTRE, ...h }) === JSON.stringify(NEUTRE);

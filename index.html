@@ -2,6 +2,9 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<!-- Mêmes règles que _headers, pour les hébergeurs qui l'ignorent (GitHub Pages) ; frame-ancestors n'existe qu'en en-tête -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Plan Patrimoine</title>
 <meta name="description" content="Simulateur patrimonial, fiscal, immobilier et retraite pour les épargnants français. Local-first : vos données restent dans votre navigateur.">
@@ -1178,6 +1181,7 @@ header.top nav.onglets { margin: 8px 0 16px; }
         <h2 style="margin:0 0 4px;font-size: var(--t-xl)">Tes données</h2>
         <p class="note" style="margin:0 0 8px">Sauvegarde ton profil, tes relevés de suivi et tes scénarios dans un fichier (.json), pour les garder, changer de navigateur ou les transférer. Le fichier ne contient que des montants et des dates.</p>
         <div class="ligne-actions"><button type="button" id="btn-export-json">Exporter mes données (.json)</button><button type="button" id="btn-import-json">Importer un fichier…</button><button type="button" id="btn-partager" title="Copie un lien qui ouvre ce profil (sans prénom ni nom d'établissement) chez la personne qui le reçoit"><svg class="icone" aria-hidden="true"><use href="#i-lien"/></svg><span class="txt"> Partager ce profil</span></button><input type="file" id="fichier-import" accept="application/json,.json" hidden></div>
+        <p id="etat-sauvegarde" class="small" style="margin:8px 0 0"></p>
         <div id="msg-donnees" class="small" style="margin-top:8px"></div>
         <div id="msg-partage" class="small" style="margin-top:8px" role="status" aria-live="polite"></div>
       </div>

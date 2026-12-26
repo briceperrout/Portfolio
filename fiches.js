@@ -1427,7 +1427,7 @@ export const FICHES = [
     essentiel: [
       ["Format conseillé", "Pièces d'investissement (Napoléon 20 francs, Krugerrand, Maple Leaf) ; prime la plus basse sur le Napoléon"],
       ["Prime à l'achat", "Souvent 3 à 8 % au-dessus du cours, beaucoup plus sur les petits formats ou en période de tension"],
-      ["Fiscalité à la vente", "11,5 % du prix de vente, ou 37,6 % de la plus-value avec un abattement de 5 % par an après 2 ans (exonéré après 22 ans)"],
+      ["Fiscalité à la vente", "11,5 % du prix de vente, ou 36,2 % de la plus-value avec un abattement de 5 % par an après 2 ans (exonéré après 22 ans)"],
       ["Rendement", "Aucun revenu : l'or ne rapporte que par la hausse de son cours"],
     ],
     sections: [
@@ -1742,7 +1742,7 @@ export const FICHES = [
     essentiel: [
       ["Location vide", "Revenus fonciers. Micro-foncier (30 % des loyers retirés d'office) jusqu'à 15 000 € de loyers par an ; au-delà, ou sur option, régime réel : charges, intérêts et travaux déduits"],
       ["Location meublée (LMNP)", "Revenus de location meublée (BIC). Micro-BIC (50 % retirés d'office pour une location longue durée) ou régime réel : en plus des charges, on déduit l'amortissement du bien, qui efface souvent l'impôt pendant 10 à 20 ans"],
-      ["L'impôt sur ce qui reste", "Ta tranche d'imposition (TMI) + 17,2 % de prélèvements sociaux. Exemple à 30 % : 47,2 % de ce qui est imposable"],
+      ["L'impôt sur ce qui reste", "Ta tranche d'imposition (TMI) + les prélèvements sociaux : 17,2 % en location vide, 18,6 % en meublé. Exemple à 30 % : 47,2 % ou 48,6 % de ce qui est imposable"],
       ["Des règles fragiles", "Elles dépendent des lois de finances votées chaque année. Le meublé (LMNP) est régulièrement visé : le projet de budget 2027 voulait encore plafonner son amortissement"],
     ],
     sections: [
@@ -1760,7 +1760,7 @@ export const FICHES = [
         lignes: [
           ["Micro-foncier", "5 460 €", "2 577 € par an"],
           ["Réel foncier", "1 800 €", "850 € par an"],
-          ["Micro-BIC", "3 900 €", "1 841 € par an"],
+          ["Micro-BIC", "3 900 €", "1 895 € par an"],
           ["LMNP au réel", "0 € (déficit reporté)", "0 €"],
         ],
       } },

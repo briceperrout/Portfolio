@@ -17,7 +17,7 @@ const PEL = TAUX_PEL; // 30 % : les intérêts du PEL gardent 17,2 % de prélèv
 const AV_8ANS = TAUX_AV_8ANS; // 24,7 %
 
 export const PLAN = {
-  version: 12,
+  version: 13,
   misAJourLe: "2026-12-24",
 
   // -------------------------------------------------------------------

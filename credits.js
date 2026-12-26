@@ -10,7 +10,7 @@
 // =====================================================================
 
 import { CREDIT, PRELEVEMENTS } from "./fiscal.js";
-import { mensualitePret, regimeLocatifActuel } from "./locatif.js";
+import { mensualitePret, regimeLocatifActuel, psLoyers } from "./locatif.js";
 import { TMI_PAR_DEFAUT } from "./alternatifs.js";
 import { tmiDe, tauxGains, montantSecurite, capitalDe, eur } from "./moteur.js";
 
@@ -329,7 +329,7 @@ export function prioriserCredits(plan, profil, aujourdhui = new Date()) {
     if (c.incomplet) { exclus.push({ ...id, motif: "Crédit incomplet : taux ou mensualité manquants" }); continue; }
     if (c.taux == null || !(c.taux > 0)) { exclus.push({ ...id, motif: "Taux nul : aucun intérêt à économiser" }); continue; }
     const deductible = c.type === "immo" && c.usage === "locatif" && c.regimeReel;
-    const coutNet = deductible ? c.taux * (1 - (tmi + PRELEVEMENTS.PS_PATRIMOINE) / 100) : c.taux;
+    const coutNet = deductible ? c.taux * (1 - (tmi + psLoyers(c.id === "logement" ? regimeLocatifActuel(profil) : "reel")) / 100) : c.taux;
     const n = moisRestants(c, aujourdhui);
     credits.push({ ...id, taux: c.taux, coutNet, capitalRestant: c.capitalRestant, moisRestants: n, iraTotale: iraCredit(c, c.capitalRestant, aujourdhui).ira, prioritaire: coutNet > prudent });
   }

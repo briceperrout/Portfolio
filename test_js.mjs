@@ -20,6 +20,8 @@ import { DEVISES, DEVISES_COMPTES, TAUX_REFERENCE, TYPES_COMPTES_ETRANGERS, anal
 import { eur, capitalDe, repartirEnEnveloppes, accepteArgentNeuf, consequencesDepart, allocationCible, analyser, profilDepuisDecouverte, recordBitcoinPerime } from "./moteur.js";
 import { optionFiscale } from "./evolution-fiscale.js";
 import { encoderProfilPartage, decoderProfilPartage, genererRecapHTML } from "./recap.js";
+import * as commun from "./ui/commun.js";
+import { estCleSynchronisable } from "./sync.js";
 import { ouvrirPli, geometrieGraphe, graduation, repereAge, migrerPlan, validerProfil, migrerProfil, VERSION_SCHEMA_PROFIL, SCHEMA_PROFIL, BORNES_PROFIL, PROFIL_EXEMPLE, PROFIL_VIDE, fusion, decrireCorrections, verifierNombre, verifierChamp, bornesDuChemin, incoherencesProfil, mettreDeCoteIllisibles, equilibrerBudget, saisisInitiaux, estExempleIntact } from "./ui/commun.js";
 import { BITCOIN_DEBUT, comparerFrais, FRAIS_CHARGE, FRAIS_OPTIMISE, RENDEMENT_BRUT_FRAIS, projeter, projeterCentral, libertePatrimoine, moisPrecaution, capitalNecessaire, generateur, fenetresHistoriques, backtesterHistorique, MATRICES_CORRELATION, REGIMES, cholesky, etalonnerRegimes, preparerCorrelations, rendementsCorreles, SCENARIO_INFLATION, scenarioInflation, executerCalcul, retraitePessimiste, contexteRetraite, evaluerRetraite, resumerScenario, sensibilite, ECARTS_SENSIBILITE } from "./projection.js";
 import { calculer, definirFabriqueWorker } from "./ui/calcul.js";
@@ -1713,6 +1715,62 @@ for (const [libelle, texte] of [["forme brute", "Les frais d'entrée sont variab
   egal(v11({}).bitcoin.recordVerifieLe, PLAN.bitcoin.recordVerifieLe, "plan v11 : record par défaut, la vérification du site s'applique");
   egal(v11({ recordDollars: 100000 }).bitcoin.recordVerifieLe, "", "plan v11 : un record saisi n'est pas annoncé comme vérifié par le site");
   egal(migrerPlan(ancien({})).version, PLAN.version, "plan v11 : version mise à jour");
+  const v12 = (plusValue) => migrerPlan(fusion({ ...PLAN, version: 12 }, { fiscalite: { or: { plusValue } } })).fiscalite.or.plusValue;
+  egal(v12(37.6), 36.2, "plan v12 : l'ancien taux par défaut de l'or est corrigé");
+  egal(v12(30), 30, "plan v12 : un taux de l'or saisi est conservé");
+  egal(migrerPlan(fusion(PLAN, { fiscalite: { or: { plusValue: 37.6 } } })).fiscalite.or.plusValue, 37.6, "plan à jour : un taux de 37,6 % saisi ensuite est conservé");
+}
+
+// ---------------------------------------------------------------- protections du site sans en-têtes (GitHub Pages ignore _headers)
+{
+  const { readFileSync } = await import("node:fs");
+  const lire = (f) => readFileSync(new URL(f, import.meta.url), "utf8");
+  const html = lire("./index.html"), csp = lire("./_headers").match(/Content-Security-Policy: (.*)/)[1].trim();
+  const balise = html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]*)">/)?.[1] ?? "";
+  // frame-ancestors est ignoré dans une balise : seul l'en-tête peut le porter
+  egal(balise, csp.split(";").map((d) => d.trim()).filter((d) => !d.startsWith("frame-ancestors")).join("; "), "index.html : mêmes règles que _headers");
+  verifier(balise && html.indexOf("Content-Security-Policy") < html.search(/<(link|style|script)\b/), "index.html : règles posées avant toute ressource");
+  verifier(/<meta name="referrer" content="no-referrer">/.test(html), "index.html : aucune adresse transmise aux sites ouverts");
+}
+
+// ---------------------------------------------------------------- suivi des sauvegardes et stockage durable
+{
+  const garde = { localStorage: globalThis.localStorage, navigator: Object.getOwnPropertyDescriptor(globalThis, "navigator") };
+  const m = new Map();
+  globalThis.localStorage = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, String(v)), removeItem: (k) => void m.delete(k), key: (i) => [...m.keys()][i] ?? null, get length() { return m.size; } };
+  const courant = commun.proches.courant;
+  commun.proches.courant = { col: "exemple", id: "exemple" };
+  egal(commun.suivreSauvegarde(new Date("2027-01-10T10:00:00Z")), null, "sauvegarde : rien à suivre sur l'exemple");
+  commun.proches.courant = { col: "situations", id: "moi" };
+  egal(commun.suivreSauvegarde(new Date("2027-01-10T10:00:00Z")), { depuis: "2027-01-10T10:00:00.000Z", derniere: null }, "sauvegarde : le suivi commence au premier passage");
+  egal(commun.suivreSauvegarde(new Date("2027-02-10T10:00:00Z")).depuis, "2027-01-10T10:00:00.000Z", "sauvegarde : la date de départ ne bouge plus");
+  commun.noterSauvegarde(new Date("2027-02-11T10:00:00Z"));
+  egal(commun.suivreSauvegarde(new Date("2027-02-12T10:00:00Z")).derniere, "2027-02-11T10:00:00.000Z", "sauvegarde : date du dernier export retenue");
+  commun.noterSauvegarde(new Date("2026-12-01T10:00:00Z"));
+  egal(commun.suivreSauvegarde(new Date("2027-02-12T10:00:00Z")).derniere, "2027-02-11T10:00:00.000Z", "sauvegarde : un vieux fichier importé ne fait pas reculer la date");
+  commun.noterSauvegarde(new Date("illisible"));
+  egal(commun.suivreSauvegarde(new Date("2027-02-12T10:00:00Z")).derniere, "2027-02-11T10:00:00.000Z", "sauvegarde : date illisible ignorée");
+  commun.proches.courant = { col: "profils", id: "p2" };
+  egal(commun.suivreSauvegarde(new Date("2027-02-12T10:00:00Z")).derniere, null, "sauvegarde : suivi séparé pour chaque profil");
+  verifier([...m.keys()].every((k) => !estCleSynchronisable(k)), "sauvegarde : dates propres à cet appareil, jamais synchronisées");
+
+  let appels = 0, durable = false;
+  const poser = (storage) => Object.defineProperty(globalThis, "navigator", { value: { storage }, configurable: true, writable: true });
+  poser({ persisted: async () => durable, persist: async () => { appels++; return false; } });
+  await commun.demanderStockageDurable(new Date("2027-01-01T00:00:00Z"));
+  await commun.demanderStockageDurable(new Date("2027-01-02T00:00:00Z"));
+  egal(appels, 1, "stockage durable : pas redemandé le lendemain d'un refus");
+  await commun.demanderStockageDurable(new Date("2027-02-15T00:00:00Z"));
+  egal(appels, 2, "stockage durable : redemandé un mois plus tard");
+  durable = true;
+  await commun.demanderStockageDurable(new Date("2027-06-01T00:00:00Z"));
+  egal(appels, 2, "stockage durable : déjà accordé, rien à demander");
+  poser(undefined);
+  await commun.demanderStockageDurable(new Date("2028-01-01T00:00:00Z")); // navigateur sans cette fonction : aucune erreur
+
+  commun.proches.courant = courant;
+  if (garde.localStorage === undefined) delete globalThis.localStorage; else globalThis.localStorage = garde.localStorage;
+  if (garde.navigator) Object.defineProperty(globalThis, "navigator", garde.navigator); else delete globalThis.navigator;
 }
 
 // ---------------------------------------------------------------- performance de la projection sans changement de résultat

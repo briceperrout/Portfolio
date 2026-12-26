@@ -1,7 +1,7 @@
 import { PLAN } from "./plan.js";
 import { DEVISES, NOM_DEVISE, devisesParDefaut, tauxEffectifs, consoliderEtrangers, avecComptesEtrangers } from "./devises.js";
 import { analyser, grouperAllocation, eur, pct, pretTauxZero, profilRisque, dureeTexte, diagnosticAchat, normaliserFoyer } from "./moteur.js";
-import { mensualitePret } from "./locatif.js";
+import { mensualitePret, psLoyers } from "./locatif.js";
 import { achatPourProjection, comparaisonAchatLocation, projeter, situationFuture } from "./projection.js";
 import { echeancesProfil, echeancesGenerales } from "./calendrier.js";
 import { genererRecapHTML, encoderProfilPartage, decoderProfilPartage } from "./recap.js";
@@ -16,9 +16,9 @@ import { detecterAlertes } from "./alertes.js";
 import { creditsMensuelsDe } from "./credits.js";
 import { NIVEAUX, INFOS_NIVEAUX, visible, reglagesAvancesActifs, niveauLePlusBas, nomVue, nomCourt, libelleOnglet, suiteVue, texteAuNiveau, niveauAProposer } from "./niveaux.js";
 
-import { $, ouvrirPli, poserCle, suivrePlis, surveillerTableaux, clone, lire, ecrire, fusion, memo, cleProfilCourant, horsSauvegarde, keur, etat, echapper, DEPART_DEFAUT, PTZ_DEFAUT, SUCCESSION_DEFAUT, PROFIL_EXEMPLE, PROFIL_VIDE, proches, cle, docCourant, icone, changerIcone, GEOM, majGeometrie, graduation, repereAge, ORDRE, COULEUR, TYPES_EV, validerProfil, migrerPlan, decrireCorrections, mettreDeCoteIllisibles, copiesIllisibles, verifierNombre, BORNES_PROFIL } from "./ui/commun.js";
+import { $, suivreSauvegarde, ouvrirPli, poserCle, suivrePlis, surveillerTableaux, clone, lire, ecrire, fusion, memo, cleProfilCourant, horsSauvegarde, keur, etat, echapper, DEPART_DEFAUT, PTZ_DEFAUT, SUCCESSION_DEFAUT, PROFIL_EXEMPLE, PROFIL_VIDE, proches, cle, docCourant, icone, changerIcone, GEOM, majGeometrie, graduation, repereAge, ORDRE, COULEUR, TYPES_EV, validerProfil, migrerPlan, decrireCorrections, mettreDeCoteIllisibles, copiesIllisibles, verifierNombre, BORNES_PROFIL } from "./ui/commun.js";
 import { monterSaisie, lireSaisieNumerique, saisieNumerique, brutDe, uniteDe, bornesDe } from "./ui/saisie.js";
-import { monterDonnees } from "./ui/donnees.js";
+import { monterDonnees, exporterDonnees, rendreEtatSauvegarde } from "./ui/donnees.js";
 import { donneesBrutes } from "./ui/secours.js";
 import { monterSynchro, demarrerSynchro } from "./ui/synchro.js";
 import { monterDecouverte, profilEstVierge, ouvrirDecouverte, exempleAffiche } from "./ui/decouverte.js";
@@ -168,14 +168,14 @@ export function completerProfil(p) {
 }
 // Phrase sur le taux d'impôt appliqué aux loyers (tranche retenue, changement de tranche, décote)
 export function A_MAX() { return etat.brouillon?.achatRP?.tauxEndettementMax ?? 35; }
-export function texteTauxLoyers(T, debut = "") {
+export function texteTauxLoyers(T, regime, debut = "") {
   if (!T) return "";
   const t = pct(T.taux);
   const pourquoi = T.parSaisie ? `ta tranche saisie (${T.tmiSans < T.taux ? `plus haute que celle de ton salaire seul, ${T.tmiSans} %` : `${pct(T.taux)}`})`
     : T.franchit ? `tes loyers font passer une partie de tes revenus de la tranche à ${T.tmiSans} % à celle à ${T.tmiAvec} %`
     : Math.abs(T.taux - T.tmiSans) > 1 && T.tmiSans > 0 ? `tranche à ${T.tmiSans} %, plus la décote qui diminue quand les revenus montent`
     : `tranche à ${T.tmiSans} %${T.estimee ? ", estimée depuis ton salaire" : ""}`;
-  return `${debut}Impôt sur les loyers calculé à <b>${t}</b> (${pourquoi}), plus ${enTaux(PRELEVEMENTS.PS_PATRIMOINE)} de prélèvements sociaux. Si tu as d'autres revenus que ton salaire, indique ta tranche dans « Ton budget ».`;
+  return `${debut}Impôt sur les loyers calculé à <b>${t}</b> (${pourquoi}), plus ${enTaux(psLoyers(regime))} de prélèvements sociaux. Si tu as d'autres revenus que ton salaire, indique ta tranche dans « Ton budget ».`;
 }
 
 // Taux d'endettement selon la règle des banques (HCSF) : aujourd'hui, puis après chaque projet
@@ -1025,7 +1025,7 @@ $("#selecteur-niveau").addEventListener("keydown", (e) => {
   appliquerNiveau(n); $(`#selecteur-niveau [data-niveau="${n}"]`).focus();
 });
 // Les champs masqués (détail des comptes, regroupement débutant) doivent être à jour dès qu'un niveau les révèle
-document.addEventListener("niveau:change", () => remplirProfil());
+document.addEventListener("niveau:change", () => { remplirProfil(); afficherAlertes(); });
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-aller-niveau]"); if (b) appliquerNiveau(b.dataset.allerNiveau); });
 $("#badge-avances-voir").addEventListener("click", () => {
   appliquerNiveau($("#badge-avances").dataset.niveauCible || "avance");
@@ -1747,13 +1747,13 @@ function montrerAlerteMillesime() {
 }
 
 // Centre d'alertes proactives (alertes.js) : calcul local, masquage par période, par profil et par appareil (jamais synchronisé).
-// Le niveau de lecture est géré en CSS par data-min ; textContent seulement (le texte vient de calculs, jamais de HTML).
+// Les alertes d'un niveau supérieur ne sont pas affichées ; textContent seulement (le texte vient de calculs, jamais de HTML).
 let alertesCourantes = [], alertesProfil = null; // dernières alertes calculées sur le profil réel, et le profil concerné
 const cleMasquageAlerte = (a) => `alerte-vue:${cleProfilCourant()}:${a.cle}`;
 function afficherAlertes() {
   const bloc = $("#bloc-alertes");
   if (!bloc) return;
-  const visibles = alertesCourantes.filter((a) => !memo.get(cleMasquageAlerte(a)));
+  const visibles = alertesCourantes.filter((a) => visible(a.min, niveauCourant()) && !memo.get(cleMasquageAlerte(a))); // le titre ne compte que ce qui se lit à ce niveau
   bloc.replaceChildren();
   for (const a of visibles) {
     const carte = document.createElement("div");
@@ -1772,6 +1772,12 @@ function afficherAlertes() {
       fiche.className = "lien-fiche"; fiche.href = `#fiche-${a.fiche}`; fiche.textContent = `Fiche ${FICHES[a.fiche]}`;
       actions.append(fiche);
     }
+    if (a.action === "exporter") {
+      const exporter = document.createElement("button");
+      exporter.type = "button"; exporter.textContent = "Exporter mes données";
+      exporter.addEventListener("click", async () => { const echec = await exporterDonnees(); if (echec) texte.textContent = echec; }); // réussi : le rappel disparaît
+      actions.append(exporter);
+    }
     const masquer = document.createElement("button");
     masquer.type = "button"; masquer.textContent = "Masquer";
     masquer.addEventListener("click", () => { memo.set(cleMasquageAlerte(a), true); afficherAlertes(); }); // aucun recalcul
@@ -1782,12 +1788,15 @@ function afficherAlertes() {
   bloc.hidden = visibles.length === 0;
   $("#ac-alertes-titre").textContent = visibles.length > 1 ? `${visibles.length} points à surveiller` : visibles[0]?.titre ?? "";
 }
+/** Après un export : le rappel de sauvegarde n'a plus lieu d'être. */
+export function rafraichirAlertes() { alertesCourantes = alertesCourantes.filter((a) => a.id !== "sauvegarde"); afficherAlertes(); }
 // `gele` : situation future simulée. Profil partagé ou exemple intact : aucune alerte. Simulation What-If ou situation future : on garde
 // les dernières alertes du profil réel, sans rien recalculer.
 function majAlertes(analyse, gele = false) {
   try {
     const bloc = $("#bloc-alertes");
     if (!bloc) return;
+    rendreEtatSauvegarde();
     if (etat.partage || exempleAffiche()) { alertesCourantes = []; alertesProfil = null; bloc.replaceChildren(); bloc.hidden = true; return; }
     if (etat.simulation || gele) {
       if (alertesProfil !== cleProfilCourant()) { alertesCourantes = []; alertesProfil = null; }
@@ -1796,7 +1805,7 @@ function majAlertes(analyse, gele = false) {
     }
     let releves = null, reference = null;
     try { const { suivi, test } = suiviCourant(); if (!test && suivi?.releves?.length) { releves = suivi.releves; reference = suivi.reference ?? null; } } catch { /* sans Suivi : pas de bilan mensuel */ }
-    try { alertesCourantes = detecterAlertes(etat.brouillon, profilPourMoteur(), { analyse, releves, reference }); alertesProfil = cleProfilCourant(); }
+    try { alertesCourantes = detecterAlertes(etat.brouillon, profilPourMoteur(), { analyse, releves, reference, sauvegarde: etat.db || memo.get("sync-config")?.code ? null : suivreSauvegarde() }); alertesProfil = cleProfilCourant(); }
     catch (e) { console.warn("Alertes indisponibles", e); alertesCourantes = []; }
     afficherAlertes();
   } catch (e) { console.warn("Alertes : rendu impossible", e); }

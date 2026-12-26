@@ -479,6 +479,13 @@ verifier("barème indexé 1,1", impotBaremeIndexe(33000, 2, 2, 1.1).impot, impot
   }, (c) => sommeDe(c.placements) + c.epargneMensuelle);
 }
 
+// Or, sur option : plus-value des biens meubles (150 UA CGI, visée au 2° du I de L. 136-7 CSS), restée à 17,2 % (L. 136-8 IV CSS)
+verifier("or : plus-value à 19 % + 17,2 %", PLAN.fiscalite.or.plusValue, 36.2, 0.001);
+{
+  const { readFileSync: lire } = await import("node:fs");
+  verifier("fiche or : taux du plan", lire(new URL("./fiches.js", import.meta.url), "utf8").includes(`ou ${String(PLAN.fiscalite.or.plusValue).replace(".", ",")} % de la plus-value`), true);
+}
+
 // ---------------------------------------------------------------- taux écrits une seule fois (fiscalite/<année>.js)
 {
   const { readdirSync } = await import("node:fs");

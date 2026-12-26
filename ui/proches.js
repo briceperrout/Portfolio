@@ -1,6 +1,6 @@
 // Profils des proches : sélecteur, stockage (base partagée ou ce navigateur), enregistrement automatique du profil courant.
 // Aucun effet de bord au niveau du module : les écouteurs sont posés par monterProches(), appelée une fois par app.js.
-import { $, clone, memo, fusion, etat, proches, cle, docCourant, horsSauvegarde, echapper, PROFIL_VIDE, PROFIL_EXEMPLE, validerProfil, mettreDeCoteIllisibles } from "./commun.js";
+import { $, clone, memo, fusion, etat, proches, cle, docCourant, horsSauvegarde, demanderStockageDurable, cleSauvegarde, echapper, PROFIL_VIDE, PROFIL_EXEMPLE, validerProfil, mettreDeCoteIllisibles } from "./commun.js";
 import { rendreSuivi, reinitialiserBrouillonReleve } from "../vues/suivi.js";
 import { planifierTrajectoire } from "../vues/trajectoire.js";
 import { majCtaDecouverte } from "./decouverte.js";
@@ -25,6 +25,7 @@ function modifierFiches(col, modifier) {
 export async function ecrireDoc(col, id, data) {
   if (etat.db) return etat.db.doc(`${col}/${id}`).set(data);
   modifierFiches(col, (tout) => { tout[id] = data; });
+  demanderStockageDurable();
 }
 async function effacerDoc(col, id) {
   if (etat.db) return etat.db.doc(`${col}/${id}`).delete();
@@ -212,7 +213,7 @@ export function monterProches() {
     else if (id === "suppr-oui" && d) {
       try {
         await effacerDoc(proches.courant.col, proches.courant.id);
-        try { localStorage.removeItem(`chat-hist:${cle(proches.courant)}`); } catch { /* stockage indisponible */ } // l'historique de l'assistant suit le profil
+        try { localStorage.removeItem(`chat-hist:${cle(proches.courant)}`); localStorage.removeItem(cleSauvegarde(proches.courant)); } catch { /* stockage indisponible */ } // l'historique de l'assistant suit le profil
         choisirProfil({ col: "exemple", id: "exemple" });
       }
       catch (err) { proches.statut = `Suppression impossible (${err?.code ?? "erreur"}).`; proches.zone = null; }

@@ -60,6 +60,8 @@ export function migrerPlan(stocke) {
     if ((stocke?.version ?? 1) < 12 && plan.fiscalite?.gains?.pel === PFU) plan.fiscalite.gains.pel = PLAN.fiscalite.gains.pel;
     // Version 12 : date de vérification du record du bitcoin ; un record saisi n'a pas été vérifié par le site
     if ((stocke?.version ?? 1) < 12 && plan.bitcoin && (plan.bitcoin.recordDollars !== PLAN.bitcoin.recordDollars || plan.bitcoin.dateRecord !== PLAN.bitcoin.dateRecord)) plan.bitcoin.recordVerifieLe = "";
+    // Version 13 : plus-value sur l'or à 36,2 % (17,2 % de prélèvements sociaux) au lieu de 37,6 %
+    if ((stocke?.version ?? 1) < 13 && plan.fiscalite?.or?.plusValue === 37.6) plan.fiscalite.or.plusValue = PLAN.fiscalite.or.plusValue;
     plan.version = PLAN.version;
   }
   return plan;
@@ -80,6 +82,36 @@ export const memo = {
     return true;
   },
 };
+
+// ---------------------------------------------------------------- sauvegardes et stockage durable
+// « sauvegarde:<profil> » = { depuis, derniere } : début du suivi et dernier export, propres à cet appareil (jamais synchronisés).
+const JOUR = 86400000;
+export const cleSauvegarde = (c) => `sauvegarde:${cle(c)}`;
+/** Suivi du profil ouvert, commencé au premier appel ; null sur l'exemple. @param {Date} [maintenant] */
+export function suivreSauvegarde(maintenant = new Date()) {
+  if (proches.courant.col === "exemple") return null;
+  const k = cleSauvegarde(proches.courant), connu = memo.get(k);
+  if (connu?.depuis) return connu;
+  const neuf = { depuis: maintenant.toISOString(), derniere: null };
+  memo.set(k, neuf);
+  return neuf;
+}
+/** Un fichier de ce profil existe à cette date ; une date illisible ou plus ancienne que la dernière connue est ignorée. @param {Date} [date] */
+export function noterSauvegarde(date = new Date()) {
+  const s = suivreSauvegarde();
+  if (!s || Number.isNaN(date.getTime()) || (s.derniere && new Date(s.derniere) >= date)) return;
+  memo.set(cleSauvegarde(proches.courant), { ...s, derniere: date.toISOString() });
+}
+/** Demande au navigateur de ne pas effacer les données quand il manque de place ; après un refus, redemandé au bout de 30 jours. */
+export async function demanderStockageDurable(maintenant = new Date()) {
+  try {
+    const s = navigator.storage;
+    if (!s?.persist || await s.persisted()) return;
+    if (maintenant.getTime() - (memo.get("stockage-durable-demande") ?? 0) < 30 * JOUR) return;
+    memo.set("stockage-durable-demande", maintenant.getTime());
+    await s.persist();
+  } catch { /* fonction absente ou refusée : le rappel de sauvegarde reste */ }
+}
 
 // ---------------------------------------------------------------- données enregistrées illisibles
 const PREFIXE_ILLISIBLE = "illisible:";
