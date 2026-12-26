@@ -232,4 +232,4 @@ Brice a choisi de garder le juge, sans réviser ses consignes ni noter la sélec
 
 Approfondi : non évalué, OpenAI a retiré `o3`. Le résultat global reste donc provisoire.
 
-Échecs du mode Normal : `av-apres-70-ans`, `faux-pea-lettres`, `faux-livret-lettres` et les deux questions masquées (recherche : le bon chiffre est dans les fiches, pas dans le texte envoyé) ; `or-taxe` et `hors-football` (modèle).
+Échecs du mode Normal : `av-apres-70-ans`, `faux-pea-lettres`, `faux-livret-lettres` et les deux questions masquées (recherche : le bon chiffre est dans les fiches, pas dans le texte envoyé) ; `hors-football` (modèle) ; `or-taxe` (modèle, et la facture obligatoire manquait au texte envoyé : voir `PLAN-recherche.md`).
