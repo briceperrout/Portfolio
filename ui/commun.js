@@ -742,3 +742,12 @@ export function suivrePlis(racine) {
     plisOuverts[e.target.open ? "add" : "delete"](id);
   }, true);
 }
+
+// Confirmation brève, au-dessus de la barre du bas : une action vient de réussir. Dite aux lecteurs d'écran (role="status"), elle
+// s'efface seule ; le message détaillé, s'il existe, reste à sa place dans la page. Aucun montant ici.
+let finConfirmation;
+export function confirmer(texte) {
+  const z = $("#confirmation"); if (!z) return;
+  z.textContent = texte; clearTimeout(finConfirmation);
+  finConfirmation = setTimeout(() => { z.textContent = ""; }, 5000);
+}

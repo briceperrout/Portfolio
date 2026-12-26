@@ -1,7 +1,7 @@
 // Règle d'architecture : une vue exporte rendre<Nom>() et monter<Nom>() (écouteurs, appelée une seule fois par app.js
 // au démarrage) et n'a aucun effet de bord au niveau module. Elle importe ui/commun.js et les modules métier, et des
 // fonctions (jamais de const/let) d'app.js : import circulaire sûr car ces fonctions sont hissées.
-import { $, etat, memo, echapper, keur, cleProfilCourant, GEOM, graduation, repereAge, ORDRE, COULEUR, TYPES_EV, ouvrirPli, poserCle, suivrePlis, methode } from "../ui/commun.js";
+import { $, confirmer, etat, memo, echapper, keur, cleProfilCourant, GEOM, graduation, repereAge, ORDRE, COULEUR, TYPES_EV, ouvrirPli, poserCle, suivrePlis, methode } from "../ui/commun.js";
 import { eurArrondi, eurEnviron, pourcentChances } from "../utilitaires.js";
 import { eur, pct, diagnosticAchat, carriereDe, tauxGains, profilRisque } from "../moteur.js";
 import { libertePatrimoine, moisPrecaution, CRISES, simulerCrise, backtesterHistorique, scenarioInflation, SCENARIO_INFLATION, resumerScenario, ECARTS_SENSIBILITE } from "../projection.js";
@@ -26,7 +26,7 @@ function graphiqueComposition(central, defl, achat) {
   const piles = central.map((p, i) => { let cum = 0; return classes.map((c) => (cum += (p.classes[c] ?? 0) * defl(i))); });
   const ymax = echelle(Math.max(...piles.map((s) => s[s.length - 1] ?? 0)));
   const { x, y, s } = cadre(ages, ymax);
-  let svg = `<svg class="graphe" viewBox="0 0 ${GEOM.W} ${GEOM.H}" role="img" aria-label="Composition des placements selon l'âge (scénario central)">${s}`;
+  let svg = `<svg class="graphe" viewBox="0 0 ${GEOM.W} ${GEOM.H}" role="img" tabindex="0" aria-label="Composition des placements selon l'âge (scénario central)">${s}`;
   classes.forEach((c, k) => {
     const haut = piles.map((pl, i) => `${x(i).toFixed(1)},${y(pl[k]).toFixed(1)}`);
     const bas = piles.map((pl, i) => `${x(i).toFixed(1)},${y(k ? pl[k - 1] : 0).toFixed(1)}`).reverse();
@@ -70,7 +70,7 @@ function graphiqueTrajectoire(central, defl, r, iR) {
   const ligne = (k, coul, larg, tiret) => `<path d="${central.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p[k] * defl(i)).toFixed(1)}`).join("")}" fill="none" stroke="${coul}" stroke-width="${larg}"${tiret ? ' stroke-dasharray="5 4"' : ""} stroke-linejoin="round"/>`;
   const repere = (i, texte, decalage) => i > 0 && i < central.length
     ? `<line x1="${x(i)}" x2="${x(i)}" y1="${GEOM.h}" y2="${GEOM.H - GEOM.b}" stroke="var(--fg)" stroke-width="1.5" stroke-dasharray="4 4"/><text x="${Math.min(x(i) + 6, GEOM.W - 110)}" y="${GEOM.h + 10 + decalage}" style="fill:var(--fg);font-weight:600">${texte}</text>` : "";
-  let svg = `<svg class="graphe" viewBox="0 0 ${GEOM.W} ${GEOM.H}" role="img" aria-label="Patrimoine net selon l'âge (scénario central)">${s}`;
+  let svg = `<svg class="graphe" viewBox="0 0 ${GEOM.W} ${GEOM.H}" role="img" tabindex="0" aria-label="Patrimoine net selon l'âge (scénario central)">${s}`;
   svg += ligne("financier", "var(--muted)", 1.5, true) + ligne("net", "var(--s1)", 2.5);
   svg += repere(central.findIndex((p) => p.evenement === "achat"), GEOM.etroit ? "Achat" : "Achat de la résidence", 14) + repere(iR, "Retraite", 0);
   svg += colonnesSurvol(ages, x, (i) => {
@@ -234,7 +234,7 @@ export function rendreTrajectoire() {
     <section class="panneau" id="tr-trajectoire"><h2>Trajectoire du patrimoine</h2>
       ${tuiles}
       <div style="margin-top:10px">${graphiqueTrajectoire(C, defl, r, iRet)}</div>
-      <p class="small" style="margin:6px 0 0" id="tr-ligne-retraite">À ${C[iRet].age} ans (retraite) : patrimoine net <b class="num">${eur(C[iRet].net * defl(iRet))}</b>, dont ${eur(C[iRet].financier * defl(iRet))} de placements. Touche le graphique pour lire chaque âge.</p>
+      <p class="small" style="margin:6px 0 0" id="tr-ligne-retraite">À ${C[iRet].age} ans (retraite) : patrimoine net <b class="num">${eur(C[iRet].net * defl(iRet))}</b>, dont ${eur(C[iRet].financier * defl(iRet))} de placements. Glisse sur le graphique pour lire chaque âge.</p>
       ${infoAchat}${infoPER}
       ${methode(`${etat.profil.foyer?.actif ? "Foyer : les âges affichés sont l'âge de référence du couple. " : ""}Chaque année, le plan est réappliqué : paliers, âge, protection de l'apport. L'épargne suit le salaire (${normaliserProfil(etat.profil).salaireDans10Ans > 0 ? "selon ton salaire espéré dans 10 ans, puis ta carrière" : `carrière « ${echapper((carriereDe(plan, etat.profil).libelle ?? "").split(" :")[0])} »`}) et s'arrête à ${r.retraite?.age ?? H.ageRetraite} ans. Montants ${unite}.`)}
     </section>
@@ -244,7 +244,7 @@ export function rendreTrajectoire() {
       <p class="note" style="margin:4px 0 8px">Les rendements sont tirés au hasard chaque année selon la volatilité de chaque classe (bitcoin très variable). La médiane est sous le scénario central : les années de baisse pèsent plus que les années de hausse.</p>${graphiqueEventail(C, E, defl)}</section>`)}
     ${siNiveau("intermediaire", () => `<h2 class="titre-plis" id="tr-groupe-detail" data-min="intermediaire">Le détail des chiffres</h2>`)}
     ${siNiveau("avance", () => `<section class="panneau" id="tr-composition" data-min="avance">${ouvrirPli("tr-composition", `Composition des placements · scénario central`, clePrincipale(C[iRet]))}
-      <p class="note" style="margin:4px 0 8px">Rendements moyens du plan chaque année. Touche le graphique pour le détail.</p>${graphiqueComposition(C, defl, r.achat)}</details></section>`)}
+      <p class="note" style="margin:4px 0 8px">Rendements moyens du plan chaque année. Glisse sur le graphique pour le détail.</p>${graphiqueComposition(C, defl, r.achat)}</details></section>`)}
     ${siNiveau("intermediaire", panneauRapporte)}
     ${siNiveau("avance", panneauApresImpots)}
     ${siNiveau("intermediaire", () => `<h2 class="titre-plis" id="tr-groupe-etsi" data-min="intermediaire">Et si… ?</h2>`)}
@@ -415,7 +415,7 @@ function blocScenarios(r, reel) {
   const S = scenariosGardes();
   const lettre = (k) => String.fromCharCode(65 + k);
   const intro = `${ouvrirPli("bloc-ab", "Comparer des scénarios", S.length ? `${S.length} figé${S.length > 1 ? "s" : ""}` : "Aucun scénario figé")}
-    <p class="note" style="margin:4px 0 8px">Par exemple « locataire, 100 % ETF », « achat de ma résidence », « investissement locatif » ou « départ à 55 ans ». Fige le scénario actuel sous un nom, change ton profil, fige le suivant (3 au plus) : ses indicateurs clés sont gardés et sa courbe se superpose au profil actuel (patrimoine net, scénario central). Touche le graphique pour lire les écarts année par année.</p>
+    <p class="note" style="margin:4px 0 8px">Par exemple « locataire, 100 % ETF », « achat de ma résidence », « investissement locatif » ou « départ à 55 ans ». Fige le scénario actuel sous un nom, change ton profil, fige le suivant (3 au plus) : ses indicateurs clés sont gardés et sa courbe se superpose au profil actuel (patrimoine net, scénario central). Glisse sur le graphique pour lire les écarts année par année.</p>
     <div class="ligne-actions"><input id="ab-nom" type="text" class="texte" maxlength="40" placeholder="Nom du scénario (ex. Locataire, 100 % ETF)" style="max-width:280px"><button type="button" class="principal" id="ab-figer" ${S.length >= MAX_SCENARIOS ? "disabled" : ""}>Figer le scénario actuel${S.length ? ` (${lettre(S.length)})` : " (A)"}</button>${S.length >= MAX_SCENARIOS ? `<span class="small muted">3 scénarios au plus : supprimes-en un pour en figer un autre.</span>` : ""}</div>
     ${S.length ? `<ul class="points" style="margin:8px 0 0">${S.map((x, k) => `<li>${traitLegende(COULEURS_SC[k], TIRETS_SC[k])} <b>${lettre(k)} : ${echapper(x.nom || "sans nom")}</b> <span class="small muted">figé le ${new Date(x.date).toLocaleDateString("fr-FR")}</span> <button type="button" class="lien" data-suppr-sc="${k}">Supprimer</button></li>`).join("")}</ul>` : ""}`;
   if (!S.length) return intro;
@@ -430,7 +430,7 @@ function blocScenarios(r, reel) {
   const x = (i) => g + (i * (W - g - d)) / Math.max(1, ages.length - 1);
   const y = (v) => Hh - b - ((v - ymin) * (Hh - b - h)) / (ymax - ymin || 1);
   const chemin = (se) => se.map((p, i) => (p ? `${x(i).toFixed(1)},${y(val(p)).toFixed(1)}` : null)).filter(Boolean).join(" ");
-  let svg = `<svg class="graphe" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Patrimoine net des scénarios figés et du profil actuel selon l'âge">`;
+  let svg = `<svg class="graphe" viewBox="0 0 ${W} ${Hh}" role="img" tabindex="0" aria-label="Patrimoine net des scénarios figés et du profil actuel selon l'âge">`;
   for (let k = 0; k <= 4; k++) { const v = ymin + ((ymax - ymin) * k) / 4; svg += `<line class="grille-l" x1="${g}" x2="${W - d}" y1="${y(v)}" y2="${y(v)}"/><text x="${g - 8}" y="${y(v) + 4}" text-anchor="end">${graduation(v)}</text>`; }
   ages.forEach((a, i) => { const t = repereAge(ages, i); if (t) svg += `<text x="${x(i)}" y="${Hh - 9}" text-anchor="middle">${t}</text>`; });
   svg += `<line class="axe" x1="${g}" x2="${W - d}" y1="${Hh - b}" y2="${Hh - b}"/>`;
@@ -514,7 +514,7 @@ async function figerScenario(bouton) {
     if (S.length < MAX_SCENARIOS) {
       const ind = resumerScenario(r, { inflation, agePossible: age });
       S.push({ nom, date: new Date().toISOString(), points: r.central.map((p, i) => ({ age: p.age, net: p.net, i })), indicateurs: ind ? { ...ind, ageCalcule: true } : null });
-      garderScenarios(S);
+      garderScenarios(S); confirmer("Scénario gardé");
     }
   } catch (e) { if (e.message !== "annulé") console.error(e); }
   rafraichirScenarios();
@@ -610,7 +610,7 @@ function rendreCrise() {
   const ymax = echelle(Math.max(...S.map((pt, i) => Math.max(pt.financier, G[i].financier, P[i].financier) * defl(i))));
   const { x, y, s } = cadre(ages, ymax);
   const ligne = (T, coul, larg, tiret) => `<path d="${T.map((pt, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(pt.financier * defl(i)).toFixed(1)}`).join("")}" fill="none" stroke="${coul}" stroke-width="${larg}"${tiret ? ' stroke-dasharray="5 4"' : ""} stroke-linejoin="round"/>`;
-  let svg = `<svg class="graphe" viewBox="0 0 ${GEOM.W} ${GEOM.H}" role="img" aria-label="Placements avec et sans crise">${s}`;
+  let svg = `<svg class="graphe" viewBox="0 0 ${GEOM.W} ${GEOM.H}" role="img" tabindex="0" aria-label="Placements avec et sans crise">${s}`;
   svg += `<rect x="${x(d)}" y="${GEOM.h}" width="${Math.max(2, x(Math.min(S.length - 1, d + n)) - x(d))}" height="${GEOM.H - GEOM.b - GEOM.h}" fill="var(--warn)" fill-opacity="0.08"/>`;
   svg += ligne(S, "var(--muted)", 1.5, true) + ligne(P, "var(--s2)", 2) + ligne(G, "var(--s1)", 2.5);
   svg += colonnesSurvol(ages, x, (i) => `${ages[i]} ans\nSans crise : ${eur(S[i].financier * defl(i))}\nCrise, en gardant le cap : ${eur(G[i].financier * defl(i))}\nCrise, en paniquant : ${eur(P[i].financier * defl(i))}`, "curseur-crise");
@@ -658,7 +658,7 @@ function rendreHistorique() {
   const trace = (f, coul, larg, op) => `<path d="${f.trajectoireReelle.map((pt, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(pt.valeur).toFixed(1)}`).join("")}" fill="none" stroke="${coul}" stroke-width="${larg}" stroke-opacity="${op}" stroke-linejoin="round"/>`;
   const cible = (R) => r.fenetres.find((f) => R && f.debut === R.debut && f.fin === R.fin);
   const fPire = cible(S.pire), fMed = cible(S.mediane);
-  let svg = `<svg class="graphe" viewBox="0 0 ${GEOM.W} ${GEOM.H}" role="img" aria-label="Trajectoires du capital selon toutes les périodes historiques">${s}`;
+  let svg = `<svg class="graphe" viewBox="0 0 ${GEOM.W} ${GEOM.H}" role="img" tabindex="0" aria-label="Trajectoires du capital selon toutes les périodes historiques">${s}`;
   svg += r.fenetres.map((f) => trace(f, "var(--s1)", 1, 0.22)).join("");
   if (fMed) svg += trace(fMed, "var(--s1)", 2.5, 1);
   if (fPire) svg += trace(fPire, "var(--s2)", 2.5, 1);
@@ -834,7 +834,7 @@ export function monterTrajectoire() {
     if (!t.dataset?.supprSc) return;
     const S = scenariosGardes();
     S.splice(Number(t.dataset.supprSc), 1);
-    garderScenarios(S);
+    garderScenarios(S); confirmer("Scénario supprimé");
     rafraichirScenarios();
   });
   $("#t-reel").addEventListener("change", rendreTrajectoire);

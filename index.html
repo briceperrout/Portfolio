@@ -64,7 +64,7 @@
   @page { margin: 12mm; }
   body { background: #fff; font-size: 10.5pt; }
   .wrap { max-width: none; padding: 0; }
-  .profil-resultat, input[type="range"], .barre-bas, .outils, nav.onglets, .bandeau-scenario, #cta-decouverte, #badge-avances, #selecteur-niveau, dialog.decouverte, .fs-saisie, header.top .ligne-actions, .barre-actions, .etape, button, .bouton, .ligne-actions button, #btn-discret, #btn-theme { display: none !important; }
+  .confirmation, .bulle, .profil-resultat, input[type="range"], .barre-bas, .outils, nav.onglets, .bandeau-scenario, #cta-decouverte, #badge-avances, #selecteur-niveau, dialog.decouverte, .fs-saisie, header.top .ligne-actions, .barre-actions, .etape, button, .bouton, .ligne-actions button, #btn-discret, #btn-theme { display: none !important; }
   .panneau, .tuile, table, figure, svg { break-inside: avoid; }
   .panneau { box-shadow: none !important; border: 1px solid var(--line); }
   input, select, textarea { border: 0 !important; background: none !important; box-shadow: none !important; appearance: none; -webkit-appearance: none; }
@@ -192,7 +192,17 @@ legend { font-family: var(--font-display); font-weight: 700; padding: 0; margin-
 .tuile { background: var(--bg); border-radius: 8px; padding: 10px 12px; display: grid; gap: 2px; align-content: start; }
 .tuile span { font-size: var(--t-s); color: var(--muted); }
 .tuile b { font-family: var(--font-display); font-size: var(--t-xl); }
-.graphe { width: 100%; height: auto; display: block; }
+.graphe { width: 100%; height: auto; display: block; touch-action: pan-y; } /* glisser de côté lit les valeurs, glisser vers le haut fait défiler */
+.graphe:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.confirmation { position: fixed; z-index: 60; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: calc(100vw - 32px); padding: 12px 18px; border-radius: var(--r); background: var(--fg); color: var(--bg); font-weight: 600; box-shadow: 0 6px 24px rgb(0 0 0 / .25); pointer-events: none; }
+.confirmation:empty { opacity: 0; } .confirmation:not(:empty)::before { content: "✓" / ""; margin-right: 8px; }
+/* Transitions courtes : page qui change, détail qu'on ouvre, confirmation */
+@keyframes apparait { from { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  main > section, .s-ouvre > :not(summary) { animation: apparait .18s ease-out; }
+  .confirmation { transition: opacity .2s ease; }
+  button, .bouton, summary, .barre-bas a { transition: background-color .15s ease, border-color .15s ease; }
+}
 .graphe text { fill: var(--muted); font-size: 12px; font-family: var(--font-body); }
 .graphe .grille-l { stroke: var(--line); stroke-width: 1; }
 .graphe .axe { stroke: var(--faint); stroke-width: 1; }
@@ -243,6 +253,7 @@ table { border-collapse: collapse; width: 100%; font-size: var(--t-m); }
 th { text-align: left; font-weight: 600; color: var(--muted); font-size: var(--t-xs); text-transform: uppercase; letter-spacing: 0.04em; }
 th, td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
 td.m, th.m { text-align: right; white-space: nowrap; }
+tr:not(.ligne-choisie) > :is(th, td):first-child { padding-left: 0; } tr:not(.ligne-choisie) > :is(th, td):last-child { padding-right: 0; } /* bords alignés sur le titre du bloc */
 tr:last-child td { border-bottom: 0; }
 ol.etapes { margin: 10px 0 0; padding-left: 20px; color: var(--muted); font-size: var(--t-m); display: grid; gap: 4px; }
 .deux { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
@@ -398,7 +409,7 @@ ul.infos li::before { content: "i"; width: 20px; height: 20px; border-radius: 50
 .panneau.attention h2 { color: var(--warn); }
 a.terme { color: inherit; text-decoration: underline dotted; text-decoration-color: var(--faint); text-underline-offset: 3px; }
 a.terme:hover, a.terme:focus-visible { color: var(--accent); text-decoration-color: var(--accent); }
-a.aide-lien { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; font-size: var(--t-xs); font-weight: 700;
+a.aide-lien { padding: 1px 5px; border-radius: 9px; /* en ligne, collé au dernier mot : jamais seul à la ligne */ font-size: var(--t-xs); font-weight: 700;
   border: 1px solid var(--line); background: var(--bg); color: var(--muted); text-decoration: none; margin-left: 6px; vertical-align: 1px; }
 a.aide-lien { position: relative; } a.aide-lien::after { content: ""; position: absolute; inset: -12px -6px; } /* zone à toucher plus grande que le rond */
 a.aide-lien:hover, a.aide-lien:focus-visible { border-color: var(--accent); color: var(--accent); }
@@ -417,7 +428,7 @@ a.aide-lien:hover, a.aide-lien:focus-visible { border-color: var(--accent); colo
 /* Trajectoire par tranches */
 .mini-barre { display: flex; gap: 2px; height: 14px; min-width: 140px; }
 .mini-barre span { height: 100%; border-radius: 3px; min-width: 2px; }
-td.bascules { font-size: var(--t-s); color: var(--muted); min-width: 200px; }
+td.bascules { font-size: var(--t-s); color: var(--muted); min-width: 300px; } #tr-tranches td:first-child { white-space: nowrap; }
 td.bascules div + div { margin-top: 3px; }
 ul.bascules { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
 ul.bascules li { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 10px; font-size: var(--t-m); }
@@ -732,11 +743,11 @@ html:not([data-vue="accueil"]) header.top .sous-titre { display: none; }
 nav.onglets a { padding: 10px 11px; }
 .ac-hero .lien-fiche { display: inline-block; padding: 13px 4px; margin: -13px 0; }
 .tiroir { flex: 1 1 100%; min-width: 0; display: flex; flex-direction: column; }
-.tiroir .ligne-actions { order: -1; }
+.tiroir .ligne-actions { order: -1; column-gap: 12px; }
 header.top nav.onglets { margin: 4px 0 16px; }
 .icone { flex: none; }
 /* Accueil */
-.ac-grille { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.ac-grille { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .ac-hero, #ac-alertes { margin-bottom: 16px; }
 #ac-alertes:has(#bloc-alertes[hidden]) { display: none; }
 #ac-alertes { padding: 0 16px; border-left: 4px solid var(--warn); } #ac-alertes summary { min-height: 48px; display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; }
@@ -803,9 +814,11 @@ details.methode { margin-top: 10px; }
   #btn-discret { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; font-size: var(--t-xl); }
   #btn-discret .txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   #btn-discret[aria-pressed="true"] { background: var(--accent-soft); border-radius: var(--r); }
-  .barre-bas { position: fixed; inset: auto 0 0 0; z-index: 45; display: grid; grid-template-columns: repeat(5, auto); background: var(--surface); border-top: 1px solid var(--line); padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); }
+  .barre-bas { position: fixed; inset: auto 0 0 0; z-index: 45; display: grid; grid-template-columns: repeat(6, auto); background: var(--surface); border-top: 1px solid var(--line); padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); }
   .barre-bas a, .barre-bas button { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 52px; padding: 0 4px; border: 0; background: none; border-radius: 8px; color: var(--muted); text-decoration: none; font: 600 var(--t-xs)/1.2 var(--font-body); }
+  .barre-bas :is(a, button) { min-width: 44px; padding: 0 2px; } .barre-bas span { white-space: nowrap; }
   .barre-bas .icone { width: 24px; height: 24px; }
+  @media (max-width: 350px) { .barre-bas { padding-inline: 0; } .barre-bas span { letter-spacing: -0.02em; } }
   .barre-bas a[aria-current], .barre-bas button.ici, .barre-bas button[aria-expanded="true"] { color: var(--accent); background: var(--accent-soft); }
   .tiroir { display: none; }
   header.top.ouvert .tiroir { display: flex; gap: 12px; position: fixed; inset: auto 0 calc(61px + env(safe-area-inset-bottom)) 0; z-index: 44; max-height: calc(100vh - 120px); overflow-y: auto; background: var(--surface); border-radius: 16px 16px 0 0; border-top: 1px solid var(--line); padding: 16px 20px; }
@@ -851,6 +864,7 @@ details.methode { margin-top: 10px; }
   <symbol id="i-crayon" viewBox="0 0 24 24"><path d="M4 20l1-4L16.5 4.5l3 3L8 19z"/></symbol>
   <symbol id="i-accueil" viewBox="0 0 24 24"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></symbol>
   <symbol id="i-mois" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8.5 3v4M15.5 3v4M9 15l2 2 4-4"/></symbol>
+  <symbol id="i-retraite" viewBox="0 0 24 24"><path d="M12 4a8.5 8.5 0 0 1 8.5 8.5h-17A8.5 8.5 0 0 1 12 4zM12 2.5V4M12 12.5V19a2.2 2.2 0 0 0 4.4 0"/></symbol>
   <symbol id="i-avenir" viewBox="0 0 24 24"><path d="M4 4v16h16M7.5 15l4-4.5 3 2.5 5-6"/></symbol>
   <symbol id="i-profil" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
@@ -1369,6 +1383,7 @@ details.methode { margin-top: 10px; }
   </footer>
 </div>
 <div class="bulle" id="bulle" hidden></div>
+<div class="confirmation" id="confirmation" role="status"></div>
 
 <dialog class="decouverte" id="choix-niveau" aria-labelledby="choix-niveau-titre">
   <form id="choix-niveau-form" method="dialog">
@@ -1398,6 +1413,7 @@ details.methode { margin-top: 10px; }
   <a href="#accueil" data-vue="accueil"><svg class="icone" aria-hidden="true"><use href="#i-accueil"/></svg><span>Accueil</span></a>
   <a href="#reequilibrage" data-vue="reequilibrage"><svg class="icone" aria-hidden="true"><use href="#i-mois"/></svg><span>Ce mois-ci</span></a>
   <a href="#trajectoire" data-vue="trajectoire"><svg class="icone" aria-hidden="true"><use href="#i-avenir"/></svg><span>Avenir</span></a>
+  <a href="#retraite" data-vue="retraite"><svg class="icone" aria-hidden="true"><use href="#i-retraite"/></svg><span>Retraite</span></a>
   <a href="#mon-profil" data-vue="profil"><svg class="icone" aria-hidden="true"><use href="#i-profil"/></svg><span>Profil</span></a>
   <button type="button" id="btn-menu" aria-expanded="false" aria-controls="menu-entete"><svg class="icone" aria-hidden="true"><use href="#i-plus"/></svg><span>Plus</span></button>
 </nav>

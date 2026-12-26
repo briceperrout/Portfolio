@@ -17,7 +17,7 @@ import { detecterAlertes } from "./alertes.js";
 import { creditsMensuelsDe } from "./credits.js";
 import { NIVEAUX, INFOS_NIVEAUX, visible, reglagesAvancesActifs, niveauLePlusBas, nomVue, nomCourt, libelleOnglet, suiteVue, texteAuNiveau, niveauAProposer } from "./niveaux.js";
 
-import { $, suivreSauvegarde, ouvrirPli, poserCle, suivrePlis, methode, garderFocus, surveillerTableaux, clone, lire, ecrire, fusion, memo, cleProfilCourant, horsSauvegarde, keur, etat, echapper, DEPART_DEFAUT, PTZ_DEFAUT, SUCCESSION_DEFAUT, PROFIL_EXEMPLE, PROFIL_VIDE, proches, cle, docCourant, icone, changerIcone, GEOM, majGeometrie, graduation, repereAge, ORDRE, COULEUR, COULEUR_FAMILLE, TYPES_EV, validerProfil, migrerPlan, decrireCorrections, mettreDeCoteIllisibles, copiesIllisibles, verifierNombre, BORNES_PROFIL } from "./ui/commun.js";
+import { $, confirmer, suivreSauvegarde, ouvrirPli, poserCle, suivrePlis, methode, garderFocus, surveillerTableaux, clone, lire, ecrire, fusion, memo, cleProfilCourant, horsSauvegarde, keur, etat, echapper, DEPART_DEFAUT, PTZ_DEFAUT, SUCCESSION_DEFAUT, PROFIL_EXEMPLE, PROFIL_VIDE, proches, cle, docCourant, icone, changerIcone, GEOM, majGeometrie, graduation, repereAge, ORDRE, COULEUR, COULEUR_FAMILLE, TYPES_EV, validerProfil, migrerPlan, decrireCorrections, mettreDeCoteIllisibles, copiesIllisibles, verifierNombre, BORNES_PROFIL } from "./ui/commun.js";
 import { monterSaisie, lireSaisieNumerique, saisieNumerique, brutDe, uniteDe, bornesDe } from "./ui/saisie.js";
 import { monterDonnees, exporterDonnees, rendreEtatSauvegarde } from "./ui/donnees.js";
 import { donneesBrutes } from "./ui/secours.js";
@@ -303,7 +303,7 @@ function graphiqueAchat(achat) {
   const ligne = (k) => pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p[k]).toFixed(1)}`).join("");
   const graduations = [0, 0.25, 0.5, 0.75, 1].map((t) => ymax * t);
   const pasX = Math.ceil(pts.length / Math.min(12, Math.floor((W - g - d) / 52)));
-  let svg = `<svg class="graphe" viewBox="0 0 ${W} ${H}" role="img" aria-label="Apport disponible et apport nécessaire selon l'âge">`;
+  let svg = `<svg class="graphe" viewBox="0 0 ${W} ${H}" role="img" tabindex="0" aria-label="Apport disponible et apport nécessaire selon l'âge">`;
   for (const v of graduations) svg += `<line class="grille-l" x1="${g}" x2="${W - d}" y1="${y(v)}" y2="${y(v)}"/><text x="${g - 8}" y="${y(v) + 4}" text-anchor="end">${graduation(v)}</text>`;
   pts.forEach((p, i) => { if (i % pasX === 0) svg += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${p.age} ans</text>`; });
   svg += `<line class="axe" x1="${g}" x2="${W - d}" y1="${H - b}" y2="${H - b}"/>`;
@@ -337,7 +337,7 @@ function graphiqueAcheterLouer(r) {
   const ligne = (k) => pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p[k]).toFixed(1)}`).join("");
   const n = pts.length - 1, place = (W - g - d) / 52; // 52 px par libellé d'année
   const pasX = [1, 2, 5, 10, 15, 20].find((p) => n / p <= place) ?? n;
-  let svg = `<svg class="graphe" viewBox="0 0 ${W} ${H}" role="img" aria-label="Patrimoine de l'acheteur et du locataire selon la durée">`;
+  let svg = `<svg class="graphe" viewBox="0 0 ${W} ${H}" role="img" tabindex="0" aria-label="Patrimoine de l'acheteur et du locataire selon la durée">`;
   for (let v = ymin; v <= ymax + pasY / 2; v += pasY) { svg += `<line class="grille-l" x1="${g}" x2="${W - d}" y1="${y(v)}" y2="${y(v)}"/><text x="${g - 8}" y="${y(v) + 4}" text-anchor="end">${graduation(v)}</text>`; }
   pts.forEach((p, i) => { if (i === n || (i % pasX === 0 && x(n) - x(i) >= 52)) svg += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${p.annee} ans</text>`; });
   svg += `<line class="axe" x1="${g}" x2="${W - d}" y1="${y(0)}" y2="${y(0)}"/>`;
@@ -780,6 +780,7 @@ $("#resultats").addEventListener("click", async (e) => {
     const html = genererRecapHTML({ plan, nom, profil: res.profil, res, proj, echeances, fiches: CONTENU_FICHES, planDate, niveau: niveauCourant(), niveauNom: INFOS_NIVEAUX[niveauCourant()].nom, tauxDuJour: etat.tauxDuJour });
     const d = new Date();
     await telechargerFichier(`plan-action-${slug(nom)}-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}.html`, new Blob([html], { type: "text/html" }));
+    confirmer("Récapitulatif téléchargé");
     recapMessage = "Fichier enregistré : ouvre-le dans un navigateur, puis « Imprimer ou enregistrer en PDF ».";
   } catch (err) {
     recapMessage = err?.code === "declined" ? "Téléchargement annulé." : `Téléchargement impossible ici (${err?.code ?? err?.message ?? "erreur"}).`;
@@ -787,26 +788,73 @@ $("#resultats").addEventListener("click", async (e) => {
   rendreResultats();
 });
 
-// Bulle au survol (segments de la barre, colonnes du graphique)
+// Bulle des valeurs (segments de la barre, colonnes des graphiques) : à la souris, au doigt (glisser d'un âge à l'autre) et au clavier.
+// `mode` : "souris", "doigt" (bulle au-dessus du doigt, gardée quand il se lève) ou "clavier" (dite aux lecteurs d'écran).
+let modeBulle = null;
+function cacherBulle() {
+  modeBulle = null; $("#bulle").hidden = true;
+  document.querySelectorAll("line.curseur").forEach((c) => c.setAttribute("visibility", "hidden"));
+}
+function placerBulle(x, y) {
+  const b = $("#bulle"), l = b.offsetWidth, h = b.offsetHeight, marge = modeBulle === "doigt" ? 28 : 14;
+  const dessus = y - h - marge, dessous = y + marge;
+  const haut = modeBulle === "doigt" ? (dessus >= 8 ? dessus : dessous) : (dessous + h <= window.innerHeight - 8 ? dessous : dessus);
+  b.style.left = `${Math.max(8, Math.min(modeBulle === "doigt" ? x - l / 2 : x + 12, window.innerWidth - l - 8))}px`;
+  b.style.top = `${Math.max(8, Math.min(haut, window.innerHeight - h - 8))}px`;
+}
+function montrerBulle(s, mode, x, y) {
+  const b = $("#bulle");
+  if (modeBulle !== mode || s.dataset.bulle !== b.dataset.source || b.hidden) {
+    cacherBulle(); modeBulle = mode;
+    if (mode === "clavier") b.setAttribute("aria-live", "polite"); else b.removeAttribute("aria-live");
+    b.hidden = false; b.dataset.source = s.dataset.bulle; b.textContent = s.dataset.bulle;
+    const curseur = s.dataset.curseur && document.getElementById(s.dataset.curseur);
+    if (s.dataset.x && curseur) { curseur.setAttribute("x1", s.dataset.x); curseur.setAttribute("x2", s.dataset.x); curseur.setAttribute("visibility", "visible"); }
+  }
+  placerBulle(x, y);
+}
+/** Colonne du graphique la plus proche de l'abscisse x (en pixels de l'écran) : le doigt n'a pas à viser juste. */
+function colonneProche(svg, x) {
+  let mieux = null, ecart = Infinity;
+  for (const c of svg.querySelectorAll("rect[data-bulle]")) {
+    const r = c.getBoundingClientRect(), d = Math.abs(x - (r.left + r.right) / 2);
+    if (d < ecart) { ecart = d; mieux = c; }
+  }
+  return mieux;
+}
+const graphiqueDe = (e) => { const g = e.target.closest?.("svg.graphe"); return g?.querySelector("rect[data-bulle]") ? g : null; };
 document.addEventListener("pointerover", (e) => {
-  const s = e.target.closest?.("[data-bulle]"); const b = $("#bulle");
-  document.querySelectorAll(".curseur").forEach((c) => c.setAttribute("visibility", "hidden"));
-  if (!s) { b.hidden = true; return; }
-  b.textContent = s.dataset.bulle; b.hidden = false;
-  const curseur = s.dataset.curseur && document.getElementById(s.dataset.curseur);
-  if (s.dataset.x && curseur) { curseur.setAttribute("x1", s.dataset.x); curseur.setAttribute("x2", s.dataset.x); curseur.setAttribute("visibility", "visible"); }
+  const doigt = e.pointerType === "touch", g = doigt && graphiqueDe(e);
+  const s = g ? colonneProche(g, e.clientX) : e.target.closest?.("[data-bulle]");
+  if (s) montrerBulle(s, doigt ? "doigt" : "souris", e.clientX, e.clientY); else cacherBulle();
 });
 document.addEventListener("pointermove", (e) => {
-  const b = $("#bulle"); if (b.hidden) return;
-  const x = Math.min(e.clientX + 12, window.innerWidth - b.offsetWidth - 8);
-  b.style.left = `${Math.max(8, x)}px`; b.style.top = `${e.clientY + 14}px`;
+  if ($("#bulle").hidden || modeBulle === "clavier") return;
+  const g = e.pointerType === "touch" && graphiqueDe(e), s = g && colonneProche(g, e.clientX);
+  if (s) montrerBulle(s, "doigt", e.clientX, e.clientY); else placerBulle(e.clientX, e.clientY);
 });
+addEventListener("hashchange", cacherBulle);
+document.addEventListener("pointercancel", cacherBulle); // le geste est devenu un défilement de la page
+addEventListener("scroll", () => { if (modeBulle && modeBulle !== "clavier") cacherBulle(); }, { passive: true });
 document.addEventListener("focusin", (e) => {
-  const s = e.target.closest?.(".seg"); const b = $("#bulle");
-  if (!s) { b.hidden = true; return; }
-  const r = s.getBoundingClientRect();
-  b.textContent = s.dataset.bulle; b.hidden = false;
-  b.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - b.offsetWidth - 8))}px`; b.style.top = `${r.bottom + 8}px`;
+  const s = e.target.closest?.(".seg");
+  if (s) { const r = s.getBoundingClientRect(); montrerBulle(s, "clavier", r.left, r.bottom); }
+  else if (modeBulle === "clavier") cacherBulle();
+});
+document.addEventListener("focusout", () => { if (modeBulle === "clavier") cacherBulle(); });
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { cacherBulle(); return; }
+  const g = document.activeElement?.matches?.("svg.graphe") ? graphiqueDe(e) : null; if (!g || e.metaKey || e.ctrlKey || e.altKey) return;
+  const L = [...g.querySelectorAll("rect[data-bulle]")], i = L.findIndex((c) => modeBulle === "clavier" && c.dataset.bulle === $("#bulle").dataset.source);
+  const n = { ArrowRight: i + 1, ArrowLeft: i < 0 ? L.length - 1 : i - 1, Home: 0, End: L.length - 1 }[e.key]; if (n === undefined) return;
+  e.preventDefault();
+  const s = L[Math.max(0, Math.min(n, L.length - 1))], r = s.getBoundingClientRect(); montrerBulle(s, "clavier", r.left, r.top);
+});
+
+// Détail qu'on vient d'ouvrir : il apparaît en douceur (pas à chaque recalcul de la page)
+document.addEventListener("click", (e) => {
+  const d = e.target.closest?.("summary")?.parentElement; if (!d || d.open) return;
+  d.classList.add("s-ouvre"); setTimeout(() => d.classList.remove("s-ouvre"), 300);
 });
 
 // ---------------------------------------------------------------- trajectoire
@@ -956,7 +1004,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 // ---------------------------------------------------------------- menu « Plus » (téléphone)
-// Sous 640 px, la barre du bas mène aux quatre vues principales ; les autres onglets, le niveau de lecture et les réglages
+// Sous 640 px, la barre du bas mène aux cinq vues principales ; les autres onglets, le niveau de lecture et les réglages
 // s'ouvrent avec « Plus » (CSS : header.top.ouvert .tiroir). Sur ordinateur, tout reste visible en haut de la page.
 function ouvrirMenu(ouvert, { focus = false } = {}) {
   document.querySelector("header.top").classList.toggle("ouvert", ouvert);
@@ -979,6 +1027,7 @@ function majBoutonTheme() {
   const sombre = themeEffectif() === "dark", b = $("#btn-theme");
   changerIcone(b, sombre ? "soleil" : "lune"); b.querySelector(".txt").textContent = sombre ? " Mode clair" : " Mode sombre";
   b.setAttribute("aria-pressed", String(sombre));
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", sombre ? "#0f1312" : "#1d5c48")); // barre du téléphone
 }
 function appliquerTheme(t) {
   if (t === "dark" || t === "light") document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
@@ -1496,6 +1545,7 @@ $("#btn-enregistrer").addEventListener("click", async () => {
     }
     etat.reference = clone(etat.brouillon); etat.majLe = majLe;
     $("#info-droits").textContent = etat.db ? "Enregistré. Tes proches voient ce plan." : "Enregistré dans ce navigateur.";
+    confirmer("Plan enregistré");
   } catch (err) {
     $("#info-droits").textContent = `Échec de l'enregistrement (${err?.code ?? err?.message ?? "erreur"}). Tes modifications sont toujours là, réessaie dans un instant.`;
   }

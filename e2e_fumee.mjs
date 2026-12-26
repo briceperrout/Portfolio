@@ -294,14 +294,14 @@ try {
     await page.waitForSelector('a[id^="lien-"]', { state: "attached" });
     await pause(500);
     await parcourir(page, "debutant", c, true);
-    // En-tête compact, barre du bas à cinq entrées, le reste dans « Plus »
+    // En-tête compact, barre du bas à six entrées, le reste dans « Plus »
     await aller(page, "lien-accueil"); await pause(300);
     const bas = await page.evaluate(() => document.querySelector("header.top").getBoundingClientRect().bottom + scrollY);
     verifier(bas <= 80, c, `en-tête : finit à ${Math.round(bas)} px (80 au plus)`);
     const menuOuvert = () => page.evaluate(() => document.querySelector("#btn-menu")?.getAttribute("aria-expanded") === "true" && document.querySelector("#btn-theme").checkVisibility());
     const barre = await page.$$eval(".barre-bas a, .barre-bas button", (L) => L.filter((e) => e.checkVisibility()).map((e) => ({ t: e.textContent.trim(), h: e.offsetHeight, l: e.offsetWidth, coupe: e.scrollWidth > e.clientWidth })));
-    verifier(barre.map((x) => x.t).join() === "Accueil,Plan du mois,Avenir,Situation,Plus", c, `barre du bas : cinq entrées (${barre.map((x) => x.t).join()})`);
-    verifier(barre.length === 5 && barre.every((x) => x.h >= 44 && x.l >= 44 && !x.coupe), c, `barre du bas : cibles de 44 px, noms entiers (${JSON.stringify(barre)})`);
+    verifier(barre.map((x) => x.t).join() === "Accueil,Ce mois-ci,Avenir,Retraite,Situation,Plus", c, `barre du bas : six entrées (${barre.map((x) => x.t).join()})`);
+    verifier(barre.length === 6 && barre.every((x) => x.h >= 44 && x.l >= 44 && !x.coupe), c, `barre du bas : cibles de 44 px, noms entiers (${JSON.stringify(barre)})`);
     verifier(!(await page.isVisible("#btn-theme")) && !(await page.isVisible("#selecteur-niveau")), c, "menu fermé au départ");
     for (const nom of ["Masquer les montants", "Une question ?"]) verifier(await page.getByRole("button", { name: nom }).isVisible(), c, `en-tête : « ${nom} » garde son nom accessible`);
     if (await page.isVisible("#btn-menu")) {
@@ -883,6 +883,101 @@ try {
     } else verifier(false, c, "suite des pistes repliée");
     verifier(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), c, "pas de défilement horizontal");
     await controlerAxe(page, c);
+    await ctx.close();
+  }
+
+  // Finitions : graphiques au doigt et au clavier, Retraite à un geste, confirmations, transitions, mode sombre, alignements
+  for (const [niveau, largeur] of [["debutant", 375], ["avance", 375], ["avance", 1280]]) {
+    const c = `finitions (${niveau}, ${largeur} px)`;
+    const { ctx, page } = await nouvellePage(browser, niveau, c, { width: largeur, height: 812 });
+    const cdp = await ctx.newCDPSession(page), mobile = largeur < 700;
+    if (mobile) await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+    const doigt = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+    await page.goto(`${BASE}/`, { waitUntil: "load" });
+    await attendre(page, () => document.documentElement.dataset.demarre === "1"); await pause(500);
+    if (mobile) {
+      for (const l of [320, 375]) {
+        await page.setViewportSize({ width: l, height: 812 }); await pause(150);
+        const B = await page.$$eval(".barre-bas a, .barre-bas button", (L) => L.map((e) => ({ t: e.textContent.trim(), l: e.offsetWidth, h: e.offsetHeight, ok: e.scrollWidth <= e.clientWidth && e.getBoundingClientRect().right <= innerWidth && e.querySelector("span").getClientRects().length === 1 })));
+        verifier(B.some((x) => x.t === "Retraite") && B.every((x) => x.ok && x.l >= 44 && x.h >= 44), c, `barre du bas à ${l} px, avec Retraite (${B.map((x) => `${x.t} ${x.l}${x.ok ? "" : " COUPÉ"}`).join(", ")})`);
+      }
+      await page.click('.barre-bas a[data-vue="retraite"]', { timeout: 8000 }).catch(() => {});
+      await page.locator('.barre-bas a[data-vue="retraite"][aria-current]').waitFor({ timeout: 8000 }).catch(() => {}); // les calculs du démarrage peuvent encore occuper la page
+      verifier(await page.isVisible("#vue-retraite") && await page.evaluate(() => document.querySelector('.barre-bas a[aria-current]')?.dataset.vue === "retraite" && !document.querySelector("#btn-menu").classList.contains("ici")), c, "un geste ouvre Retraite, et la barre l'indique");
+    }
+    // Graphique : au doigt, la valeur suit ; au-dessus du doigt, jamais hors de l'écran
+    await page.evaluate(() => { location.hash = "trajectoire"; });
+    const sel = 'svg.graphe:has([data-curseur="curseur-traj"])';
+    await page.locator(sel).first().waitFor({ timeout: 15000 }).catch(() => {}); await pause(1200);
+    const cadrer = () => page.evaluate((s) => { const e = document.querySelector(s); document.documentElement.style.scrollBehavior = "auto"; e.scrollIntoView({ block: "center" }); const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, l: r.width, h: r.height }; }, sel);
+    const bulle = () => page.evaluate(() => { const b = document.querySelector("#bulle"), r = b.getBoundingClientRect(), l = document.querySelector("#curseur-traj"); return { v: !b.hidden, t: b.textContent, age: Number(/(\d+) ans/.exec(b.textContent)?.[1]), haut: r.top, bas: r.bottom, dedans: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, trait: l?.getAttribute("visibility") === "visible" }; });
+    if (mobile) {
+      const g = await cadrer(), y = g.y + g.h * 0.6; await pause(200);
+      await doigt("touchStart", g.x + g.l * 0.35, y); await pause(80); const a = await bulle();
+      for (let k = 1; k <= 8; k++) await doigt("touchMove", g.x + g.l * (0.35 + 0.05 * k), y);
+      await pause(80); const b = await bulle();
+      verifier(a.v && a.dedans && a.bas <= y - 12, c, `toucher : la valeur s'affiche au-dessus du doigt (${JSON.stringify(a)}, doigt à ${Math.round(y)})`);
+      verifier(b.v && b.age >= a.age + 15 && b.trait && b.dedans && b.bas <= y - 12, c, `glisser : la valeur suit le doigt (${a.age} puis ${b.age} ans, ${JSON.stringify(b)})`);
+      for (let k = 1; k <= 4; k++) await doigt("touchMove", g.x + g.l * 0.75 + k * 40, y);
+      await pause(80); const fin = await bulle();
+      verifier(fin.v && fin.age > b.age && fin.dedans, c, `doigt au bord : dernier âge, bulle entière (${JSON.stringify(fin)})`);
+      await doigt("touchEnd"); await pause(200);
+      verifier((await bulle()).v, c, "doigt levé : la valeur reste lisible");
+      const h2 = await page.evaluate(() => { const r = [...document.querySelectorAll("#vue-trajectoire h2")].find((e) => e.checkVisibility() && e.getBoundingClientRect().top > 60 && e.getBoundingClientRect().bottom < 700)?.getBoundingClientRect(); return r ? { x: r.left + 5, y: r.top + 5 } : { x: 5, y: 120 }; });
+      await doigt("touchStart", h2.x, h2.y); await doigt("touchEnd"); await pause(150);
+      const apres = await bulle(); verifier(!apres.v && !apres.trait, c, "toucher ailleurs efface la valeur");
+      const g2 = await cadrer(), s0 = await page.evaluate(() => scrollY); await pause(200);
+      await cdp.send("Input.synthesizeScrollGesture", { x: g2.x + g2.l / 2, y: g2.y + g2.h / 2, yDistance: -200, speed: 1200, gestureSourceType: "touch" }); await pause(300);
+      const s1 = await page.evaluate(() => scrollY); verifier(s1 - s0 > 100 && !(await bulle()).v, c, `glisser vers le haut sur le graphique fait défiler la page (${Math.round(s1 - s0)} px)`);
+      // Page tout en haut quand le graphique y est visible : aucun défilement n'aide à effacer la bulle
+      let g3 = await cadrer(); if (niveau === "debutant") g3 = await page.evaluate((s) => { scrollTo(0, 0); const r = document.querySelector(s).getBoundingClientRect(); return { x: r.left, y: r.top - r.height / 2 + 60, l: r.width, h: r.height }; }, sel);
+      await pause(200); await doigt("touchStart", g3.x + g3.l / 2, g3.y + g3.h / 2); await doigt("touchEnd"); await pause(100);
+      const posee = (await bulle()).v; await page.evaluate(() => { location.hash = "retraite"; }); await pause(500);
+      verifier(posee && !(await bulle()).v, c, "changer de page efface la valeur");
+      await page.evaluate(() => { location.hash = "trajectoire"; }); await page.locator(sel).first().waitFor({ timeout: 15000 }).catch(() => {}); await pause(800);
+    } else {
+      const g = await cadrer(); await page.mouse.move(g.x + g.l * 0.5, g.y + g.h * 0.5); await page.mouse.move(g.x + g.l * 0.52, g.y + g.h * 0.5); await pause(80);
+      verifier((await bulle()).v && (await bulle()).trait, c, "souris : la valeur s'affiche au passage");
+      await page.mouse.move(5, 5);
+    }
+    // Au clavier : flèches d'un âge à l'autre, Échap pour effacer
+    await cadrer(); await page.keyboard.press("Tab"); await page.evaluate((s) => document.querySelector(s).focus(), sel); await page.keyboard.press("Home"); const k0 = await bulle();
+    await page.keyboard.press("ArrowRight"); const k1 = await bulle(); await page.keyboard.press("End"); const k2 = await bulle(); await page.keyboard.press("Escape");
+    verifier(k0.v && k1.age === k0.age + 1 && k2.age > 80 && k2.dedans && k2.trait && !(await bulle()).v, c, `clavier : ${k0.age}, ${k1.age}, ${k2.age} ans, puis Échap`);
+    // Alignements
+    if (niveau === "avance") {
+      const hautes = await page.$$eval("#tr-tranches tbody tr", (L) => L.map((e) => [e.offsetHeight, e.cells[0].getClientRects()[0].width, (() => { const r = document.createRange(); r.selectNodeContents(e.cells[0]); return r.getClientRects().length; })()]));
+      verifier(hautes.length > 3 && hautes.every(([h, , n]) => h <= 100 && n === 1), c, `« Tous les 5 ans » : lignes régulières (${hautes.map((x) => `${x[0]}/${x[2]}`).join()})`);
+      await page.evaluate(() => { location.hash = "retraite"; });
+      await page.locator("#ret-reponse").waitFor({ timeout: 15000 }).catch(() => {}); await pause(800);
+      const longs = await page.$$eval("#vue-retraite .tuile b", (L) => L.filter((e) => e.checkVisibility() && e.textContent.length > 26).map((e) => e.textContent));
+      verifier(!longs.length, c, `tuiles : un chiffre court en grand (${longs.join(" ; ")})`);
+    }
+    await page.evaluate(() => { location.hash = "mon-profil"; }); await pause(700);
+    const seuls = await page.$$eval("#vue-profil label .aide-lien", (L) => L.filter((e) => e.checkVisibility()).flatMap((e) => { const r = document.createRange(); r.setStart(e.parentNode, 0); r.setEndBefore(e); const t = [...r.getClientRects()].filter((x) => x.width > 1).at(-1), q = e.getBoundingClientRect(); return t && q.top >= t.bottom - 2 ? [e.parentNode.textContent] : []; }));
+    verifier(!seuls.length, c, `« ? » jamais seul à la ligne (${seuls.join(" ; ")})`);
+    // Confirmations : visibles au-dessus de la barre, dites aux lecteurs d'écran, puis effacées
+    const conf = () => page.evaluate(() => { const e = document.querySelector("#confirmation"), r = e?.getBoundingClientRect(), b = document.querySelector(".barre-bas"); return { t: e?.textContent ?? "", role: e?.getAttribute("role"), visible: !!e && getComputedStyle(e).opacity > 0.9 && r.top >= 0 && r.left >= 8 && r.right <= innerWidth - 8 && r.bottom <= (b.checkVisibility() ? b.getBoundingClientRect().top : innerHeight) }; });
+    if (niveau === "avance") {
+      await page.evaluate(() => { location.hash = "suivi"; }); await page.locator("#btn-releve").waitFor({ timeout: 8000 }).catch(() => {});
+      await page.click("#btn-releve"); await pause(400);
+      const r = await conf(); verifier(/^Relevé .*noté/.test(r.t) && r.role === "status" && r.visible, c, `relevé noté : confirmation visible (${JSON.stringify(r)})`);
+      verifier(await attendre(page, () => document.querySelector("#confirmation")?.textContent === "", null, { timeout: 8000 }), c, "la confirmation s'efface seule");
+      await page.evaluate(() => { location.hash = "mon-profil"; }); await pause(500);
+      const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 5000 }).catch(() => null), page.evaluate(() => document.querySelector("#btn-export-json").click())]); await pause(300);
+      const x = await conf(); verifier(dl && /téléchargée/.test(x.t) && x.visible, c, `sauvegarde téléchargée : confirmation visible (${JSON.stringify(x)})`);
+    }
+    // Transitions douces, et aucune si l'appareil demande moins de mouvement
+    const anim = () => page.evaluate(() => getComputedStyle([...document.querySelectorAll("main > section")].find((e) => e.checkVisibility())).animationName);
+    const avec = await anim(); await page.emulateMedia({ reducedMotion: "reduce" }); const sans = await anim();
+    verifier(avec !== "none" && sans === "none", c, `changement de page en douceur (${avec}), sans mouvement si demandé (${sans})`);
+    // Mode sombre : couleur de la barre du téléphone et contrastes de toutes les pages
+    const teinte = () => page.evaluate(() => [...document.querySelectorAll('meta[name="theme-color"]')].filter((m) => !m.media || matchMedia(m.media).matches).map((m) => m.content).join());
+    const claire = await teinte(); await page.evaluate(() => document.querySelector("#btn-theme").click()); await pause(300);
+    verifier(claire === "#1d5c48" && (await teinte()) === "#0f1312", c, `bouton « Mode sombre » : barre du téléphone assortie (${claire} puis ${await teinte()})`);
+    for (const h of ["accueil", "mon-profil", "reequilibrage", "trajectoire", "retraite", "epargne-ideale", "fiches", ...(niveau === "avance" ? ["transmission", "suivi", "mon-plan"] : [])]) {
+      await page.evaluate((x) => { location.hash = x; }, h); await pause(700); await attendre(page, () => !document.querySelector('[aria-busy="true"]'), null, { timeout: 15000 }); await controlerAxe(page, `${c}, sombre, ${h}`);
+    }
     await ctx.close();
   }
 

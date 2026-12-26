@@ -4,7 +4,7 @@
 import { nomVue } from "../niveaux.js";
 import { $, ouvrirPli, poserCle, suivrePlis, methode, etat, memo, echapper, keur, ORDRE, COULEUR } from "../ui/commun.js";
 import { eur, pct } from "../moteur.js";
-import { eurArrondi, eurEnviron, formulerChances } from "../utilitaires.js";
+import { eurArrondi, eurEnviron, formulerChances, pourcentChances } from "../utilitaires.js";
 import { libertePatrimoine, capitalNecessaire, contexteRetraite, evaluerRetraite } from "../projection.js";
 import { ABATTEMENT_AV, AV_DECES, MILLESIME, PRELEVEMENTS, PFU, SEUIL_PRIMES_AV, enTaux } from "../fiscal.js";
 import { reserveAVTransmissible } from "../succession.js";
@@ -168,7 +168,7 @@ export function rendreRetraite() {
     [`Capital à ${C[iR].age} ans (médiane)`, eur(reel(E[iR].p50, iR))],
     ["Revenu possible sans entamer le capital", R.revenuPreserve != null ? `${eur(R.revenuPreserve)}/mois` : "—"],
     [`Revenu possible en consommant tout d'ici ${C[iF].age} ans`, R.revenuConsomme != null ? `${eur(R.revenuConsomme)}/mois` : "—"],
-    [`Chances que l'argent dure jusqu'à ${C[iF].age} ans`, probaTxt],
+    [`Chances que l'argent dure jusqu'à ${C[iF].age} ans (simulation)`, pourcentChances(R.probaDure)],
     [`À transmettre à ${C[iF].age} ans (médiane)`, eur(Math.max(0, medF))],
   ];
   const ok = R.probaDure >= SEUIL_TENABLE;

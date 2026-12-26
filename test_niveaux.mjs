@@ -131,8 +131,8 @@ egal([nomVue("inconnue", "debutant"), libelleOnglet("profil", "n'importe quoi")]
 // Ancres et identifiants inchangés ; chaque data-lib du HTML désigne une vue de la table
 for (const [ancre, id] of [["#mon-profil", "lien-profil"], ["#reequilibrage", "lien-reequilibrage"], ["#trajectoire", "lien-trajectoire"], ["#retraite", "lien-retraite"], ["#epargne-ideale", "lien-ideale"], ["#fiches", "lien-fiches"]]) verifier(html.includes(`<a href="${ancre}" id="${id}"`), `ancre ${ancre} et id ${id} inchangés`);
 verifier(html.includes('<a href="#accueil" id="lien-accueil"'), "onglet Accueil présent");
-egal(["accueil", "reequilibrage", "trajectoire", "profil"].map((v) => nomCourt(v, "debutant")), ["Accueil", "Plan du mois", "Avenir", "Situation"], "barre du bas en débutant");
-for (const n of ["intermediaire", "avance"]) egal(["accueil", "reequilibrage", "trajectoire", "profil"].map((v) => nomCourt(v, n)), ["Accueil", "Rééquilibrage", "Trajectoire", "Profil"], `barre du bas en ${n}`);
+egal(["accueil", "reequilibrage", "trajectoire", "retraite", "profil"].map((v) => nomCourt(v, "debutant")), ["Accueil", "Ce mois-ci", "Avenir", "Retraite", "Situation"], "barre du bas en débutant");
+for (const n of ["intermediaire", "avance"]) egal(["accueil", "reequilibrage", "trajectoire", "retraite", "profil"].map((v) => nomCourt(v, n)), ["Accueil", "Ce mois-ci", "Trajectoire", "Retraite", "Profil"], `barre du bas en ${n}`);
 // Un conteneur qui porte le nom d'une ancre d'onglet fait défiler la page jusqu'à lui à l'ouverture
 for (const [, ancre] of html.matchAll(/<a href="#([a-z-]+)" id="lien-/g)) verifier(!html.includes(`id="${ancre}"`), `aucun élément ne porte l'identifiant « ${ancre} » (ancre d'onglet)`);
 const refs = [...html.matchAll(/data-lib(?:-suite)?="([a-z]+)"/g)].map((m) => m[1]);

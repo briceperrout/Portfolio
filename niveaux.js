@@ -36,7 +36,7 @@ export const niveauAProposer = (c, niveau) => (c.horsNiveau?.bouton && !visible(
  */
 const unique = (nom, suite) => ({ debutant: { nom, suite }, intermediaire: { nom, suite }, avance: { nom, suite } });
 /** Nom court de la barre du bas (téléphone), par niveau. */
-export const nomCourt = (vue, niveau) => ({ profil: ["Situation", "Profil"], reequilibrage: ["Plan du mois", "Rééquilibrage"], trajectoire: ["Avenir", "Trajectoire"] }[vue]?.[niveau === "debutant" ? 0 : 1] ?? nomVue(vue, niveau));
+export const nomCourt = (vue, niveau) => ({ profil: ["Situation", "Profil"], reequilibrage: ["Ce mois-ci", "Ce mois-ci"], trajectoire: ["Avenir", "Trajectoire"], retraite: ["Retraite", "Retraite"] }[vue]?.[niveau === "debutant" ? 0 : 1] ?? nomVue(vue, niveau));
 export const LIBELLES_VUES = {
   accueil: unique("Accueil", "accueil"),
   profil: { n: 1, debutant: { nom: "Ma situation", suite: "ta situation" }, intermediaire: { nom: "Mon profil", suite: "ton profil" }, avance: { nom: "Mon profil", suite: "ton profil" } },

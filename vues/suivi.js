@@ -1,7 +1,7 @@
 // Règle d'architecture : une vue exporte rendre<Nom>() et monter<Nom>() (écouteurs, appelée une seule fois par app.js
 // au démarrage) et n'a aucun effet de bord au niveau module. Elle importe ui/commun.js et les modules métier, et des
 // fonctions (jamais de const/let) d'app.js : import circulaire sûr car ces fonctions sont hissées.
-import { $, montrer, ouvrirPli, suivrePlis, clone, fusion, memo, etat, echapper, keur, proches, cle, docCourant, GEOM, graduation, PROFIL_VIDE, PROFIL_EXEMPLE } from "../ui/commun.js";
+import { $, confirmer, montrer, ouvrirPli, suivrePlis, clone, fusion, memo, etat, echapper, keur, proches, cle, docCourant, GEOM, graduation, PROFIL_VIDE, PROFIL_EXEMPLE } from "../ui/commun.js";
 import { referenceSuivi, moisEntre, prevuA } from "../projection.js";
 import { releveDepuisImport, lireReleveColle, eur, pct, COMPTES_PRU, analyser, comparerReleve, etatReleve, calculerPRU } from "../moteur.js";
 import { nomVue, texteAuNiveau } from "../niveaux.js";
@@ -161,7 +161,7 @@ async function actionSuivi(e) {
     suivisTest.delete(cle(proches.courant));
     brouillonReleve = null; brouillonPRU = null; oublierImportReleve("suivi");
     appliquerPlacements(etat.profil.placements);
-    messageSuivi = "Exemple remis à zéro.";
+    messageSuivi = "Exemple remis à zéro."; confirmer("Exemple remis à zéro");
     rendreSuivi(); return;
   }
   if (t.id === "btn-coller") {
@@ -175,6 +175,7 @@ async function actionSuivi(e) {
   }
   const { suivi: actuel, test, doc: d } = suiviCourant();
   const suivi = clone(actuel ?? { releves: [] });
+  let fait = "";
   try {
     if (t.id === "btn-releve") {
       const date = $("#suivi-mois").value || moisCourant();
@@ -193,19 +194,22 @@ async function actionSuivi(e) {
       if (!suivi.reference) suivi.reference = { date: suivi.releves[0].date, points: referenceDepuis(suivi.releves[0].placements) };
       brouillonReleve = null; moisReleve = null; brouillonPRU = null; oublierImportReleve("suivi");
       if (plusRecent) appliquerPlacements(placements);
+      fait = `Relevé de ${libMois(date)} noté${test ? " (essai, non enregistré)" : ""}`;
       messageSuivi = `Relevé de ${libMois(date)} noté${test ? " (test, non enregistré)" : ""}.${plusRecent ? " Tes montants de « Mon profil » sont mis à jour : les versements du mois prochain sont recalculés ci-dessous." : ""}`;
     } else if (t.dataset.supprReleve) {
       suivi.releves = suivi.releves.filter((r) => r.date !== t.dataset.supprReleve);
       if (!suivi.releves.length) suivi.reference = null;
-      messageSuivi = "Relevé supprimé.";
+      messageSuivi = "Relevé supprimé."; fait = "Relevé supprimé";
     } else if (t.id === "btn-recaler") {
       const der = suivi.releves[suivi.releves.length - 1];
       if (!der) return;
       suivi.reference = { date: der.date, points: referenceDepuis(der.placements) };
+      fait = "Prévision recalée";
       messageSuivi = `Prévision recalée sur ${libMois(der.date)} avec le plan actuel.`;
     } else return;
     if (test) suivisTest.set(cle(proches.courant), suivi);
     else await ecrireSuivi(d, suivi);
+    confirmer(fait);
   } catch (err) {
     messageSuivi = `Enregistrement impossible (${err?.code ?? "erreur"}). Réessaie dans un instant.`;
   }
@@ -243,7 +247,7 @@ function graphiqueSuivi(ref, releves) {
   const ymax = echelle(Math.max(...prev.map((p) => p?.p90 ?? 0), ...pts.map((p) => p.v)));
   const x = (m) => g + (m * (W - g - d)) / N;
   const y = (v) => H - b - (Math.max(0, v) * (H - b - h)) / ymax;
-  let svg = `<svg class="graphe" viewBox="0 0 ${W} ${H}" role="img" aria-label="Placements réels comparés à la prévision">`;
+  let svg = `<svg class="graphe" viewBox="0 0 ${W} ${H}" role="img" tabindex="0" aria-label="Placements réels comparés à la prévision">`;
   for (let k = 0; k <= 4; k++) { const v = (ymax * k) / 4; svg += `<line class="grille-l" x1="${g}" x2="${W - d}" y1="${y(v)}" y2="${y(v)}"/><text x="${g - 8}" y="${y(v) + 4}" text-anchor="end">${graduation(v)}</text>`; }
   const place = Math.floor((W - g - d) / 72); // libellés de mois qui tiennent sans se toucher
   const pasX = [3, 6, 12, 24, 36, 60].find((p) => N / p <= place) ?? 120;
@@ -271,7 +275,7 @@ function graphiqueComptes(releves) {
   const pas = (W - g - d) / liste.length;
   const larg = Math.min(46, pas * 0.62);
   const y = (v) => H - b - (v * (H - b - h)) / ymax;
-  let svg = `<svg class="graphe" viewBox="0 0 ${W} ${H}" role="img" aria-label="Montant de chaque famille de comptes à chaque relevé">`;
+  let svg = `<svg class="graphe" viewBox="0 0 ${W} ${H}" role="img" tabindex="0" aria-label="Montant de chaque famille de comptes à chaque relevé">`;
   for (let k = 0; k <= 4; k++) { const v = (ymax * k) / 4; svg += `<line class="grille-l" x1="${g}" x2="${W - d}" y1="${y(v)}" y2="${y(v)}"/><text x="${g - 8}" y="${y(v) + 4}" text-anchor="end">${graduation(v)}</text>`; }
   liste.forEach((r, i) => {
     const cx = g + pas * (i + 0.5), x0 = cx - larg / 2;
@@ -484,6 +488,7 @@ export function monterSuivi() {
     if (e.target.id === "cal-export") {
       try {
         await telechargerFichier("echeances-plan-patrimoine.csv", new Blob(["﻿" + versCSV(evenementsCalendrier())], { type: "text/csv" }));
+        confirmer("Calendrier téléchargé");
         calendrier.message = "Fichier enregistré. Dans Google Agenda : Paramètres > Importer et exporter > Importer ; dans Outlook : Fichier > Ouvrir et exporter > Importer.";
       } catch (err) {
         calendrier.message = err?.code === "declined" ? "Export annulé." : `Export impossible ici (${err?.code ?? "erreur"}).`;

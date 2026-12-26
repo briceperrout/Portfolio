@@ -1,6 +1,6 @@
 // Export et import des données (.json) : profil, relevés du Suivi et scénarios gardés.
 // Aucun effet de bord au niveau du module : les écouteurs sont posés par monterDonnees(), appelée une fois par app.js.
-import { $, clone, memo, cle, etat, echapper, proches, docCourant, validerProfil, suivreSauvegarde, noterSauvegarde } from "./commun.js";
+import { $, confirmer, clone, memo, cle, etat, echapper, proches, docCourant, validerProfil, suivreSauvegarde, noterSauvegarde } from "./commun.js";
 import { suiviCourant, ecrireSuivi, suivisTest } from "../vues/suivi.js";
 import { scenariosGardes, garderScenarios } from "../vues/trajectoire.js";
 import { entrerProfil, signalerCorrections, telechargerFichier, slug, retourMonProfil, rafraichirAlertes } from "../app.js";
@@ -26,6 +26,7 @@ export async function exporterDonnees() {
   try {
     await telechargerFichier(fichier, blob);
     $("#msg-donnees").textContent = `Fichier « ${fichier} » prêt (${(data.suivi?.releves ?? []).length} relevé(s)).`;
+    confirmer("Sauvegarde téléchargée");
     if (!etat.partage && !etat.simulation) { noterSauvegarde(d); rendreEtatSauvegarde(); rafraichirAlertes(); }
     return null;
   } catch (e) { return ($("#msg-donnees").textContent = e?.code === "dismissed" || e?.code === "declined" ? "Export annulé." : `Export impossible (${e?.code ?? e?.message ?? "erreur"}).`); }
@@ -70,6 +71,7 @@ export function monterDonnees() {
     }
     noterSauvegarde(new Date(data.exporteLe)); // le fichier importé est une sauvegarde
     rendreChampsPlacements(); remplirProfil(); apresSaisieProfil(); rendreEtatSauvegarde();
+    confirmer("Données importées");
     $("#msg-donnees").textContent = "Données importées : profil, relevés et scénarios remplacés.";
   });
 
