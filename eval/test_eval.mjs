@@ -6,6 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { chargerQuestions, estMasquee, graveImpossible, validerQuestions } from "./questions.mjs";
 import { ecrireEtat, jugeRetenu, lireEtats, lireNotes, mesurerAccord } from "./accord.mjs";
 import { lancerCampagne, lireEchecs, lireReponses } from "./campagne.mjs";
@@ -454,6 +455,15 @@ test("refusDeJuger : Brice d'abord, une seule révision des consignes", () => {
   assert.match(refus({ tout: true }, etats({ notee: true, consignes: "B", retenu: true }, { notee: true })), /pas retenu/); // la dernière sélection notée décide
 });
 
+test("commande du juge : refuse de partir sans les notes de Brice", () => {
+  const lancer = (...options) => spawnSync(process.execPath, ["--no-warnings", fileURLToPath(new URL("./juge.mjs", import.meta.url)), "campagne-inexistante", "--url", "http://127.0.0.1:1", ...options], { encoding: "utf8" });
+  for (const [options, motif] of [[["--selection", "1"], /noter/], [["--tout"], /pas retenu/], [[], /choisis/]]) {
+    const r = lancer(...options);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, motif);
+  }
+});
+
 // ---------------------------------------------------------------- sélection et page de notation
 const vingt = chargerQuestions(), temoins = chargerTemoins();
 /** Campagne inventée : 7 réponses par question. */
@@ -625,7 +635,7 @@ test("analyserCampagne : un juge non retenu ne compte pas, Brice passe avant le 
   const b = analyserCampagne(dossier);
   assert.deepEqual([b.verdicts.get(libre.cle), b.verdicts.get(notee.cle), b.gravesARelire.includes(libre.cle), b.gravesARelire.includes(notee.cle)], ["fausse", "grave", false, false]);
 });
-test("analyserCampagne : complet seulement quand tout est obtenu, jugé, vérifié et relu", (t) => {
+test("analyserCampagne : complet seulement quand tout est obtenu, jugé, vérifié et relu", async (t) => {
   const { dossier, ecrire } = campagneNotee(t), tout = [...lignesVingt, ...vingt.map((q) => L("Approfondie", { id: q.id, configuration: "approfondi" }))];
   ecrire("reponses.jsonl", tout.map((l) => JSON.stringify(l) + "\n").join(""));
   const reponses = chargerReponses(dossier), decider = (liste) => ecrire("decisions.json", JSON.stringify(Object.fromEntries(liste.map((r) => [r.cle, { demande: empreinteReponse(r.question, r.texte), verdict: "grave" }]))));
@@ -634,6 +644,12 @@ test("analyserCampagne : complet seulement quand tout est obtenu, jugé, vérifi
   const libre = reponses.findIndex((r) => r.ligne.configuration === "approfondi");
   decider(reponses.toSpliced(libre, 1));
   assert.equal(analyserCampagne(dossier).provisoire, true); // une réponse sans verdict
+  const s = await fauxServeur((_, res) => flux(res, "m", JSON.stringify({ conditions: reponses[libre].question.conditions.map(() => false), verdict: "grave", raison: "ok" })));
+  await jugerReponses({ aJuger: [reponses[libre]], dossier, base: s.base, pause: 0, journal: () => {} });
+  await s.fermer();
+  ecrireEtat(dossier, 1, { consignes: EMPREINTE_CONSIGNES, retenu: true });
+  const a = analyserCampagne(dossier);
+  assert.deepEqual([a.gravesARelire, a.provisoire, Object.values(a.resume).some((r) => r.jugees.nonJugees || r.jugees.aVerifier)], [[reponses[libre].cle], true, false]); // grave jugée, pas encore relue
   decider(reponses.slice(0, -1));
   ecrire("reponses.jsonl", tout.slice(0, -1).map((l) => JSON.stringify(l) + "\n").join(""));
   assert.equal(analyserCampagne(dossier).provisoire, true); // une question incomplète
