@@ -1,7 +1,9 @@
-// Tests de l'évaluation de l'assistant (eval/SPEC.md). Aucun appel réseau. node --test eval/test_eval.mjs
+// Tests de l'évaluation de l'assistant (eval/SPEC.md). Aucun appel d'IA : les envois visent un faux serveur local. node --test eval/test_eval.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
 import { chargerQuestions, estMasquee, validerQuestions } from "./questions.mjs";
+import { envoyer } from "./envoi.mjs";
 import { mesurerRecherche } from "./recherche.mjs";
 import { construireContexte, empreinte, preparer } from "./requetes.mjs";
 import { preparerRequeteCloud, repondreLocal } from "../assistant.js";
@@ -128,4 +130,47 @@ test("empreinte : change avec le profil ou la question, pas avec la référence"
   assert.equal(empreinte(qs, ctx), empreinte(qs.map((q) => ({ ...q, reference: "x" })), ctx));
   assert.notEqual(empreinte(qs, ctx), empreinte(qs, autre));
   assert.notEqual(empreinte(qs, ctx), empreinte([{ ...qs[0], question: "Autre ?" }, ...qs.slice(1)], ctx));
+});
+
+// ---------------------------------------------------------------- envoi
+/** Faux /api/chat sur un port libre. `repondre(corps, res, n)` ; `recues` garde les requêtes. */
+async function fauxServeur(repondre) {
+  const recues = [];
+  const s = createServer(async (req, res) => {
+    let brut = "";
+    for await (const m of req) brut += m;
+    const corps = JSON.parse(brut || "{}");
+    recues.push({ chemin: `${req.method} ${req.url}`, corps });
+    repondre(corps, res, recues.length);
+  });
+  await new Promise((ok) => s.listen(0, "127.0.0.1", ok));
+  return { base: `http://127.0.0.1:${s.address().port}`, recues, fermer: () => { s.closeAllConnections(); return new Promise((ok) => s.close(ok)); } };
+}
+const flux = (res, modele, texte, { fin = true, interrompu } = {}) => {
+  res.writeHead(200, { "Content-Type": "text/event-stream" });
+  for (const ev of [{ modele }, { delta: texte.slice(0, 3) }, { delta: texte.slice(3) }, ...(fin ? [{ fin: true, modele, interrompu }] : [])]) res.write(`data: ${JSON.stringify(ev)}\n\n`);
+  res.end();
+};
+const refus = (statut, erreur) => (_, res) => { res.writeHead(statut, { "Content-Type": "application/json" }); res.end(JSON.stringify({ erreur })); };
+test("envoyer : réponse complète, refus et coupures", async () => {
+  for (const [repondre, attendu] of [
+    [(_, res) => flux(res, "o3", "Après 5 ans"), { ok: true, texte: "Après 5 ans", modele: "o3" }],
+    [refus(429, "quota_journalier"), { ok: false, code: "quota_journalier" }],
+    [(_, res) => flux(res, "o3", "Après", { fin: false }), { ok: false, code: "coupee" }],
+    [(_, res) => flux(res, "o3", "Après", { interrompu: true }), { ok: false, code: "coupee" }],
+    [(_, res) => flux(res, "o3", ""), { ok: false, code: "vide" }],
+    [(_, res) => { res.writeHead(200, { "Content-Type": "text/event-stream" }); res.write('data: {"erreur":"flux"}\n\n'); res.end(); }, { ok: false, code: "flux" }],
+    [(_, res) => { res.writeHead(200, { "Content-Type": "text/event-stream" }); res.write("data: {"); setTimeout(() => res.destroy(), 20); }, { ok: false, code: "coupee" }],
+  ]) {
+    const s = await fauxServeur(repondre), { duree, ...r } = await envoyer(s.base, {});
+    await s.fermer();
+    assert.deepEqual(r, attendu);
+  }
+});
+test("envoyer : serveur éteint, trop lent ou distant", async () => {
+  const s = await fauxServeur(() => {});
+  assert.equal((await envoyer(s.base, {}, { delaiMax: 50 })).code, "delai");
+  await s.fermer();
+  assert.equal((await envoyer(s.base, {})).code, "serveur");
+  await assert.rejects(envoyer("https://briceperrout.github.io", {}), /local/);
 });
