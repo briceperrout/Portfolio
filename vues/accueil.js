@@ -99,7 +99,8 @@ export function rendreAccueil() {
       <p class="note" style="margin:2px 0 8px">En suivant le plan, en euros d'aujourd'hui.</p>
       <div class="ac-lignes" id="ac-lignes" aria-live="polite">${lignesAvenir(res, r)}</div></section></div>`;
   if (r) return;
-  obtenirProjection(true, { legere: true })
+  // Projection complète dès l'accueil (mêmes tirages, mêmes chances) : « Mon avenir » et « Ma retraite » s'ouvrent ensuite sans attendre
+  obtenirProjection(true, { legere: niveauCourant() === "debutant" })
     .then((x) => { if (moi === jeton) $("#ac-lignes").innerHTML = lignesAvenir(res, x); })
     .catch((e) => {
       if (e.message === "annulé" || moi !== jeton) return;

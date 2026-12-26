@@ -23,7 +23,7 @@ export const NEUTRE = { dPS: 0, dIR: 0, peaIR: false, avFin: false, livrets: fal
 const plus = (taux, d) => enTaux(Math.round((taux + d) * 10) / 10); // taux actuel et variation simulée, écrits « 32,8 % »
 export const SCENARIOS_FISCAUX = [
   { id: "ps", nom: "Prélèvements sociaux +1,4 point", court: "CSG +1,4 pt",
-    texte: `Piste discutée pour le budget de la Sécurité sociale 2027 : flat tax à ${plus(PFU_ACTUEL, 1.4)} au lieu de ${enTaux(PFU_ACTUEL)}, sur tous les placements et les loyers.`,
+    texte: `Piste évoquée pour 2027, mais absente des budgets votés en décembre 2026 : flat tax à ${plus(PFU_ACTUEL, 1.4)} au lieu de ${enTaux(PFU_ACTUEL)}, sur tous les placements et les loyers.`,
     h: { dPS: 1.4 } },
   { id: "pfu", nom: `Flat tax à ${plus(PFU_ACTUEL, 3)}`, court: `Flat tax ${plus(PFU_ACTUEL, 3)}`,
     texte: `Amendement déposé à l'automne 2026 (sur les dividendes), étendu ici à tous les gains : la part impôt passe de ${enTaux(PRELEVEMENTS.IR_PFU)} à ${plus(PRELEVEMENTS.IR_PFU, 3)}.`,
@@ -41,7 +41,7 @@ export const SCENARIOS_FISCAUX = [
     texte: "Économie d'impôt réduite de moitié (déduction plafonnée) et sortie taxée à 30 % au lieu de ta tranche prévue à la retraite.",
     h: { perDed: 50, perSortie: 30 } },
   { id: "lmnp", nom: "Fin de l'amortissement en meublé (LMNP)", court: "LMNP",
-    texte: "Proposé dans le projet de budget 2027 sous forme de plafond, retiré par les députés fin octobre 2026 ; le Sénat peut le remettre. Ici, l'amortissement disparaît complètement.",
+    texte: "Le budget 2027, voté en décembre 2026 mais pas encore promulgué au 26 décembre, plafonne cet amortissement. Ici, il disparaît complètement : c'est plus sévère que le texte voté.",
     h: { lmnp: false } },
   { id: "noir", nom: "Scénario noir : tout à la fois", court: "Tout à la fois",
     texte: "Hausse des prélèvements sociaux et de la flat tax, assurance-vie, PEA, livrets et PER moins avantageux, fin de l'amortissement en meublé.",
