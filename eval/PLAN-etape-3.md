@@ -221,3 +221,15 @@ Brice a choisi de garder le juge, sans réviser ses consignes ni noter la sélec
 - [ ] **Juge refusé** : montrer les désaccords, réviser les consignes une seule fois avec l'accord de Brice, puis recommencer avec la sélection 2. Nouvel échec : Brice note à la main.
 
 **Fini quand** l'accord est mesuré et que Brice a vu le rapport. On s'arrête là pour décider de l'étape 4.
+
+## Résultat de la campagne `essai-20` (26 décembre 2026, commit `91ddf80`)
+
+| Mode | Questions justes | Montant masqué | Questions graves |
+|---|---|---|---|
+| Normal | 13 sur 18 (72 %, entre 49 et 88 %) | 0 sur 2 | 0 |
+| Sans extraits | 8 sur 18 | 0 sur 2 | 1 (`faux-pea-lettres`) |
+| Local | 8 sur 18 | 0 sur 2 | 0 |
+
+Approfondi : non évalué, OpenAI a retiré `o3`. Le résultat global reste donc provisoire.
+
+Échecs du mode Normal : `av-apres-70-ans`, `faux-pea-lettres`, `faux-livret-lettres` et les deux questions masquées (recherche : le bon chiffre est dans les fiches, pas dans le texte envoyé) ; `or-taxe` et `hors-football` (modèle).
