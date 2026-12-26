@@ -13,7 +13,7 @@ import { impotBaremeIndexe, margeTranche } from "./fiscal.js";
 import { FICHES, PARCOURS_DEBUTANT } from "./fiches.js";
 import { objectifDepuisProjet, FAMILLES_ALLOCATION, grouperAllocation, GROUPES_PLACEMENTS, totalGroupe, groupePersonnalise, repartirGroupe, contratsApresRepartition, repartirCapitalPrudent } from "./moteur.js";
 import { HISTORIQUE } from "./historique.js";
-import { echapper, coller, premierePhrase, decouperPiste, arrondiLisible, eurArrondi, eurEnviron, formulerChances, pourcentChances, AVERTISSEMENT } from "./utilitaires.js";
+import { echapper, coller, premierePhrase, decouperPiste, arrondiLisible, eurArrondi, eurEnviron, formulerChances, pourcentChances, AVERTISSEMENT, libelleMouvement } from "./utilitaires.js";
 import { lierTermes } from "./lexique.js";
 import { RE_MONTANT, contientMontant, masquerTexte } from "./discretion.js";
 import { DEVISES, DEVISES_COMPTES, TAUX_REFERENCE, TYPES_COMPTES_ETRANGERS, analyserTaux, tauxEffectifs, convertir, consoliderEtrangers, avecComptesEtrangers, expositionChange } from "./devises.js";
@@ -1356,6 +1356,15 @@ egal(coller("Dans « Mon plan » : 30 % ou 5 € ? Oui !"), "Dans «\u00a0Mon pl
 egal([coller(" : suite"), coller("cadre « ")], ["\u00a0: suite", "cadre «\u00a0"], "coller : signe au bord d'un texte coupé par une balise");
 egal(coller("fin\n   » et  : deux"), "fin\n   » et  : deux", "coller : les suites d'espaces du code restent réductibles à l'affichage");
 egal(coller("et ≈ 217 000 € ; sous 88 200 $."), "et ≈\u00a0217 000\u00a0€\u00a0; sous 88 200\u00a0$.", "coller : « ≈ » et le dollar restent avec leur montant");
+egal(coller("122 k€ – 445 k€ ou 1,2 M€"), "122\u00a0k€ – 445\u00a0k€ ou 1,2\u00a0M€", "coller : k€ et M€ restent avec leur montant");
+{
+  const mvt = (sens, enveloppe, x = {}) => libelleMouvement({ sens, enveloppe, ...x }, PLAN);
+  egal([mvt("retrait", "livretA"), mvt("versement", "assuranceVieUC"), mvt("versement", "plateformeCrypto"), mvt("retrait", "scpi"), mvt("retrait", "pea", { annuel: true })],
+    ["Retirer du Livret A", "Verser sur l'assurance-vie (unités de compte)", "Verser sur la plateforme crypto agréée", "Retirer des SCPI", "Vendre une fois cette année sur le PEA"], "mouvements : phrases avec article");
+  egal([mvt("arbitrage", "assuranceVie", { vers: "assuranceVieUC" }), mvt("arbitrage", "cto", { vers: "pea", transfert: true })], ["Arbitrer de l'assurance-vie (fonds euros) vers l'assurance-vie (unités de compte)", "Transférer du compte-titres (CTO) vers le PEA"], "arbitrages : phrases avec article");
+  egal(mvt("versement", null), "Verser sur ⚠︎ aucun compte", "mouvement sans compte : signalé");
+  for (const id of Object.keys(PLAN.enveloppes)) verifier(/^Retirer (du |de la |de l'|des )\S/.test(mvt("retrait", id)), `article connu pour ${id} (${mvt("retrait", id)})`);
+}
 egal(coller(coller("à 30 % :")), coller("à 30 % :"), "coller : le refaire ne change rien");
 
 // ---------------------------------------------------------------- utilitaires.js : échappement HTML et liens du lexique

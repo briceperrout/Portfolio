@@ -13,6 +13,7 @@ import { ecrireDoc } from "../ui/proches.js";
 import { lireSaisieNumerique } from "../ui/saisie.js";
 import { planifierTrajectoire } from "./trajectoire.js";
 import { zoneImportReleve, rendreImportReleve, monterImportReleve, oublierImportReleve } from "../ui/import-releve.js";
+import { libelleMouvement } from "../utilitaires.js";
 
 // ---------------------------------------------------------------- calendrier des échéances
 const calendrier = { vue: "profil", complet: false, message: "" };
@@ -326,7 +327,7 @@ function htmlMoisProchain() {
     if (!res || !releves.length) return "";
   }
   const mvts = res.mouvements;
-  const libMvt = (m) => m.sens === "arbitrage" ? `${m.transfert ? "Transférer de" : "Arbitrer de"} ${env(m.enveloppe)} vers ${env(m.vers)}` : `${m.sens === "retrait" ? (m.annuel ? "Vendre une fois cette année sur" : "Retirer de") : "Verser sur"} ${env(m.enveloppe)}`;
+  const libMvt = (m) => libelleMouvement(m, plan);
   const titre = provisoire ? `Si tu notes ce relevé · exemple de répartition de ${eur(res.profil.epargneMensuelle)}` : `Le mois prochain · exemple de répartition de ${eur(res.profil.epargneMensuelle)}`;
   const note = provisoire ? "Calculé sur les montants saisis ci-dessus, relevé pas encore noté : virements du mois et achats d'ETF qui en découlent." : "D'après ton dernier relevé, voici les virements qui rapprochent chaque compte de sa cible.";
   return `<section class="panneau"><h2>${titre}</h2>

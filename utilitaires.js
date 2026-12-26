@@ -43,16 +43,35 @@ export function arrondiLisible(v) {
   return v < 0 ? -r : r;
 }
 const FORMAT_EUR_ARRONDI = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+// Article devant le nom d'un compte : « le » par défaut (Livret A, PEA, PER…)
+/** @type {Record<string, string>} */
+const ARTICLES = { assuranceVie: "l'", assuranceVieUC: "l'", epargneSalariale: "l'", orPhysique: "l'", plateformeCrypto: "la ", scpi: "les ", comptesEtrangers: "les " };
+const MINUSCULE = /^(Assurance|Épargne|Or |Plateforme|Compte|Portefeuille|Livret b)/; // noms communs ; « Livret A » et les sigles gardent leur majuscule
+/** « du Livret A », « sur l'assurance-vie » : nom d'un compte dans une phrase. @param {string | null} id @param {any} plan @param {"" | "de" | "sur" | "vers"} prep */
+export function compteEnPhrase(id, plan, prep = "") {
+  if (!id) return `${prep} ⚠︎ aucun compte`.trim();
+  const nom = plan.enveloppes[id]?.libelle ?? id, bas = MINUSCULE.test(nom) ? nom[0].toLowerCase() + nom.slice(1) : nom, art = ARTICLES[id] ?? "le ";
+  if (prep === "de" && art === "le ") return `du ${bas}`;
+  if (prep === "de" && art === "les ") return `des ${bas}`;
+  return `${prep} ${art}${bas}`.trim();
+}
+/** Un mouvement du mois en toutes lettres (« Verser sur le PEA ») : plan du mois, accueil, Suivi et récapitulatif. @param {any} m @param {any} plan */
+export function libelleMouvement(m, plan) {
+  const c = (/** @type {string | null} */ id, /** @type {"de" | "sur" | "vers"} */ prep) => compteEnPhrase(id, plan, prep);
+  if (m.sens === "arbitrage") return `${m.transfert ? "Transférer" : "Arbitrer"} ${c(m.enveloppe, "de")} ${c(m.vers, "vers")}`;
+  if (m.sens === "retrait") return m.annuel ? `Vendre une fois cette année ${c(m.enveloppe, "sur")}` : `Retirer ${c(m.enveloppe, "de")}`;
+  return `Verser ${c(m.enveloppe, "sur")}`;
+}
 /** @param {number} v */
 export function eurArrondi(v) {
   return FORMAT_EUR_ARRONDI.format(arrondiLisible(v));
 }
 /**
- * Espaces insécables de la typographie française : « » : ; ! ? % € $ ≈ » ne se retrouvent jamais seuls en début de ligne.
+ * Espaces insécables de la typographie française : « » : ; ! ? % € k€ $ ≈ » ne se retrouvent jamais seuls en début de ligne.
  * Un seul espace à la fois : les suites d'espaces venues de la mise en forme du code restent réductibles.
  * @param {string} texte
  */
-export const coller = (texte) => texte.replace(/« (?=\S|$)/g, "«\u00a0").replace(/≈ (?=\S|$)/g, "≈\u00a0").replace(/(^|\S) (?=[»:;!?%€$])/g, "$1\u00a0");
+export const coller = (texte) => texte.replace(/« (?=\S|$)/g, "«\u00a0").replace(/≈ (?=\S|$)/g, "≈\u00a0").replace(/(^|\S) (?=[»:;!?%€$]|[kM]€)/g, "$1\u00a0");
 
 // Comme eurArrondi, précédé de « ≈ » sauf si l'arrondi vaut zéro (« ≈ 0 € » serait absurde).
 /** @param {number} v */

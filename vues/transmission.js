@@ -42,7 +42,7 @@ export function rendreDepart() {
   const T = tauxEffectifs(p, etat.tauxDuJour);
   const epargneEtrangere = consoliderEtrangers(p, T.taux).lignes.filter((l) => l.type === "epargneEtrangere").reduce((t, l) => t + l.soldeEUR, 0);
   const titresDefaut = Math.round((Number(calcul.placements?.cto) || 0) + epargneEtrangere);
-  $("#dp-titres").placeholder = String(titresDefaut);
+  $("#dp-titres").placeholder = titresDefaut.toLocaleString("fr-FR");
   const titres = D.valeurTitres == null ? titresDefaut : Number(D.valeurTitres) || 0;
   const annees = D.anneesResidence10 == null ? 10 : Number(D.anneesResidence10) || 0;
   const x = exitTax({ valeurTitres: titres, plusValuesLatentes: D.plusValuesLatentes, moinsValuesLatentes: D.moinsValuesLatentes, participation50: D.participation50 === true, anneesResidence10: annees, destination: D.destination === "autre" ? "autre" : "ue" });

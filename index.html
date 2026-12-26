@@ -712,7 +712,7 @@ html[data-niveau="debutant"] #profil details.pli > summary::before, html[data-ni
 .titre-plis { margin: 14px 0 0; }
 @media (max-width: 480px) {
   details.pli > summary { padding: 6px 0; }
-  details.pli > summary > .pli-cle { flex: 0 0 100%; padding-left: 24px; }
+  details.pli > summary > .pli-cle { flex: 0 0 100%; box-sizing: border-box; padding-left: 24px; }
   th.m { white-space: normal; }
   /* Tableaux de chiffres : la première colonne reste visible quand on fait glisser */
   table.col-fixe th:first-child, table.col-fixe td:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); box-shadow: 1px 0 0 var(--line); }
@@ -1034,7 +1034,7 @@ details.methode { margin-top: 10px; }
               <div class="champ" data-min="intermediaire"><label for="lg-credit">Crédit restant à rembourser (ta part)</label><div class="saisie"><input id="lg-credit" type="number" min="0" step="1000" data-p="logement.creditRestant"><span>€</span></div></div>
               <div class="champ" data-min="intermediaire"><label for="lg-taux">Taux de ce crédit (hors assurance)</label><div class="saisie"><input id="lg-taux" type="number" min="0" max="20" step="0.05" data-p="logement.tauxCredit" placeholder="non renseigné"><span>%</span></div></div>
               <div class="champ" data-min="intermediaire"><label for="lg-assurance">Assurance de ce crédit (ta part)</label><div class="saisie"><input id="lg-assurance" type="number" min="0" step="5" data-p="logement.assuranceCredit" placeholder="0"><span>€/mois</span></div></div>
-              <div class="champ" data-min="intermediaire"><label for="lg-fin">Fin de ce crédit</label><div class="saisie"><input id="lg-fin" type="number" min="2026" max="2075" step="1" data-p="logement.finCredit" placeholder="année"><span>en</span></div></div>
+              <div class="champ" data-min="intermediaire"><label for="lg-fin">Fin de ce crédit</label><div class="saisie"><input id="lg-fin" type="number" min="2026" max="2075" step="1" data-p="logement.finCredit" placeholder="année"><span></span></div></div>
               <div class="champ" data-min="intermediaire"><label for="lg-mens">Mensualité de ce crédit (ta part)</label><div class="saisie"><input id="lg-mens" type="number" min="0" step="10" data-p="logement.mensualite" placeholder="0"><span>€/mois</span></div></div>
               <div id="bloc-locatif" class="champs">
                 <div class="champ" data-min="avance"><label for="lg-loyer">Loyer encaissé (logement entier, hors charges)</label><div class="saisie"><input id="lg-loyer" type="number" min="0" step="50" data-p="logement.loyerPercu" placeholder="0"><span>€/mois</span></div></div>
@@ -1328,7 +1328,7 @@ details.methode { margin-top: 10px; }
             <div class="champ" id="tm-ch-propres-conjoint" data-min="avance"><label for="tm-propres-conjoint">Patrimoine personnel de ton conjoint</label><div class="saisie"><input id="tm-propres-conjoint" type="number" min="0" max="100000000" step="1000" data-p="succession.patrimoineConjointPropre" placeholder="0"><span>€</span></div><small class="aide">En plus des comptes déjà saisis : biens à son seul nom, héritages, donations reçues.</small></div>
             <div class="champ" id="tm-ch-assurance" data-min="avance"><label for="tm-assurance">Part du crédit couverte par l'assurance emprunteur</label><div class="saisie"><input id="tm-assurance" type="number" min="0" step="5" data-p="succession.quotiteAssuranceEmprunteur" placeholder="100" max="100"><span>%</span></div></div>
             <div class="champ" id="tm-ch-donation-anterieure" data-min="avance"><label for="tm-don-montant">Donation déjà faite à chaque enfant (moins de 15 ans)</label><div class="saisie"><input id="tm-don-montant" type="number" min="0" max="100000000" step="1000" data-p="succession.donationAnterieure.montantParEnfant" placeholder="0"><span>€</span></div></div>
-            <div class="champ" id="tm-ch-donation-annee" data-min="avance"><label for="tm-don-annee">Année de cette donation</label><div class="saisie"><input id="tm-don-annee" type="number" min="1990" max="2100" step="1" data-p="succession.donationAnterieure.annee" placeholder="année"><span>en</span></div></div>
+            <div class="champ" id="tm-ch-donation-annee" data-min="avance"><label for="tm-don-annee">Année de cette donation</label><div class="saisie"><input id="tm-don-annee" type="number" min="1990" max="2100" step="1" data-p="succession.donationAnterieure.annee" placeholder="année"><span></span></div></div>
         </div>
       </fieldset></div>
       <div class="pile" id="tm-statuts" data-min="intermediaire"></div>

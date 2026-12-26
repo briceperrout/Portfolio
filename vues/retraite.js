@@ -227,8 +227,8 @@ export function rendreRetraite() {
     <section class="panneau" id="ret-resultat" data-min="intermediaire"><h2>Ce que ça donne</h2>
       <div class="tuiles">${tuiles.map(([k, v]) => `<div class="tuile"><span>${k}</span><b class="num">${v}</b></div>`).join("")}</div>
       <div class="tuiles" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0">
-        <div class="tuile"><span>Pessimiste (9 cas sur 10) : revenu possible sans entamer le capital</span><b class="num" id="pess-preserve">${P ? `${eur(P.revenuPreserve)}/mois` : '<span class="muted small">calcul en cours…</span>'}</b></div>
-        <div class="tuile"><span>Pessimiste (9 cas sur 10) : revenu possible en consommant tout d'ici ${C[iF].age} ans</span><b class="num" id="pess-consomme">${P ? `${eur(P.revenuConsomme)}/mois` : '<span class="muted small">calcul en cours…</span>'}</b></div>
+        <div class="tuile"><span>Pessimiste (9 cas sur 10) : revenu possible sans entamer le capital</span><b class="num" id="pess-preserve">${P ? `${revenuPess(P.revenuPreserve)}` : '<span class="muted small">calcul en cours…</span>'}</b></div>
+        <div class="tuile"><span>Pessimiste (9 cas sur 10) : revenu possible en consommant tout d'ici ${C[iF].age} ans</span><b class="num" id="pess-consomme">${P ? `${revenuPess(P.revenuConsomme)}` : '<span class="muted small">calcul en cours…</span>'}</b></div>
       </div>
       ${verdict}
       ${methode(`Tous les montants sont en euros d'aujourd'hui (inflation déduite). Les revenus possibles sont calculés dans le scénario central (rendements moyens), impôts sur les ventes compris : environ ${pct(tauxPremiereAnnee)} de chaque retrait la première année, puis plus ensuite, car la part de gains dans ce qu'il reste augmente (le capital restant continue de rapporter). Chaque scénario tiré au hasard est taxé avec ses propres gains. L'abattement annuel de l'assurance-vie de plus de 8 ans (${eur(ABATTEMENT_AV.seul)} de gains, ${eur(ABATTEMENT_AV.couple)} pour un couple marié ou pacsé) est utilisé chaque année.`)}
@@ -436,6 +436,8 @@ function majPension() {
 // Âge de départ possible et revenus « pessimistes » (9 scénarios sur 10)
 const clePessimiste = () => { const r = { ...(etat.profil.retraite ?? {}) }; delete r.ageDebutCarriere; delete r.trimestresDeja; delete r.ageDemande; return JSON.stringify([etat.brouillon, { ...etat.profil, retraite: r }]); };
 let pessimiste = { cle: null };
+// Aucun revenu ne convient : la bourse peut faire baisser le capital même sans rien retirer (la retraite publique, elle, reste versée)
+const revenuPess = (v) => (v >= 1 ? `${eur(v)}/mois` : 'aucun<br><span class="muted small" style="font-weight:400">même sans rien retirer, le capital peut baisser</span>');
 let jetonPessimiste = 0;
 function agePossibleCentral() {
   const ctx = contexteRetraite(etat.brouillon, profilPourMoteur());
@@ -476,9 +478,9 @@ async function lancerPessimiste() {
     $("#age-pessimiste") && ($("#age-pessimiste").innerHTML = age == null ? `pas avant ${PR.ageLegal} ans` : `${age} ans`);
     // Revenus possibles à l'âge de départ choisi, dans 9 cas sur 10
     const revenuPreserve = await etape("preserve");
-    if ($("#pess-preserve")) $("#pess-preserve").textContent = `${eur(revenuPreserve)}/mois`;
+    if ($("#pess-preserve")) $("#pess-preserve").innerHTML = revenuPess(revenuPreserve);
     const revenuConsomme = await etape("dure");
-    if ($("#pess-consomme")) $("#pess-consomme").textContent = `${eur(revenuConsomme)}/mois`;
+    if ($("#pess-consomme")) $("#pess-consomme").innerHTML = revenuPess(revenuConsomme);
     pessimiste = { cle, age, revenuPreserve, revenuConsomme };
     if ($("#actions-age")) $("#actions-age").innerHTML = boutonsAge(agePossibleCentral(), age, PR.age, PR.ageLegal);
   } catch (e) { if (e.message !== "annulé") console.error(e); }

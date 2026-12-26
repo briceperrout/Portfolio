@@ -141,7 +141,7 @@ export function rendreChoixProfil() {
   }
   // Plafond PER : où le trouver, et l'estimation du site
   const plafEst = salN > 0 ? plafondPEREstime(plan, pN.foyer?.actif ? etat.profil.salaireNetMensuel : salN) : null;
-  $("#p-plafond-per").placeholder = plafEst ? `≈ ${Math.round(plafEst / 10) * 10}` : "estimé";
+  $("#p-plafond-per").placeholder = plafEst ? `≈ ${(Math.round(plafEst / 10) * 10).toLocaleString("fr-FR")}` : "estimé";
   $("#aide-plafond-per").innerHTML = `Il est écrit sur ton avis d'impôt (espace impots.gouv.fr → Documents), cadre « Plafond épargne retraite », ligne « Plafond pour les cotisations versées en 2026 » : ce total inclut les plafonds non utilisés des années précédentes.${plafEst ? ` Sans l'avis, estimation : environ <b>${eur(plafEst)}</b> par an (10 % de tes revenus d'activité, sans les reports).` : ""} <a class="lien-fiche" href="#fiche-per">Pas à pas</a>`;
   // PER : ce qu'il rapporte avec la tranche saisie (ou estimée)
   const tmiP = pN.tmi !== "" && pN.tmi != null ? Number(pN.tmi) : null;
@@ -879,7 +879,7 @@ function majVisibiliteProfil() {
   const rp = !!p.projetRP?.actif;
   $("#p-rp-prix").disabled = $("#p-rp-type").disabled = $("#p-rp-imp").disabled = $("#p-rp-aide").disabled = !rp;
   $("#p-rp-copro").disabled = $("#p-rp-loyer-eq").disabled = $("#p-rp-ptz").disabled = !rp;
-  $("#p-rp-loyer-eq").placeholder = p.projetRP?.loyerEstime > 0 ? `${Math.round(p.projetRP.loyerEstime)} (estimé)` : "loyer estimé";
+  $("#p-rp-loyer-eq").placeholder = p.projetRP?.loyerEstime > 0 ? `${Math.round(p.projetRP.loyerEstime).toLocaleString("fr-FR")} (estimé)` : "loyer estimé";
   { const ptz = p.projetRP?.ptz ?? {};
     $("#bloc-ptz").hidden = !(rp && ptz.actif);
     $("#ligne-ptz-travaux").hidden = ptz.typeOperation !== "ancienTravaux"; }
@@ -975,7 +975,7 @@ export function majAideRetraite0() {
   // Retraité : plus d'âge d'arrêt à choisir, et sa pension est le revenu saisi
   const retraite = etat.profil.statutPro === "retraite", champAge = $("#r0-age")?.closest(".champ");
   if (champAge) champAge.hidden = retraite;
-  if ($("#r0-revenu")) $("#r0-revenu").placeholder = String(retraite && Number(etat.profil.depensesMensuelles) > 0 ? Math.round(etat.profil.depensesMensuelles) : plan.retraite?.revenuMensuelDefaut ?? 2000);
+  if ($("#r0-revenu")) $("#r0-revenu").placeholder = (retraite && Number(etat.profil.depensesMensuelles) > 0 ? Math.round(etat.profil.depensesMensuelles) : plan.retraite?.revenuMensuelDefaut ?? 2000).toLocaleString("fr-FR");
   if (retraite && mode === "auto") {
     el.innerHTML = pension > 0 ? `Tu es à la retraite : le revenu indiqué dans « Ton budget » (${eur(pension)} par mois) est compté comme ta pension.` : "Tu es à la retraite : indique ta pension dans « Ton budget », à la place du salaire.";
     return;

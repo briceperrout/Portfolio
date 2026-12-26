@@ -1,6 +1,6 @@
 import { PLAN } from "./plan.js";
 import { DEVISES, NOM_DEVISE, devisesParDefaut, tauxEffectifs, consoliderEtrangers, avecComptesEtrangers } from "./devises.js";
-import { decouperPiste } from "./utilitaires.js";
+import { decouperPiste, libelleMouvement as mouvementEnPhrase } from "./utilitaires.js";
 import { analyser, grouperAllocation, eur, pct, pretTauxZero, profilRisque, dureeTexte, diagnosticAchat, normaliserFoyer } from "./moteur.js";
 import { mensualitePret, psLoyers } from "./locatif.js";
 import { achatPourProjection, comparaisonAchatLocation, projeter, situationFuture } from "./projection.js";
@@ -580,11 +580,8 @@ function blocFamilles(res) {
 }
 
 const nomEnveloppe = (id) => (id ? etat.brouillon.enveloppes[id]?.libelle ?? id : "⚠︎ aucun compte");
-// Un mouvement du mois en toutes lettres (« Verser sur PEA ») : plan du mois et accueil
-export function libelleMouvement(m) {
-  if (m.sens === "arbitrage") return `${m.transfert ? "Transférer de" : "Arbitrer de"} ${nomEnveloppe(m.enveloppe)} vers ${nomEnveloppe(m.vers)}`;
-  return `${m.sens === "retrait" ? (m.annuel ? "Vendre une fois cette année sur" : "Retirer de") : "Verser sur"} ${nomEnveloppe(m.enveloppe)}`;
-}
+// Un mouvement du mois en toutes lettres (« Verser sur le PEA ») : plan du mois et accueil
+export function libelleMouvement(m) { return mouvementEnPhrase(m, etat.brouillon); }
 export function rendreResultats() {
   majBadgeAvances();
   let res, sim;

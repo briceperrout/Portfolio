@@ -241,7 +241,7 @@ export function consequencesDepart(plan, profil, codePays) {
     assuranceVieUC: ["conserver", "Contrat conservé ; la fiscalité des rachats dépend de la convention fiscale avec le pays de résidence."],
     per: ["gelerVersements", "Plan conservé, mais les versements ne sont plus déductibles en France : on les arrête."],
     epargneSalariale: ["conserver", "Avoirs conservés auprès du teneur de compte de l'entreprise ; la sortie reste soumise aux règles françaises."],
-    cto: ["conserver", "Compte conservé ; plus-values imposables selon le pays de résidence (voir l'exit tax ci-dessous)."],
+    cto: ["conserver", "Compte conservé ; plus-values imposables selon le pays de résidence (voir l'exit tax ci-dessus)."],
     plateformeCrypto: ["conserver", "Actifs conservés ; imposition selon le pays de résidence."],
     coldWallet: ["conserver", "Actifs conservés ; imposition selon le pays de résidence."],
     orPhysique: ["conserver", "Bien conservé ; imposition d'une revente selon le pays de résidence."],
