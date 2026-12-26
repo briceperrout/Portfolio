@@ -45,7 +45,7 @@
 //  a en plus un budget journalier par pool (config-ia.json « parIp » ; surcharges OPENAI_QUOTA_IP_RAPIDE_MAX et
 //  OPENAI_QUOTA_IP_RAISONNEMENT_MAX) : au-delà, o3 passe au modèle rapide en effort « high », puis 429 « quota_ip ».
 //  Les adresses ne sont jamais stockées : empreinte SHA-256 salée par un sel tiré chaque jour, effacée le lendemain.
-//  La limite de débit par IP est celle de la liaison Cloudflare
+//  La limite de débit par réseau (même clé que ci-dessus) est celle de la liaison Cloudflare
 //  Rate Limiting LIMITE_CHAT (30 requêtes par minute). Sans ces liaisons (développement, tests), repli sur le même
 //  registre en mémoire, « au mieux » (par isolat). POST /api/chat exige un en-tête Origin (même origine ou ALLOWED_ORIGIN).
 // =====================================================================

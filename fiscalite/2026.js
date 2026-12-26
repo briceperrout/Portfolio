@@ -69,6 +69,8 @@ export const FISCALITE_2026 = deepFreeze({
     CONCUBIN: { abattement: 1594, taux: 60 }, // art. 777 tableau III + 788 IV
     ABATTEMENT_RP: 20,              // % — art. 764 bis
     FORFAIT_FUNERAIRE: 1500,        // art. 775
+    DON_FAMILIAL: 31865,            // art. 790 G : somme d'argent, donateur de moins de 80 ans, tous les 15 ans
+    DON_LOGEMENT_NEUF: { montant: 100000, jusquau: "2026-12-31" }, // art. 790 A bis : exonération temporaire, par donateur
     VERIFIE_LE: "2026-11-17",
   },
   avDeces: {
@@ -185,6 +187,9 @@ export const FISCALITE_2026 = deepFreeze({
   },
 
   // Plafonds réglementaires en €
+  // Taux des livrets réglementés, en % par an : révisés le 1er février et le 1er août
+  tauxLivrets: { livretA: 1.7, lep: 2.5 },
+
   plafonds: {
     livretA: 22950,  // Livret A, par personne — art. L221-1 Code monétaire et financier
     ldds: 12000,     // LDDS, par personne

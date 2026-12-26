@@ -1,4 +1,4 @@
-import { PLAFONDS, ABATTEMENT_AV, decomposerSalaire, foyerFiscal, revenuImposableSalaires, impotBareme, economieDeduction, microEntreprise, remunerationSociete, optimiserRemuneration, plafondPERIndependant } from "./fiscal.js";
+import { PLAFONDS, ABATTEMENT_AV, DMTG, TAUX_LIVRETS, enTaux, decomposerSalaire, foyerFiscal, revenuImposableSalaires, impotBareme, economieDeduction, microEntreprise, remunerationSociete, optimiserRemuneration, plafondPERIndependant } from "./fiscal.js";
 import { echapperRegex as echapperRegexp } from "./utilitaires.js";
 import { projetLocatifDe, dureeCredit } from "./locatif.js";
 import { tauxFiscalScpi } from "./alternatifs.js";
@@ -1317,6 +1317,13 @@ function appliquerPER(mouvements, per, plan) {
 }
 
 // ------------------------------------------------------------- consignes
+/** Rappel fiscal sur une aide de la famille ; l'exonération temporaire n'est citée que tant qu'elle existe. @param {number} aide @param {Date} [aujourdhui] */
+export function texteDonFamilial(aide, aujourdhui = new Date()) {
+  const N = DMTG.DON_LOGEMENT_NEUF, fin = new Date(`${N.jusquau}T23:59:59`);
+  const neuf = aujourdhui <= fin ? ` ; jusqu'au ${fin.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}, ${eur(N.montant)} de plus pour l'achat d'un logement neuf` : "";
+  return `Aide familiale de ${eur(aide)} comptée dans l'apport. Un don en argent à un enfant peut être exonéré : ${eur(DMTG.ABATTEMENT_ENFANT)} par parent tous les ${DMTG.RAPPEL_FISCAL_ANS} ans, plus ${eur(DMTG.DON_FAMILIAL)} (don familial, donateur de moins de 80 ans)${neuf}. À déclarer aux impôts.`;
+}
+
 export function consignes(plan, profil, { alloc, lignes, reeq, achat, per, abondement, aujourdhui = new Date() }) {
   const out = [];
   // Épargne salariale : abondement (argent offert, à prendre avant tout le reste), intéressement, accès
@@ -1368,7 +1375,7 @@ export function consignes(plan, profil, { alloc, lignes, reeq, achat, per, abond
   if (LE && profil.eligibleLEP && LE.etonnant) out.push({ niveau: "alerte", fiche: "lep", texte: `« Éligible au LEP » est coché, mais c'est étonnant : avec ton salaire, ton revenu fiscal de référence serait d'environ ${eur(LE.rfr)}, au-dessus du plafond de ${eur(LE.seuil)} pour ton foyer (${String(LE.parts).replace(".", ",")} part${LE.parts > 1 ? "s" : ""}). Le LEP se juge sur l'avis d'impôt d'une des deux années précédentes : si tes revenus étaient plus bas, c'est possible ; sinon, la banque refusera l'ouverture. Vérifie ton avis d'impôt ou décoche la case.` });
   if (LE && !profil.eligibleLEP) {
     const seuil = LE.seuil;
-    if (LE.probable) out.push({ niveau: "info", fiche: "lep", texte: `Tu as peut-être droit au LEP (2,5 %, sans impôt) : revenu fiscal de référence au plus ${eur(seuil)} pour ton foyer (le tien serait d'environ ${eur(LE.rfr)}). Vérifie sur ton avis d'impôt et coche « Éligible au LEP » si c'est le cas.` });
+    if (LE.probable) out.push({ niveau: "info", fiche: "lep", texte: `Tu as peut-être droit au LEP (${enTaux(TAUX_LIVRETS.lep)}, sans impôt) : revenu fiscal de référence au plus ${eur(seuil)} pour ton foyer (le tien serait d'environ ${eur(LE.rfr)}). Vérifie sur ton avis d'impôt et coche « Éligible au LEP » si c'est le cas.` });
   }
   if (France && profil.eligibleLEP && plan.enveloppes.lep) {
     const n = profil.personnes ?? 1;
@@ -1495,7 +1502,7 @@ export function consignes(plan, profil, { alloc, lignes, reeq, achat, per, abond
     if (garder.length) out.push({ niveau: "info", texte: `Comptes au-dessus de leur cible mais conservés : ${garder.map((x) => `${lib(x.enveloppe)} (${RAISON_BLOCAGE[x.enveloppe] ?? "retrait impossible"})`).join(" ; ")}. On arrête simplement de les alimenter.` });
   }
 
-  if (achat?.aide > 0) out.push({ niveau: "info", fiche: "residence", texte: `Aide familiale de ${eur(achat.aide)} comptée dans l'apport. Un don en argent à un enfant peut être exonéré : 100 000 € par parent tous les 15 ans, plus 31 865 € (don familial, donateur de moins de 80 ans) ; jusqu'au 31 décembre 2026, 100 000 € de plus pour l'achat d'un logement neuf. À déclarer aux impôts.` });
+  if (achat?.aide > 0) out.push({ niveau: "info", fiche: "residence", texte: texteDonFamilial(achat.aide, aujourdhui) });
   if (achat && !achat.ideal && !achat.imperatif && achat.serie.length) out.push({ niveau: "alerte", fiche: "residence", texte: `Bien à ${eur(achat.prix)} hors de portée avant ${plan.achatRP.ageMaxFinPret - 1} ans avec ces revenus. Leviers : une aide familiale, un prix plus bas, un achat à deux, ou des revenus plus élevés.` });
   const ch = achat?.choisi;
   if (ch) {

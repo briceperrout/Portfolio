@@ -10,7 +10,7 @@ import { FICHES as CONTENU_FICHES } from "../fiches.js";
 import { LEXIQUE } from "../lexique.js";
 import { DEPARTEMENTS, chargerPrix, chargerDepartement, departementCharge, departementDe, prixCharges, estimer, estimerLoyer, libelleCommune, chercherCommunes, codeCommune } from "../immobilier.js";
 import { estimerPension, ageEnTexte } from "../pension.js";
-import { decomposerSalaire, foyerFiscal, impotBareme, tauxMarginalEffectif, BAREME, PLAFONDS, PLUS_VALUES_IMMO, LOCATIF } from "../fiscal.js";
+import { decomposerSalaire, foyerFiscal, impotBareme, tauxMarginalEffectif, BAREME, PLAFONDS, PLUS_VALUES_IMMO, LOCATIF, TAUX_LIVRETS, enTaux } from "../fiscal.js";
 import { plafondPEREstime, revenuImposableDe, economieInteressement, lepEstime, simulerIndependant, releveDepuisImport } from "../moteur.js";
 import { TYPES_CREDIT, creditsDuProfil, mensualitesConso, prioriserCredits, arbitrerRemboursement } from "../credits.js";
 import { $, ouvrirPli, poserCle, suivrePlis, lire, ecrire, memo, etat, echapper, cle, verifierNombre, verifierChamp, bornesDuChemin, incoherencesProfil, marquerChamp, BORNES_PROFIL, equilibrerBudget, saisisInitiaux } from "../ui/commun.js";
@@ -71,7 +71,7 @@ export function rendreChoixProfil() {
       ? `<b>⚠︎ C'est étonnant :</b> avec ton salaire, ton revenu fiscal de référence serait d'environ ${eur(LE.rfr)}, au-dessus du plafond de ${eur(LE.seuil)} pour ton foyer. C'est possible seulement si tes revenus d'une des deux années précédentes étaient plus bas (voir ton avis d'impôt) ; sinon, la banque refusera l'ouverture : décoche la case. ${echapper(texte)}`
       : echapper(texte);
     $("#aide-lep").classList.toggle("attention", etonnant);
-    const lien = $("#ligne-lep .aide-lien"); if (lien) lien.dataset.bulle = `LEP : 2,5 % sans impôt, plafond ${eur(PLAFONDS.lep)}. ${texte}`;
+    const lien = $("#ligne-lep .aide-lien"); if (lien) lien.dataset.bulle = `LEP : ${enTaux(TAUX_LIVRETS.lep)} sans impôt, plafond ${eur(PLAFONDS.lep)}. ${texte}`;
   }
   // Salaire dans 10 ans
   // Abondement : combien verser pour tout toucher

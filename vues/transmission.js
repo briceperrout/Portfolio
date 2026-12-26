@@ -5,7 +5,7 @@ import { $, lire, ecrire, memo, etat, echapper, DEPART_DEFAUT } from "../ui/comm
 import { eur, pct, consequencesDepart, NOTE_CONSEQUENCES_DEPART } from "../moteur.js";
 import { tauxEffectifs, consoliderEtrangers } from "../devises.js";
 import { entreeDepuisProfil, comparerStatutsConjugaux, partageDepuisProfil, simulerSuccession, comparerOptionsConjoint, simulerDonationNP, optionsPossibles } from "../succession.js";
-import { exitTax } from "../fiscal.js";
+import { exitTax, DMTG } from "../fiscal.js";
 import { lienFiche, profilDeCalcul, profilPourMoteur } from "../app.js";
 import { creerChampCE } from "./profil.js";
 import { planifierSauvegardeProfil } from "../ui/proches.js";
@@ -203,8 +203,8 @@ export function rendreTransmission() {
         ${d.droitsDecesAvecDonation > 0 || autres > 0 ? `<tr><td>Droits au décès sur le reste de la succession (donation rappelée si moins de 15 ans)</td><td class="m">${eur(d.droitsDecesAvecDonation)}</td></tr>` : ""}
         <tr><td>Droits si rien n'est donné : bien et reste de la succession transmis au décès, dans ${Number(D.annees) || 0} ans</td><td class="m">${eur(d.droitsSansDonation)}</td></tr>
         <tr class="tm-ligne-total"><td>Économie de droits</td><td class="m">${eur(d.economie)}</td></tr></tbody></table></div>
-      <p class="small muted" style="margin:8px 0 4px">Le reste de ta succession (${eur(autres)} par enfant dans la simulation ci-dessus) est pris en compte : une donation de moins de 15 ans est rappelée au décès et consomme l'abattement de 100 000 €. Si le bien donné figure déjà dans tes placements ou ton logement, il est compté deux fois dans ce reste.</p>
-      <p class="small muted" style="margin:8px 0 4px">Renouvellements de l'abattement de 100 000 € par enfant (tous les 15 ans) :</p>
+      <p class="small muted" style="margin:8px 0 4px">Le reste de ta succession (${eur(autres)} par enfant dans la simulation ci-dessus) est pris en compte : une donation de moins de 15 ans est rappelée au décès et consomme l'abattement de ${eur(DMTG.ABATTEMENT_ENFANT)}. Si le bien donné figure déjà dans tes placements ou ton logement, il est compté deux fois dans ce reste.</p>
+      <p class="small muted" style="margin:8px 0 4px">Renouvellements de l'abattement de ${eur(DMTG.ABATTEMENT_ENFANT)} par enfant (tous les 15 ans) :</p>
       <ul class="points">${d.calendrier.map((l) => `<li>${l.annee}, à ${l.age} ans : ${eur(l.abattementParEnfant)} par enfant, nue-propriété à ${pct(l.nuePropriete)}</li>`).join("")}</ul>` : "";
   }
 }

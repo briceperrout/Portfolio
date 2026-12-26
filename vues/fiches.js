@@ -4,7 +4,7 @@
 import { nomVue, texteAuNiveau } from "../niveaux.js";
 import { montrer, $, etat, echapper, GEOM, graduation, keur } from "../ui/commun.js";
 import { eur, pct, economieInteressement, capitalDe } from "../moteur.js";
-import { PFU, PRELEVEMENTS, foyerFiscal, decomposerSalaire, PLAFONDS, enTaux } from "../fiscal.js";
+import { PFU, PRELEVEMENTS, foyerFiscal, decomposerSalaire, PLAFONDS, AV_DECES, TAUX_LIVRETS, enTaux } from "../fiscal.js";
 import { OFFRES_ACTIONS, PRIMES, ENTREPRISES } from "../entreprises.js";
 import { FRAIS_CHARGE, FRAIS_OPTIMISE, comparerFrais } from "../projection.js";
 import { FICHES as CONTENU_FICHES, VERIFIE_LE, PARCOURS_DEBUTANT } from "../fiches.js";
@@ -135,10 +135,10 @@ function produitsIdeaux(res) {
   const lep = P.lep ?? 0;
   L.push({ etape: 1, id: "lep", nom: "LEP (livret d'épargne populaire)", fiche: "lep", badge: "Si tu y as droit",
     pourquoi: "Le meilleur livret de France : plus rapporteur que le Livret A, sans risque, sans impôt, disponible à tout moment.",
-    chips: ["2,5 % par an", "0 impôt", "Plafond 10 000 €", "Revenus modestes"],
+    chips: [`${enTaux(TAUX_LIVRETS.lep)} par an`, "0 impôt", `Plafond ${eur(PLAFONDS.lep)}`, "Revenus modestes"],
     ...(!p.eligibleLEP ? { statut: "non", texte: "Réservé aux revenus modestes. Si tes revenus baissent, pense à lui : c'est le premier à remplir." }
       : lep >= 9999 ? { statut: "fait", texte: `Rempli (${eur(lep)}).` }
-      : { statut: "afaire", texte: lep > 0 ? `${eur(lep)} sur 10 000 € : à compléter en premier.` : "Tu y as droit : ouvre-le et remplis-le en premier." }) });
+      : { statut: "afaire", texte: lep > 0 ? `${eur(lep)} sur ${eur(PLAFONDS.lep)} : à compléter en premier.` : "Tu y as droit : ouvre-le et remplis-le en premier." }) });
   if (age <= 25) L.push({ etape: 1, id: "livret-jeune", nom: "Livret Jeune", fiche: "livret-jeune", badge: "De 12 à 25 ans",
     pourquoi: "Un petit livret réservé aux jeunes, souvent mieux payé que le Livret A, sans impôt.",
     chips: ["Taux ≥ Livret A", "0 impôt", "Plafond 1 600 €"],
@@ -147,7 +147,7 @@ function produitsIdeaux(res) {
   const secA = SEC.reduce((t, e) => t + (P[e] ?? 0), 0), secC = res.alloc?.securite ?? cible(SEC), apport = res.alloc?.projet ?? 0;
   L.push({ etape: 1, id: "livret-a", nom: "Livret A + LDDS", fiche: "livrets", badge: "Indispensable",
     pourquoi: "Ton épargne de sécurité : l'argent des imprévus (panne, perte d'emploi), garanti par l'État et disponible en un clic. C'est elle qui te permet de ne jamais vendre ta bourse au mauvais moment.",
-    chips: ["1,7 % par an", "0 impôt", `Plafonds ${eur(PLAFONDS.livretA)} + ${eur(PLAFONDS.ldds)}`, "Dispo immédiate"],
+    chips: [`${enTaux(TAUX_LIVRETS.livretA)} par an`, "0 impôt", `Plafonds ${eur(PLAFONDS.livretA)} + ${eur(PLAFONDS.ldds)}`, "Dispo immédiate"],
     ...(secA >= secC * 0.95 ? { statut: "fait", texte: `${eur(secA)} sur tes livrets : ton épargne de sécurité (${eur(secC)} selon ton plan) est en place${apport > 0.5 ? `, et ${eur(apport)} y sont gardés pour l'apport de ton achat` : ""}.${secA - secC - apport > 2000 ? ` Le surplus (${eur(secA - secC - apport)}) travaillera mieux ailleurs : voir l'onglet Rééquilibrage.` : ""}` }
       : { statut: "afaire", texte: `${eur(secA)} sur tes livrets, pour ${eur(secC)} d'épargne de sécurité visés par ton plan.` }) });
 
@@ -188,8 +188,8 @@ function produitsIdeaux(res) {
       : { statut: "non", texte: `${calcul} ${cmp && cmp.gain > 5 ? "Le gain existe, mais ton plan ne prend le PER qu'à partir d'une tranche de 30 %." : "Pas la peine de bloquer l'argent jusqu'à la retraite : le PEA fait aussi bien ou mieux."}` }) });
   const avOuverte = !!p.assuranceVie?.ouverte;
   L.push({ etape: 4, id: "assurance-vie", nom: "Assurance-vie", fiche: avOuverte ? "assurance-vie" : "meilleures-assurances-vie", badge: "Indispensable",
-    pourquoi: "Le couteau suisse : disponible à tout moment, impôts allégés après 8 ans, et jusqu'à 152 500 € par enfant transmis sans droits de succession.",
-    chips: ["Fiscalité douce après 8 ans", "152 500 € transmis sans droits", "Fonds euros garanti ou ETF", "Ouvrir tôt pour prendre date"],
+    pourquoi: `Le couteau suisse : disponible à tout moment, impôts allégés après 8 ans, et jusqu'à ${eur(AV_DECES.ABATTEMENT_990I)} par enfant transmis sans droits de succession.`,
+    chips: ["Fiscalité douce après 8 ans", `${eur(AV_DECES.ABATTEMENT_990I)} transmis sans droits`, "Fonds euros garanti ou ETF", "Ouvrir tôt pour prendre date"],
     ...(avOuverte ? { statut: "fait", texte: `Ouverte${(P.assuranceVie ?? 0) + (P.assuranceVieUC ?? 0) > 0 ? ` (${eur((P.assuranceVie ?? 0) + (P.assuranceVieUC ?? 0))})` : ""}.` }
       : { statut: "afaire", texte: "À étudier : un petit montant suffit, en ligne et sans frais d'entrée : le compteur des 8 ans démarre à l'ouverture. Voir la fiche « Comparer les assurances-vie »." }) });
 
@@ -224,7 +224,7 @@ function argentPerdu(res) {
   if (ab && !ab.complet) out.push(["Abondement non touché", ab.plafond - ab.abondementAn, "epargne-salariale"]);
   if ((A.acces ?? "?") === "?" && !["independant", "etudiant", "retraite"].includes(p.statutPro)) out.push(["Abondement possible, à vérifier auprès de ton employeur", null, "epargne-salariale"]);
   if (p.refusPER && res.per?.economiePossible > 0.5) out.push(["Impôt non économisé (PER écarté)", res.per.economiePossible, "per"]);
-  if (p.eligibleLEP && (P.lep ?? 0) < 9999) out.push(["LEP pas rempli (2,5 % au lieu de 1,7 %)", ((PLAFONDS.lep - (P.lep ?? 0)) * 0.8) / 100, "lep"]);
+  if (p.eligibleLEP && (P.lep ?? 0) < 9999) out.push([`LEP pas rempli (${enTaux(TAUX_LIVRETS.lep)} au lieu de ${enTaux(TAUX_LIVRETS.livretA)})`, ((PLAFONDS.lep - (P.lep ?? 0)) * (TAUX_LIVRETS.lep - TAUX_LIVRETS.livretA)) / 100, "lep"]);
   const inter = Number(A.interessement) || 0;
   if (inter > 0 && A.placer === false && !["non", "?"].includes(A.acces) && tmi > 0) out.push(["Impôt payé sur l'intéressement reçu au lieu d'être placé", economieInteressement(p, inter).economie, "epargne-salariale"]);
   if ((P.livretBancaire ?? 0) > 1000 && (P.livretA ?? 0) + (P.ldds ?? 0) < 34900) out.push(["Super livret imposé alors que le Livret A et le LDDS ne sont pas pleins", null, "livret-bancaire"]);

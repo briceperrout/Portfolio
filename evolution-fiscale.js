@@ -6,7 +6,7 @@
 //  à quel point ton plan dépend de la fiscalité d'aujourd'hui.
 // =====================================================================
 
-import { PRELEVEMENTS, PFU as PFU_ACTUEL } from "./fiscal.js";
+import { PRELEVEMENTS, PFU as PFU_ACTUEL, enTaux } from "./fiscal.js";
 import { psLoyers } from "./locatif.js";
 
 // Réglages d'un changement :
@@ -20,18 +20,19 @@ import { psLoyers } from "./locatif.js";
 //  lmnp    : l'amortissement en location meublée (LMNP au réel) reste possible
 export const NEUTRE = { dPS: 0, dIR: 0, peaIR: false, avFin: false, livrets: false, perDed: 100, perSortie: null, lmnp: true };
 
+const plus = (taux, d) => enTaux(Math.round((taux + d) * 10) / 10); // taux actuel et variation simulée, écrits « 32,8 % »
 export const SCENARIOS_FISCAUX = [
   { id: "ps", nom: "Prélèvements sociaux +1,4 point", court: "CSG +1,4 pt",
-    texte: "Piste discutée pour le budget de la Sécurité sociale 2027 : flat tax à 32,8 % au lieu de 31,4 %, sur tous les placements et les loyers.",
+    texte: `Piste discutée pour le budget de la Sécurité sociale 2027 : flat tax à ${plus(PFU_ACTUEL, 1.4)} au lieu de ${enTaux(PFU_ACTUEL)}, sur tous les placements et les loyers.`,
     h: { dPS: 1.4 } },
-  { id: "pfu", nom: "Flat tax à 34,4 %", court: "Flat tax 34,4 %",
-    texte: "Amendement déposé à l'automne 2026 (sur les dividendes), étendu ici à tous les gains : la part impôt passe de 12,8 % à 15,8 %.",
+  { id: "pfu", nom: `Flat tax à ${plus(PFU_ACTUEL, 3)}`, court: `Flat tax ${plus(PFU_ACTUEL, 3)}`,
+    texte: `Amendement déposé à l'automne 2026 (sur les dividendes), étendu ici à tous les gains : la part impôt passe de ${enTaux(PRELEVEMENTS.IR_PFU)} à ${plus(PRELEVEMENTS.IR_PFU, 3)}.`,
     h: { dIR: 3 } },
   { id: "av", nom: "Assurance-vie moins avantageuse", court: "Assurance-vie",
-    texte: "Après 8 ans, plus de taux réduit de 7,5 % : les gains paient la flat tax entière, comme un compte-titres. Souvent évoqué, jamais voté.",
+    texte: `Après 8 ans, plus de taux réduit de ${enTaux(PRELEVEMENTS.IR_AV_8ANS)} : les gains paient la flat tax entière, comme un compte-titres. Souvent évoqué, jamais voté.`,
     h: { avFin: true } },
   { id: "pea", nom: "PEA imposé comme un compte-titres", court: "PEA",
-    texte: "Après 5 ans, les gains paieraient aussi l'impôt sur le revenu (12,8 %) en plus des prélèvements sociaux. Cas extrême, jamais proposé sérieusement.",
+    texte: `Après 5 ans, les gains paieraient aussi l'impôt sur le revenu (${enTaux(PRELEVEMENTS.IR_PFU)}) en plus des prélèvements sociaux. Cas extrême, jamais proposé sérieusement.`,
     h: { peaIR: true } },
   { id: "livrets", nom: "Livrets imposés", court: "Livrets",
     texte: "Les intérêts du Livret A, du LDDS et du LEP seraient imposés comme ceux d'un livret bancaire. Cas extrême.",
@@ -45,8 +46,8 @@ export const SCENARIOS_FISCAUX = [
   { id: "noir", nom: "Scénario noir : tout à la fois", court: "Tout à la fois",
     texte: "Hausse des prélèvements sociaux et de la flat tax, assurance-vie, PEA, livrets et PER moins avantageux, fin de l'amortissement en meublé.",
     h: { dPS: 1.4, dIR: 3, avFin: true, peaIR: true, livrets: true, perDed: 50, perSortie: 30, lmnp: false } },
-  { id: "baisse", nom: "Retour à la flat tax de 30 %", court: "Baisse",
-    texte: "Les prélèvements sociaux reviennent à 17,2 %, comme de 2018 à 2025 : flat tax à 30 %.",
+  { id: "baisse", nom: `Retour à la flat tax de ${plus(PFU_ACTUEL, -1.4)}`, court: "Baisse",
+    texte: `Les prélèvements sociaux reviennent à ${plus(PRELEVEMENTS.PS_CAPITAL, -1.4)}, comme de 2018 à 2025 : flat tax à ${plus(PFU_ACTUEL, -1.4)}.`,
     h: { dPS: -1.4 } },
 ];
 

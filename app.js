@@ -8,7 +8,7 @@ import { genererRecapHTML, encoderProfilPartage, decoderProfilPartage } from "./
 import { FICHES as CONTENU_FICHES } from "./fiches.js";
 import { lierTermes } from "./lexique.js";
 import { estimerPension } from "./pension.js";
-import { decomposerSalaire, foyerFiscal, PRELEVEMENTS, PFU, alerteMillesime, enTaux, MILLESIME } from "./fiscal.js";
+import { decomposerSalaire, foyerFiscal, PRELEVEMENTS, PFU, alerteMillesime, enTaux, MILLESIME, FISCALITE } from "./fiscal.js";
 import { endettementBancaire, simulerIndependant } from "./moteur.js";
 import { monterAssistant } from "./assistant.js";
 import { masquerTexte, contientMontant } from "./discretion.js";
@@ -1814,6 +1814,8 @@ function majAlertes(analyse, gele = false) {
 // ---------------------------------------------------------------- démarrage
 // Toute exception d'ici à la fin du chargement des profils (brancherStockage) affiche l'écran de secours (ui/secours.js).
 signalerCorrections(PROFIL_INITIAL.corrections);
+// Montants et année des textes fixes d'index.html : <span data-bareme="plafonds.pea"> est rempli depuis fiscalite/<année>.js
+for (const el of document.querySelectorAll("[data-bareme]")) { const v = lire(FISCALITE, el.dataset.bareme); el.textContent = el.dataset.bareme === "millesime" ? v : eur(v); }
 rendreChampsPlacements();
 remplirProfil();
 rendreReglages();

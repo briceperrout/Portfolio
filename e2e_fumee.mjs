@@ -849,6 +849,24 @@ try {
     await ctx.close();
   }
 
+  // Première ouverture lente : un message d'attente, retiré au démarrage ; montants des textes fixes lus dans le barème
+  {
+    const c = "première ouverture lente (375 px)";
+    const { ctx, page } = await nouvellePage(browser, "avance", c, { width: 375, height: 812 });
+    let liberer; const retenu = new Promise((r) => { liberer = r; });
+    await page.route("**/app.js", async (route) => { await retenu; await route.continue(); });
+    await page.goto(`${BASE}/`, { waitUntil: "commit" });
+    await page.locator("#chargement").waitFor({ state: "visible", timeout: 5000 }).catch(() => {});
+    verifier(await page.isVisible("#chargement"), c, "message d'attente affiché");
+    verifier(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), c, "pas de défilement horizontal");
+    liberer();
+    await attendre(page, () => document.documentElement.dataset.demarre === "1");
+    verifier(!(await page.isVisible("#chargement")), c, "message retiré une fois l'app prête");
+    const textes = await page.$$eval("[data-bareme]", (L) => L.map((e) => e.textContent));
+    verifier(textes.length >= 6 && textes.every((x) => /^\d[\d\s\u202f\u00a0]*(€)?$/.test(x)), c, `montants des textes fixes remplis (${textes.join(" ; ")})`);
+    await ctx.close();
+  }
+
   // Rappel de sauvegarde : visible aux trois niveaux, il disparaît une fois le fichier téléchargé
   for (const niveau of NIVEAUX) {
     const c = `rappel de sauvegarde (${niveau}, 375 px)`;

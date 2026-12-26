@@ -4,7 +4,7 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 import worker, { QuotaIA, MODEL_FAST, MODEL_REASONING, choisirModele, choixRepli, corpsOpenAI, questionComplexe, tokensDuJour } from "./worker.js";
-import { CONSIGNE_VOCALE, CONSIGNES_NIVEAU, DELAI_SILENCE_MS, choisirVoixFr, decouperPhrases, apercuRequeteCloud, extraireBalises, libelleModele, preparerRequeteCloud, texteParle, resumerProfilPourLLM } from "./assistant.js";
+import { CONSIGNE_VOCALE, CONSIGNES_NIVEAU, DELAI_SILENCE_MS, choisirVoixFr, decouperPhrases, apercuRequeteCloud, extraireBalises, libelleModele, preparerRequeteCloud, texteParle, resumerProfilPourLLM, memoFiscal, repondreLocal } from "./assistant.js";
 
 import { PLAN } from "./plan.js";
 import { echeancesProfil } from "./calendrier.js";
@@ -17,7 +17,7 @@ import { echapper, premierePhrase, arrondiLisible, eurArrondi, eurEnviron, formu
 import { lierTermes } from "./lexique.js";
 import { RE_MONTANT, contientMontant, masquerTexte } from "./discretion.js";
 import { DEVISES, DEVISES_COMPTES, TAUX_REFERENCE, TYPES_COMPTES_ETRANGERS, analyserTaux, tauxEffectifs, convertir, consoliderEtrangers, avecComptesEtrangers, expositionChange } from "./devises.js";
-import { eur, capitalDe, repartirEnEnveloppes, accepteArgentNeuf, consequencesDepart, allocationCible, analyser, profilDepuisDecouverte, recordBitcoinPerime } from "./moteur.js";
+import { texteDonFamilial, eur, capitalDe, repartirEnEnveloppes, accepteArgentNeuf, consequencesDepart, allocationCible, analyser, profilDepuisDecouverte, recordBitcoinPerime } from "./moteur.js";
 import { optionFiscale } from "./evolution-fiscale.js";
 import { encoderProfilPartage, decoderProfilPartage, genererRecapHTML } from "./recap.js";
 import * as commun from "./ui/commun.js";
@@ -1731,6 +1731,26 @@ for (const [libelle, texte] of [["forme brute", "Les frais d'entrée sont variab
   egal(balise, csp.split(";").map((d) => d.trim()).filter((d) => !d.startsWith("frame-ancestors")).join("; "), "index.html : mêmes règles que _headers");
   verifier(balise && html.indexOf("Content-Security-Policy") < html.search(/<(link|style|script)\b/), "index.html : règles posées avant toute ressource");
   verifier(/<meta name="referrer" content="no-referrer">/.test(html), "index.html : aucune adresse transmise aux sites ouverts");
+}
+
+// ---------------------------------------------------------------- assistant : taux modifiés dans « Mon plan »
+{
+  const perso = fusion(PLAN, { fiscalite: { gains: { pea: 20, cto: 35 }, or: { plusValue: 40, taxeForfaitaire: 12 } } });
+  verifier(!/Mon plan/.test(memoFiscal(PLAN)), "mémo fiscal : rien à signaler avec les taux du site");
+  const ligne = memoFiscal(perso).split("\n").find((l) => /Mon plan/.test(l)) ?? "";
+  verifier(["PEA 20 % (règle : 18,6 %)", "compte-titres 35 % (règle : 31,4 %)", "or, plus-value 40 % (règle : 36,2 %)", "or, prix de vente 12 % (règle : 11,5 %)"].every((x) => ligne.includes(x)), `mémo fiscal : taux modifiés signalés à côté de la règle (${ligne})`);
+  verifier(!/assurance-vie/.test(ligne), "mémo fiscal : les taux inchangés ne sont pas cités");
+  verifier(memoFiscal(fusion(PLAN, { fiscalite: { gains: { scpi: 40 } } })).includes("SCPI 40 % (règle : ta tranche d'imposition"), "mémo fiscal : taux des SCPI fixé à la main");
+  const or = repondreLocal("Dois-je vendre mon or ou casser mon PEL pour mon apport ?", [], { plan: perso, profil: { ...PROFIL_EXEMPLE, placements: { ...PROFIL_EXEMPLE.placements, orPhysique: 10000, pel: 0 } } });
+  const texteOr = typeof or === "string" ? or : or.texte;
+  verifier(/\*\*40 %\*\* de la plus-value/.test(texteOr) && /\*\*12 %\*\* du prix \(≈ 1[ \u00a0\u202f]200/.test(texteOr), `réponse locale sur l'or : taux de « Mon plan » (${texteOr.slice(0, 260)})`);
+}
+
+// ---------------------------------------------------------------- don familial : l'exonération temporaire n'est annoncée que tant qu'elle existe
+{
+  const don = (date) => texteDonFamilial(20000, new Date(date));
+  verifier(/20[ \u00a0\u202f]000/.test(don("2026-12-31T12:00:00")) && /logement neuf/.test(don("2026-12-31T12:00:00")), "don : exonération du logement neuf annoncée jusqu'au 31 décembre 2026");
+  verifier(!/logement neuf|2026/.test(don("2027-01-01T00:30:00")) && /31[ \u00a0\u202f]865/.test(don("2027-01-01T00:30:00")), "don : plus annoncée à partir du 1er janvier 2027");
 }
 
 // ---------------------------------------------------------------- suivi des sauvegardes et stockage durable

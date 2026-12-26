@@ -18,6 +18,7 @@ import { FISCALITE_2026 } from "./fiscalite/2026.js";
 export const FISCALITE = FISCALITE_2026;
 export const MILLESIME = FISCALITE.millesime;
 export const PLAFONDS = FISCALITE.plafonds;
+export const TAUX_LIVRETS = FISCALITE.tauxLivrets; // Livret A et LEP, % par an
 export const CREDIT = FISCALITE.credit; // indemnités de remboursement anticipé (immobilier, consommation)
 
 export const BAREME = FISCALITE.ir.bareme;

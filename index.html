@@ -585,6 +585,10 @@ html.discret .num { letter-spacing: 0.05em; }
 #bandeau-corrections details { flex-basis: 100%; }
 #bandeau-corrections summary { cursor: pointer; }
 #bandeau-corrections ul { margin: 6px 0 0; padding-left: 18px; overflow-wrap: anywhere; }
+/* Message d'attente : après 0,7 s seulement, pour ne pas clignoter quand l'app est déjà sur l'appareil */
+#chargement { margin: 24px 0; padding: 16px; border: 1px dashed var(--line); border-radius: var(--r); background: var(--surface); color: var(--muted); animation: chargement-visible 1ms .7s both; }
+html[data-demarre] #chargement { display: none; }
+@keyframes chargement-visible { from { visibility: hidden; } to { visibility: visible; } }
 #ecran-secours { position: fixed; inset: 0; z-index: 10000; overflow: auto; padding: 32px 16px; background: var(--bg); color: var(--fg); }
 #ecran-secours > * { max-width: 640px; margin-left: auto; margin-right: auto; }
 #ecran-secours h1 { font-size: var(--t-2xl); margin-top: 0; }
@@ -812,6 +816,8 @@ header.top nav.onglets { margin: 8px 0 16px; }
   </header>
 
   <main id="contenu" tabindex="-1">
+  <!-- Première ouverture : le temps de télécharger l'app (visites suivantes : déjà sur l'appareil). Masqué dès que data-demarre est posé. -->
+  <p id="chargement" role="status">Préparation de l'application… Seule la première ouverture prend quelques secondes : ensuite, tout est déjà sur ton appareil.</p>
   <!-- Nouvelle version du service worker installée : proposée, jamais imposée (app.js, surveillerMiseAJour) -->
   <div class="bandeau-scenario" id="bandeau-maj" role="status" aria-live="polite" hidden>
     <span>Nouvelle version disponible.</span>
@@ -989,7 +995,7 @@ header.top nav.onglets { margin: 8px 0 16px; }
           <div class="panneau" data-min="intermediaire"><details class="pli" data-pli="p-foyer">
             <summary><h2 id="titre-p-foyer">Foyer</h2><span class="pli-cle" id="cle-p-foyer"></span></summary><fieldset aria-labelledby="titre-p-foyer">
             <div class="champ"><label for="p-enfants">Enfants à charge</label><div class="saisie"><input id="p-enfants" type="number" min="0" max="15" step="1" data-p="enfants" placeholder="0"></div></div>
-            <p class="note" style="margin:-4px 0 0">Chaque enfant ajoute une demi-part d'impôt (une part entière à partir du 3e), avantage plafonné à 1 807 € par demi-part, et relève le seuil du LEP. Les dépenses liées (études…) se prévoient dans « Événements de vie ».</p>
+            <p class="note" style="margin:-4px 0 0">Chaque enfant ajoute une demi-part d'impôt (une part entière à partir du 3e), avantage plafonné à <span data-bareme="ir.plafondDemiPart"></span> par demi-part, et relève le seuil du LEP. Les dépenses liées (études…) se prévoient dans « Événements de vie ».</p>
             <div id="bloc-conjoint" class="champs">
               <div class="champ"><label for="c-prenom">Prénom du conjoint</label><input id="c-prenom" type="text" class="texte" maxlength="40" data-p="conjoint.prenom"></div>
               <div class="champ"><label for="c-age">Âge du conjoint</label><div class="saisie"><input id="c-age" type="number" min="18" max="120" step="1" data-p="conjoint.age"><span>ans</span></div></div>
@@ -1017,7 +1023,7 @@ header.top nav.onglets { margin: 8px 0 16px; }
             <div class="champs">
             <div class="ligne-pd" id="ligne-pd-livrets">
               <div class="champ"><label for="pd-livrets">Livrets (Livret A, LDDS…)</label><div class="saisie"><input id="pd-livrets" type="number" min="0" max="100000000" step="500" data-groupe="livrets"><span>€</span></div></div>
-              <p class="note" id="aide-pd-livrets" style="margin:0">Ce que tu peux retirer à tout moment. Rempli dans l'ordre : Livret A (22 950 €), puis LDDS (12 000 €), puis livret bancaire.</p>
+              <p class="note" id="aide-pd-livrets" style="margin:0">Ce que tu peux retirer à tout moment. Rempli dans l'ordre : Livret A (<span data-bareme="plafonds.livretA"></span>), puis LDDS (<span data-bareme="plafonds.ldds"></span>), puis livret bancaire.</p>
               <p class="note" id="lecture-pd-livrets" style="margin:0" hidden>Détail saisi compte par compte : modifiable en mode Intermédiaire. <button type="button" class="lien" data-aller-niveau="intermediaire">Passer en Intermédiaire</button></p>
             </div>
             <div class="ligne-pd" id="ligne-pd-assuranceVie">
@@ -1027,7 +1033,7 @@ header.top nav.onglets { margin: 8px 0 16px; }
             </div>
             <div class="ligne-pd" id="ligne-pd-bourse">
               <div class="champ"><label for="pd-bourse">Bourse (PEA, compte-titres)</label><div class="saisie"><input id="pd-bourse" type="number" min="0" max="100000000" step="500" data-groupe="bourse"><span>€</span></div></div>
-              <p class="note" id="aide-pd-bourse" style="margin:0">Rempli d'abord en PEA (jusqu'à 150 000 €), le surplus en compte-titres.</p>
+              <p class="note" id="aide-pd-bourse" style="margin:0">Rempli d'abord en PEA (jusqu'à <span data-bareme="plafonds.pea"></span>), le surplus en compte-titres.</p>
               <p class="note" id="lecture-pd-bourse" style="margin:0" hidden>Détail saisi compte par compte : modifiable en mode Intermédiaire. <button type="button" class="lien" data-aller-niveau="intermediaire">Passer en Intermédiaire</button></p>
             </div>
             <div class="ligne-pd" id="ligne-pd-autres">
@@ -1219,7 +1225,7 @@ header.top nav.onglets { margin: 8px 0 16px; }
   <!-- ===================== TRANSMISSION ===================== -->
   <section id="vue-transmission" hidden>
     <div class="pile" id="contenu-transmission">
-      <section class="panneau" id="tm-avertissement" role="note"><p style="margin:0"><b>Estimation pédagogique à valeurs constantes, barèmes 2026 ; ne remplace pas l'avis d'un notaire.</b></p></section>
+      <section class="panneau" id="tm-avertissement" role="note"><p style="margin:0"><b>Estimation pédagogique à valeurs constantes, barèmes <span data-bareme="millesime"></span> ; ne remplace pas l'avis d'un notaire.</b></p></section>
       <div class="panneau"><fieldset>
         <legend>Situation familiale</legend>
         <p class="note tm-rappel" id="tm-rappel" style="margin:0"></p>
@@ -1244,7 +1250,7 @@ header.top nav.onglets { margin: 8px 0 16px; }
       <div class="pile" id="tm-partage" data-min="avance"></div>
       <div class="panneau" id="tm-donation" data-min="intermediaire"><fieldset>
         <legend>Donation de nue-propriété</legend>
-        <p class="note" id="tm-don-note" style="margin:0">Donner la nue-propriété d'un bien en gardant l'usufruit : les droits sont calculés sur la seule valeur de la nue-propriété (art. 669 du CGI), et l'abattement de 100 000 € par enfant se recharge tous les 15 ans.</p>
+        <p class="note" id="tm-don-note" style="margin:0">Donner la nue-propriété d'un bien en gardant l'usufruit : les droits sont calculés sur la seule valeur de la nue-propriété (art. 669 du CGI), et l'abattement de <span data-bareme="dmtg.ABATTEMENT_ENFANT"></span> par enfant se recharge tous les 15 ans.</p>
         <div class="champs">
             <div class="champ" id="tm-ch-don-valeur" data-min="intermediaire"><label for="tm-don-valeur">Valeur du bien à donner</label><div class="saisie"><input id="tm-don-valeur" type="number" min="0" max="100000000" step="5000" data-p="succession.projetDonation.valeur" placeholder="0"><span>€</span></div></div>
             <div class="champ" id="tm-ch-don-croissance" data-min="intermediaire"><label for="tm-don-croissance">Croissance annuelle estimée de ce bien</label><div class="saisie"><input id="tm-don-croissance" type="number" min="-10" step="0.5" data-p="succession.projetDonation.croissance" placeholder="3" max="15"><span>%/an</span></div></div>
