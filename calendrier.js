@@ -6,7 +6,7 @@
 // =====================================================================
 import { analyser, eur, profilRisque } from "./moteur.js";
 import { dernierJourCession } from "./alertes.js";
-import { ABATTEMENT_AV, MARCHE } from "./fiscal.js";
+import { ABATTEMENT_AV, AV_DECES, MARCHE } from "./fiscal.js";
 
 const debutMois = (d) => new Date(d.getFullYear(), d.getMonth(), 1);
 const plusMois = (d, n) => new Date(d.getFullYear(), d.getMonth() + n, 1);
@@ -82,7 +82,7 @@ export function echeancesProfil(plan, profil, { releves = null, aujourdhui = new
   if (age < debutPrudence) ajouter(dansAns(debutPrudence - age), `Vers ${debutPrudence} ans : début du passage vers la prudence`, `Chaque année, ${plan.age.pointsParAn.toLocaleString("fr-FR")} point(s) de la répartition passent des placements risqués vers l'assurance-vie et les obligations.`, "projet", null, true);
   const retraite = plan.hypotheses.ageRetraite;
   if (retraite && age < retraite) ajouter(dansAns(retraite - age), `Vers ${retraite} ans : retraite prévue`, "Fin de l'épargne mensuelle dans les projections.", "projet", null, true);
-  if (age < 70) ajouter(dansAns(70 - age), "Vers 70 ans : versements en assurance-vie", "Les sommes versées après 70 ans ont un abattement successoral bien plus faible (30 500 € au total, au lieu de 152 500 € par bénéficiaire) : verser avant si possible.", "fiscal", "assurance-vie", true);
+  if (age < 70) ajouter(dansAns(70 - age), "Vers 70 ans : versements en assurance-vie", `Les sommes versées après 70 ans ont un abattement successoral bien plus faible (${eur(AV_DECES.ABATTEMENT_757B)} au total, au lieu de ${eur(AV_DECES.ABATTEMENT_990I)} par bénéficiaire) : verser avant si possible.`, "fiscal", "assurance-vie", true);
 
   // PER : versements à faire avant le 31 décembre ; fin de la déduction à 70 ans
   const per = res.per;

@@ -87,7 +87,7 @@ export function derive(plan, profil, aujourdhui = new Date(), analyse = null) {
   if (pts(bas) <= -0.5) morceaux.push(`${libelle(plan, bas.enveloppe)} ${signe(pts(bas))}`);
   const sansVente = (reeq.aDeplacer ?? 0) <= 0.5 && !Object.keys(reeq.mois1?.retraits ?? {}).length;
   const duree = reeq.moisEquilibre != null
-    ? ` Équilibre retrouvé en ~${reeq.moisEquilibre} mois${sansVente ? " en orientant vos prochains versements, sans rien vendre" : " avec les versements et les arbitrages du plan"}.`
+    ? ` Équilibre retrouvé en ~${reeq.moisEquilibre} mois${sansVente ? " en orientant tes prochains versements, sans rien vendre" : " avec les versements et les arbitrages du plan"}.`
     : "";
   // Un compte surpondéré qui ne peut pas être réduit (bloqué) rend l'écart plus durable : alerte, avec l'explication du moteur
   const bloque = haut.statut === "garder" && pts(haut) / 100 >= SEUIL_DERIVE;
@@ -96,7 +96,7 @@ export function derive(plan, profil, aujourdhui = new Date(), analyse = null) {
     cle: `derive:${moisCle(aujourdhui)}`,
     niveau: bloque ? "alerte" : "action",
     min: "intermediaire",
-    titre: "Votre répartition s'écarte de la cible",
+    titre: "Ta répartition s'écarte de la cible",
     texte: `${morceaux.join(", ")}.${duree}${bloque && haut.texte ? ` ${libelle(plan, haut.enveloppe)} : ${haut.texte}.` : ""}`.trim(),
     vue: "reequilibrage",
   }];
@@ -119,8 +119,8 @@ export function av70(profil) {
       fiche: FICHE_AV,
     });
   };
-  regarder(Number(profil?.age), "av70", `Vous avez environ ${Math.round(Number(profil?.age))} ans.`);
-  if (profil?.foyer?.actif && profil.conjoint?.age != null) regarder(Number(profil.conjoint.age), "av70-conjoint", `Votre conjoint a environ ${Math.round(Number(profil.conjoint.age))} ans.`);
+  regarder(Number(profil?.age), "av70", `Tu as environ ${Math.round(Number(profil?.age))} ans.`);
+  if (profil?.foyer?.actif && profil.conjoint?.age != null) regarder(Number(profil.conjoint.age), "av70-conjoint", `Ton conjoint a environ ${Math.round(Number(profil.conjoint.age))} ans.`);
   return out;
 }
 
@@ -172,7 +172,7 @@ export function bilanMensuel(releves, reference, aujourdhui = new Date()) {
   if (p) {
     const ecart = der.total - p.c;
     const signe = ecart >= 0 ? "+" : "−";
-    ecartTexte = `Au dernier relevé (${moisEnLettres(der.date)}), vous étiez à ${eur(der.total)} pour ${eur(p.c)} prévus par le plan : écart de ${signe}${eur(Math.abs(ecart))} (${signe}${pct(Math.abs((100 * ecart) / (p.c || 1)))}). `;
+    ecartTexte = `Au dernier relevé (${moisEnLettres(der.date)}), tu étais à ${eur(der.total)} pour ${eur(p.c)} prévus par le plan : écart de ${signe}${eur(Math.abs(ecart))} (${signe}${pct(Math.abs((100 * ecart) / (p.c || 1)))}). `;
   }
   return [{
     id: "bilan-mensuel",
@@ -225,18 +225,37 @@ export function creditCouteux(plan, profil, aujourdhui = new Date()) {
     cle: `credit:${c.id}`,
     niveau: "action",
     min: "intermediaire",
-    titre: "Un crédit coûte plus que votre épargne",
-    texte: `Votre crédit ${nom} à ${taux} % coûte plus que votre épargne sans risque : rembourser ${eur(montant)} par anticipation économiserait environ ${eur(a.gainCertain)} d'intérêts, indemnité comprise. Vos livrets dépassent la réserve de précaution du plan. Simulation indicative.`,
+    titre: "Un crédit coûte plus que ton épargne",
+    texte: `Ton crédit ${nom} à ${taux} % coûte plus que ton épargne sans risque : rembourser ${eur(montant)} par anticipation économiserait environ ${eur(a.gainCertain)} d'intérêts, indemnité comprise. Vos livrets dépassent la réserve de précaution du plan. Simulation indicative.`,
     vue: "mon-profil",
     fiche: "remboursement-anticipe",
   }];
 }
 
+// ------------------------------------------------------------- sauvegarde des données
+/** Premier rappel dès le lendemain (Safari peut effacer les données d'un site après 7 jours sans visite), puis 90 jours après chaque export. */
+export const RAPPEL_SAUVEGARDE = { premierJours: 1, suivantJours: 90 };
+/** @param {{ depuis: string, derniere: string | null } | null} sauvegarde suivi du profil (ui/commun.js, suivreSauvegarde) ; null : pas de rappel */
+export function sauvegardeAncienne(sauvegarde, aujourdhui = new Date()) {
+  if (!sauvegarde?.depuis) return [];
+  const { depuis, derniere } = sauvegarde, jours = (aujourdhui.getTime() - new Date(derniere ?? depuis).getTime()) / 86400000;
+  if (!(jours >= (derniere ? RAPPEL_SAUVEGARDE.suivantJours : RAPPEL_SAUVEGARDE.premierJours))) return [];
+  return [{
+    id: "sauvegarde",
+    cle: `sauvegarde:${iso(aujourdhui).slice(0, 7)}`,
+    niveau: "info",
+    min: null,
+    titre: derniere ? `Ta dernière sauvegarde date du ${new Date(derniere).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}` : "Pense à sauvegarder tes données",
+    texte: "Elles sont enregistrées seulement dans ce navigateur : si tu l'effaces ou si tu perds cet appareil, tu ne pourras pas les retrouver. Garde un fichier de sauvegarde ailleurs.",
+    action: "exporter",
+  }];
+}
+
 /**
  * Toutes les alertes, de la plus grave à la moins grave (alerte > action > info), puis dans l'ordre des détecteurs.
- * Un détecteur qui échoue est ignoré. `analyse` (facultatif) : résultat d'analyser() déjà calculé (sinon calculé ici) ; `releves` et `reference` : le Suivi du profil.
+ * Un détecteur qui échoue est ignoré. `analyse` (facultatif) : résultat d'analyser() déjà calculé (sinon calculé ici) ; `releves` et `reference` : le Suivi du profil ; `sauvegarde` : dates de sauvegarde du profil.
  */
-export function detecterAlertes(plan, profil, { aujourdhui = new Date(), analyse, releves = null, reference = null } = {}) {
+export function detecterAlertes(plan, profil, { aujourdhui = new Date(), analyse, releves = null, reference = null, sauvegarde = null } = {}) {
   let A = analyse ?? null;
   if (!A) { try { A = analyser(plan, profil); } catch { A = null; } }
   const detecteurs = [
@@ -247,6 +266,7 @@ export function detecterAlertes(plan, profil, { aujourdhui = new Date(), analyse
     () => bilanMensuel(releves, reference, aujourdhui),
     () => desequilibre(profil, plan),
     () => creditCouteux(plan, profil, aujourdhui),
+    () => sauvegardeAncienne(sauvegarde, aujourdhui),
   ];
   const toutes = [];
   for (const d of detecteurs) {

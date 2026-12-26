@@ -30,7 +30,7 @@ export const FICHES = [
       ], tableau: {
         entetes: ["Onglet", "À quoi il sert"],
         lignes: [
-          ["Accueil", "Où tu en es, les principaux versements du mois, la première piste à étudier, et ce que le plan donne plus tard (achat, placements, retraite). Sur téléphone, la barre du bas mène à l'accueil et aux trois premières étapes ; les autres onglets et le niveau de lecture sont dans « Plus »."],
+          ["Accueil", "Où tu en es, les principaux versements du mois, la première piste à étudier, et ce que le plan donne plus tard (achat, placements, retraite). Sur téléphone, la barre du bas mène à l'accueil et aux quatre étapes ; les autres onglets et le niveau de lecture sont dans « Plus »."],
           ["1. Mon profil", "Choisir un profil et décrire sa situation : âge, profil de risque, pays, salaire, épargne, placements compte par compte, contrats, couple, projet d'achat, aide familiale. Salaire, épargne et dépenses se complètent : deux suffisent, le troisième se calcule. On peut aussi simuler un âge futur (« et si j'avais 30 ans ? »)."],
           ["2. Rééquilibrage", "Ce que le plan propose pour ce profil, rangé en trois blocs : « À étudier » (les pistes, dans l'ordre), « Attention » (les risques) et « Bon à savoir » (les informations). Puis les versements du mois, le montant cible de chaque compte (avec le rythme du rééquilibrage : automatique, ou sur 1 à 5 ans) et la répartition cible. Le récapitulatif se télécharge ici."],
           ["3. Trajectoire", "L'achat de la résidence principale : âge idéal, un âge à tester soi-même et un tableau « plus tôt ou plus tard » qui signale clairement un budget dépassé. Puis le patrimoine tous les 5 ans (âge, salaire, épargne, répartition) avec les bascules du plan (or, immobilier, prudence…), la projection, et une crise rejouée (2000, 2008, 2022 ou pire) pour voir ce qu'on risque et ce que coûte la panique. En bas : « Et si la fiscalité changeait ? », pour tester des changements de règles (flat tax, assurance-vie, PEA, livrets, PER, meublé) et voir lesquels pèseraient le plus sur ton plan."],
@@ -1166,7 +1166,7 @@ export const FICHES = [
         "Chaque euro versé est retiré de ton revenu imposable. Avec une tranche à 30 %, 1 000 € versés te font payer 300 € d'impôt en moins l'année suivante : c'est comme si l'État payait 30 % de ton épargne. À 41 %, il en paie 41 %.",
         "Ces 300 € ne sont pas perdus : le plan les réépargne. Pour un même effort de 700 € de ta poche, ce sont 1 000 € qui travaillent pendant des dizaines d'années.",
         "À la retraite, les versements sont imposés au barème, mais ta tranche est souvent plus basse qu'aujourd'hui (11 % au lieu de 30 %, par exemple) : tu as déduit à 30 % et tu paies à 11 %.",
-        "Beaucoup de gens y ont droit sans le savoir : il suffit de payer des impôts. Ton plafond de déduction est écrit sur ton avis d'impôt, chaque année, et les plafonds non utilisés se gardent 5 ans.",
+        "Beaucoup de gens y ont droit sans le savoir : il suffit de payer des impôts. Ton plafond de déduction est écrit sur ton avis d'impôt, chaque année, et les plafonds non utilisés se gardent plusieurs années (5 ans pour ceux de 2026 et après, 3 ans pour les précédents).",
       ] },
       { titre: "L'abondement : l'argent que ton employeur ajoute", points: [
         "Si ton entreprise propose un PER d'entreprise (PERECO, ex-PERCO) ou un PEE (plan d'épargne entreprise), elle peut ajouter de l'argent à chacun de tes versements : c'est l'abondement. Exemple : avec un abondement de 100 %, tu verses 1 000 €, elle en ajoute 1 000 €.",
@@ -1223,7 +1223,7 @@ export const FICHES = [
         "Sans l'avis, le site l'estime : 10 % de tes revenus d'activité de l'an passé (net avant impôt, moins 10 % de frais), au moins 4 710 € et au plus 37 680 € pour 2026, sans les reports des années passées. Les versements de ton employeur sur un PER obligatoire ou l'abondement d'un PER d'entreprise viennent en déduction (l'avis en tient déjà compte).",
       ] },
       { titre: "Les règles 2026", points: [
-        "Les plafonds non utilisés se reportent désormais sur 5 ans (loi de finances 2026) : on peut rattraper les années sans versement.",
+        "Les plafonds non utilisés se reportent : 5 ans pour ceux nés à partir de 2026 (loi de finances 2026), 3 ans pour les années d'avant. On peut ainsi rattraper des années sans versement.",
         "Depuis 2026, les versements faits à partir de 70 ans ne sont plus déductibles.",
         "Les gains sont soumis aux prélèvements sociaux de 18,6 % depuis 2026 (flat tax de 31,4 % à la sortie en capital).",
         "Le plafond exact figure chaque année sur l'avis d'impôt, rubrique « plafond épargne retraite » ; un couple marié ou pacsé peut mutualiser ses plafonds.",
@@ -1427,7 +1427,7 @@ export const FICHES = [
     essentiel: [
       ["Format conseillé", "Pièces d'investissement (Napoléon 20 francs, Krugerrand, Maple Leaf) ; prime la plus basse sur le Napoléon"],
       ["Prime à l'achat", "Souvent 3 à 8 % au-dessus du cours, beaucoup plus sur les petits formats ou en période de tension"],
-      ["Fiscalité à la vente", "11,5 % du prix de vente, ou 37,6 % de la plus-value avec un abattement de 5 % par an après 2 ans (exonéré après 22 ans)"],
+      ["Fiscalité à la vente", "11,5 % du prix de vente, ou 36,2 % de la plus-value avec un abattement de 5 % par an après 2 ans (exonéré après 22 ans)"],
       ["Rendement", "Aucun revenu : l'or ne rapporte que par la hausse de son cours"],
     ],
     sections: [
@@ -1742,8 +1742,8 @@ export const FICHES = [
     essentiel: [
       ["Location vide", "Revenus fonciers. Micro-foncier (30 % des loyers retirés d'office) jusqu'à 15 000 € de loyers par an ; au-delà, ou sur option, régime réel : charges, intérêts et travaux déduits"],
       ["Location meublée (LMNP)", "Revenus de location meublée (BIC). Micro-BIC (50 % retirés d'office pour une location longue durée) ou régime réel : en plus des charges, on déduit l'amortissement du bien, qui efface souvent l'impôt pendant 10 à 20 ans"],
-      ["L'impôt sur ce qui reste", "Ta tranche d'imposition (TMI) + 17,2 % de prélèvements sociaux. Exemple à 30 % : 47,2 % de ce qui est imposable"],
-      ["Des règles fragiles", "Elles dépendent des lois de finances votées chaque année. Le meublé (LMNP) est régulièrement visé : le projet de budget 2027 voulait encore plafonner son amortissement"],
+      ["L'impôt sur ce qui reste", "Ta tranche d'imposition (TMI) + les prélèvements sociaux : 17,2 % en location vide, 18,6 % en meublé. Exemple à 30 % : 47,2 % ou 48,6 % de ce qui est imposable"],
+      ["Des règles fragiles", "Elles dépendent des lois de finances votées chaque année. Le meublé (LMNP) est régulièrement visé : le budget 2027, voté mais pas encore promulgué, plafonne son amortissement"],
     ],
     sections: [
       { titre: "Les quatre régimes en un coup d'œil", tableau: {
@@ -1760,7 +1760,7 @@ export const FICHES = [
         lignes: [
           ["Micro-foncier", "5 460 €", "2 577 € par an"],
           ["Réel foncier", "1 800 €", "850 € par an"],
-          ["Micro-BIC", "3 900 €", "1 841 € par an"],
+          ["Micro-BIC", "3 900 €", "1 895 € par an"],
           ["LMNP au réel", "0 € (déficit reporté)", "0 €"],
         ],
       } },
@@ -1790,7 +1790,7 @@ export const FICHES = [
       ] },
       { titre: "Des règles qui changent avec chaque budget", points: [
         "2024 : loi Le Meur sur les meublés de tourisme. 2025 : réintégration des amortissements LMNP dans la plus-value. 2026 : statut du bailleur privé.",
-        "Projet de budget 2027 (automne 2026) : le gouvernement proposait de plafonner l'amortissement LMNP ; les députés ont supprimé la mesure fin octobre 2026, mais le Sénat peut la réintroduire. Rien n'est définitif avant le vote final, en décembre.",
+        "Budget 2027 : le texte voté le 18 décembre 2026 plafonne l'amortissement LMNP à 2,5 % du bien par an et 10 000 € par foyer, y compris pour les biens déjà loués (selon la presse spécialisée). Au 26 décembre, il attend la décision du Conseil constitutionnel : rien n'est définitif, et les calculs de l'appli suivent encore les règles de 2026.",
         "Ces choix dépendent des gouvernements et des majorités : un régime avantageux aujourd'hui peut être raboté dans 2 ou 3 ans. Un investissement locatif doit rester rentable même si l'avantage fiscal disparaît.",
         "Logements énergivores : location interdite pour les logements classés G depuis 2025, F en 2028 et E en 2034. Vérifie le diagnostic (DPE) avant d'acheter.",
       ] },
@@ -1803,7 +1803,7 @@ export const FICHES = [
     ],
     attention: [
       "Ne pas acheter pour l'avantage fiscal seul : l'emplacement, la demande locative et le prix d'achat comptent bien plus.",
-      "Les règles décrites ici sont celles connues en novembre 2026 ; la loi de finances 2027 peut les modifier.",
+      "Les règles décrites ici sont celles de 2026 ; la loi de finances 2027, votée mais pas encore promulguée au 26 décembre 2026, en modifie certaines.",
     ],
     sources: [
       ["Weblex – location meublée, quelle fiscalité en 2026", "https://www.weblex.fr/weblex-actualite/location-meublee-quelle-fiscalite-en-2026"],
@@ -1886,7 +1886,7 @@ export const FICHES = [
         "Pour chiffrer ta propre situation (droits par héritier, options du conjoint survivant, donation de nue-propriété), ouvre l'onglet « Transmission » : simuler ma succession.",
         "Chaque parent peut donner 100 000 € à chaque enfant sans droits, et recommencer 15 ans plus tard : donner tôt permet d'utiliser l'abattement plusieurs fois.",
         "Don d'argent en plus (don familial) : 31 865 € par donateur de moins de 80 ans à un enfant, petit-enfant (ou neveu, à défaut) majeur. Cumulable avec l'abattement de 100 000 €.",
-        "Don pour un logement : jusqu'au 31 décembre 2026, 100 000 € de plus sans droits par donateur (300 000 € au plus par bénéficiaire), à utiliser dans les 6 mois pour acheter un logement neuf ou faire une rénovation énergétique de sa résidence principale. Une prolongation en 2027 n'est pas encore votée.",
+        "Don pour un logement : jusqu'au 31 décembre 2026, 100 000 € de plus sans droits par donateur (300 000 € au plus par bénéficiaire), à utiliser dans les 6 mois pour acheter un logement neuf ou faire une rénovation énergétique de sa résidence principale. Le budget 2027 voté en décembre ne la prolonge pas.",
         "Démembrement : donner la nue-propriété et garder l'usufruit (l'usage, les loyers). Les droits ne portent que sur la nue-propriété, qui vaut plus cher quand on est âgé (60 % de la valeur entre 61 et 70 ans, 70 % entre 71 et 80 ans). Au décès, l'enfant récupère tout sans droits supplémentaires.",
         "Donation-partage : fige la valeur des biens au jour de la donation et évite les conflits entre enfants plus tard.",
         "Les présents d'usage (anniversaire, mariage, réussite) restent libres, s'ils restent modestes par rapport à tes revenus.",
@@ -1972,7 +1972,7 @@ export const FICHES = [
     ],
     attention: [
       "Fiche en construction : elle présente les grands principes, pas un conseil adapté à ta situation.",
-      "Les montants sont ceux de 2026 ; la loi de finances 2027 (votée fin 2026) peut les modifier.",
+      "Les montants sont ceux de 2026. La loi de finances 2027, votée mais pas encore promulguée au 26 décembre 2026, en modifie certains, dont le don familial d'argent.",
     ],
     sources: [
       ["Actu-Juridique – la nouvelle taxe sur les holdings patrimoniales", "https://www.actu-juridique.fr/fiscalite/fiscal-finances/tout-comprendre-sur-la-nouvelle-taxe-sur-les-holdings-patrimoniales/"],

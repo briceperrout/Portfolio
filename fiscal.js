@@ -18,6 +18,7 @@ import { FISCALITE_2026 } from "./fiscalite/2026.js";
 export const FISCALITE = FISCALITE_2026;
 export const MILLESIME = FISCALITE.millesime;
 export const PLAFONDS = FISCALITE.plafonds;
+export const TAUX_LIVRETS = FISCALITE.tauxLivrets; // Livret A et LEP, % par an
 export const CREDIT = FISCALITE.credit; // indemnités de remboursement anticipé (immobilier, consommation)
 
 export const BAREME = FISCALITE.ir.bareme;
@@ -28,7 +29,7 @@ const arrondi1 = (x) => Math.round(x * 10) / 10;
 export const PFU = Math.round((PRELEVEMENTS.IR_PFU + PRELEVEMENTS.PS_CAPITAL) * 10) / 10; // 31,4 %
 export const TAUX_PEL = arrondi1(PRELEVEMENTS.IR_PFU + PRELEVEMENTS.PS_PATRIMOINE);          // 30 % : intérêts du PEL, et assurance-vie de moins de 8 ans
 export const TAUX_AV_8ANS = arrondi1(PRELEVEMENTS.IR_AV_8ANS + PRELEVEMENTS.PS_PATRIMOINE);  // 24,7 %, au-delà de l'abattement annuel
-export const OR_PHYSIQUE = { taxeForfaitaire: FISCALITE.metauxPrecieux.taxeForfaitaire, plusValue: arrondi1(FISCALITE.metauxPrecieux.IR_PLUS_VALUE + PRELEVEMENTS.PS_CAPITAL), abattementParAnApres2Ans: FISCALITE.metauxPrecieux.abattementParAnApres2Ans };
+export const OR_PHYSIQUE = { taxeForfaitaire: FISCALITE.metauxPrecieux.taxeForfaitaire, plusValue: arrondi1(FISCALITE.metauxPrecieux.IR_PLUS_VALUE + PRELEVEMENTS.PS_PATRIMOINE), abattementParAnApres2Ans: FISCALITE.metauxPrecieux.abattementParAnApres2Ans };
 /** « 18,6 % » : taux tel qu'on l'écrit dans une phrase. @param {number} x */
 export const enTaux = (x) => `${String(x).replace(".", ",")} %`;
 

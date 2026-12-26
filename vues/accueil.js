@@ -1,11 +1,11 @@
 // Accueil : où j'en suis, quoi faire ce mois-ci, ce que ça donne plus tard. Même contenu aux trois niveaux.
 // Aucun calcul propre à cette vue : le résultat vient de rendreResultats() (app.js) et la projection de vues/projection-commune.js.
 import { texteAuNiveau } from "../niveaux.js";
-import { $, etat, echapper, proches, docCourant } from "../ui/commun.js";
-import { eur, dureeTexte } from "../moteur.js";
-import { eurEnviron, formulerChances, premierePhrase } from "../utilitaires.js";
-import { projectionEnCache, obtenirProjection } from "./projection-commune.js";
-import { verdictRetraite } from "./retraite.js";
+import { $, etat, echapper, proches, docCourant, COULEUR_FAMILLE } from "../ui/commun.js";
+import { eur, pct, dureeTexte, grouperAllocation } from "../moteur.js";
+import { eurEnviron, formulerChances, decouperPiste } from "../utilitaires.js";
+import { projectionEnCache, obtenirProjection, chiffresAvenir } from "./projection-commune.js";
+import { verdictRetraite, VERDICT_RETRAITE } from "./retraite.js";
 import { resumeAchat } from "./trajectoire.js";
 import { suiviCourant } from "./suivi.js";
 import { exempleAffiche, ouvrirDecouverte } from "../ui/decouverte.js";
@@ -14,7 +14,6 @@ import { niveauCourant, libelleMouvement } from "../app.js";
 const MAX_MOUVEMENTS = 3;
 const ORDRE_SENS = { versement: 0, retrait: 1, arbitrage: 2 };
 const SIGNE = { versement: "+", retrait: "−", arbitrage: "⇄ " };
-const VERDICT = { tenable: "Elle tient", fragile: "Elle est fragile", "pas-tenable": "Elle ne tient pas" };
 const pluriel = (n, mot) => `${n} autre${n > 1 ? "s" : ""} ${mot}${n > 1 ? "s" : ""}`;
 
 // Écart entre les deux derniers relevés du Suivi (jamais sur les relevés fictifs de l'exemple)
@@ -23,6 +22,15 @@ function evolution() {
   if (test || L.length < 2) return "";
   const d = L.at(-1).total - L.at(-2).total;
   return Number.isFinite(d) ? ` · ${d >= 0 ? "+" : "−"}${eur(Math.abs(d))} entre tes deux derniers relevés` : "";
+}
+
+// Deux barres superposées : où est l'argent aujourd'hui, et où le plan le place, en trois familles
+function blocRepartition(res) {
+  if (!(res.capital > 0)) return "";
+  const A = grouperAllocation(res.actuel), V = grouperAllocation(res.alloc);
+  const barre = (nom, F) => `<div class="ac-barre"><span>${nom}</span><div class="barre" role="img" aria-label="${nom} : ${F.filter((f) => f.part >= 0.5).map((f) => `${f.libelle} ${pct(Math.round(f.part))}`).join(", ")}">${F.filter((f) => f.part >= 0.5).map((f) => `<i style="flex-grow:${f.part.toFixed(2)};background:var(${COULEUR_FAMILLE[f.id]})"></i>`).join("")}</div></div>`;
+  return `<div id="ac-repartition">${barre("Aujourd'hui", A)}${barre("Visé par le plan", V)}
+    <ul class="ac-legende">${A.map((f, i) => (f.part >= 0.5 || V[i].part >= 0.5 ? `<li><span class="pastille" style="background:var(${COULEUR_FAMILLE[f.id]})"></span>${f.libelle} <b class="num">${pct(Math.round(f.part))} → ${pct(Math.round(V[i].part))}</b></li>` : "")).join("")}</ul></div>`;
 }
 
 function blocSituation(res, vide) {
@@ -36,11 +44,13 @@ function blocSituation(res, vide) {
     : eq == null ? "Ta répartition est loin du plan : il faudrait plus de 10 ans pour l'atteindre."
     : `Ta répartition rejoindra celle du plan dans environ ${dureeTexte(eq)}.`;
   const nom = proches.courant.col === "exemple" ? "Exemple" : docCourant()?.nom ?? "Profil";
-  return `<section class="panneau ac-hero" id="ac-situation"><h2>Où j'en suis</h2>
+  return `<section class="panneau ac-hero" id="ac-situation"><div><h2>Où j'en suis</h2>
     <p class="ac-total"><b class="num">${eur(res.capital)}</b><span>placés aujourd'hui${evolution()}</span></p>
     <p class="ac-etat">${position}</p>
-    <p class="note">${echapper(nom)} · ${p.agePrincipal ?? p.age} ans · ${eur(p.epargneMensuelle)} d'épargne par mois <a class="lien-fiche" href="#mon-profil">Modifier</a></p></section>`;
+    <p class="note">${echapper(nom)} · ${p.agePrincipal ?? p.age} ans · ${eur(p.epargneMensuelle)} d'épargne par mois <a class="lien-fiche" href="#mon-profil">Modifier</a></p></div>${blocRepartition(res)}</section>`;
 }
+
+const texteCourt = (c) => { const d = decouperPiste(texteAuNiveau(c, niveauCourant())); return `${d.titre ? `<b>${echapper(d.titre)}</b><br>` : ""}${echapper(d.phrase || d.points.join(" ; "))}`; };
 
 function blocMois(res) {
   const M = [...res.mouvements].sort((a, b) => (ORDRE_SENS[a.sens] ?? 3) - (ORDRE_SENS[b.sens] ?? 3) || b.montant - a.montant);
@@ -51,7 +61,7 @@ function blocMois(res) {
   return `<section class="panneau" id="ac-mois"><h2>Ce mois-ci</h2>
     <p class="note" style="margin:2px 0 8px">Un exemple calculé par le plan, à adapter : ${eur(res.profil.epargneMensuelle)} d'épargne${repris > 0.5 ? ` et ${eur(repris)} repris sur d'autres comptes` : ""}.</p>
     ${M.length ? `<ul class="ac-liste">${M.slice(0, MAX_MOUVEMENTS).map((m) => `<li><span>${echapper(libelleMouvement(m))}</span><b class="num">${SIGNE[m.sens] ?? ""}${eur(m.montant)}</b></li>`).join("")}</ul>` : '<p class="muted" style="margin:0">Aucun mouvement ce mois-ci.</p>'}
-    ${pistes.length ? `<div class="ac-piste"><span class="note">À étudier en premier</span><p>${echapper(premierePhrase(texteAuNiveau(pistes[0], niveauCourant())))}</p></div>` : ""}
+    ${pistes.length ? `<div class="ac-piste"><span class="note">À étudier en premier</span><p>${texteCourt(pistes[0])}</p></div>` : ""}
     <a class="bouton principal" href="#reequilibrage">Voir ${suite ? "tout " : ""}le plan du mois</a>
     ${suite ? `<p class="note" style="margin:8px 0 0">${suite}</p>` : ""}</section>`;
 }
@@ -69,13 +79,9 @@ function ligneAchat(res) {
 function lignesAvenir(res, r) {
   const L = etat.profil.projetRP?.actif ? [ligneAchat(res)] : [];
   if (!r) return [...L, '<p class="calcul-en-cours">Calcul de ton avenir en cours…</p>'].join("");
-  const H = etat.brouillon.hypotheses, C = r.central, R = r.retraite;
-  const reel = (v, i) => v / Math.pow(1 + (H.inflation ?? 0) / 100, i);
-  const iR = R?.iR ?? (H.ageRetraite ?? 64) - C[0].age;
-  const i = iR > 0 && iR < C.length ? iR : C.length - 1; // déjà à la retraite : fin de la projection
-  const placements = reel(C[i].financier, i), total = reel(C[i].net, i);
-  L.push(ligne("#trajectoire", `Tes placements à ${C[i].age} ans`, eurEnviron(placements), Math.abs(total - placements) > 500 ? `et ${eurEnviron(total)} en comptant l'immobilier, crédits déduits` : "en suivant le plan"));
-  if (R) L.push(ligne("#retraite", iR > 0 ? `Ta retraite à ${R.age} ans` : "Ta retraite", VERDICT[verdictRetraite(R.probaDure)], `${eur(R.revenu)} par mois jusqu'à ${R.ageFin} ans : ${formulerChances(R.probaDure)}`));
+  const { age, placements, total, retraite: R, futur } = chiffresAvenir(r);
+  L.push(ligne("#trajectoire", `Tes placements à ${age} ans`, eurEnviron(placements), Math.abs(total - placements) > 500 ? `et ${eurEnviron(total)} en comptant l'immobilier, crédits déduits` : "en suivant le plan"));
+  if (R) L.push(ligne("#retraite", futur ? `Ta retraite à ${R.age} ans` : "Ta retraite", VERDICT_RETRAITE[verdictRetraite(R.probaDure)], `${eur(R.revenu)} par mois jusqu'à ${R.ageFin} ans : ${formulerChances(R.probaDure)}`));
   return L.join("");
 }
 
@@ -93,7 +99,8 @@ export function rendreAccueil() {
       <p class="note" style="margin:2px 0 8px">En suivant le plan, en euros d'aujourd'hui.</p>
       <div class="ac-lignes" id="ac-lignes" aria-live="polite">${lignesAvenir(res, r)}</div></section></div>`;
   if (r) return;
-  obtenirProjection(true, { legere: true })
+  // Projection complète dès l'accueil (mêmes tirages, mêmes chances) : « Mon avenir » et « Ma retraite » s'ouvrent ensuite sans attendre
+  obtenirProjection(true, { legere: niveauCourant() === "debutant" })
     .then((x) => { if (moi === jeton) $("#ac-lignes").innerHTML = lignesAvenir(res, x); })
     .catch((e) => {
       if (e.message === "annulé" || moi !== jeton) return;

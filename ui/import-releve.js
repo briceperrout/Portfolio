@@ -270,10 +270,10 @@ export function monterImportReleve(ctx, options) {
     e.preventDefault(); z.classList.remove("survol");
     chargerFichier(ctx, e.dataTransfer?.files?.[0]);
   });
-  // Un fichier lâché à côté de la zone ferait quitter l'appli : on l'ignore tant que la zone est affichée
+  // Un fichier lâché à côté de la zone ferait quitter l'appli : on l'ignore tant que sa page est affichée (même section repliée)
   for (const ev of ["dragover", "drop"]) {
     window.addEventListener(ev, (e) => {
-      const visible = $(`#import-${ctx}-depot`)?.offsetParent != null;
+      const z = $(`#import-${ctx}-depot`), visible = (z?.closest("main > section") ?? z)?.offsetParent != null;
       if (visible && e.dataTransfer?.types?.includes("Files") && !e.target.closest?.(".depot")) e.preventDefault();
     });
   }

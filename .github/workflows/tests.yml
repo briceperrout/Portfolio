@@ -36,9 +36,9 @@ jobs:
   fumee:
     needs: tests
     # Environnement figé (ubuntu-latest change de version sans prévenir) ;
-    # environnement figé, et un blocage échoue en 15 min au lieu de 6 h.
+    # environnement figé, et un blocage échoue en 30 min au lieu de 6 h (la suite dure environ 16 min).
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -8,7 +8,8 @@
 
 import { tauxSurRevenuEnPlus, PRELEVEMENTS, LOCATIF, PLUS_VALUES_IMMO } from "./fiscal.js";
 
-const PS_FONCIER = PRELEVEMENTS.PS_PATRIMOINE; // prélèvements sociaux sur les revenus fonciers et le LMNP (inchangés en 2026)
+/** Prélèvements sociaux sur les loyers : location vide (revenus fonciers) ou meublée (BIC non professionnels, relevés par la LFSS 2026). */
+export const psLoyers = (regime) => (estMeuble(regime) ? PRELEVEMENTS.PS_CAPITAL : PRELEVEMENTS.PS_PATRIMOINE);
 // Hypothèses de modélisation (pas des taux réglementaires) : amortissement linéaire du bâti en LMNP au réel,
 // terrain non amortissable estimé à 15 % de la valeur, bâti amorti sur 30 ans.
 const PART_BATI = 0.85, DUREE_AMORTISSEMENT = 30;
@@ -26,6 +27,9 @@ export function mensualitePret(capital, tauxAnnuel, ans, assuranceAnnuelle = 0) 
 export const DUREE_CREDIT_SUPPOSEE = 20;
 const MOIS_MAX_CREDIT = 600; // au-delà de 50 ans, la mensualité saisie est jugée trop faible
 
+/** Taux du crédit saisi pour le logement (0 compris), sinon le taux du plan. */
+const tauxCreditDe = (L, tauxParDefaut) => (L.tauxCredit == null || L.tauxCredit === "" ? tauxParDefaut : Number(L.tauxCredit) || 0);
+
 /**
  * Années jusqu'à la fin du crédit du logement (au moins 1), comptées d'année civile en année civile comme une fin saisie.
  * source : "saisie" (année ou « AAAA-MM »), "mensualite" (déduite du capital, du taux et de la mensualité),
@@ -38,7 +42,7 @@ export function dureeCredit(logement, tauxParDefaut = 3.5, aujourdhui = new Date
   const capital = Math.max(0, Number(L.creditRestant) || 0), m = Number(L.mensualite) || 0;
   if (!(capital > 0)) return { annees: 1, source: "aucun" };
   if (!(m > 0)) return { annees: DUREE_CREDIT_SUPPOSEE, source: "inconnue" };
-  const taux = L.tauxCredit == null || L.tauxCredit === "" ? tauxParDefaut : Number(L.tauxCredit) || 0, i = taux / 100 / 12;
+  const taux = tauxCreditDe(L, tauxParDefaut), i = taux / 100 / 12;
   const mois = i === 0 ? capital / m : m > capital * i ? -Math.log(1 - (capital * i) / m) / Math.log(1 + i) : Infinity;
   if (!(mois <= MOIS_MAX_CREDIT)) return { annees: DUREE_CREDIT_SUPPOSEE, source: "insuffisante" };
   return { annees: Math.max(1, Math.floor((aujourdhui.getMonth() + Math.ceil(mois - 1e-6)) / 12)), source: "mensualite" };
@@ -171,9 +175,9 @@ export function suiteResultatsMeubles(anneeK) {
 // revenus au taux marginal (economieDeficit, sans prélèvements sociaux) : l'impôt renvoyé peut alors être négatif.
 // Simplification : déficit et plafond calculés bien par bien (la loi les apprécie sur l'ensemble des revenus fonciers du foyer).
 // Au réel LMNP, deficitsMeuble et amortissementsDifferes : stocks reportés des années précédentes (voir resultatMeuble).
-export function impotLocatif({ regime: choisi = "micro", loyers, loyersFoyer = loyers, typeMeuble = "longueDuree", loyersNonClasse, anterieurs = null, charges, interets, tmi, amortissement = 0, ps = PS_FONCIER, reportDisponible = 0, deficitsMeuble = 0, amortissementsDifferes = 0 }) {
+export function impotLocatif({ regime: choisi = "micro", loyers, loyersFoyer = loyers, typeMeuble = "longueDuree", loyersNonClasse, anterieurs = null, charges, interets, tmi, amortissement = 0, ps, dPS = 0, reportDisponible = 0, deficitsMeuble = 0, amortissementsDifferes = 0 }) {
   const { regime, bascule, seuil } = regimeApplicable(choisi, loyersFoyer, typeMeuble, loyersNonClasse, anterieurs);
-  const taux = (Number(tmi) || 0) / 100 + ps / 100;
+  const taux = ((Number(tmi) || 0) + (ps ?? psLoyers(regime) + dPS)) / 100; // dPS : variation simulée (évolution fiscale)
   const B = LOCATIF.microBic;
   const DF = regime === "reel" ? deficitFoncier({ loyers, charges, interets, reportDisponible }) : { imposable: 0, reportUtilise: 0, deficitGlobal: 0, deficitReportable: 0 };
   const RM = regime === "lmnp-reel" ? resultatMeuble({ loyers, charges, interets, amortissement, deficitsAnterieurs: deficitsMeuble, amortissementsDifferes }) : { imposable: 0, amortissementDeduit: 0, deficitUtilise: 0, deficitReportable: 0 };
@@ -194,8 +198,8 @@ function tauxLoyers(profil, cle, imposable) {
   return (m[cle] ??= tauxSurRevenuEnPlus(profil, imposable));
 }
 
-// Règles du plan (modifiables dans une simulation d'évolution fiscale) : prélèvements sociaux, amortissement en meublé
-const regleLoc = (plan) => ({ ps: plan.fiscalite?.locatif?.ps ?? PS_FONCIER, amortir: plan.fiscalite?.locatif?.amortissementLMNP !== false });
+// Règles du plan (modifiables dans une simulation d'évolution fiscale) : variation des prélèvements sociaux, amortissement en meublé
+const regleLoc = (plan) => ({ dPS: plan.fiscalite?.locatif?.dPS ?? 0, amortir: plan.fiscalite?.locatif?.amortissementLMNP !== false });
 
 // Années entre aujourd'hui et l'achat du projet locatif (0 : achat cette année)
 function anneesAvantProjet(profil, P) {
@@ -263,8 +267,8 @@ export function fluxLocatif(plan, profil, y = 0) {
   const loyers = loyersBien(plan, profil, y);
   const charges = Math.max(0, Number(L.chargesAn) || 0) * part * infl;
   const credit = Math.max(0, Number(L.creditRestant) || 0);
-  const ans = dureeCredit(L, plan.achatRP?.tauxCredit).annees;
-  const ech = echeancier(credit, plan.achatRP?.tauxCredit ?? 3.5, ans, Number(L.mensualite) > 0 ? Number(L.mensualite) : null);
+  const tauxPlan = plan.achatRP?.tauxCredit ?? 3.5, ans = dureeCredit(L, tauxPlan).annees;
+  const ech = echeancier(credit, tauxCreditDe(L, tauxPlan), ans, Number(L.mensualite) > 0 ? Number(L.mensualite) : null);
   const interetsAn = (j) => (credit > 0 ? ech.an(j).interets : 0);
   const { interets, paye } = credit > 0 ? ech.an(y) : { interets: 0, paye: 0 };
   const choisi = L.regime || "micro", RL = regleLoc(plan);
@@ -287,7 +291,7 @@ export function fluxLocatif(plan, profil, y = 0) {
   const { deficitsMeuble, amortissementsDifferes } = meubles(y);
   const stocks = { reportDisponible, deficitsMeuble, amortissementsDifferes };
   const T = tauxLoyers(profil, `existant-${RL.amortir}`, y === 0 ? impotLocatif({ regime: choisi, loyers, ...foyer, charges, interets, tmi: 0, amortissement: amort, ...stocks }).imposable : fluxLocatif(plan, profil, 0).imposable);
-  const { imposable, impot, regime, bascule, seuil, reportUtilise, deficitGlobal, deficitReportable, economieDeficit, amortissementDeduit, deficitMeubleReportable } = impotLocatif({ regime: choisi, loyers, ...foyer, charges, interets, tmi: T.taux, amortissement: amort, ps: RL.ps, ...stocks });
+  const { imposable, impot, regime, bascule, seuil, reportUtilise, deficitGlobal, deficitReportable, economieDeficit, amortissementDeduit, deficitMeubleReportable } = impotLocatif({ regime: choisi, loyers, ...foyer, charges, interets, tmi: T.taux, amortissement: amort, dPS: RL.dPS, ...stocks });
   const loyersFoyer = foyer.loyersFoyer, meuble = regime === "lmnp-reel";
   return { T, loyers, loyersFoyer, reportDisponible: regime === "reel" ? reportDisponible : 0, reportUtilise, deficitGlobal, deficitReportable, economieDeficit,
     amortissement: amort, amortissementDeduit, deficitsMeuble: meuble ? deficitsMeuble : 0, amortissementsDifferes: meuble ? amortissementsDifferes : 0, deficitMeubleReportable, charges, interets, mensualiteAn: paye, imposable, impot, regime, regimeChoisi: choisi, net: loyers - charges - impot, cashflow: loyers - charges - impot - paye, finCredit: credit > 0 ? ans : null, microDepasse: bascule, seuilMicro: seuil };
@@ -331,7 +335,7 @@ export function projetLocatifDe(plan, profil) {
     const amort = amortK(k);
     const T = tauxImpot();
     const S = stocksK(k);
-    const { impot, imposable, regime: applique, bascule, reportUtilise, deficitGlobal, deficitReportable, economieDeficit, amortissementDeduit, deficitMeubleReportable } = impotLocatif({ regime, loyers, ...foyerK(k), charges, interets, tmi: T.taux, amortissement: amort, ps: RL.ps, ...S });
+    const { impot, imposable, regime: applique, bascule, reportUtilise, deficitGlobal, deficitReportable, economieDeficit, amortissementDeduit, deficitMeubleReportable } = impotLocatif({ regime, loyers, ...foyerK(k), charges, interets, tmi: T.taux, amortissement: amort, dPS: RL.dPS, ...S });
     const meuble = applique === "lmnp-reel";
     return { loyers, charges, interets, paye, impot, imposable, regime: applique, bascule, amortissement: amort, amortissementDeduit, deficitsMeuble: meuble ? S.deficitsMeuble : 0, amortissementsDifferes: meuble ? S.amortissementsDifferes : 0, deficitMeubleReportable,
       reportDisponible: applique === "reel" ? S.reportDisponible : 0, reportUtilise, deficitGlobal, deficitReportable, economieDeficit, cashflow: loyers - charges - impot - paye };

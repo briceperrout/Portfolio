@@ -907,7 +907,7 @@ class CopiesLocales(unittest.TestCase):
             shutil.copy(os.path.join(racine, ".assetsignore"), os.path.join(d, ".gitignore"))
             def ignore(nom):
                 return subprocess.run(["git", "-C", d, "check-ignore", "-q", "--no-index", nom]).returncode == 0
-            for nom in ("config-ia 2.json", "jsconfig 2.json", "anonymisation 2.json", "vues/profil 3.js"):
+            for nom in ("config-ia 2.json", "jsconfig 2.json", "anonymisation 2.json", "vues/profil 3.js", "config-ia 10.json", "config-ia copie.json", "config-ia copie 2.json", "vues/profil copy.js"):
                 self.assertTrue(ignore(nom), nom)
             for nom in ("index.html", "anonymisation.json", "fiscalite/2026.js", "icons/icon-192.png"):
                 self.assertFalse(ignore(nom), nom)

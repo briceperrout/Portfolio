@@ -1,6 +1,7 @@
 // Test de fumée navigateur (Playwright + axe-core). Lancement :
 //   BASE_URL=http://localhost:8090 node e2e_fumee.mjs
-// Variables : PLAYWRIGHT_MODULE (chemin du module), AXE_CORE (chemin de axe.min.js), E2E_CHANNEL (ex. "chrome"), BASE_URL.
+// Variables : PLAYWRIGHT_MODULE (chemin du module), AXE_CORE (chemin de axe.min.js), E2E_CHANNEL (ex. "chrome"), BASE_URL,
+// E2E_MOTEUR=webkit (moteur de Safari, téléphone simulé sur les petits écrans ; sinon Chromium).
 // Playwright et axe-core sont installés hors du dépôt (aucun package.json ni node_modules suivi) ; à défaut d'AXE_CORE,
 // axe-core est cherché à côté du dépôt (CI : npm install --no-save) puis à côté de PLAYWRIGHT_MODULE.
 // Le nom ne commence pas par « test_ » : « node --test test_*.mjs » n'en dépend pas.
@@ -8,7 +9,8 @@ import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || "playwright");
+const { chromium, webkit } = await import(process.env.PLAYWRIGHT_MODULE || "playwright");
+const WEBKIT = process.env.E2E_MOTEUR === "webkit";
 const BASE = (process.env.BASE_URL || "http://localhost:8090").replace(/\/$/, "");
 const NIVEAUX = ["debutant", "intermediaire", "avance"];
 const echecs = [];
@@ -33,7 +35,7 @@ function verifier(cond, contexte, message) {
 
 // `stockage` : clés localStorage injectées avant le chargement (valeurs sérialisées en JSON, comme memo.set)
 async function nouvellePage(browser, niveau, contexte, viewport, stockage = {}) {
-  const ctx = await browser.newContext(viewport ? { viewport } : {});
+  const ctx = await browser.newContext(viewport ? { viewport, ...(WEBKIT && viewport.width < 700 ? { isMobile: true, hasTouch: true } : {}) } : {});
   await ctx.addInitScript(([n, s]) => {
     try {
       localStorage.setItem("niveau", JSON.stringify(n));
@@ -44,16 +46,26 @@ async function nouvellePage(browser, niveau, contexte, viewport, stockage = {}) 
     } catch {}
   }, [niveau, stockage]);
   const page = await ctx.newPage();
-  page.on("pageerror", (e) => echecs.push(`[${contexte}] erreur de page : ${e.message}`));
+  // WebKit signale le calcul en arrière-plan coupé par la page qu'on quitte. Oublié seulement si un rechargement ou une fermeture suit
+  // dans la seconde : sur une page qui reste ouverte, c'est une vraie panne.
+  const coupures = [];
+  const signaler = (texte) => {
+    const m = `[${contexte}] ${texte}`; echecs.push(m);
+    if (WEBKIT && /Importing a module script failed|due to access control checks/.test(texte)) coupures.push({ m, t: Date.now() });
+  };
+  const oublier = () => { for (const { m, t } of coupures.splice(0)) if (Date.now() - t < 1000) echecs.splice(echecs.indexOf(m), 1); };
+  page.on("domcontentloaded", oublier); page.on("close", oublier);
+  page.on("pageerror", (e) => signaler(`erreur de page : ${e.message}`));
   page.on("console", (m) => {
     if (m.type() !== "error") return;
     const url = m.location()?.url ?? "";
     if (estApi(url) || /\/api\//.test(m.text())) return;
     if (/Failed to load resource/.test(m.text()) && !url) return; // sans URL : déjà couvert par les événements réseau
-    echecs.push(`[${contexte}] console.error : ${m.text()}`);
+    signaler(`console.error : ${m.text()}`);
   });
   page.on("response", (r) => { if (r.status() >= 400 && !estApi(r.url())) echecs.push(`[${contexte}] HTTP ${r.status()} ${r.url()}`); });
-  page.on("requestfailed", (rq) => { if (!estApi(rq.url())) echecs.push(`[${contexte}] requête échouée ${rq.url()} (${rq.failure()?.errorText})`); });
+  // WebKit signale « annulée » une requête interrompue par la fin d'un calcul en arrière-plan : ce n'est pas un échec
+  page.on("requestfailed", (rq) => { if (!estApi(rq.url()) && !(WEBKIT && /annul|cancel/i.test(rq.failure()?.errorText ?? ""))) echecs.push(`[${contexte}] requête échouée ${rq.url()} (${rq.failure()?.errorText})`); });
   return { ctx, page };
 }
 
@@ -90,6 +102,8 @@ const violationsAxe = new Map();
 async function controlerAxe(page, contexte) {
   if (!AXE_SOURCE) return;
   if (!(await page.evaluate(() => typeof window.axe === "object"))) await page.evaluate(AXE_SOURCE); // évalué par le protocole : la CSP ne s'applique pas
+  // Un fondu en cours fausse les contrastes : attendre la fin des animations (1 s au plus)
+  await page.evaluate(() => Promise.race([Promise.allSettled(document.getAnimations().map((a) => a.finished)), new Promise((f) => setTimeout(f, 1000))]).then(() => {}));
   const violations = await page.evaluate(async (tags) => {
     const r = await window.axe.run(document, { runOnly: { type: "tag", values: tags }, resultTypes: ["violations"] });
     return r.violations.map((v) => ({ id: v.id, impact: v.impact, aide: v.help, cibles: v.nodes.map((n) => n.target.join(" ")) }));
@@ -161,8 +175,8 @@ async function verifierCharte(page, vue, ctx) {
     const tailles = new Set(), marche = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     while (marche.nextNode()) { const e = marche.currentNode.parentElement; if (marche.currentNode.data.trim() && e.checkVisibility()) tailles.add(parseFloat(getComputedStyle(e).fontSize)); }
     const vides = [...document.querySelectorAll("svg.icone")].filter((i) => i.checkVisibility() && !i.querySelector("use").getBBox().width).length;
-    const coupes = [...document.querySelectorAll(`${v} select`)].filter((e) => e.checkVisibility()).filter((e) => { const c = document.createElement("canvas").getContext("2d"), g = getComputedStyle(e); c.font = `${g.fontWeight} ${g.fontSize} ${g.fontFamily}`; return c.measureText(e.selectedOptions[0]?.text ?? "").width > e.clientWidth - parseFloat(g.paddingLeft) - 20; }).map((e) => e.id || e.dataset.p || e.className);
-    return { coupes, hors: [...tailles].filter((t) => ![12, 13, 14, 16, 18, 22, 28, 36].includes(t)), icones: document.querySelectorAll("svg.icone").length, vides, debord: document.documentElement.scrollWidth - innerWidth };
+    const coupes = [...document.querySelectorAll(`${v} select`)].filter((e) => e.checkVisibility() && e.clientWidth).filter((e) => { const c = document.createElement("canvas").getContext("2d"), g = getComputedStyle(e); c.font = `${g.fontWeight} ${g.fontSize} ${g.fontFamily}`; return c.measureText(e.selectedOptions[0]?.text ?? "").width > e.clientWidth - parseFloat(g.paddingLeft) - 20; }).map((e) => e.id || e.dataset.p || e.className);
+    return { coupes, hors: [...tailles].filter((t) => ![12, 14, 15, 16, 18, 22, 28, 36].includes(t)), icones: document.querySelectorAll("svg.icone").length, vides, debord: document.documentElement.scrollWidth - innerWidth };
   }, vue);
   verifier(!r.hors.length, ctx, `${vue} : tailles de texte hors charte (${r.hors.join(", ")} px)`);
   verifier(r.icones > 0 && !r.vides, ctx, `${vue} : ${r.icones} icône(s), dont ${r.vides} non dessinée(s)`);
@@ -223,7 +237,7 @@ async function estimerParis(page, attente = 15000) {
   return { est: (await page.innerText("#est-projetRP")).trim(), dvf75 };
 }
 
-const browser = await chromium.launch({ channel: process.env.E2E_CHANNEL || undefined });
+const browser = await (WEBKIT ? webkit.launch() : chromium.launch({ channel: process.env.E2E_CHANNEL || undefined }));
 try {
   for (const niveau of NIVEAUX) {
     const c = `niveau ${niveau}`;
@@ -294,14 +308,14 @@ try {
     await page.waitForSelector('a[id^="lien-"]', { state: "attached" });
     await pause(500);
     await parcourir(page, "debutant", c, true);
-    // En-tête compact, barre du bas à cinq entrées, le reste dans « Plus »
+    // En-tête compact, barre du bas à six entrées, le reste dans « Plus »
     await aller(page, "lien-accueil"); await pause(300);
     const bas = await page.evaluate(() => document.querySelector("header.top").getBoundingClientRect().bottom + scrollY);
     verifier(bas <= 80, c, `en-tête : finit à ${Math.round(bas)} px (80 au plus)`);
     const menuOuvert = () => page.evaluate(() => document.querySelector("#btn-menu")?.getAttribute("aria-expanded") === "true" && document.querySelector("#btn-theme").checkVisibility());
     const barre = await page.$$eval(".barre-bas a, .barre-bas button", (L) => L.filter((e) => e.checkVisibility()).map((e) => ({ t: e.textContent.trim(), h: e.offsetHeight, l: e.offsetWidth, coupe: e.scrollWidth > e.clientWidth })));
-    verifier(barre.map((x) => x.t).join() === "Accueil,Plan du mois,Avenir,Situation,Plus", c, `barre du bas : cinq entrées (${barre.map((x) => x.t).join()})`);
-    verifier(barre.length === 5 && barre.every((x) => x.h >= 44 && x.l >= 44 && !x.coupe), c, `barre du bas : cibles de 44 px, noms entiers (${JSON.stringify(barre)})`);
+    verifier(barre.map((x) => x.t).join() === "Accueil,Ce mois-ci,Avenir,Retraite,Situation,Plus", c, `barre du bas : six entrées (${barre.map((x) => x.t).join()})`);
+    verifier(barre.length === 6 && barre.every((x) => x.h >= 44 && x.l >= 44 && !x.coupe), c, `barre du bas : cibles de 44 px, noms entiers (${JSON.stringify(barre)})`);
     verifier(!(await page.isVisible("#btn-theme")) && !(await page.isVisible("#selecteur-niveau")), c, "menu fermé au départ");
     for (const nom of ["Masquer les montants", "Une question ?"]) verifier(await page.getByRole("button", { name: nom }).isVisible(), c, `en-tête : « ${nom} » garde son nom accessible`);
     if (await page.isVisible("#btn-menu")) {
@@ -354,7 +368,69 @@ try {
     await ctx.close();
   }
 
+  // renvois vers une page : le nom affiché au niveau choisi (Débutant : « Ma situation », pas « Mon profil »)
+  {
+    const c = "noms des pages (debutant, 375 px)";
+    const { ctx, page } = await nouvellePage(browser, "debutant", c, { width: 375, height: 812 });
+    await page.goto(`${BASE}/#epargne-ideale`, { waitUntil: "load" });
+    await attendre(page, () => /argent offert/.test(document.querySelector("#ideale")?.textContent ?? ""));
+    for (const h of ["epargne-ideale", "fiche-per", "fiche-epargne-salariale", "fiche-residence", "fiche-livrets"]) {
+      await page.evaluate((x) => { location.hash = x; }, h); await pause(400);
+      const t = await page.evaluate(() => [...document.querySelectorAll('[id^="vue-"]')].find((v) => v.getClientRects().length)?.textContent ?? "");
+      const faux = t.match(/.{0,20}(«\s?(Mon profil|Trajectoire|Rééquilibrage|Retraite)\s?»|onglet (Trajectoire|Rééquilibrage|Retraite)).{0,10}/);
+      verifier(t.length > 300 && !faux, c, `${h} : renvoi vers une page qui a un autre nom (${faux?.[0] ?? `${t.length} caractères`})`);
+    }
+    verifier(/« ?Ma situation ?» \(au niveau Intermédiaire\)/.test((await page.textContent("#ideale")).replace(/\u00a0/g, " ")), c, "Épargne idéale : un réglage absent du niveau Débutant dit à quel niveau il se trouve");
+    await page.evaluate(() => { location.hash = "fiche-mode-emploi"; }); await pause(400);
+    verifier(/«\s?Mon profil\s?»/.test(await page.textContent("#contenu-fiches")), c, "le mode d'emploi garde les deux noms, puisqu'il les explique");
+    await ctx.close();
+  }
+  // tableaux des fiches sur téléphone : aucun texte long dans une colonne cachée hors de l'écran, première colonne fixe quand on glisse
+  {
+    const c = "tableaux des fiches (avance, 375 px)";
+    const { ctx, page } = await nouvellePage(browser, "avance", c, { width: 375, height: 812 });
+    await page.goto(`${BASE}/#fiches`, { waitUntil: "load" });
+    await attendre(page, () => document.querySelectorAll('#contenu-fiches a[href^="#fiche-"]').length > 20);
+    const ids = await page.evaluate(() => [...new Set([...document.querySelectorAll('#contenu-fiches a[href^="#fiche-"]')].map((x) => x.getAttribute("href")))]);
+    const caches = [], larges = []; let vus = 0;
+    for (const h of ids) {
+      await page.evaluate((x) => { location.hash = x; }, h); await pause(90);
+      const r = await page.evaluate(() => [...document.querySelectorAll("#contenu-fiches table")].map((t) => {
+        const w = t.closest(".table-wrap") ?? t.parentElement, bord = w.getBoundingClientRect().right + 2, glisse = w.scrollWidth - w.clientWidth > 8;
+        const long = [...t.querySelectorAll("tbody td")].find((d) => d.textContent.trim().length > 40 && d.getBoundingClientRect().right > bord);
+        const un = t.querySelector("tbody td");
+        return { long: glisse && long ? long.textContent.trim().slice(0, 40) : null, fixe: !glisse || (getComputedStyle(un).position === "sticky" && un.getBoundingClientRect().width < w.clientWidth * 0.6), titre: t.textContent.trim().slice(0, 30) };
+      }));
+      vus += r.length; for (const x of r) { if (x.long) caches.push(`${h} : ${x.long}`); if (!x.fixe) larges.push(`${h} : ${x.titre}`); }
+    }
+    verifier(ids.length > 20 && vus > 30 && caches.length === 0, c, `${vus} tableaux, texte caché hors de l'écran : ${caches.join(" | ") || "aucun"}`);
+    verifier(larges.length === 0, c, `tableaux qui glissent sans première colonne fixe : ${larges.join(" | ") || "aucun"}`);
+    await ctx.close();
+  }
   // Accueil : première page, mêmes chiffres à tous les niveaux et que dans les autres onglets
+  // nom du profil dès le premier affichage, et personne déjà à la retraite (72 ans, pension de 2 200 €) aux trois niveaux
+  for (const niveau of NIVEAUX) {
+    const c = `déjà à la retraite (${niveau}, 375 px)`;
+    const profil = { age: 72, statutPro: "retraite", salaireNetMensuel: 2200, depensesMensuelles: 2400, epargneMensuelle: 0, placements: { livretA: 20000, assuranceVie: 60000, pea: 40000 } };
+    const { ctx, page } = await nouvellePage(browser, niveau, c, { width: 375, height: 812 }, {
+      "local-profils": { r: { nom: "Camille", profil, majLe: "2026-11-01T00:00:00Z" } }, "profil-courant": { col: "profils", id: "r" }, "profil-v2": profil, "profil-v2-de": "profils:r" });
+    await page.goto(`${BASE}/`, { waitUntil: "load" });
+    await attendre(page, () => document.querySelectorAll("#ac-lignes .ac-ligne").length >= 2);
+    verifier(/Camille · 72 ans/.test(await page.innerText("#ac-situation")), c, "le nom du profil est affiché dès l'ouverture");
+    const vue = async (hash, pretQuand) => { await page.evaluate((h) => { location.hash = h; }, hash); await attendre(page, pretQuand); return (await page.innerText(`main > section:not([hidden])`)).replace(/[\u202f\u00a0]/g, " "); };
+    const ret = await vue("#retraite", () => /94 ans/.test(document.querySelector("#contenu-retraite")?.innerText ?? ""));
+    verifier(/tient/i.test(ret) && /94 ans/.test(ret) && /2 200 €/.test(ret), c, "la page Retraite répond, avec la pension saisie");
+    verifier(!/Tu arrêtes de travailler|arrêter de travailler|à partir de \d+ ans|partir plus tard|undefined|NaN/i.test(ret), c, `aucun départ futur proposé (${ret.match(/.{30}(arrêt\w* de travailler|à partir de \d+ ans|partir plus tard).{20}/i)?.[0] ?? ""})`);
+    const avenir = await vue("#trajectoire", () => !!document.querySelector("#tr-ligne-retraite"));
+    verifier(/À 94 ans :/.test(avenir) && !/à la retraite\b.*≈|\(retraite\)/.test(avenir), c, "Trajectoire : repère en fin de projection, pas à un départ passé");
+    verifier(!/milliers de scénarios/.test(ret) && /\b500 scénarios\b/.test(ret), c, "Retraite : le nombre de scénarios annoncé est celui du calcul");
+    const ideale = await vue("#epargne-ideale", () => /argent offert/.test(document.querySelector("#ideale")?.innerText ?? ""));
+    verifier(!/Demande à ton employeur|auprès de ton employeur/.test(ideale), c, "Épargne idéale : rien à demander à un employeur");
+    await vue("#mon-profil", () => !!document.querySelector("#p-statut-pro")?.checkVisibility());
+    verifier(await page.isVisible("#p-statut-pro") && /pension/i.test(await page.textContent('label[for="p-salaire"]')), c, "Mon profil : la situation « Retraité » se règle à tous les niveaux et le salaire devient la pension");
+    verifier(!(await page.locator("#r0-age").isVisible()), c, "Mon profil : plus d'âge de départ à choisir");
+    await ctx.close();
+  }
   {
     const vus = [];
     for (const niveau of NIVEAUX) {
@@ -472,7 +548,7 @@ try {
   }
 
   // Profil, Rééquilibrage, Retraite : l'essentiel ouvert, le reste replié avec un résumé (niveaux Intermédiaire et Avancé)
-  for (const [niveau, attendus] of [["debutant", { "mon-profil": [0, 4200], reequilibrage: [0, 4200], retraite: [0, 1700] }], ["intermediaire", { "mon-profil": [9, 6200], reequilibrage: [4, 4800], retraite: [2, 4600] }], ["avance", { "mon-profil": [15, 7000], reequilibrage: [5, 4900], retraite: [4, 4900] }]]) {
+  for (const [niveau, attendus] of [["debutant", { "mon-profil": [0, 4300], reequilibrage: [0, 4200], retraite: [0, 1700] }], ["intermediaire", { "mon-profil": [9, 6200], reequilibrage: [4, 4800], retraite: [2, 4600] }], ["avance", { "mon-profil": [15, 7000], reequilibrage: [5, 4900], retraite: [4, 4900] }]]) {
     const c = `pages raccourcies (${niveau}, 375 px)`;
     const { ctx, page } = await nouvellePage(browser, niveau, c, { width: 375, height: 812 });
     await page.goto(`${BASE}/`, { waitUntil: "load" });
@@ -582,21 +658,22 @@ try {
   }
   // Lien d'évitement : premier arrêt au clavier, il mène au contenu sans changer de vue
   {
-    const c = "lien d'évitement";
+    const c = "lien d'évitement", tab = WEBKIT ? "Alt+Tab" : "Tab"; // Safari : Option+Tab passe aussi par les liens
     const { ctx, page } = await nouvellePage(browser, "avance", c);
     await page.goto(`${BASE}/#reequilibrage`, { waitUntil: "load" });
     await attendre(page, () => document.documentElement.dataset.demarre === "1");
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(tab);
     verifier(await page.evaluate(() => document.activeElement.textContent.trim()) === "Aller au contenu", c, "premier élément atteint avec Tab");
     await page.keyboard.press("Enter");
     verifier(await page.evaluate(() => document.activeElement.id === "contenu" && location.hash === "#reequilibrage" && !document.getElementById("vue-reequilibrage").hidden), c, "le focus passe au contenu, la vue reste la même");
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(tab);
     verifier(await page.evaluate(() => !!document.activeElement.closest("#contenu section")), c, "l'arrêt suivant est dans la vue");
     await ctx.close();
   }
 
   // Hors ligne : après un premier chargement (service worker actif, Paris consulté), l'app redémarre et calcule sans réseau
-  {
+  // (pas dans WebKit : la coupure simulée par Playwright y bloque aussi le service worker)
+  if (!WEBKIT) {
     const c = "hors-ligne";
     const { ctx, page } = await nouvellePage(browser, "avance", c);
     await page.goto(`${BASE}/`, { waitUntil: "load" });
@@ -647,7 +724,7 @@ try {
     ];
     for (const [nom, contenu] of REFUS) {
       const msg = await importer(nom, contenu);
-      verifier(/^Import impossible : .+\.$/.test(msg), c, `${nom} : refus expliqué (obtenu : « ${msg.slice(0, 120)} »)`);
+      verifier(/^Import impossible\s: .+\.$/.test(msg), c, `${nom} : refus expliqué (obtenu : « ${msg.slice(0, 120)} »)`);
     }
     // Fichier de l'app, mais profil et annexes mal formés : accepté, champs corrigés et signalés
     const piege = '{"app":"plan-patrimoine","version":2,"nom":"<img src=x onerror=alert(1)>","exporteLe":"pas une date",' +
@@ -656,7 +733,7 @@ try {
     const msg = await importer("piege.json", piege);
     verifier(/champs? invalides? y ser(a|ont) corrigés?/.test(msg), c, `fichier piégé : corrections annoncées avant import (obtenu : « ${msg.slice(0, 160)} »)`);
     verifier(!(await page.$("#msg-donnees img")), c, "fichier piégé : le nom du profil est échappé (aucune balise injectée)");
-    verifier(/Suivi est illisible : il sera ignoré/.test(msg), c, `fichier piégé : Suivi mal formé annoncé comme ignoré (obtenu : « ${msg.slice(0, 200)} »)`);
+    verifier(/Suivi est illisible\s: il sera ignoré/.test(msg), c, `fichier piégé : Suivi mal formé annoncé comme ignoré (obtenu : « ${msg.slice(0, 200)} »)`);
     if (await page.isVisible("#btn-import-ok")) {
       await page.click("#btn-import-ok");
       await pause(600);
@@ -689,6 +766,8 @@ try {
     page.on("request", (rq) => requetes.push(rq.url()));
     const OFX = "OFXHEADER:100\nDATA:OFXSGML\n\n<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><CURDEF>EUR<BANKACCTFROM><ACCTID>00098765432<ACCTTYPE>SAVINGS</BANKACCTFROM>" +
       "<LEDGERBAL><BALAMT>12000,00<DTASOF>20261031</LEDGERBAL></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>";
+    verifier(await page.evaluate(() => { const d = new DataTransfer(); d.items.add(new File(["x"], "r.csv")); const e = new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: d }); document.querySelector("#contenu-suivi").dispatchEvent(e); return e.defaultPrevented; }), c, "import replié : un fichier lâché sur la page ne fait pas quitter l'appli");
+    await page.click('[data-pli="suivi-import"] > summary');
     await page.setInputFiles("#import-suivi-fichier", { name: "releve.ofx", mimeType: "application/x-ofx", buffer: Buffer.from(OFX) });
     await page.waitForSelector("#import-suivi-panneau select[data-imp-libelle]");
     const texteOfx = await page.innerText("#import-suivi-panneau");
@@ -789,7 +868,7 @@ try {
     for (const niveau of NIVEAUX) {
       const { ctx, page } = await nouvellePage(browser, niveau, `montants ${niveau}`);
       await page.goto(`${BASE}/#trajectoire`, { waitUntil: "load" });
-      const lire = () => (document.querySelector("#contenu-trajectoire")?.innerText.match(/\(retraite\) : patrimoine net ([^€]*€)/) ?? [])[1];
+      const lire = () => (document.querySelector("#contenu-trajectoire")?.innerText.match(/\(retraite\)\s: patrimoine net ([^€]*€)/) ?? [])[1];
       await attendre(page, lire);
       lus[niveau] = await page.evaluate(lire);
       await ctx.close();
@@ -846,6 +925,462 @@ try {
     verifier(/vos deux PEA/.test(await page.innerText("#note-pl-pea").catch(() => "")), c, "sous le solde du PEA : additionner les deux PEA");
     await page.selectOption("#p-situation", "seul");
     verifier(!(await page.isVisible("#note-pl-pea")), c, "seul : pas de consigne de couple");
+    await ctx.close();
+  }
+
+  // Accueil et plan du mois : le résultat d'abord, la répartition en image, des pistes courtes sans rien perdre
+  for (const niveau of ["debutant", "avance"]) {
+    const c = `résultat d'abord (${niveau}, 375 px)`;
+    const { ctx, page } = await nouvellePage(browser, niveau, c, { width: 375, height: 812 });
+    await page.goto(`${BASE}/`, { waitUntil: "load" });
+    await attendre(page, () => document.documentElement.dataset.demarre === "1"); await pause(500);
+    const barres = await page.$$eval("#ac-repartition [role=img]", (L) => L.map((e) => `${e.getAttribute("aria-label")} | ${e.querySelectorAll("i").length}`));
+    verifier(barres.length === 2 && /^Aujourd'hui : .*%.* \| [123]$/.test(barres[0]) && /^Visé par le plan : .*%.* \| [123]$/.test(barres[1]), c, `accueil : répartition d'aujourd'hui et visée en image (${barres.join(" ; ")})`);
+    await page.evaluate(() => { location.hash = "reequilibrage"; }); await pause(700);
+    const m = await page.evaluate(() => {
+      const V = document.querySelector("#vue-reequilibrage"), haut = (s) => { const e = V.querySelector(s); return e ? Math.round(e.getBoundingClientRect().top + scrollY) : 9999; };
+      return { total: haut("#res-mois .ac-total b"), mois: haut("#res-mois"), pistes: haut("#res-pistes"), h: Math.round(V.getBoundingClientRect().height),
+        longues: [...V.querySelectorAll("#res-pistes .piste")].filter((e) => !e.querySelector("ul") && e.textContent.length > 260).map((e) => e.textContent.slice(0, 40)),
+        rtm: [...V.querySelectorAll("#res-mois details.mvt > summary")].map((e) => e.innerText.replace(/\s+/g, " ")) };
+    });
+    verifier(m.total <= 420, c, `plan du mois : le montant du mois est visible sans défiler (${m.total} px)`);
+    verifier(m.mois < m.pistes, c, "plan du mois : le mois avant les pistes");
+    const compteurs = await page.$$eval("#res-pistes .piste li", (L) => L.map((e) => getComputedStyle(e).counterIncrement));
+    verifier(compteurs.length >= 3 && compteurs.every((x) => x === "none"), c, `les sous-listes ne comptent pas dans la numérotation des pistes (${[...new Set(compteurs)].join(", ")})`);
+    verifier(m.longues.length === 0, c, `pistes courtes (${m.longues.join(" ; ")})`);
+    verifier(m.rtm.length >= 5 && m.rtm.some((t) => /seulement si le bitcoin/.test(t)), c, `la condition d'achat du bitcoin reste visible (${m.rtm.join(" | ").slice(0, 300)})`);
+    verifier(m.h <= (niveau === "debutant" ? 3350 : 3550), c, `plan du mois : ${m.h} px de haut`);
+    const cache = page.locator("#res-pistes details.piste-plus").first();
+    if (await cache.count()) {
+      await cache.locator("summary").focus(); await page.keyboard.press("Enter"); await pause(150);
+      verifier(/RH/.test(await cache.innerText()), c, "la suite de la piste s'ouvre au clavier");
+      await page.keyboard.press("Enter"); await page.evaluate(() => dispatchEvent(new Event("beforeprint")));
+      verifier(await cache.evaluate((d) => d.open), c, "à l'impression, la suite des pistes est dépliée");
+      await page.evaluate(() => dispatchEvent(new Event("afterprint")));
+    } else verifier(false, c, "suite des pistes repliée");
+    verifier(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), c, "pas de défilement horizontal");
+    await controlerAxe(page, c);
+    await ctx.close();
+  }
+
+  // Finitions : graphiques au doigt et au clavier, Retraite à un geste, confirmations, transitions, mode sombre, alignements
+  for (const [niveau, largeur] of [["debutant", 375], ["avance", 375], ["avance", 1280]]) {
+    const c = `finitions (${niveau}, ${largeur} px)`;
+    const { ctx, page } = await nouvellePage(browser, niveau, c, { width: largeur, height: 812 });
+    const cdp = WEBKIT ? null : await ctx.newCDPSession(page), mobile = largeur < 700;
+    if (mobile && cdp) await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+    // WebKit n'a pas de geste tactile réel ici : mêmes événements, envoyés à l'élément sous le doigt
+    const doigt = (type, x, y) => !cdp ? page.evaluate(([t, X, Y]) => {
+      const d = (window.doigtTest ??= {}); if (X != null) { d.x = X; d.y = Y; }
+      if (t === "touchStart") d.el = document.elementFromPoint(d.x, d.y);
+      const o = { bubbles: true, cancelable: true, composed: true, clientX: d.x, clientY: d.y, pointerType: "touch", pointerId: 7, isPrimary: true };
+      for (const n of { touchStart: ["pointerover", "pointerdown"], touchMove: ["pointermove"], touchEnd: ["pointerup", "pointerout"] }[t]) d.el?.dispatchEvent(new PointerEvent(n, o));
+      if (t === "touchEnd") d.el?.dispatchEvent(new MouseEvent("click", o));
+    }, [type, x ?? null, y ?? null]) : cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+    await page.goto(`${BASE}/`, { waitUntil: "load" });
+    await attendre(page, () => document.documentElement.dataset.demarre === "1"); await pause(500);
+    if (mobile) {
+      for (const l of [320, 375]) {
+        await page.setViewportSize({ width: l, height: 812 }); await pause(150);
+        const B = await page.$$eval(".barre-bas a, .barre-bas button", (L) => L.map((e) => ({ t: e.textContent.trim(), l: e.offsetWidth, h: e.offsetHeight, ok: e.scrollWidth <= e.clientWidth && e.getBoundingClientRect().right <= innerWidth && e.querySelector("span").getClientRects().length === 1 })));
+        verifier(B.some((x) => x.t === "Retraite") && B.every((x) => x.ok && x.l >= 44 && x.h >= 44), c, `barre du bas à ${l} px, avec Retraite (${B.map((x) => `${x.t} ${x.l}${x.ok ? "" : " COUPÉ"}`).join(", ")})`);
+      }
+      await page.click('.barre-bas a[data-vue="retraite"]', { timeout: 8000 }).catch(() => {});
+      await page.locator('.barre-bas a[data-vue="retraite"][aria-current]').waitFor({ timeout: 8000 }).catch(() => {}); // les calculs du démarrage peuvent encore occuper la page
+      verifier(await page.isVisible("#vue-retraite") && await page.evaluate(() => document.querySelector('.barre-bas a[aria-current]')?.dataset.vue === "retraite" && !document.querySelector("#btn-menu").classList.contains("ici")), c, "un geste ouvre Retraite, et la barre l'indique");
+    }
+    // Graphique : au doigt, la valeur suit ; au-dessus du doigt, jamais hors de l'écran
+    await page.evaluate(() => { location.hash = "trajectoire"; });
+    const sel = 'svg.graphe:has([data-curseur="curseur-traj"])';
+    await page.locator(sel).first().waitFor({ timeout: 15000 }).catch(() => {}); await pause(1200);
+    const cadrer = () => page.evaluate((s) => { const e = document.querySelector(s); document.documentElement.style.scrollBehavior = "auto"; e.scrollIntoView({ block: "center" }); const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, l: r.width, h: r.height }; }, sel);
+    const bulle = () => page.evaluate(() => { const b = document.querySelector("#bulle"), r = b.getBoundingClientRect(), l = document.querySelector("#curseur-traj"); return { v: !b.hidden, t: b.textContent, age: Number(/(\d+) ans/.exec(b.textContent)?.[1]), haut: r.top, bas: r.bottom, dedans: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, trait: l?.getAttribute("visibility") === "visible" }; });
+    if (mobile) {
+      const g = await cadrer(), y = g.y + g.h * 0.6; await pause(200);
+      await doigt("touchStart", g.x + g.l * 0.35, y); await pause(80); const a = await bulle();
+      for (let k = 1; k <= 8; k++) await doigt("touchMove", g.x + g.l * (0.35 + 0.05 * k), y);
+      await pause(80); const b = await bulle();
+      verifier(a.v && a.dedans && a.bas <= y - 12, c, `toucher : la valeur s'affiche au-dessus du doigt (${JSON.stringify(a)}, doigt à ${Math.round(y)})`);
+      verifier(b.v && b.age >= a.age + 15 && b.trait && b.dedans && b.bas <= y - 12, c, `glisser : la valeur suit le doigt (${a.age} puis ${b.age} ans, ${JSON.stringify(b)})`);
+      for (let k = 1; k <= 4; k++) await doigt("touchMove", g.x + g.l * 0.75 + k * 40, y);
+      await pause(80); const fin = await bulle();
+      verifier(fin.v && fin.age > b.age && fin.dedans, c, `doigt au bord : dernier âge, bulle entière (${JSON.stringify(fin)})`);
+      await doigt("touchEnd"); await pause(200);
+      verifier((await bulle()).v, c, "doigt levé : la valeur reste lisible");
+      const h2 = await page.evaluate(() => { const r = [...document.querySelectorAll("#vue-trajectoire h2")].find((e) => e.checkVisibility() && e.getBoundingClientRect().top > 60 && e.getBoundingClientRect().bottom < 700)?.getBoundingClientRect(); return r ? { x: r.left + 5, y: r.top + 5 } : { x: 5, y: 120 }; });
+      await doigt("touchStart", h2.x, h2.y); await doigt("touchEnd"); await pause(150);
+      const apres = await bulle(); verifier(!apres.v && !apres.trait, c, "toucher ailleurs efface la valeur");
+      if (cdp) {
+        // Deux gestes possibles : celui du navigateur, puis des événements tactiles bruts si le premier ne bouge rien (Chromium sans écran de la CI).
+        // Les deux passent par touch-action : si le graphique bloquait le défilement, aucun ne ferait bouger la page.
+        const glisserHaut = async (x, y) => {
+          const s0 = await page.evaluate(() => scrollY), ecart = async () => { await pause(300); return Math.round(await page.evaluate(() => scrollY) - s0); };
+          if (!process.env.E2E_GESTE_BRUT) await cdp.send("Input.synthesizeScrollGesture", { x, y, yDistance: -200, speed: 1200, gestureSourceType: "touch" });
+          const d = await ecart(); if (d > 100) return d;
+          await doigt("touchStart", x, y); for (let k = 1; k <= 12; k++) { await doigt("touchMove", x, y - 20 * k); await pause(16); } await doigt("touchEnd");
+          return ecart();
+        };
+        const g2 = await cadrer(); await pause(200);
+        const px = await glisserHaut(g2.x + g2.l / 2, g2.y + g2.h / 2), sansBulle = !(await bulle()).v;
+        const temoin = px > 100 ? "" : `, ${await (async () => { await page.evaluate(() => scrollTo(0, 0)); return glisserHaut(20, 420); })()} px hors du graphique`;
+        verifier(px > 100 && sansBulle, c, `glisser vers le haut sur le graphique fait défiler la page (${px} px${temoin})`);
+      }
+      // Page tout en haut quand le graphique y est visible : aucun défilement n'aide à effacer la bulle
+      let g3 = await cadrer(); if (niveau === "debutant") g3 = await page.evaluate((s) => { scrollTo(0, 0); const r = document.querySelector(s).getBoundingClientRect(); return { x: r.left, y: r.top - r.height / 2 + 60, l: r.width, h: r.height }; }, sel);
+      await pause(200); await doigt("touchStart", g3.x + g3.l / 2, g3.y + g3.h / 2); await doigt("touchEnd"); await pause(100);
+      const posee = (await bulle()).v; await page.evaluate(() => { location.hash = "retraite"; }); await pause(500);
+      verifier(posee && !(await bulle()).v, c, "changer de page efface la valeur");
+      await page.evaluate(() => { location.hash = "trajectoire"; }); await page.locator(sel).first().waitFor({ timeout: 15000 }).catch(() => {}); await pause(800);
+    } else {
+      const g = await cadrer(); await page.mouse.move(g.x + g.l * 0.5, g.y + g.h * 0.5); await page.mouse.move(g.x + g.l * 0.52, g.y + g.h * 0.5); await pause(80);
+      verifier((await bulle()).v && (await bulle()).trait, c, "souris : la valeur s'affiche au passage");
+      await page.mouse.move(5, 5);
+    }
+    // Au clavier : flèches d'un âge à l'autre, Échap pour effacer
+    await cadrer(); await page.keyboard.press("Tab"); await page.evaluate((s) => document.querySelector(s).focus(), sel); await page.keyboard.press("Home"); const k0 = await bulle();
+    await page.keyboard.press("ArrowRight"); const k1 = await bulle(); await page.keyboard.press("End"); const k2 = await bulle(); await page.keyboard.press("Escape");
+    verifier(k0.v && k1.age === k0.age + 1 && k2.age > 80 && k2.dedans && k2.trait && !(await bulle()).v, c, `clavier : ${k0.age}, ${k1.age}, ${k2.age} ans, puis Échap`);
+    // Alignements
+    if (niveau === "avance") {
+      const hautes = await page.$$eval("#tr-tranches tbody tr", (L) => L.map((e) => [e.offsetHeight, e.cells[0].getClientRects()[0].width, (() => { const r = document.createRange(); r.selectNodeContents(e.cells[0]); return r.getClientRects().length; })()]));
+      verifier(hautes.length > 3 && hautes.every(([h, , n]) => h <= 100 && n === 1), c, `« Tous les 5 ans » : lignes régulières (${hautes.map((x) => `${x[0]}/${x[2]}`).join()})`);
+      await page.evaluate(() => { location.hash = "retraite"; });
+      await page.locator("#ret-reponse").waitFor({ timeout: 15000 }).catch(() => {}); await pause(800);
+      const longs = await page.$$eval("#vue-retraite .tuile b", (L) => L.filter((e) => e.checkVisibility() && e.textContent.length > 26).map((e) => e.textContent));
+      verifier(!longs.length, c, `tuiles : un chiffre court en grand (${longs.join(" ; ")})`);
+    }
+    await page.evaluate(() => { location.hash = "mon-profil"; }); await pause(700);
+    const seuls = await page.$$eval("#vue-profil label .aide-lien", (L) => L.filter((e) => e.checkVisibility()).flatMap((e) => { const r = document.createRange(); r.setStart(e.parentNode, 0); r.setEndBefore(e); const t = [...r.getClientRects()].filter((x) => x.width > 1).at(-1), q = e.getBoundingClientRect(); return t && q.top >= t.bottom - 2 ? [e.parentNode.textContent] : []; }));
+    verifier(!seuls.length, c, `« ? » jamais seul à la ligne (${seuls.join(" ; ")})`);
+    // Confirmations : visibles au-dessus de la barre, dites aux lecteurs d'écran, puis effacées
+    const conf = () => page.evaluate(() => { const e = document.querySelector("#confirmation"), r = e?.getBoundingClientRect(), b = document.querySelector(".barre-bas"); return { t: e?.textContent ?? "", role: e?.getAttribute("role"), visible: !!e && getComputedStyle(e).opacity > 0.9 && r.top >= 0 && r.left >= 8 && r.right <= innerWidth - 8 && r.bottom <= (b.checkVisibility() ? b.getBoundingClientRect().top : innerHeight) }; });
+    if (niveau === "avance") {
+      await page.evaluate(() => { location.hash = "suivi"; }); await page.locator("#btn-releve").waitFor({ timeout: 8000 }).catch(() => {});
+      await page.click("#btn-releve"); await pause(400);
+      const r = await conf(); verifier(/^Relevé .*noté/.test(r.t) && r.role === "status" && r.visible, c, `relevé noté : confirmation visible (${JSON.stringify(r)})`);
+      verifier(await attendre(page, () => document.querySelector("#confirmation")?.textContent === "", null, { timeout: 8000 }), c, "la confirmation s'efface seule");
+      await page.evaluate(() => { location.hash = "mon-profil"; }); await pause(500);
+      const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 5000 }).catch(() => null), page.evaluate(() => document.querySelector("#btn-export-json").click())]); await pause(300);
+      const x = await conf(); verifier(dl && /téléchargée/.test(x.t) && x.visible, c, `sauvegarde téléchargée : confirmation visible (${JSON.stringify(x)})`);
+    }
+    // Transitions douces, et aucune si l'appareil demande moins de mouvement
+    const anim = () => page.evaluate(() => getComputedStyle([...document.querySelectorAll("main > section")].find((e) => e.checkVisibility())).animationName);
+    const avec = await anim(); await page.emulateMedia({ reducedMotion: "reduce" }); const sans = await anim();
+    verifier(avec !== "none" && sans === "none", c, `changement de page en douceur (${avec}), sans mouvement si demandé (${sans})`);
+    // Mode sombre : couleur de la barre du téléphone et contrastes de toutes les pages
+    const teinte = () => page.evaluate(() => [...document.querySelectorAll('meta[name="theme-color"]')].filter((m) => !m.media || matchMedia(m.media).matches).map((m) => m.content).join());
+    const claire = await teinte(); await page.evaluate(() => document.querySelector("#btn-theme").click()); await pause(300);
+    verifier(claire === "#1d5c48" && (await teinte()) === "#0f1312", c, `bouton « Mode sombre » : barre du téléphone assortie (${claire} puis ${await teinte()})`);
+    for (const h of ["accueil", "mon-profil", "reequilibrage", "trajectoire", "retraite", "epargne-ideale", "fiches", ...(niveau === "avance" ? ["transmission", "suivi", "mon-plan"] : [])]) {
+      await page.evaluate((x) => { location.hash = x; }, h); await pause(700); await attendre(page, () => !document.querySelector('[aria-busy="true"]'), null, { timeout: 15000 }); await controlerAxe(page, `${c}, sombre, ${h}`);
+    }
+    await ctx.close();
+  }
+
+  // Ponctuation : aucun « » », « : » ou « % » seul en début de ligne, sur toutes les pages, sections dépliées
+  for (const niveau of ["debutant", "avance"]) {
+    const c = `ponctuation (${niveau}, 375 px)`;
+    const { ctx, page } = await nouvellePage(browser, niveau, c, { width: 375, height: 812 });
+    await page.goto(`${BASE}/`, { waitUntil: "load" });
+    await attendre(page, () => document.documentElement.dataset.demarre === "1"); await pause(500);
+    for (const h of ["accueil", "mon-profil", "reequilibrage", "trajectoire", "retraite", "epargne-ideale", "fiches", ...(niveau === "avance" ? ["transmission", "suivi", "mon-plan"] : [])]) {
+      await page.evaluate((x) => { location.hash = x; }, h); await pause(700); await attendre(page, () => !document.querySelector('[aria-busy="true"]'), null, { timeout: 15000 });
+      await page.evaluate(() => document.querySelectorAll("details").forEach((d) => { d.open = true; })); await pause(300);
+      const r = await page.evaluate(() => {
+        const coupes = [], w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), zone = document.createRange(); let vus = 0;
+        const haut = (n, i) => { zone.setStart(n, i); zone.setEnd(n, i + 1); return zone.getClientRects()[0]?.top; };
+        while (w.nextNode()) {
+          const n = w.currentNode, t = n.nodeValue;
+          if (!n.parentElement.checkVisibility() || n.parentElement.closest("script, style, option, textarea")) continue;
+          for (const m of t.matchAll(/«\s(?=\S)|\S\s(?=[»:;!?%€])/g)) {
+            vus++;
+            const a = haut(n, m.index), b = haut(n, m.index + 2);
+            if (b > a + 6) coupes.push(t.slice(Math.max(0, m.index - 20), m.index + 14).replace(/\s+/g, " "));
+          }
+        }
+        return { vus, coupes };
+      });
+      verifier(r.vus > 5 && !r.coupes.length, c, `${h} : signes seuls en début de ligne sur ${r.vus} (${r.coupes.length} : ${r.coupes.slice(0, 4).join(" | ")})`);
+      const coupees = await page.$$eval("select", (L) => L.filter((e) => e.getClientRects().length).filter((e) => {
+        const crayon = document.createElement("canvas").getContext("2d"), g = getComputedStyle(e); crayon.font = `${g.fontWeight} ${g.fontSize} ${g.fontFamily}`;
+        return crayon.measureText(e.selectedOptions[0]?.text ?? "").width > e.clientWidth - 28;
+      }).map((e) => e.id || e.className));
+      verifier(!coupees.length, c, `${h} : listes dont le choix affiché est coupé (${coupees.join(", ")})`);
+      const large = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      verifier(large <= 0, c, `${h} : la page ne dépasse pas de l'écran (${large} px)`);
+    }
+    // Montants masqués puis affichés : les textes reviennent à l'identique
+    await page.evaluate(() => { location.hash = "accueil"; }); await pause(900);
+    const lire = () => page.evaluate(() => document.querySelector("#contenu").innerText), avant = await lire();
+    await page.evaluate(() => document.querySelector("#btn-discret").click()); await pause(500); const cache = await lire();
+    await page.evaluate(() => document.querySelector("#btn-discret").click()); await pause(900); const apres = await lire();
+    verifier(cache !== avant && !/\d[\d\s\u202f]*\s€/.test(cache) && apres === avant, c, "mode discrétion : montants masqués, puis textes rendus à l'identique");
+    await ctx.close();
+  }
+
+  // Navigateur sans checkVisibility (Safari 16.4 à 17.3) : menu, changement de niveau et retour du focus marchent sans erreur
+  for (const ancien of [true, false]) {
+    const c = `Safari ${ancien ? "16.4 à 17.3" : "récent"} (avancé, 375 px)`;
+    const { ctx, page } = await nouvellePage(browser, "avance", c, { width: 375, height: 812 });
+    if (ancien) await ctx.addInitScript(() => { delete Element.prototype.checkVisibility; });
+    await page.goto(`${BASE}/`, { waitUntil: "load" });
+    await attendre(page, () => document.documentElement.dataset.demarre === "1"); await pause(500);
+    await page.click("#btn-menu"); await pause(300);
+    verifier(await page.evaluate((a) => (typeof Element.prototype.checkVisibility === "undefined") === a && !!document.activeElement.closest("#menu-entete"), ancien), c, "le menu s'ouvre sur son premier lien");
+    await page.keyboard.press("Escape"); await pause(200);
+    // Bloc redessiné pendant qu'on y est : le focus revient au même champ
+    await page.evaluate(() => { location.hash = "mon-profil"; }); await pause(800);
+    const suivi = await page.evaluate(async () => {
+      const e = document.querySelector("#p-salaire"), b = e.closest(".saisie"); e.focus();
+      b.replaceWith(b.cloneNode(true)); await new Promise((r) => setTimeout(r, 100));
+      return document.activeElement.id;
+    });
+    verifier(suivi === "p-salaire", c, `le focus revient au champ redessiné (obtenu : « ${suivi} »)`);
+    // Section repliée : ses champs ne comptent pas comme affichés (Safari 18 répond l'inverse, et leur donnerait le focus)
+    const plie = await page.evaluate(async () => {
+      const { estAffiche } = await import("./ui/commun.js"), d = document.createElement("details");
+      d.innerHTML = "<summary>Titre</summary><button>Dedans</button>"; document.querySelector("#contenu").append(d);
+      const b = d.querySelector("button"), ferme = estAffiche(b), titre = estAffiche(d.firstChild); d.open = true;
+      const r = [ferme, titre, estAffiche(b)].join(); d.remove(); return r;
+    });
+    if (WEBKIT || !ancien) verifier(plie === "false,true,true", c, `champ d'une section repliée : caché, puis affiché une fois ouverte (${plie})`);
+    // Taille du texte des champs : sous 16 px, un iPhone agrandit la page dès qu'on touche le champ
+    for (const h of ["mon-profil", "reequilibrage", "trajectoire", "retraite", "transmission", "suivi", "mon-plan"]) {
+      await page.evaluate((x) => { location.hash = x; }, h); await pause(700); await attendre(page, () => !document.querySelector('[aria-busy="true"]'), null, { timeout: 15000 });
+      await page.evaluate(() => document.querySelectorAll("details").forEach((d) => { d.open = true; })); await pause(200);
+      const [vus, petits] = await page.$$eval("input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=hidden]), select, textarea", (L) => {
+        const affiches = L.filter((e) => e.getClientRects().length);
+        return [affiches.length, affiches.filter((e) => parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => `${e.id || e.getAttribute("aria-label")} ${getComputedStyle(e).fontSize}`)];
+      });
+      verifier(vus > 0 && !petits.length, c, `${h} : ${vus} champs d'au moins 16 px sur téléphone (${petits.length} trop petits : ${petits.slice(0, 4).join(", ")})`);
+    }
+    await ctx.close();
+  }
+
+  // Saisie agréable : montants lisibles hors saisie, curseurs, résultat visible pendant qu'on remplit le profil
+  for (const [niveau, largeur] of [["debutant", 375], ["avance", 375], ["avance", 1280]]) {
+    const c = `saisie agréable (${niveau}, ${largeur} px)`;
+    const { ctx, page } = await nouvellePage(browser, niveau, c, { width: largeur, height: 812 });
+    await page.goto(`${BASE}/#mon-profil`, { waitUntil: "load" });
+    await attendre(page, () => document.documentElement.dataset.demarre === "1"); await pause(600);
+    const lu = (sel) => page.evaluate((s) => { const e = document.querySelector(s), b = getComputedStyle(e.closest(".saisie"), "::before"); return b.display === "none" ? "" : b.content.split(" / ")[0].replace(/["\s\u202f\u00a0]/g, (x) => (x === '"' ? "" : " ")).replace("none", ""); }, sel);
+    // Montant affiché avec espaces et montant du champ : toujours le même nombre, sur toutes les pages
+    const ecarts = () => page.evaluate(() => [...document.querySelectorAll('.saisie > input[type="number"]')].filter((e) => e.checkVisibility() && e !== document.activeElement && e.closest(".saisie").querySelector(":scope > span")?.textContent.includes("€")).flatMap((e) => {
+      const t = getComputedStyle(e.closest(".saisie"), "::before").content, n = t === "none" || t === "normal" ? null : Number(t.split('"')[1].replace(/\s/g, "").replace(",", "."));
+      return (Math.abs(Number(e.value)) >= 1000 ? n === Number(e.value) : n === null) ? [] : [`${e.id || e.getAttribute("aria-label")} : ${e.value} affiché ${t}`]; }));
+    verifier((await lu("#p-salaire")) === "3 200" && (await page.inputValue("#p-salaire")) === "3200", c, `salaire lisible (« ${await lu("#p-salaire")} »)`);
+    await page.focus("#p-salaire");
+    verifier((await lu("#p-salaire")) === "" && await page.evaluate(() => getComputedStyle(document.querySelector("#p-salaire")).color !== "rgba(0, 0, 0, 0)"), c, "pendant la saisie, le champ montre ce qu'on tape");
+    await page.fill("#p-salaire", "4200"); await page.press("#p-salaire", "Tab"); await pause(300);
+    verifier((await lu("#p-salaire")) === "4 200" && (await lu("#p-depenses")) === "3 200", c, `montant calculé remis à jour (« ${await lu("#p-depenses")} »)`);
+    // Résultat sous les yeux : bandeau collé en haut, qui bouge quand l'épargne change
+    const bandeau = page.locator("#profil-resultat"), texte = async () => (await bandeau.innerText({ timeout: 3000 }).catch(() => "")).replace(/\s+/g, " ");
+    await page.locator("#profil-resultat b.num").waitFor({ timeout: 6000 }).catch(() => {}); await pause(700);
+    const avant = await texte();
+    verifier(/Placements à \d+ ans ≈ [\d ]+€/.test(avant) && /Elle/.test(avant), c, `résultat affiché sur le profil (« ${avant} »)`);
+    // Curseur d'épargne : relié au champ dans les deux sens
+    const curseur = page.locator("#cur-epargne");
+    if (await curseur.count()) {
+      verifier((await curseur.inputValue()) === "1000" && Number(await curseur.getAttribute("max")) >= 4200, c, `curseur d'épargne à sa place (${await curseur.inputValue()} sur ${await curseur.getAttribute("max")})`);
+      await curseur.focus(); await page.keyboard.press("ArrowRight"); await pause(200);
+      verifier((await page.inputValue("#p-epargne")) === "1050", c, `flèche droite : 50 € de plus (${await page.inputValue("#p-epargne")})`);
+      await curseur.fill("2000"); await pause(200);
+      verifier((await page.inputValue("#p-epargne")) === "2000" && (await lu("#p-epargne")) === "2 000" && (await page.inputValue("#p-depenses")) === "2200", c, `le curseur remplit l'épargne et ajuste les dépenses (${await page.inputValue("#p-depenses")})`);
+      verifier(await page.evaluate(() => { const B = document.querySelector("#profil-resultat"), avait = B.getAttribute("aria-busy"); B.setAttribute("aria-busy", "true"); const o = Math.min(...[...B.children].map((e) => Number(getComputedStyle(e).opacity))); if (!avait) B.removeAttribute("aria-busy"); return o === 1; }), c, "le bandeau reste net pendant le recalcul");
+      await attendre(page, () => /de plus/.test(document.querySelector("#profil-resultat").innerText), null, { timeout: 8000 }).catch(() => {});
+      verifier(/€ de plus/.test(await texte()), c, `le résultat suit le curseur (« ${await texte()} »)`);
+      await page.fill("#p-epargne", "500"); await pause(200);
+      verifier((await curseur.inputValue()) === "500", c, "le champ déplace le curseur");
+    } else verifier(false, c, "curseur d'épargne");
+    await page.evaluate(() => scrollTo(0, 1600)); await pause(200);
+    const b = await bandeau.boundingBox({ timeout: 2000 }).catch(() => null);
+    verifier(b && b.y >= 0 && b.y <= 12 && b.height <= 90, c, `le résultat reste visible en descendant (${b ? `${Math.round(b.y)} px, haut de ${Math.round(b.height)}` : "absent"})`);
+    verifier(await page.evaluate(() => { const B = document.querySelector("#profil-resultat"), e = [...document.querySelectorAll("#profil input")].filter((x) => x.checkVisibility() && x.getBoundingClientRect().top + scrollY < 1500).at(-1); if (!B || !e) return false; e.focus(); e.scrollIntoView({ block: "start" }); return e.getBoundingClientRect().top >= B.getBoundingClientRect().bottom - 1; }), c, "le bandeau ne recouvre pas le champ en cours de saisie");
+    await page.evaluate(() => document.activeElement.blur());
+    const faux = await ecarts();
+    for (const h of ["trajectoire", "retraite", "reequilibrage", ...(niveau === "avance" ? ["suivi", "transmission", "mon-plan"] : [])]) { await page.evaluate((x) => { location.hash = x; }, h); await pause(900); faux.push(...(await ecarts()).map((x) => `${h}, ${x}`)); }
+    verifier(!faux.length, c, `montants affichés différents du champ : ${faux.slice(0, 4).join(" ; ")}`);
+    await page.evaluate(() => document.documentElement.classList.add("discret"));
+    await page.evaluate(() => { location.hash = "mon-profil"; }); await pause(500);
+    verifier(await page.evaluate(() => getComputedStyle(document.querySelector("#p-salaire").closest(".saisie"), "::before").filter.includes("blur")), c, "mode discrétion : montant avec espaces masqué lui aussi");
+    await page.evaluate(() => document.documentElement.classList.remove("discret"));
+    await controlerAxe(page, `${c}, profil`);
+    // Âge de départ : curseur, aperçu pendant le geste, page recalculée quand on relâche
+    await page.evaluate(() => { location.hash = "retraite"; });
+    const age = page.locator('#r-age[type="range"]'); await age.waitFor({ timeout: 6000 }).catch(() => {}); await pause(500);
+    if (await age.count()) {
+      const geste = await page.evaluate(async () => {
+        const e = document.querySelector("#r-age"); e.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+        e.value = "50"; e.dispatchEvent(new Event("input", { bubbles: true }));
+        const t = document.querySelector("#r-age-txt").textContent;
+        for (let k = 0; k < 150 && !/À 50 ans/.test(document.querySelector("#r-age-apercu")?.textContent); k++) await new Promise((r) => setTimeout(r, 100));
+        const r = { t, apercu: document.querySelector("#r-age-apercu")?.textContent, meme: e.isConnected, profil: JSON.parse(localStorage.getItem("profil-v2") ?? "{}").retraite?.ageDepart ?? null };
+        e.value = "64"; e.dispatchEvent(new Event("input", { bubbles: true })); document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true })); return r;
+      });
+      verifier(/50 ans/.test(geste.t) && /À 50 ans.*[Ee]lle/.test(geste.apercu) && geste.meme && geste.profil !== 50, c, `aperçu pendant le geste, profil inchangé (${JSON.stringify(geste)})`);
+      await age.focus(); for (let k = 0; k < 4; k++) await page.keyboard.press("ArrowLeft");
+      await attendre(page, () => /arrêt à 60 ans|nécessaire à 60 ans/.test(document.querySelector("#contenu-retraite").innerText) && !document.querySelector("#contenu-retraite").getAttribute("aria-busy"), null, { timeout: 15000 }).catch(() => {}); await pause(300);
+      const apres = await page.evaluate(() => ({ v: document.querySelector("#r-age")?.value, focus: document.activeElement?.id, p: JSON.parse(localStorage.getItem("profil-v2")).retraite?.ageDepart, dit: document.querySelector("#r-age")?.getAttribute("aria-valuetext") }));
+      verifier(apres.v === "60" && apres.p === 60 && apres.focus === "r-age" && apres.dit === "60 ans", c, `quatre flèches : départ à 60 ans, le curseur garde la main (${JSON.stringify(apres)})`);
+    } else verifier(false, c, "curseur d'âge de départ");
+    verifier(await page.evaluate(() => [...document.querySelectorAll('input[type="range"]')].filter((e) => e.checkVisibility()).every((e) => e.offsetHeight >= 40)), c, "curseurs assez hauts pour le doigt");
+    verifier(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), c, "pas de débordement");
+    await controlerAxe(page, `${c}, retraite`);
+    await ctx.close();
+  }
+
+  // Toutes les pages : en-tête court, une ligne d'introduction, la réponse en haut, texte de 14 px au moins, méthode repliée
+  for (const [niveau, largeur] of [["debutant", 375], ["avance", 375], ["avance", 1280]]) {
+    const c = `pages claires (${niveau}, ${largeur} px)`;
+    const { ctx, page } = await nouvellePage(browser, niveau, c, { width: largeur, height: 812 });
+    await page.goto(`${BASE}/`, { waitUntil: "load" });
+    await attendre(page, () => document.documentElement.dataset.demarre === "1");
+    const REPONSE = { trajectoire: niveau === "debutant" ? "#tr-avenir .tuile.cle b" : "#achat-trajectoire .tuile.cle b", retraite: niveau === "debutant" ? "#ret-verdict-bloc .ac-total b" : "#ret-reponse .ac-total b", transmission: "#tm-synthese h2", "epargne-ideale": "#ideale .score b", suivi: "#suivi-bilan .tuile.cle b" };
+    const pages = ["mon-profil", "trajectoire", "retraite", "epargne-ideale", "fiches", ...(niveau === "avance" ? ["transmission", "suivi", "mon-plan"] : [])];
+    for (const p of pages) {
+      await page.evaluate((h) => { location.hash = h; }, p);
+      if (REPONSE[p]) await page.locator(REPONSE[p]).first().waitFor({ timeout: 15000 }).catch(() => {}); await pause(600);
+      const m = await page.evaluate((sel) => {
+        const V = [...document.querySelectorAll("main > section")].find((e) => e.checkVisibility()), vis = (e) => e.checkVisibility(), haut = (e) => Math.round(e.getBoundingClientRect().top + scrollY);
+        const intro = [...V.querySelectorAll(".intro")].filter(vis), rep = sel && V.querySelector(sel);
+        const petits = [...V.querySelectorAll("p, li, small, label, .tuile span, .note")].filter((e) => vis(e) && e.textContent.trim() && !e.closest(".etiquette, .etat-pt, .niveau, svg, th, .carte > .etiquette") && parseFloat(getComputedStyle(e).fontSize) < 13.9 && !/etiquette|etat-pt|niveau/.test(e.className));
+        return { debut: haut(V), intro: intro.map((e) => e.innerText.trim()), rep: rep ? haut(rep) : null, petits: petits.length, petit: petits[0]?.textContent.trim().slice(0, 50), h: Math.round(V.getBoundingClientRect().height), deborde: document.documentElement.scrollWidth - innerWidth, survole: /survole/i.test(V.innerText) };
+      }, REPONSE[p] ?? null);
+      if (largeur === 1280) verifier(m.debut <= 180, c, `${p} : le contenu commence à ${m.debut} px`);
+      verifier(m.intro.length === 1 && m.intro[0].length <= 100, c, `${p} : une introduction d'une ligne (${m.intro.map((x) => `${x.length} car. « ${x.slice(0, 60)} »`).join(" ; ")})`);
+      if (REPONSE[p]) verifier(m.rep !== null && m.rep <= (largeur === 375 ? 330 : 420), c, `${p} : la réponse en haut (${m.rep} px)`);
+      verifier(m.petits === 0, c, `${p} : texte de 14 px au moins (${m.petits} plus petits, « ${m.petit} »)`);
+      verifier(m.deborde <= 0, c, `${p} : pas de défilement horizontal`);
+      if (p === "suivi" && largeur === 375) verifier(await page.evaluate(() => { const t = document.querySelector(".saisie-releve").closest(".table-wrap"); return t.scrollWidth <= t.clientWidth; }), c, "suivi : le tableau de saisie tient dans l'écran");
+      if (p === "retraite") verifier(await page.evaluate(() => { const n = (t) => Number(t.replace(/\D/g, "")), m = /Avec ([\d\s]+)€ par mois.*?dont ([\d\s]+)€ de retraite publique/.exec(document.querySelector("#ret-reponse, #ret-verdict-bloc").innerText); return !m || n(m[2]) < n(m[1]); }), c, "retraite : la retraite publique n'est jamais une « part » plus grande que le revenu");
+      verifier(!m.survole, c, `${p} : pas de « survole » (rien à survoler au doigt)`);
+      if (p === "epargne-ideale" && largeur === 375) {
+        verifier(m.h <= 3200, c, `épargne idéale : ${m.h} px de haut`);
+        const fiche = page.locator("#ideale details.produit").first();
+        await fiche.locator("summary").focus(); await page.keyboard.press("Enter"); await pause(150);
+        verifier(await fiche.evaluate((d) => d.open && d.querySelector(".pour-toi")?.checkVisibility() && !!d.querySelector("a.lien-fiche")), c, "un placement s'ouvre au clavier : explication, ta situation, fiche");
+      }
+      if (["retraite", "epargne-ideale", "suivi"].includes(p)) await controlerAxe(page, `${c} / ${p}`);
+      if (p === "trajectoire") {
+        await page.evaluate(() => dispatchEvent(new Event("beforeprint")));
+        verifier(await page.evaluate(() => { const L = [...document.querySelectorAll("#vue-trajectoire details.methode")]; return L.length >= 1 && L.every((d) => d.open); }), c, "à l'impression, « Comment c'est calculé » est déplié");
+        await page.evaluate(() => dispatchEvent(new Event("afterprint")));
+      }
+    }
+    await ctx.close();
+  }
+
+  // Pages longues : sections repliées, résumé dans le titre, rien de perdu au clavier ni au lecteur d'écran
+  {
+    const c = "pages longues (avancé, 375 px)";
+    const { ctx, page } = await nouvellePage(browser, "avance", c, { width: 375, height: 812 });
+    await page.goto(`${BASE}/`, { waitUntil: "load" });
+    await attendre(page, () => document.documentElement.dataset.demarre === "1");
+    for (const [ancre, max] of [["mon-plan", 2800], ["suivi", 4600], ["fiches", 5100]]) {
+      await page.evaluate((h) => { location.hash = h; }, ancre); await pause(900);
+      const h = await page.evaluate(() => Math.round([...document.querySelectorAll("main > section")].find((e) => e.checkVisibility()).getBoundingClientRect().height));
+      verifier(h <= max, c, `${ancre} : ${h} px de haut (au plus ${max})`);
+    }
+    await page.evaluate(() => { location.hash = "mon-plan"; }); await pause(500);
+    const plis = await page.$$eval("#reglages > section", (L) => L.map((s) => ({ t: s.querySelector("h2")?.textContent, cle: s.querySelector("details.pli:not([open]) > summary > .pli-cle")?.textContent.trim() ?? "" })));
+    verifier(plis.length >= 18 && plis.every((p) => p.t && p.cle && !/undefined|NaN|null/.test(p.cle)), c, `réglages repliés avec leur valeur (${plis.filter((p) => !p.cle || /undefined|NaN|null/.test(p.cle)).map((p) => p.t).join(" ; ")})`);
+    const securite = page.locator('details[data-pli="plan-securite"]'), paliers = page.locator('details[data-pli="plan-paliers"]');
+    verifier((await securite.count()) === 1 && (await paliers.count()) === 1, c, "sections du plan présentes");
+    if (await securite.count()) {
+      await securite.locator("summary").focus(); await page.keyboard.press("Enter"); await pause(150);
+      verifier(await securite.evaluate((d) => d.open), c, "une section s'ouvre au clavier");
+      const min = page.locator('[data-chemin="securite.minimum"]');
+      await min.fill("12000"); await pause(300);
+      verifier(/12\s000/.test(await securite.locator(".pli-cle").innerText()), c, "le résumé suit la valeur saisie");
+      await min.fill("-5"); await min.blur(); await pause(300);
+      verifier(/À corriger/.test(await securite.locator(".pli-cle").innerText()), c, "une valeur refusée se signale dans le titre");
+      await min.fill("10000"); await min.blur(); await pause(300);
+      verifier(!/À corriger/.test(await securite.locator(".pli-cle").innerText()), c, "le signal disparaît après correction");
+      await paliers.locator("summary").click(); await pause(150);
+      const n = await page.locator("[data-suppr-palier]").count();
+      await page.click("#ajout-palier"); await pause(300);
+      verifier(await paliers.evaluate((d) => d.open) && (await page.evaluate(() => document.activeElement?.id)) === `pal-${n}-capital`, c, "palier ajouté : section ouverte, curseur dans le nouveau palier");
+      await page.click(`[data-suppr-palier="${n}"]`); await pause(300);
+      verifier((await page.evaluate(() => document.activeElement?.id)) === "ajout-palier", c, "palier supprimé : le curseur reste dans la section");
+      await page.click("#btn-deplier-plan"); await pause(200);
+      verifier(!(await page.locator("#reglages details.pli:not([open])").count()) && /replier/i.test(await page.innerText("#btn-deplier-plan")), c, "« Tout déplier » ouvre toutes les sections");
+      await page.click("#btn-deplier-plan"); await pause(200);
+      verifier(!(await page.locator("#reglages details.pli[open]").count()), c, "« Tout replier » les referme");
+    }
+    await page.evaluate(() => { location.hash = "suivi"; }); await pause(700);
+    const suivi = await page.$$eval("#contenu-suivi details.pli:not([open]) > summary", (L) => L.map((s) => `${s.querySelector("h2, h3")?.textContent}=${s.querySelector(".pli-cle")?.textContent.trim()}`));
+    verifier(suivi.length >= 5 && suivi.every((x) => !/^undefined|undefined$|NaN|=$/.test(x)), c, `Suivi : sections repliées avec leur résumé (${suivi.join(" ; ")})`);
+    verifier(await page.isVisible("#contenu-suivi .mode-test"), c, "Suivi : l'avertissement « Mode test » reste visible");
+    // Page redessinée après un clic : le clavier (et le lecteur d'écran) garde sa place
+    const actif = () => page.evaluate(() => { const e = document.activeElement; return e.id || e.closest("[data-pli]")?.dataset.pli || e.tagName; });
+    await page.locator("#releve-tous").focus(); await page.keyboard.press("Enter"); await pause(300);
+    verifier((await actif()) === "releve-tous", c, `« Afficher tous les comptes » : le clavier reste sur le bouton (${await actif()})`);
+    await page.locator('details[data-pli="suivi-releves"] > summary').click(); await pause(150);
+    await page.locator("[data-suppr-releve]").first().focus(); await page.keyboard.press("Enter"); await pause(400);
+    verifier((await actif()) === "suivi-releves", c, `relevé supprimé : le clavier revient au titre de la section (${await actif()})`);
+    await page.locator("#btn-releve").focus(); await page.keyboard.press("Enter"); await pause(400);
+    verifier((await actif()) === "btn-releve" && /noté/.test(await page.evaluate(() => document.getElementById(document.activeElement.getAttribute("aria-describedby") ?? "")?.textContent ?? "")), c, "relevé noté : la confirmation est lue avec le bouton");
+    await page.evaluate(() => { location.hash = "mon-plan"; }); await pause(400);
+    await page.locator("#btn-defaut").focus(); await page.keyboard.press("Enter"); await pause(300);
+    verifier((await actif()) !== "BODY", c, `« Revenir au plan par défaut » : le clavier reste près de la question (${await actif()})`);
+    await ctx.close();
+  }
+
+  {
+    const c = "changer de niveau au clavier (débutant, 375 px)";
+    const { ctx, page } = await nouvellePage(browser, "debutant", c, { width: 375, height: 812 });
+    await page.goto(`${BASE}/#mon-profil`, { waitUntil: "load" });
+    await attendre(page, () => document.documentElement.dataset.demarre === "1"); await pause(600);
+    const bouton = page.locator("#vue-profil [data-aller-niveau]:visible").first();
+    verifier((await bouton.count()) === 1, c, "bouton « Passer en Intermédiaire » présent");
+    await bouton.focus(); await page.keyboard.press("Enter"); await pause(500);
+    verifier(await page.evaluate(() => document.activeElement !== document.body && document.activeElement.checkVisibility() && !!document.activeElement.closest("#vue-profil")), c, "le clavier passe au bloc détaillé qui remplace celui du bouton");
+    await ctx.close();
+  }
+
+  // Première ouverture lente : un message d'attente, retiré au démarrage ; montants des textes fixes lus dans le barème
+  {
+    const c = "première ouverture lente (375 px)";
+    const { ctx, page } = await nouvellePage(browser, "avance", c, { width: 375, height: 812 });
+    let liberer; const retenu = new Promise((r) => { liberer = r; });
+    await page.route("**/app.js", async (route) => { await retenu; await route.continue(); });
+    await page.goto(`${BASE}/`, { waitUntil: "commit" });
+    await page.locator("#chargement").waitFor({ state: "visible", timeout: 5000 }).catch(() => {});
+    verifier(await page.isVisible("#chargement"), c, "message d'attente affiché");
+    verifier(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), c, "pas de défilement horizontal");
+    liberer();
+    await attendre(page, () => document.documentElement.dataset.demarre === "1");
+    verifier(!(await page.isVisible("#chargement")), c, "message retiré une fois l'app prête");
+    const textes = await page.$$eval("[data-bareme]", (L) => L.map((e) => e.textContent));
+    verifier(textes.length >= 6 && textes.every((x) => /^\d[\d\s\u202f\u00a0]*(€)?$/.test(x)), c, `montants des textes fixes remplis (${textes.join(" ; ")})`);
+    await ctx.close();
+  }
+
+  // Rappel de sauvegarde : visible aux trois niveaux, il disparaît une fois le fichier téléchargé
+  for (const niveau of NIVEAUX) {
+    const c = `rappel de sauvegarde (${niveau}, 375 px)`;
+    const { ctx, page } = await nouvellePage(browser, niveau, c, { width: 375, height: 812 }, {
+      "profil-courant": { col: "situations", id: "moi" },
+      "local-situations": { moi: { nom: "Test", profil: { age: 35, salaireNetMensuel: 2500, epargneMensuelle: 300, depensesMensuelles: 2200, placements: { livretA: 30000, orPhysique: 10000 } }, majLe: "2026-01-01T00:00:00.000Z" } },
+      "sauvegarde:situations:moi": { depuis: "2026-01-01T00:00:00.000Z", derniere: null },
+    });
+    await page.goto(`${BASE}/`, { waitUntil: "load" });
+    await attendre(page, () => document.documentElement.dataset.demarre === "1");
+    await page.click("#ac-alertes-titre");
+    const rappel = page.locator("#bloc-alertes .alerte-carte", { hasText: "Pense à sauvegarder tes données" });
+    verifier(await rappel.isVisible(), c, "rappel affiché");
+    const lisibles = await page.locator("#bloc-alertes .alerte-carte:visible").count(), titre = await page.innerText("#ac-alertes-titre");
+    verifier(lisibles > 1 ? titre.startsWith(`${lisibles} points`) : !/points à surveiller/.test(titre), c, `le titre compte les points lisibles à ce niveau (${titre}, ${lisibles} visibles)`);
+    verifier(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), c, "pas de défilement horizontal");
+    await controlerAxe(page, c);
+    verifier(/jamais été sauvegardé/.test(await page.textContent("#etat-sauvegarde")), c, "« Tes données » : aucune sauvegarde");
+    const [fichier] = await Promise.all([page.waitForEvent("download"), rappel.getByRole("button", { name: "Exporter mes données" }).click()]);
+    verifier(/^plan-patrimoine-test-.*\.json$/.test(fichier.suggestedFilename()), c, `fichier téléchargé (${fichier.suggestedFilename()})`);
+    await attendre(page, () => !/Pense à sauvegarder/.test(document.querySelector("#bloc-alertes").textContent));
+    verifier(/Dernière sauvegarde de ce profil/.test(await page.textContent("#etat-sauvegarde")), c, "« Tes données » : date de la sauvegarde");
+    await page.reload({ waitUntil: "load" });
+    await attendre(page, () => document.documentElement.dataset.demarre === "1");
+    verifier(!/Pense à sauvegarder/.test(await page.textContent("#bloc-alertes")), c, "pas de rappel à la visite suivante");
     await ctx.close();
   }
 
@@ -923,7 +1458,7 @@ try {
     await page.keyboard.press("Alt+H");
     await pause(300);
     r = await lireChamp("#p-salaire", "salaireNetMensuel");
-    verifier(/0 €/.test(r.message), c, `discrétion : le message d'erreur n'est pas masqué (obtenu : « ${r.message} »)`);
+    verifier(/0\s€/.test(r.message), c, `discrétion : le message d'erreur n'est pas masqué (obtenu : « ${r.message} »)`);
     await page.keyboard.press("Alt+H");
     await pause(300);
     await page.fill("#p-salaire", "3000");
@@ -979,6 +1514,7 @@ try {
     verifier(r.invalide === "true" && /18/.test(r.message), c, `âge 4 en quittant le champ : message (obtenu : « ${r.message} »)`);
     // Réglages du plan : aucune valeur par défaut hors de ses bornes
     const horsBornes = await page.$$eval('#reglages input[type="number"]', (els) => els.filter((e) => e.validity.rangeUnderflow || e.validity.rangeOverflow).map((e) => `${e.id}=${e.value} [${e.min}, ${e.max}]`));
+    verifier(await page.getAttribute('[data-chemin="hypotheses.simulations"]', "max") === "2000", c, "Réglages : pas plus de scénarios que le calcul n'en tire");
     verifier(horsBornes.length === 0, c, `Réglages : valeurs par défaut hors bornes : ${horsBornes.join(", ")}`);
     await ctx.close();
   }

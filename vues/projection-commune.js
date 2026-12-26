@@ -14,7 +14,7 @@ export function graphiqueEventail(central, eventail, defl) {
   const ligne = (f) => eventail.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(f(p, i) * defl(i)).toFixed(1)}`).join("");
   const bande = eventail.map((p, i) => `${x(i).toFixed(1)},${y(p.p90 * defl(i)).toFixed(1)}`)
     .concat(eventail.map((p, i) => `${x(i).toFixed(1)},${y(p.p10 * defl(i)).toFixed(1)}`).reverse()).join(" ");
-  let svg = `<svg class="graphe" viewBox="0 0 ${GEOM.W} ${GEOM.H}" role="img" aria-label="Éventail des scénarios : placements selon l'âge">${s}`;
+  let svg = `<svg class="graphe" viewBox="0 0 ${GEOM.W} ${GEOM.H}" role="img" tabindex="0" aria-label="Éventail des scénarios : placements selon l'âge">${s}`;
   svg += `<polygon points="${bande}" fill="var(--s1)" fill-opacity="0.16" stroke="none"/>`;
   svg += `<path d="${ligne((p) => p.p10)}" fill="none" stroke="var(--s1)" stroke-width="1" stroke-opacity="0.6"/>`;
   svg += `<path d="${ligne((p) => p.p90)}" fill="none" stroke="var(--s1)" stroke-width="1" stroke-opacity="0.6"/>`;
@@ -97,9 +97,9 @@ export function blocObjectifs(r, attrs = "") {
   const items = [];
   if (r.achat) items.push([`Acheter ta résidence principale (${eur(r.achat.prix)}) à ${r.achat.age} ans`, 1 - r.achatsRates / n]);
   if (R) {
-    items.push([`À ${R.age} ans, avoir plus que tout l'argent que tu as mis`, E[R.iR].probaGain]);
-    items.push([`Arrêter de travailler à ${R.age} ans et te verser ${eur(R.revenu)} par mois jusqu'à ${R.ageFin} ans sans être à court`, R.probaDure]);
-    items.push([`Transmettre à ${R.ageFin} ans au moins le capital que tu avais à ${R.age} ans`, R.probaTransmet]);
+    if (!R.commencee) items.push([`À ${R.age} ans, avoir plus que tout l'argent que tu as mis`, E[R.iR].probaGain]);
+    items.push([`${R.commencee ? "Te verser" : `Arrêter de travailler à ${R.age} ans et te verser`} ${eur(R.revenu)} par mois jusqu'à ${R.ageFin} ans sans être à court`, R.probaDure]);
+    items.push([`Transmettre à ${R.ageFin} ans au moins le capital que tu ${R.commencee ? "as aujourd'hui" : `avais à ${R.age} ans`}`, R.probaTransmet]);
   }
   if (!items.length) return "";
   const niveau = (p) => (p >= 0.9 ? ["Très probable", "var(--s3)"] : p >= 0.7 ? ["Probable", "var(--s4)"] : p >= 0.5 ? ["Incertain", "var(--s2)"] : ["Peu probable", "var(--s2)"]);
@@ -107,6 +107,15 @@ export function blocObjectifs(r, attrs = "") {
     <p class="note" style="margin:4px 0 10px">En suivant le plan, sur ${n} scénarios de marchés tirés au hasard (bonnes et mauvaises années, krachs compris).</p>
     <ul class="objectifs">${items.map(([t, p]) => { const [l, c] = niveau(p); const v = Math.round(100 * p); return `<li><span>${echapper(t)}</span><span class="jauge" role="img" aria-label="${pourcentChances(p)}"><span style="width:${v}%;background:${c}"></span></span><b class="num">${pourcentChances(p)}</b><span class="small muted">${l}</span></li>`; }).join("")}</ul>
   </section>`;
+}
+
+// Les deux chiffres de l'avenir, en euros d'aujourd'hui : placements à la retraite (ou en fin de projection) et retraite simulée
+export function chiffresAvenir(r) {
+  const H = etat.brouillon.hypotheses, C = r.central, R = r.retraite;
+  const reel = (v, i) => v / Math.pow(1 + (H.inflation ?? 0) / 100, i);
+  const iR = R?.iR ?? (H.ageRetraite ?? 64) - C[0].age;
+  const i = iR > 0 && iR < C.length ? iR : C.length - 1; // déjà à la retraite : fin de la projection
+  return { age: C[i].age, placements: reel(C[i].financier, i), total: reel(C[i].net, i), retraite: R, futur: iR > 0 };
 }
 
 // Clé des données de la projection pour l'état actuel (lue par le calcul fiscal de la vue Trajectoire)

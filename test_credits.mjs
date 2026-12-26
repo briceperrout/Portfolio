@@ -95,6 +95,9 @@ verifier("8 prioritaires", pr.credits.map((c) => c.prioritaire).join(","), "true
 verifier("8 rendement prudent", pr.rendementNetPrudent, 2, 0.001);
 pr = prioriserCredits(PLAN, PROFIL({ tmi: "30", credits: [{ ...immo(), id: "l", taux: 3, usage: "locatif", regimeReel: true }] }), AUJ);
 verifier("8 locatif réel net d'impôt", pr.credits[0].coutNet, 3 * (1 - 0.472), 0.02);
+const loueReel = (regime) => prioriserCredits(PLAN, PROFIL({ tmi: "30", proprietaire: true, logement: { usage: "loue", part: 100, valeur: 200000, loyerPercu: 900, regime, creditRestant: 120000, tauxCredit: 3, finCredit: 2046, mensualite: 700 } }), AUJ).credits[0]?.coutNet;
+verifier("8 logement loué vide au réel : 47,2 % déduits", loueReel("reel"), 3 * (1 - 0.472), 0.0001);
+verifier("8 logement loué meublé au réel : 48,6 % déduits", loueReel("lmnp-reel"), 3 * (1 - 0.486), 0.0001);
 pr = prioriserCredits(PLAN, PROFIL({ credits: [{ ...immo(), id: "l", taux: 3, usage: "locatif", regimeReel: false }] }), AUJ);
 verifier("8 locatif micro non déduit", pr.credits[0].coutNet, 3, 0.001);
 pr = prioriserCredits(PLAN, PROFIL({ logement: { creditRestant: 120000, tauxCredit: 1.3, finCredit: 2046, mensualite: 600 } }), AUJ);

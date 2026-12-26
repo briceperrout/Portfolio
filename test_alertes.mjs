@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { PLAN } from "./plan.js";
 import { PLAFONDS } from "./fiscal.js";
-import { detecterAlertes, livretsPleins, derive, av70, fenetreCTO, bilanMensuel, dernierJourCession, SEUIL_DERIVE, desequilibre as desequilibreCharges, SEUIL_DESEQUILIBRE } from "./alertes.js";
+import { detecterAlertes, livretsPleins, derive, av70, fenetreCTO, bilanMensuel, dernierJourCession, SEUIL_DERIVE, desequilibre as desequilibreCharges, SEUIL_DESEQUILIBRE, sauvegardeAncienne } from "./alertes.js";
 import { echeancesProfil, versCSV } from "./calendrier.js";
 import { equilibreContributions, normaliserFoyer } from "./moteur.js";
 import { prevuA, moisEntre } from "./projection.js";
@@ -144,6 +144,20 @@ verifier(!echeancesProfil(PLAN, sansCTO, { aujourdhui: AUJOURDHUI }).some((e) =>
   verifier(!ids(detecterAlertes(plan0, marieP, { aujourdhui: AUJOURDHUI })).includes("desequilibre"), "équilibre communauté : aucune alerte");
   verifier(equilibreContributions({ ...marie, foyer: { actif: false } }, plan0) === null, "équilibre : null hors couple");
   verifier(SEUIL_DESEQUILIBRE.euros === 150, "seuil de déséquilibre exporté");
+}
+
+// Rappel de sauvegarde
+{
+  const J = (s) => new Date(`${s}T12:00:00Z`), S = (depuis, derniere = null) => ({ depuis: J(depuis).toISOString(), derniere: derniere && J(derniere).toISOString() });
+  verifier(sauvegardeAncienne(null, J("2027-01-10")).length === 0, "sauvegarde : non suivie, aucun rappel");
+  verifier(sauvegardeAncienne(S("2027-01-10"), J("2027-01-10")).length === 0, "sauvegarde : aucun rappel le premier jour");
+  const r = sauvegardeAncienne(S("2027-01-10"), J("2027-01-11"));
+  verifier(r.length === 1 && r[0].niveau === "info" && !r[0].min && r[0].action === "exporter" && r[0].cle === "sauvegarde:2027-01", "sauvegarde : rappel dès le lendemain, à tous les niveaux");
+  verifier(sauvegardeAncienne(S("2026-01-10", "2027-01-10"), J("2027-04-09")).length === 0, "sauvegarde : exportée il y a 89 jours, aucun rappel");
+  const v = sauvegardeAncienne(S("2026-01-10", "2027-01-10"), J("2027-04-10"));
+  verifier(v.length === 1 && v[0].titre.includes("10 janvier 2027"), "sauvegarde : exportée il y a 90 jours, rappel avec la date");
+  verifier(ids(detecterAlertes(PLAN, profilAvec(), { aujourdhui: AUJOURDHUI, sauvegarde: S("2026-11-01") })).includes("sauvegarde"), "sauvegarde : rappel dans le centre d'alertes");
+  verifier(!ids(detecter(profilAvec())).includes("sauvegarde"), "sauvegarde : pas de rappel sans suivi (synchronisation active)");
 }
 
 console.log(`test_alertes : ${ok} vérifications OK, ${ko} échec(s)`);

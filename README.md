@@ -106,10 +106,10 @@ Le Monte-Carlo tourne hors du fil principal, dans un Web Worker module, avec un 
 l'annulation des calculs périmés. `projection.js` reste pur.
 
 Côté Worker, le quota OpenAI est strict. Le Durable Object `QuotaIA` réserve un majorant de tokens avant
-chaque appel puis régularise au réel. S'y ajoutent une limite de débit par IP et un budget journalier
+chaque appel puis régularise au réel. S'y ajoutent une limite de débit par réseau et un budget journalier
 par empreinte salée du réseau.
 
-Enfin, les tests : 3 070 vérifications automatisées (2 998 en JavaScript sur 11 suites, 72 en Python),
+Enfin, les tests : 4 054 vérifications automatisées (3 980 en JavaScript sur 12 suites, 74 en Python),
 plus un test de fumée dans un vrai navigateur (Playwright et axe-core : onglets par niveau, hors-ligne,
 import piégé, mobile en 375 px). Mesurée par `node --test --experimental-test-coverage`, la couverture
 atteint environ 92 % des lignes (15 692 sur 17 041, tests et outils exclus) sur les modules que les
@@ -235,7 +235,7 @@ python3 serveur.py 8080
 
 Ouvrez ensuite <http://localhost:8080> dans votre navigateur.
 
-> Les modules ES et le chargement de `prix-m2.json` demandent un serveur HTTP : ouvrir `index.html`
+> Les modules ES et le chargement des prix (`dvf/`) demandent un serveur HTTP : ouvrir `index.html`
 > directement (`file://`) ne fonctionne pas. Le serveur n'écoute que sur `127.0.0.1`.
 
 ### Assistant IA (optionnel)
@@ -255,7 +255,7 @@ Servie en HTTPS (Cloudflare Pages) ou sur `localhost`, l'application s'installe 
 (Safari ou Chrome sur macOS), sur l'écran d'accueil (iOS : Partager, puis « Sur l'écran d'accueil »),
 sous Android et sous Windows. Après la première visite, simulateurs, graphiques et fiches fonctionnent
 sans réseau. Seul l'assistant IA en ligne est suspendu : un bandeau le signale, et l'assistant répond
-alors en mode local. `prix-m2.json` est mis en cache à la première estimation immobilière.
+alors en mode local. Les prix immobiliers (`dvf/`) sont mis en cache département par département, à la première estimation.
 
 > À chaque déploiement qui modifie un fichier du shell (HTML, JS, icônes, polices) ou de `dvf/`,
 > lancez `node outils/empreinte-shell.mjs`. Il réécrit `CACHE_VERSION` et `CACHE_DONNEES` dans

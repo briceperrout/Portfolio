@@ -31,7 +31,7 @@ import { FICHES, VERIFIE_LE } from "./fiches.js";
 import { LEXIQUE, lierTermes } from "./lexique.js";
 import { eur, pct, endettementBancaire, seuilAchatBitcoin, recordBitcoinPerime, revenuImposableDe } from "./moteur.js";
 import { echapper } from "./utilitaires.js";
-import { tauxMarginalEffectif, PRELEVEMENTS, PFU, TAUX_PEL, TAUX_AV_8ANS, OR_PHYSIQUE, ABATTEMENT_AV, enTaux } from "./fiscal.js";
+import { MILLESIME, tauxMarginalEffectif, PRELEVEMENTS, PFU, TAUX_PEL, TAUX_AV_8ANS, OR_PHYSIQUE, ABATTEMENT_AV, enTaux } from "./fiscal.js";
 import { tauxEffectifs, consoliderEtrangers, expositionChange } from "./devises.js";
 import { texteAuNiveau } from "./niveaux.js";
 import { anonymiser } from "./anonymisation.js";
@@ -482,7 +482,17 @@ export function lireHistorique(brut) {
 }
 
 // ---------------------------------------------------------------- prompt et requête cloud
+// Taux remplacés à la main dans « Mon plan » : les projections les utilisent, la règle reste citée à côté
+function tauxModifies(plan) {
+  const g = plan?.fiscalite?.gains ?? {}, or = plan?.fiscalite?.or ?? {};
+  const lignes = [["PEA", g.pea, PRELEVEMENTS.PS_CAPITAL], ["compte-titres", g.cto, PFU], ["assurance-vie", g.assuranceVie, TAUX_AV_8ANS], ["livret bancaire", g.livretBancaire, PFU], ["bitcoin", g.plateformeCrypto, PFU],
+    ["or, prix de vente", or.taxeForfaitaire, OR_PHYSIQUE.taxeForfaitaire], ["or, plus-value", or.plusValue, OR_PHYSIQUE.plusValue], ["or, abattement par an", or.abattementParAnApres2Ans, OR_PHYSIQUE.abattementParAnApres2Ans]]
+    .filter(([, saisi, regle]) => Number.isFinite(saisi) && Math.abs(saisi - regle) > 0.001).map(([nom, saisi, regle]) => `${nom} ${enTaux(saisi)} (règle : ${enTaux(regle)})`);
+  if (Number.isFinite(g.scpi)) lignes.push(`SCPI ${enTaux(g.scpi)} (règle : ta tranche d'imposition et les prélèvements sociaux)`);
+  return lignes;
+}
 export function memoFiscal(plan) {
+  const modifies = tauxModifies(plan);
   const seuil = seuilAchatBitcoin(plan);
   const rec = plan?.bitcoin?.recordDollars ?? 126000;
   const baisse = plan?.bitcoin?.baisseMinPourAcheter ?? 30;
@@ -494,6 +504,7 @@ export function memoFiscal(plan) {
     `- Or physique : aucun intérêt ; à la vente, taxe forfaitaire de ${enTaux(OR_PHYSIQUE.taxeForfaitaire)} du prix total, ou ${enTaux(OR_PHYSIQUE.plusValue)} sur la plus-value (option).`,
     `- Bitcoin : achat uniquement si le cours est au moins ${baisse} % sous le record de ${fmt(rec)} $ (soit ≤ ${fmt(seuil ?? rec * (1 - baisse / 100))} $) ; 5 000 € maximum sur une plateforme.${plan?.bitcoin && recordBitcoinPerime(plan) ? ` Ce record date du ${plan.bitcoin.dateRecord || "?"} et n'a pas été revérifié : la condition est suspendue, invite à le mettre à jour dans les réglages.` : ""}`,
     "- Pinel : dispositif fermé depuis fin 2024.",
+    ...(modifies.length ? [`- Taux remplacés par l'utilisateur dans « Mon plan », utilisés par ses calculs : ${modifies.join(" ; ")}. Donne la règle, et signale l'écart s'il compte pour la réponse.`] : []),
   ].join("\n");
 }
 
@@ -501,7 +512,7 @@ const INSTRUCTIONS = `Tu es l'assistant pédagogique de l'application « Plan Pa
 
 RÈGLES STRICTES
 1. Avant de parler d'un placement, regarde le PROFIL : un compte listé « NON détenu » n'existe pas pour l'utilisateur. Dis-le (« Tu n'as pas d'or ») au lieu de raisonner comme s'il l'avait.
-2. N'invente jamais un taux, un plafond ou une règle fiscale. Appuie-toi uniquement sur le MÉMO FISCAL 2026, les EXTRAITS DE FICHES et le PROFIL. Si l'information manque, dis-le et renvoie vers la fiche la plus proche.
+2. N'invente jamais un taux, un plafond ou une règle fiscale. Appuie-toi uniquement sur le MÉMO FISCAL ${MILLESIME}, les EXTRAITS DE FICHES et le PROFIL. Si l'information manque, dis-le et renvoie vers la fiche la plus proche.
 3. Cite tes sources avec des liens Markdown exacts [Titre exact](#fiche-id), pris uniquement dans l'INDEX DES FICHES. Aucun autre lien.
 4. Le profil est anonymisé : tu connais des pourcentages et des ratios, pas de montants en euros. N'invente aucun montant personnel ; raisonne en % ou renvoie l'utilisateur lire ses chiffres dans l'application.
 5. Style : français, tutoiement, direct, 120 à 200 mots maximum, puces courtes, chiffres clés en **gras**. Pas d'introduction ni de conclusion creuses.
@@ -554,7 +565,7 @@ export function construirePromptSysteme(plan, sections, { estVocal = false, nive
   const consigneNiveau = Object.hasOwn(CONSIGNES_NIVEAU, niveau) ? `\n\n${CONSIGNES_NIVEAU[niveau]}` : ""; // niveau absent ou inconnu : comportement historique
   // En mode vocal (ou débutant), la règle 5 (120-200 mots, puces) est remplacée plutôt que contredite : un modèle rapide suit mal deux consignes opposées.
   const base = estVocal ? INSTRUCTIONS.replace(/^5\. .*$/m, REGLE_STYLE_VOCALE) : niveau === "debutant" ? INSTRUCTIONS.replace(/^5\. .*$/m, REGLE_STYLE_DEBUTANT) : INSTRUCTIONS;
-  return `${base}\n\nMÉMO FISCAL 2026 (prioritaire sur tes connaissances) :\n${memoFiscal(plan)}\n\nINDEX DES FICHES (seules citations autorisées) :\n${index}\n\nEXTRAITS DE FICHES :\n${extraits}\n\n(Fiches vérifiées le ${VERIFIE_LE}.)${consigneNiveau}${vocal}`;
+  return `${base}\n\nMÉMO FISCAL ${MILLESIME} (prioritaire sur tes connaissances) :\n${memoFiscal(plan)}\n\nINDEX DES FICHES (seules citations autorisées) :\n${index}\n\nEXTRAITS DE FICHES :\n${extraits}\n\n(Fiches vérifiées le ${VERIFIE_LE}.)${consigneNiveau}${vocal}`;
 }
 
 // ---------------------------------------------------------------- synthèse vocale (fonctions pures)
@@ -721,12 +732,13 @@ function lignesMois(ctx) {
 function lignesPelOr(ctx) {
   const P = ctx.res?.profil ?? ctx.profil, pl = P?.placements ?? {};
   const pel = Number(pl.pel) || 0, or = Number(pl.orPhysique) || 0;
+  const OR = ctx.plan?.fiscalite?.or ?? OR_PHYSIQUE, tauxPel = ctx.plan?.fiscalite?.gains?.pel ?? TAUX_PEL; // taux de « Mon plan », comme les calculs
   const L = [];
   if (!pel && !or) return ["Dans ton profil, ton PEL et ton or sont à **0 €** : il n'y a ni PEL à casser, ni or à vendre pour ton apport."];
   if (!pel) L.push("Ton PEL est à **0 €** : il n'existe pas dans ton profil.");
-  else L.push(`**PEL (${eur(pel)})** : fait pour l'achat immobilier, il se ferme au moment d'acheter et compte dans l'apport. Fermé avant 2 ans, il perd son taux ; ses intérêts sont taxés à ${enTaux(TAUX_PEL)}.`);
+  else L.push(`**PEL (${eur(pel)})** : fait pour l'achat immobilier, il se ferme au moment d'acheter et compte dans l'apport. Fermé avant 2 ans, il perd son taux ; ses intérêts sont taxés à ${enTaux(tauxPel)}.`);
   if (!or) L.push("Ton or est à **0 €** : tu n'en as pas dans ton profil.");
-  else L.push(`**Or (${eur(or)})** : à la vente, **${enTaux(OR_PHYSIQUE.taxeForfaitaire)}** du prix (≈ ${eur((or * OR_PHYSIQUE.taxeForfaitaire) / 100)}) ou **${enTaux(OR_PHYSIQUE.plusValue)}** de la plus-value, avec abattement de ${enTaux(OR_PHYSIQUE.abattementParAnApres2Ans)} par an après 2 ans. Dans le plan, l'or n'est jamais vendu pour rééquilibrer.`);
+  else L.push(`**Or (${eur(or)})** : à la vente, **${enTaux(OR.taxeForfaitaire)}** du prix (≈ ${eur((or * OR.taxeForfaitaire) / 100)}) ou **${enTaux(OR.plusValue)}** de la plus-value, avec abattement de ${enTaux(OR.abattementParAnApres2Ans)} par an après 2 ans. Dans le plan, l'or n'est jamais vendu pour rééquilibrer.`);
   if (pel && or) L.push("**Ordre logique** : commence par le PEL (prévu pour ça, sans taxe de vente), garde l'or comme dernière réserve.");
   return L;
 }
@@ -1338,7 +1350,7 @@ export function monterAssistant({ getContexte, getCleProfil = () => "exemple:exe
     const derniere = [...etat.fil].reverse().find((m) => m.role === "user")?.texte;
     const question = el.saisie.value.trim() || derniere || "[ma question]";
     const c = ctx();
-    const texte = `Contexte : je t'interroge sur « Plan Patrimoine », un simulateur patrimonial français (fiscalité 2026). N'invente aucun taux ni règle ; signale ce que tu ne sais pas.\n\nMÉMO FISCAL 2026 :\n${memoFiscal(c.plan)}\n\nMON PROFIL (anonymisé) :\n${resumerProfilPourLLM(c) || "(non disponible)"}\n\nMA QUESTION :\n${question}`;
+    const texte = `Contexte : je t'interroge sur « Plan Patrimoine », un simulateur patrimonial français (fiscalité ${MILLESIME}). N'invente aucun taux ni règle ; signale ce que tu ne sais pas.\n\nMÉMO FISCAL ${MILLESIME} :\n${memoFiscal(c.plan)}\n\nMON PROFIL (anonymisé) :\n${resumerProfilPourLLM(c) || "(non disponible)"}\n\nMA QUESTION :\n${question}`;
     let ok = false;
     try { await navigator.clipboard.writeText(texte); ok = true; } catch {
       const t = document.createElement("textarea");

@@ -393,6 +393,7 @@ function simuler(plan, profil, { achat, gauss, detail, per, retraite = null, cho
   let venduA = null;
   const infl = (H.inflation ?? 0) / 100;
   const indiceInflation = fabriqueIndiceInflation(infl, choc);
+  const epargneRetraite = (y, age) => (retraite?.epargne > 0 && age >= retraite.age ? retraite.epargne * indiceInflation(y) : 0);
   let regime = "normal"; // régime de marché du tirage (corrélations dynamiques)
   // Événements de vie (montants en euros d'aujourd'hui)
   const evts = (profil.evenements ?? []).filter((e) => Number(e.age) > 0);
@@ -455,7 +456,7 @@ function simuler(plan, profil, { achat, gauss, detail, per, retraite = null, cho
       point.classes = { ...v };
       const actif = age < (H.ageRetraite ?? 64);
       point.salaire = actif ? profil.salaireNetMensuel * facteur : 0;
-      point.epargne = actif ? profil.epargneMensuelle * (H.epargneSuitLeSalaire ? facteur : 1) + (achete ? loyer * indiceInflation(y) - (y < finPret ? mensAn(y) : 0) - chargesAn(y) / 12 : 0) : -(achete ? (y < finPret ? mensAn(y) : 0) + chargesAn(y) / 12 : 0);
+      point.epargne = actif ? profil.epargneMensuelle * (H.epargneSuitLeSalaire ? facteur : 1) + (achete ? loyer * indiceInflation(y) - (y < finPret ? mensAn(y) : 0) - chargesAn(y) / 12 : 0) : epargneRetraite(y, age) - (achete ? (y < finPret ? mensAn(y) : 0) + chargesAn(y) / 12 : 0);
       point.retraitNet = retraite && age >= retraite.age ? besoinA(retraite, age) * indiceInflation(y) : 0;
       point.cumulPER = cumulPER;
       point.impotPlacements = impotsSortie(planT(y), v, base, y, profil, tauxDe(planT(y)));
@@ -491,7 +492,8 @@ function simuler(plan, profil, { achat, gauss, detail, per, retraite = null, cho
     // 2. Épargne de l'année (s'arrête à la retraite), corrigée du crédit et du loyer
     const facteurEp = H.epargneSuitLeSalaire ? facteur : 1;
     const actif = age < (H.ageRetraite ?? 64);
-    let ep = actif ? profil.epargneMensuelle * facteurEp * 12 : 0;
+    // Retraité : ce que sa pension laisse au-delà de ses dépenses, relevé de l'inflation
+    let ep = actif ? profil.epargneMensuelle * facteurEp * 12 : epargneRetraite(y, age) * 12;
     // Événements de vie : pause d'épargne (année sabbatique…)
     const evAn = evtsDe(age);
     if (evAn.some((e) => e.type === "pause")) ep = 0;
@@ -681,16 +683,24 @@ const quantile = (tri, q) => {
 // Paramètres de la retraite par capitalisation pour un profil
 export function parametresRetraite(plan, profil) {
   const R = plan.retraite ?? {}, H = plan.hypotheses;
-  const revenu = Math.max(0, Number(profil.retraite?.revenu) > 0 ? Number(profil.retraite.revenu) : R.revenuMensuelDefaut ?? 0);
-  const pension = Math.max(0, Number(profil.retraite?.pension) || R.pensionDefaut || 0);
   const ageLegal = H.ageRetraite ?? 64;
-  const ageFin = ageLegal + (R.dureeAnnees ?? 30);       // le revenu est versé jusqu'à 94 ans
+  // Retraite déjà commencée : la personne s'est déclarée retraitée, ou son âge dépasse l'âge légal. Elle part d'aujourd'hui.
+  const ageAuj = Math.ceil(profil.age ?? 0), retraite = profil.statutPro === "retraite", commencee = retraite || ageAuj > ageLegal;
+  // Revenu non saisi : les dépenses actuelles pour un retraité, sinon la valeur par défaut du plan
+  const defaut = retraite && Number(profil.depensesMensuelles) > 0 ? Number(profil.depensesMensuelles) : R.revenuMensuelDefaut ?? 0;
+  const revenu = Math.max(0, Number(profil.retraite?.revenu) > 0 ? Number(profil.retraite.revenu) : defaut);
+  const pension = Math.max(0, Number(profil.retraite?.pension) || R.pensionDefaut || 0);
+  // Le revenu est versé jusqu'à 94 ans, et pendant au moins 5 ans quand on a déjà dépassé cet âge ou presque
+  const ageFin = Math.max(ageLegal + (R.dureeAnnees ?? 30), commencee ? ageAuj + 5 : 0);
   // Départ anticipé possible si le capital le permet ; jamais après l'âge légal
   const choisi = Number(profil.retraite?.ageDepart) || 0;
-  const age = choisi > 0 ? Math.min(ageLegal, Math.max(Math.round(choisi), Math.ceil(profil.agePrincipal ?? profil.age ?? 0))) : ageLegal;
+  const age = commencee ? ageAuj : choisi > 0 ? Math.min(ageLegal, Math.max(Math.round(choisi), Math.ceil(profil.agePrincipal ?? profil.age ?? 0))) : ageLegal;
   // La retraite publique n'est versée qu'à partir de son âge (âge légal public par défaut), même si l'on s'arrête avant
-  const agePension = Math.max(age, Number(profil.retraite?.agePension) || plan.retraitePublique?.ageLegal || ageLegal);
-  return { age, ageLegal, ageFin, duree: ageFin - age, revenu, pension, agePension, besoin: Math.max(0, revenu - pension), anticipe: age < ageLegal };
+  const agePensionSaisi = Number(profil.retraite?.agePension) || plan.retraitePublique?.ageLegal || ageLegal;
+  const agePension = retraite || (commencee && agePensionSaisi <= (profil.agePrincipal ?? ageAuj)) ? age : Math.max(age, agePensionSaisi);
+  // Retraité dont la pension dépasse les dépenses : il continue d'épargner la différence, sans dépasser l'épargne qu'il a saisie
+  const epargne = retraite ? Math.max(0, Math.min(Number(profil.epargneMensuelle) || 0, pension - revenu)) : 0;
+  return { age, ageLegal, ageFin, duree: ageFin - age, revenu, pension, agePension, besoin: Math.max(0, revenu - pension), anticipe: age < ageLegal && !commencee, commencee, epargne };
 }
 // Plan dont l'âge de fin d'activité est celui du départ choisi, projeté jusqu'à 94 ans
 function planDepart(plan, age, ageFin) {
@@ -813,7 +823,7 @@ function centralEtRetraite(planSaisi, profilSaisi, { inclureAchat = true, prolon
   // Retraits : ordre fiscalement optimal choisi par `profil.retraite.priorite` (transmettre / consommer)
   const strategie = STRATEGIES_DECUMULATION.includes(profil.retraite?.priorite) ? profil.retraite.priorite : "transmettre";
   const infl = (plan.hypotheses.inflation ?? 0) / 100;
-  const base = { age: PR.age, revenu: PR.revenu, pension: PR.pension, agePension: PR.agePension, strategie };
+  const base = { age: PR.age, revenu: PR.revenu, pension: PR.pension, agePension: PR.agePension, epargne: PR.epargne, strategie };
   const choix = choisirOrdre(plan, profil, { achat, per, retraite: base, fiscF, infl, iR });
   const retraite = { ...base, ordreEtape3: choix.ordre };
   const central = choix.points;
@@ -823,12 +833,13 @@ function centralEtRetraite(planSaisi, profilSaisi, { inclureAchat = true, prolon
   return { profil, PR, plan, achat, per, iR, retraite, central, decumulation };
 }
 
+export const SIMULATIONS_MAX = 2000; // au-delà, le calcul serait trop long sur un téléphone
 // `legere` (niveau Débutant) : mêmes tirages (même graine, même nombre) donc même probaDure, mais sans l'éventail
 // ni le détail « après impôts » ni la recherche des revenus possibles ; `eventail` vaut alors null.
 // `tirages` : nombre de scénarios imposé (recherches rapides ; sans lui, celui du plan).
 export function projeter(planSaisi, profilSaisi, { inclureAchat = true, prolonger = true, analyseRetraite = true, fiscF = null, legere = false, tirages = null } = {}) {
   const { profil, PR, plan, achat, per, iR, retraite, central, decumulation } = centralEtRetraite(planSaisi, profilSaisi, { inclureAchat, prolonger, fiscF });
-  const n = Math.max(50, Math.min(2000, tirages ?? plan.hypotheses.simulations ?? 500));
+  const n = Math.max(50, Math.min(SIMULATIONS_MAX, tirages ?? plan.hypotheses.simulations ?? 500));
   const gauss = generateur(20261111);
   const correl = preparerCorrelations(plan.hypotheses);
   const chemins = [];
@@ -970,7 +981,7 @@ export function evaluerRetraite(ctx, { age, revenu = ctx.PR.revenu, scenarios = 
   const reel = (v, i) => v / Math.pow(1 + infl, i);
   // Retraite publique estimée automatiquement : elle dépend de l'âge d'arrêt (trimestres, décote)
   const pensionA = profil.retraite?.pensionParAge?.[age] ?? { pension: PR.pension, agePension: PR.agePension };
-  const base = { age, revenu, pension: pensionA.pension, agePension: Math.max(age, pensionA.agePension) };
+  const base = { age, revenu, pension: pensionA.pension, agePension: PR.commencee ? PR.agePension : Math.max(age, pensionA.agePension), epargne: PR.epargne };
   // Ordre de l'étape 3 choisi sur le scénario central, mis en cache par (âge, revenu)
   const cle = `${age}|${revenu}`;
   if (!ctx.ordres) ctx.ordres = new Map();
@@ -1080,10 +1091,17 @@ function varierLevier(plan, profil, cle, signe, ecarts) {
 export function sensibilite(planSaisi, profilSaisi, { inclureAchat = true, ecarts = {} } = {}) {
   const E = { ...ECARTS_SENSIBILITE, ...ecarts };
   const profil = normaliserFoyer(planSaisi, profilSaisi);
-  const mesure = (plan, p) => resumerScenario(projeterCentral(plan, p, { inclureAchat }), { inflation: plan.hypotheses.inflation })?.patrimoineRetraite ?? null;
+  // Déjà à la retraite : plus d'âge de départ à choisir, et l'effet se mesure en fin de projection (à l'âge de départ, rien n'a encore bougé)
+  const { commencee, age: ageDepart, ageFin } = parametresRetraite(planSaisi, profil);
+  const mesure = (plan, p) => {
+    const r = projeterCentral(plan, p, { inclureAchat }), S = resumerScenario(r, { inflation: plan.hypotheses.inflation });
+    if (!S || !commencee) return S?.patrimoineRetraite ?? null;
+    const fin = r.central[r.central.length - 1];
+    return fin.financier / Math.pow(1 + (Number(plan.hypotheses.inflation) || 0) / 100, fin.annees);
+  };
   const base = mesure(planSaisi, profil);
   if (base == null) return null;
-  const leviers = LEVIERS_SENSIBILITE.map(({ cle, libelle }) => {
+  const leviers = LEVIERS_SENSIBILITE.filter(({ cle }) => cle !== "age" || !commencee).map(({ cle, libelle }) => {
     const cote = (signe) => {
       const v = varierLevier(planSaisi, profil, cle, signe, E);
       const valeur = mesure(v.plan, v.profil);
@@ -1092,7 +1110,7 @@ export function sensibilite(planSaisi, profilSaisi, { inclureAchat = true, ecart
     return { cle, libelle, ecart: E[cle], bas: cote(-1), haut: cote(1) };
   }).filter((l) => l.bas && l.haut);
   leviers.sort((a, b) => Math.abs(b.haut.valeur - b.bas.valeur) - Math.abs(a.haut.valeur - a.bas.valeur));
-  return { base, ecarts: E, leviers };
+  return { base, ecarts: E, leviers, age: commencee ? ageFin : ageDepart };
 }
 
 // Calculs exécutables hors du fil principal (calcul-worker.js, via ui/calcul.js) : liste fermée, entrées et sorties
@@ -1148,7 +1166,7 @@ export function simulerCrise(planSaisi, profilSaisi, { crise, ageDebut, inclureA
   const plan = planDepart(planSaisi, PR.age, PR.ageFin);
   const achat = inclureAchat ? achatPourProjection(plan, profil) : null;
   const per = analyser(plan, profil).per;
-  const base = { age: PR.age, revenu: PR.revenu, pension: PR.pension, agePension: PR.agePension };
+  const base = { age: PR.age, revenu: PR.revenu, pension: PR.pension, agePension: PR.agePension, epargne: PR.epargne };
   // Ordre choisi sans la crise (on ne connaît pas la crise à l'avance), puis appliqué aux trois trajectoires
   const retraite = { ...base, ordreEtape3: choisirOrdre(plan, profil, { achat, per, retraite: base, infl: (plan.hypotheses.inflation ?? 0) / 100, iR: PR.age - profil.age }).ordre };
   const C = CRISES[crise];

@@ -7,9 +7,11 @@ import { mensualitePret, impotLocatif, impotPlusValue, plusValueImmo, surtaxePlu
 import { validerProfil, incoherencesProfil } from "./ui/commun.js";
 import { FICHES } from "./fiches.js";
 import { LEXIQUE } from "./lexique.js";
+import { comparerTaux, planFiscal } from "./evolution-fiscale.js";
 import { readFileSync, readdirSync } from "node:fs";
 import { chargerPrix, chargerDepartement, departementCharge, departementDe, definirLecteur, reinitialiser, chercherCommunes, libelleCommune, estimer, estimerLoyer } from "./immobilier.js";
 
+const FICHES_TEXTE = readFileSync(new URL("./fiches.js", import.meta.url), "utf8");
 let ok = 0, ko = 0;
 const verifier = (nom, obtenu, attendu, tol = 1) => {
   const bon = typeof attendu === "number" ? Math.abs(obtenu - attendu) <= tol : obtenu === attendu;
@@ -248,7 +250,7 @@ const relance = "relance python3 outils/decouper-dvf.py";
 // d'un refactor ; une évolution des règles fiscales se fait dans un commit dédié.
 // Les montants dépendent des taux de PRELEVEMENTS (PS 17,2 % foncier et PV immo, IR PV immo 19 %, PS capital 18,6 %).
 {
-  // impotLocatif : un même jeu d'entrées dans les quatre régimes (TMI 30 % + PS 17,2 % = 47,2 %)
+  // impotLocatif : un même jeu d'entrées dans les quatre régimes (TMI 30 % + prélèvements sociaux : 47,2 % en vide, 48,6 % en meublé)
   const E = { loyers: 12000, charges: 2000, interets: 3000, tmi: 30, amortissement: 6000 };
   let r = impotLocatif({ regime: "micro", ...E });
   verifier("loc micro imposable (abattement 30 %)", r.imposable, 8400, 0.01);
@@ -258,10 +260,10 @@ const relance = "relance python3 outils/decouper-dvf.py";
   verifier("loc réel impôt", r.impot, 3304, 0.01);
   r = impotLocatif({ regime: "lmnp-micro", ...E });
   verifier("loc LMNP micro imposable (abattement 50 %)", r.imposable, 6000, 0.01);
-  verifier("loc LMNP micro impôt", r.impot, 2832, 0.01);
+  verifier("loc LMNP micro impôt", r.impot, 2916, 0.01);
   r = impotLocatif({ regime: "lmnp-reel", ...E });
   verifier("loc LMNP réel imposable (− amortissement)", r.imposable, 1000, 0.01);
-  verifier("loc LMNP réel impôt", r.impot, 472, 0.01);
+  verifier("loc LMNP réel impôt", r.impot, 486, 0.01);
   // Depuis la règle du déficit foncier : 1 000 € de déficit hors intérêts imputés sur le revenu global (économie au taux marginal)
   r = impotLocatif({ regime: "reel", loyers: 4000, charges: 3000, interets: 2000, tmi: 30 });
   verifier("loc réel déficitaire ramené à 0", r.imposable, 0, 0);
@@ -307,18 +309,18 @@ const relance = "relance python3 outils/decouper-dvf.py";
   // Depuis les amortissements différés (art. 39 C II) : l'amortissement non déduit des premières années (5 667 € par an,
   // plus que le résultat) n'est plus perdu, il est reporté ; l'impôt reste nul jusqu'à l'année 17 au lieu de 9, d'où un
   // TRI plus élevé et un effort plus faible. Les 20 dotations (113 333 €) sont toutes déduites avant la revente :
-  // l'impôt sur la plus-value ne change pas.
+  // l'impôt sur la plus-value ne change pas. Prélèvements sociaux du meublé à 18,6 % : + 1,4 % des loyers imposables (195 €).
   pr = projetLocatifDe(PLAN_LOC, profilProjet("lmnp-reel"));
   verifier("projet LMNP réel 1re année imposable", pr.anneeImposable, 17, 0);
   an = analyseLocatif(PLAN_LOC, pr, 20);
-  verifier("analyse LMNP réel TRI", an.tri, 0.0714723, 1e-6);
+  verifier("analyse LMNP réel TRI", an.tri, 0.0714177, 1e-6);
   verifier("analyse LMNP réel TRI PEA", an.triPEA, 0.0706781, 1e-6);
   verifier("analyse LMNP réel amortissements réintégrés (20 × 5 666,67)", an.amortissementsReintegres, 113333.33, 0.01);
   verifier("analyse LMNP réel impôt PV (amortissements réintégrés)", an.impotPV, 24568.55, 0.01);
   verifier("analyse LMNP réel final", an.final, 272620.93, 0.01);
-  verifier("analyse LMNP réel effort total", an.effortTotal, 107060.26, 0.01);
+  verifier("analyse LMNP réel effort total", an.effortTotal, 107255.58, 0.01);
   verifier("analyse LMNP réel cash-flow 1re année", an.cashflow1, -5828.65, 0.01);
-  verifier("analyse LMNP réel PEA net", an.peaNet, 269652.25, 0.01);
+  verifier("analyse LMNP réel PEA net", an.peaNet, 269856.52, 0.01);
   verifier("analyse sans projet", analyseLocatif(PLAN_LOC, null), null);
 
   // fluxLocatif : seuil du micro-foncier (15 000 € de loyers annuels)
@@ -367,7 +369,7 @@ const relance = "relance python3 outils/decouper-dvf.py";
   verifier("micro-BIC longue durée par défaut : 50 %", impotLocatif(M).imposable, 6000, 0.01);
   verifier("micro-BIC tourisme classé : 50 %", impotLocatif({ ...M, typeMeuble: "tourismeClasse" }).imposable, 6000, 0.01);
   verifier("micro-BIC tourisme non classé : 30 %", impotLocatif({ ...M, typeMeuble: "tourismeNonClasse" }).imposable, 8400, 0.01);
-  verifier("micro-BIC tourisme non classé : impôt", impotLocatif({ ...M, typeMeuble: "tourismeNonClasse" }).impot, 3964.8, 0.01);
+  verifier("micro-BIC tourisme non classé : impôt", impotLocatif({ ...M, typeMeuble: "tourismeNonClasse" }).impot, 4082.4, 0.01);
   r = impotLocatif({ ...M, loyers: 16000, typeMeuble: "tourismeNonClasse" });
   verifier("tourisme non classé > 15 000 € : réel LMNP", r.regime, "lmnp-reel");
   verifier("tourisme non classé > 15 000 € : bascule signalée", r.bascule, true);
@@ -382,7 +384,7 @@ const relance = "relance python3 outils/decouper-dvf.py";
   verifier("le type de meublé ne change rien à la location vide", impotLocatif({ ...M, regime: "micro", typeMeuble: "tourismeNonClasse" }).imposable, 8400, 0.01);
   // Bien loué meublé de tourisme non classé, 1 000 € de charges, valeur 200 000 € (amortissement 200 000 × 85 % / 30)
   const meuble = (loyer, typeMeuble) => { const p = loue(loyer); p.logement = { ...p.logement, regime: "lmnp-micro", typeMeuble }; return p; };
-  verifier("flux non classé 12 000 €/an : impôt micro 30 %", fluxLocatif(PLAN_LOC, meuble(1000, "tourismeNonClasse")).impot, 3964.8, 0.01);
+  verifier("flux non classé 12 000 €/an : impôt micro 30 %", fluxLocatif(PLAN_LOC, meuble(1000, "tourismeNonClasse")).impot, 4082.4, 0.01);
   let fm = fluxLocatif(PLAN_LOC, meuble(1300, "tourismeNonClasse"));
   verifier("flux non classé 15 600 €/an : réel LMNP", fm.regime, "lmnp-reel");
   verifier("flux non classé 15 600 €/an : bascule signalée", fm.microDepasse, true);
@@ -516,7 +518,7 @@ const relance = "relance python3 outils/decouper-dvf.py";
   verifier("LMNP : déficit antérieur imputé sur le reste", rm.deficitUtilise, 2500, 0.01);
   verifier("LMNP : imposable (7 000 − 3 000 − 2 500)", rm.imposable, 1500, 0.01);
   r = impotLocatif({ regime: "lmnp-reel", loyers: 12000, charges: 2000, interets: 3000, amortissement: 2000, amortissementsDifferes: 1000, deficitsMeuble: 2500, tmi: 30 });
-  verifier("LMNP : impôt sur l'imposable après stocks (1 500 × 47,2 %)", r.impot, 708, 0.01);
+  verifier("LMNP : impôt sur l'imposable après stocks (1 500 × 48,6 %)", r.impot, 729, 0.01);
   verifier("LMNP : le déficit meublé ne réduit pas l'impôt sur les autres revenus", impotLocatif({ regime: "lmnp-reel", loyers: 4000, charges: 9000, interets: 0, tmi: 30 }).impot, 0, 0);
   // Suite : déficit de 2 000 € l'année 0, puis l'amortissement absorbe chaque année le résultat (1 000 €) : le déficit n'est jamais
   // utilisé et expire après l'année 10, l'amortissement différé s'accumule (3 000 + 10 × 2 000)
@@ -584,6 +586,45 @@ const relance = "relance python3 outils/decouper-dvf.py";
   verifier("message : fin déductible, rien à signaler", msg({ tauxCredit: 2, mensualite: 1000 }), 0, 0);
   verifier("message : fin saisie, rien à signaler", msg({ finCredit: an0 + 10 }), 0, 0);
   verifier("message : pas de crédit, rien à signaler", msg({ creditRestant: 0 }), 0, 0);
+}
+
+// Bien loué : le taux du crédit saisi est utilisé (le taux du plan ne sert que s'il manque)
+{
+  const an0 = new Date().getFullYear();
+  const P = (l) => normaliserFoyer(PLAN, { age: 40, salaireNetMensuel: 3500, epargneMensuelle: 500, depensesMensuelles: 2800, tmi: "30", pays: "FR", placements: { livretA: 15000 }, pea: {}, assuranceVie: {}, proprietaire: true,
+    logement: { usage: "loue", part: 100, valeur: 200000, loyerPercu: 900, chargesAn: 1000, regime: "reel", creditRestant: 100000, finCredit: an0 + 15, ...l } });
+  const interets = (l) => fluxLocatif(PLAN, P(l), 0).interets;
+  verifier("bien loué : taux du crédit absent, taux du plan", interets({ tauxCredit: null }), interets({ tauxCredit: PLAN.achatRP.tauxCredit }), 0.01);
+  verifier("bien loué : crédit à 0 %, aucun intérêt", interets({ tauxCredit: 0 }), 0, 0);
+  // 100 000 € à 1 % puis 6 % : la 1re année, un peu moins que capital × taux
+  verifier("bien loué : crédit à 1 %", interets({ tauxCredit: 1 }), 970, 10);
+  verifier("bien loué : crédit à 6 %", interets({ tauxCredit: 6 }), 5885, 30);
+  verifier("bien loué : des intérêts plus élevés réduisent l'impôt au réel", fluxLocatif(PLAN, P({ tauxCredit: 6 }), 0).impot < fluxLocatif(PLAN, P({ tauxCredit: 1 }), 0).impot - 2000, true);
+}
+
+// Prélèvements sociaux des loyers : 17,2 % en location vide, 18,6 % en location meublée (LFSS 2026, L. 136-8 IV CSS)
+{
+  const E = { loyers: 12000, charges: 2000, interets: 3000, tmi: 0, amortissement: 0 };
+  const ps = (regime, x = {}) => { const r = impotLocatif({ regime, ...E, ...x }); return Math.round((1000 * r.impot) / r.imposable) / 10; };
+  verifier("prélèvements : micro-foncier", ps("micro"), PRELEVEMENTS.PS_PATRIMOINE, 0.001);
+  verifier("prélèvements : réel foncier", ps("reel"), PRELEVEMENTS.PS_PATRIMOINE, 0.001);
+  verifier("prélèvements : micro-BIC", ps("lmnp-micro"), PRELEVEMENTS.PS_CAPITAL, 0.001);
+  verifier("prélèvements : LMNP au réel", ps("lmnp-reel"), PRELEVEMENTS.PS_CAPITAL, 0.001);
+  verifier("prélèvements : hausse simulée ajoutée (vide)", ps("micro", { dPS: 2 }), PRELEVEMENTS.PS_PATRIMOINE + 2, 0.001);
+  verifier("prélèvements : hausse simulée ajoutée (meublé)", ps("lmnp-micro", { dPS: 2 }), PRELEVEMENTS.PS_CAPITAL + 2, 0.001);
+  const lignes = comparerTaux(PLAN, { dPS: 1 }).filter((l) => l.e.startsWith("locatif"));
+  verifier("comparateur : une ligne par type de location", JSON.stringify(lignes.map((l) => [l.avant, Math.round(l.apres * 10) / 10])), "[[17.2,18.2],[18.6,19.6]]");
+  // La simulation d'évolution fiscale s'applique bien au calcul des loyers meublés
+  const meuble = normaliserFoyer(PLAN, { age: 40, salaireNetMensuel: 3500, epargneMensuelle: 500, depensesMensuelles: 2800, tmi: "30", pays: "FR", placements: { livretA: 15000 }, pea: {}, assuranceVie: {}, proprietaire: true, logement: { usage: "loue", part: 100, valeur: 200000, loyerPercu: 1000, chargesAn: 0, regime: "lmnp-micro" } });
+  const avant = fluxLocatif(PLAN, meuble, 0), apres = fluxLocatif(planFiscal(PLAN, { dPS: 1 }), meuble, 0);
+  verifier("évolution fiscale : +1 point sur les loyers meublés", apres.impot - avant.impot, avant.imposable / 100, 0.01);
+  // Fiche : le même studio dans les quatre régimes, avec les taux du moteur
+  const lignesFiche = FICHES_TEXTE.match(/titre: "Le même studio dans les quatre régimes"[\s\S]*?\] \}/)[0];
+  const studio = { loyers: 7800, charges: 1500, interets: 4500, amortissement: 4750, tmi: 30 };
+  for (const [nom, regime] of [["Micro-foncier", "micro"], ["Réel foncier", "reel"], ["Micro-BIC", "lmnp-micro"]]) {
+    const lu = Number(lignesFiche.match(new RegExp(`"${nom}", "[^"]*", "([\\d \u00a0\u202f]+) €`))[1].replace(/\D/g, ""));
+    verifier(`fiche régimes : impôt du studio en ${nom}`, lu, impotLocatif({ regime, ...studio }).impot, 1);
+  }
 }
 
 console.log(`${ok} tests réussis, ${ko} échecs`);

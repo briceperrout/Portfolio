@@ -36,7 +36,7 @@ export const niveauAProposer = (c, niveau) => (c.horsNiveau?.bouton && !visible(
  */
 const unique = (nom, suite) => ({ debutant: { nom, suite }, intermediaire: { nom, suite }, avance: { nom, suite } });
 /** Nom court de la barre du bas (téléphone), par niveau. */
-export const nomCourt = (vue, niveau) => ({ profil: ["Situation", "Profil"], reequilibrage: ["Plan du mois", "Rééquilibrage"], trajectoire: ["Avenir", "Trajectoire"] }[vue]?.[niveau === "debutant" ? 0 : 1] ?? nomVue(vue, niveau));
+export const nomCourt = (vue, niveau) => ({ profil: ["Situation", "Profil"], reequilibrage: ["Ce mois-ci", "Ce mois-ci"], trajectoire: ["Avenir", "Trajectoire"], retraite: ["Retraite", "Retraite"] }[vue]?.[niveau === "debutant" ? 0 : 1] ?? nomVue(vue, niveau));
 export const LIBELLES_VUES = {
   accueil: unique("Accueil", "accueil"),
   profil: { n: 1, debutant: { nom: "Ma situation", suite: "ta situation" }, intermediaire: { nom: "Mon profil", suite: "ton profil" }, avance: { nom: "Mon profil", suite: "ton profil" } },
@@ -53,6 +53,14 @@ export const LIBELLES_VUES = {
 const entree = (vue, niveau) => LIBELLES_VUES[vue]?.[NIVEAUX.includes(niveau) ? niveau : "avance"];
 /** Nom de la vue au niveau donné (« Mon plan du mois »). Vue inconnue : chaîne vide. */
 export const nomVue = (vue, niveau) => entree(vue, niveau)?.nom ?? "";
+/**
+ * Texte écrit avec les noms Avancé (« Mon profil », « Trajectoire »…, ou « onglet Trajectoire ») : mêmes renvois, avec les noms du niveau donné.
+ * @param {string} texte @param {string} niveau
+ */
+export const nomsAuNiveau = (texte, niveau) => ["profil", "reequilibrage", "trajectoire", "retraite"].reduce((t, vue) => {
+  const avant = nomVue(vue, "avance"), apres = nomVue(vue, niveau);
+  return avant === apres ? t : t.replace(new RegExp(`(«\\s?|onglet )${avant}(?![\\wÀ-ÿ])`, "g"), `$1${apres}`);
+}, texte);
 /** Libellé de l'onglet : numéroté pour les 4 étapes (« 2. Mon plan du mois »), sinon le nom seul. */
 export const libelleOnglet = (vue, niveau) => { const n = LIBELLES_VUES[vue]?.n; return n ? `${n}. ${nomVue(vue, niveau)}` : nomVue(vue, niveau); };
 /** Texte du bouton « Étape N : … → » (sans l'« Étape N : » ni la flèche). */
@@ -67,7 +75,7 @@ const I = "intermediaire", A = "avance";
 export const MATRICE = {
   profil: {
     // « Toi »
-    "p-situation": I, "p-risque": I, "p-statut-pro": I,
+    "p-situation": I, "p-risque": I,
     // « Ton activité d'indépendant » (bloc entier) et résidence fiscale
     "bloc-independant": A, "p-pays": A, "ligne-impot-pays": A,
     // « Ton budget »
@@ -114,7 +122,7 @@ export const MATRICE = {
   },
   // Retraite : ids du gabarit de rendreRetraite() (app.js). En Débutant la page est remplacée par « ret-simple » + « ret-verdict-bloc » (data-seul).
   retraite: {
-    "ret-hypotheses": I, "ret-objectifs": I, "ret-age": I, "bloc-liberte": I, "bloc-pension": I, "ret-resultat": I, "ret-capital": I,
+    "ret-reponse": I, "ret-hypotheses": I, "ret-objectifs": I, "ret-age": I, "bloc-liberte": I, "bloc-pension": I, "ret-resultat": I, "ret-capital": I,
     "r-loyers": A, "ret-decaissement": A, "ret-impots": A, "ret-economie-retraits": I, "ret-ordre-retraits": A, "r-priorite": A,
   },
 };

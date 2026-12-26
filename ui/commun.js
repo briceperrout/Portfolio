@@ -4,12 +4,18 @@
 import { PLAN } from "../plan.js";
 import { PRELEVEMENTS, PFU } from "../fiscal.js";
 import { dureeCredit, DUREE_CREDIT_SUPPOSEE } from "../locatif.js";
+import { coller } from "../utilitaires.js";
 export { echapper } from "../utilitaires.js";
 
 // État global de l'application : rempli par app.js (Object.assign) une fois le profil par défaut connu.
 export const etat = {};
 
 export const $ = (s) => document.querySelector(s);
+/**
+ * L'élément est-il affiché ? Deux réponses à croiser : dans une section repliée, Chrome donne encore une place à ses éléments, et
+ * Safari 18 les dit visibles (il leur donnerait même le focus). checkVisibility n'existe qu'à partir de Safari 17.4. @param {Element} el
+ */
+export const estAffiche = (el) => el.getClientRects().length > 0 && (!el.checkVisibility || el.checkVisibility());
 export const clone = (x) => JSON.parse(JSON.stringify(x));
 export const lire = (o, chemin) => chemin.split(".").reduce((a, k) => (a == null ? undefined : a[k]), o);
 export function ecrire(o, chemin, v) {
@@ -60,6 +66,8 @@ export function migrerPlan(stocke) {
     if ((stocke?.version ?? 1) < 12 && plan.fiscalite?.gains?.pel === PFU) plan.fiscalite.gains.pel = PLAN.fiscalite.gains.pel;
     // Version 12 : date de vérification du record du bitcoin ; un record saisi n'a pas été vérifié par le site
     if ((stocke?.version ?? 1) < 12 && plan.bitcoin && (plan.bitcoin.recordDollars !== PLAN.bitcoin.recordDollars || plan.bitcoin.dateRecord !== PLAN.bitcoin.dateRecord)) plan.bitcoin.recordVerifieLe = "";
+    // Version 13 : plus-value sur l'or à 36,2 % (17,2 % de prélèvements sociaux) au lieu de 37,6 %
+    if ((stocke?.version ?? 1) < 13 && plan.fiscalite?.or?.plusValue === 37.6) plan.fiscalite.or.plusValue = PLAN.fiscalite.or.plusValue;
     plan.version = PLAN.version;
   }
   return plan;
@@ -80,6 +88,36 @@ export const memo = {
     return true;
   },
 };
+
+// ---------------------------------------------------------------- sauvegardes et stockage durable
+// « sauvegarde:<profil> » = { depuis, derniere } : début du suivi et dernier export, propres à cet appareil (jamais synchronisés).
+const JOUR = 86400000;
+export const cleSauvegarde = (c) => `sauvegarde:${cle(c)}`;
+/** Suivi du profil ouvert, commencé au premier appel ; null sur l'exemple. @param {Date} [maintenant] */
+export function suivreSauvegarde(maintenant = new Date()) {
+  if (proches.courant.col === "exemple") return null;
+  const k = cleSauvegarde(proches.courant), connu = memo.get(k);
+  if (connu?.depuis) return connu;
+  const neuf = { depuis: maintenant.toISOString(), derniere: null };
+  memo.set(k, neuf);
+  return neuf;
+}
+/** Un fichier de ce profil existe à cette date ; une date illisible ou plus ancienne que la dernière connue est ignorée. @param {Date} [date] */
+export function noterSauvegarde(date = new Date()) {
+  const s = suivreSauvegarde();
+  if (!s || Number.isNaN(date.getTime()) || (s.derniere && new Date(s.derniere) >= date)) return;
+  memo.set(cleSauvegarde(proches.courant), { ...s, derniere: date.toISOString() });
+}
+/** Demande au navigateur de ne pas effacer les données quand il manque de place ; après un refus, redemandé au bout de 30 jours. */
+export async function demanderStockageDurable(maintenant = new Date()) {
+  try {
+    const s = navigator.storage;
+    if (!s?.persist || await s.persisted()) return;
+    if (maintenant.getTime() - (memo.get("stockage-durable-demande") ?? 0) < 30 * JOUR) return;
+    memo.set("stockage-durable-demande", maintenant.getTime());
+    await s.persist();
+  } catch { /* fonction absente ou refusée : le rappel de sauvegarde reste */ }
+}
 
 // ---------------------------------------------------------------- données enregistrées illisibles
 const PREFIXE_ILLISIBLE = "illisible:";
@@ -510,7 +548,8 @@ export function incoherencesProfil(p) {
     if (ep > revenus + 0.5) ajouter("epargneMensuelle", foyer === "marie"
       ? "L'épargne du couple dépasse vos deux salaires réunis : baisse l'épargne ou vérifie les salaires."
       : "Ton épargne dépasse ton salaire : baisse l'épargne ou corrige le salaire.");
-    if (dep > revenus + 0.5) ajouter("depensesMensuelles", foyer === "marie"
+    // Un retraité puise normalement dans son capital : le calcul le prévoit
+    if (dep > revenus + 0.5 && p.statutPro !== "retraite") ajouter("depensesMensuelles", foyer === "marie"
       ? "Les dépenses du couple dépassent vos deux salaires réunis : le plan suppose que vous ne puisez pas dans l'épargne chaque mois. Vérifie les montants."
       : "Tes dépenses dépassent ton salaire : le plan suppose que tu ne puises pas dans ton épargne chaque mois. Vérifie les deux montants.");
     if (foyer === "concubin") {
@@ -588,7 +627,8 @@ export function marquerChamp(el, message) {
   }
   el.setAttribute("aria-invalid", "true");
   m.hidden = false;
-  if (m.textContent !== message) m.textContent = message;
+  const texte = coller(message); // comme collerPonctuation, pour ne pas annoncer deux fois le même message
+  if (m.textContent !== texte) m.textContent = texte;
 }
 
 // Profils des proches : état partagé par app.js et les vues (Suivi, calendrier)
@@ -640,6 +680,9 @@ export function repereAge(ages, i, pas = GEOM.pasAge) {
 // Couleurs : ordre catégoriel validé (adjacent), bourse → SCPI
 export const ORDRE = ["bourse", "bitcoin", "prudent", "or", "projet", "securite", "scpi"];
 export const COULEUR = { bourse: "--s1", bitcoin: "--s2", prudent: "--s3", or: "--s4", projet: "--s5", securite: "--s6", scpi: "--s7" };
+/** Méthode de calcul, repliée sous le résultat : rien n'est retiré, mais la réponse se lit d'abord. */
+export const methode = (html, titre = "Comment c'est calculé") => `<details class="pourquoi methode"><summary>${titre}</summary><p>${html}</p></details>`;
+export const COULEUR_FAMILLE = { abri: "--s6", prudent: "--s4", dynamique: "--s1" }; // les trois familles (grouperAllocation)
 
 // Types d'événements de vie (menu et libellés des bascules du plan)
 export const TYPES_EV = [["entree", "Rentrée d'argent"], ["depense", "Dépense"], ["pause", "Pause d'épargne"]];
@@ -650,7 +693,7 @@ export const pause = () => new Promise((r) => setTimeout(r, 0));
 // Sections repliables : un titre, son chiffre clé, le détail au clic. L'état ouvert survit aux nouveaux rendus.
 const plisOuverts = new Set();
 const insecable = (t) => t.replace(/ (k€|M€|€|%|ans)/g, "\u00a0$1");
-export const ouvrirPli = (id, titre, cle = "") => `<details class="pli" data-pli="${id}"${plisOuverts.has(id) ? " open" : ""}><summary><h3>${titre}</h3><span class="pli-cle" id="cle-${id}">${insecable(cle)}</span></summary>`;
+export const ouvrirPli = (id, titre, cle = "", h = "h3") => `<details class="pli" data-pli="${id}"${plisOuverts.has(id) ? " open" : ""}><summary><${h}>${titre}</${h}><span class="pli-cle" id="cle-${id}">${insecable(cle)}</span></summary>`;
 export const poserCle = (id, texte) => { const e = document.getElementById(`cle-${id}`); if (e) e.textContent = insecable(texte); };
 /** Un tableau à faire glisser se parcourt aussi au clavier : il reçoit le focus et un nom. */
 export function tableauxAuClavier(racine) {
@@ -669,14 +712,68 @@ export function surveillerTableaux(racine) {
   window.addEventListener("resize", revoir);
   revoir();
 }
+// Le texte d'une <option> peut servir de valeur, celui d'un <textarea> est une saisie : on n'y touche pas
+const SANS_COLLER = "script, style, option, textarea, [contenteditable]";
+/** Ponctuation jamais seule en début de ligne, dans tout ce qui s'affiche sous cet élément, maintenant et à chaque rendu. @param {HTMLElement} racine */
+export function collerPonctuation(racine) {
+  const noeud = (n) => {
+    const v = n.nodeValue, c = coller(v);
+    if (c !== v && !n.parentElement?.closest(SANS_COLLER)) n.nodeValue = c;
+  };
+  const dans = (n) => {
+    if (n.nodeType === Node.TEXT_NODE) return noeud(n);
+    if (n.nodeType !== Node.ELEMENT_NODE) return;
+    const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) noeud(w.currentNode);
+  };
+  dans(racine);
+  new MutationObserver((ms) => { for (const m of ms) m.type === "characterData" ? noeud(m.target) : m.addedNodes.forEach(dans); })
+    .observe(racine, { childList: true, subtree: true, characterData: true });
+}
 /** Amène un élément à l'écran, en ouvrant les sections repliées qui le contiennent. */
 export function montrer(el) {
   for (let d = el?.closest("details"); d; d = d.parentElement?.closest("details")) d.open = true;
   el?.scrollIntoView({ block: "center" });
+}
+/**
+ * Page redessinée pendant qu'on y navigue au clavier ou au lecteur d'écran : si l'élément actif a disparu, le focus revient
+ * au même élément (par son id), sinon au titre du bloc le plus proche encore affiché. Sans cela, il repart en haut de la page.
+ * @param {HTMLElement} racine
+ */
+export function garderFocus(racine) {
+  let dernier = null;
+  racine.addEventListener("focusin", (e) => {
+    const el = /** @type {HTMLElement} */ (e.target), parents = [];
+    for (let p = el.parentElement; p && p !== racine; p = p.parentElement) parents.push(p);
+    dernier = { el, id: el.id, pli: /** @type {HTMLElement | null} */ (el.closest("details.pli"))?.dataset.pli, parents };
+  });
+  const essayer = (el) => { if (!el || !estAffiche(el)) return false; el.focus({ preventScroll: true }); return document.activeElement === el; };
+  new MutationObserver(() => {
+    if (!dernier || dernier.el.isConnected || document.activeElement !== document.body) return;
+    const { id, pli, parents } = dernier; dernier = null;
+    if (id && essayer(document.getElementById(id))) return;
+    if (pli && essayer(racine.querySelector(`details[data-pli="${CSS.escape(pli)}"] > summary`))) return;
+    for (const p of parents) {
+      if (!p.isConnected) continue;
+      const cible = [...p.querySelectorAll("summary, h2, h3, button, a[href], input, select")].find((x) => estAffiche(x) && !x.closest("summary :is(h2, h3)"));
+      if (!cible) continue;
+      if (/^H[23]$/.test(cible.tagName)) /** @type {HTMLElement} */ (cible).tabIndex = -1;
+      if (essayer(cible)) return;
+    }
+  }).observe(racine, { childList: true, subtree: true });
 }
 export function suivrePlis(racine) {
   racine.addEventListener("toggle", (e) => {
     const id = e.target.dataset?.pli; if (!id) return;
     plisOuverts[e.target.open ? "add" : "delete"](id);
   }, true);
+}
+
+// Confirmation brève, au-dessus de la barre du bas : une action vient de réussir. Dite aux lecteurs d'écran (role="status"), elle
+// s'efface seule ; le message détaillé, s'il existe, reste à sa place dans la page. Aucun montant ici.
+let finConfirmation;
+export function confirmer(texte) {
+  const z = $("#confirmation"); if (!z) return;
+  z.textContent = texte; clearTimeout(finConfirmation);
+  finConfirmation = setTimeout(() => { z.textContent = ""; }, 5000);
 }

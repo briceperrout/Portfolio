@@ -2,9 +2,12 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<!-- Mêmes règles que _headers, pour les hébergeurs qui l'ignorent (GitHub Pages) ; frame-ancestors n'existe qu'en en-tête -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Plan Patrimoine</title>
-<meta name="description" content="Simulateur patrimonial, fiscal, immobilier et retraite pour les épargnants français. Local-first : vos données restent dans votre navigateur.">
+<meta name="description" content="Simulateur patrimonial, fiscal, immobilier et retraite pour les épargnants français. Tes données restent dans ton navigateur.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#1d5c48" media="(prefers-color-scheme: light)">
@@ -35,7 +38,7 @@
   --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --r: 10px;
   /* Tailles de texte : huit crans, aucun autre (12, 13, 14, 16, 18, 22, 28, 36 px) ; le dernier est réservé au total de l'accueil */
-  --t-xs: 0.75rem; --t-s: 0.8125rem; --t-m: 0.875rem; --t-l: 1rem; --t-xl: 1.125rem; --t-2xl: 1.375rem; --t-3xl: 1.75rem; --t-4xl: 2.25rem;
+  --t-xs: 0.75rem; --t-s: 0.875rem; --t-m: 0.9375rem; --t-l: 1rem; --t-xl: 1.125rem; --t-2xl: 1.375rem; --t-3xl: 1.75rem; --t-4xl: 2.25rem;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #0f1312; --surface: #181d1b; --fg: #edf1ef; --muted: #a5aea9; --faint: #7d8681;
@@ -61,7 +64,7 @@
   @page { margin: 12mm; }
   body { background: #fff; font-size: 10.5pt; }
   .wrap { max-width: none; padding: 0; }
-  .barre-bas, .outils, nav.onglets, .bandeau-scenario, #cta-decouverte, #badge-avances, #selecteur-niveau, dialog.decouverte, .fs-saisie, header.top .ligne-actions, .barre-actions, .etape, button, .bouton, .ligne-actions button, #btn-discret, #btn-theme { display: none !important; }
+  .confirmation, .bulle, .profil-resultat, input[type="range"], .barre-bas, .outils, nav.onglets, .bandeau-scenario, #cta-decouverte, #badge-avances, #selecteur-niveau, dialog.decouverte, .fs-saisie, header.top .ligne-actions, .barre-actions, .etape, button, .bouton, .ligne-actions button, #btn-discret, #btn-theme { display: none !important; }
   .panneau, .tuile, table, figure, svg { break-inside: avoid; }
   .panneau { box-shadow: none !important; border: 1px solid var(--line); }
   input, select, textarea { border: 0 !important; background: none !important; box-shadow: none !important; appearance: none; -webkit-appearance: none; }
@@ -104,7 +107,8 @@ nav.onglets a:focus-visible, button:focus-visible, input:focus-visible, select:f
 .grille { display: grid; grid-template-columns: minmax(0, 330px) minmax(0, 1fr); gap: 20px; align-items: start; }
 @media (max-width: 860px) { .grille { grid-template-columns: minmax(0, 1fr); } }
 .panneau { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; min-width: 0; }
-.pile { display: grid; gap: 16px; min-width: 0; }
+.pile { display: grid; gap: 16px; min-width: 0; } .pile > .pile:empty { display: none; }
+@media (min-width: 761px) { .panneau { padding: 20px; } .pile { gap: 20px; } }
 /* Tirages Monte-Carlo en cours dans le Worker (vues/projection-commune.js) : contenu précédent atténué, message en tête */
 .calcul-en-cours { background: var(--surface); border: 1px dashed var(--line); border-radius: var(--r); padding: 12px 16px; margin: 0; color: var(--muted); font-size: var(--t-m); }
 [aria-busy="true"] > :not(.calcul-en-cours):not(:focus-within) { opacity: 0.55; }
@@ -132,6 +136,34 @@ nav.onglets a:focus-visible, button:focus-visible, input:focus-visible, select:f
 .saisie span { padding-right: 8px; color: var(--muted); font-size: var(--t-s); white-space: nowrap; }
 .saisie input:not([type="checkbox"]) { min-width: 60px; } td .saisie { min-width: 104px; } /* jamais trop étroit pour lire ce qu'on tape */
 .saisie input:disabled { color: var(--muted); }
+.saisie > input[type="number"] { appearance: textfield; } .saisie > input[type="number"]::-webkit-inner-spin-button { appearance: none; margin: 0; } /* sans flèches : montants alignés, plus de place */
+/* Montant avec espaces (ui/saisie.js) : dessiné à la place du nombre brut, sauf pendant la saisie ou en couleurs forcées */
+.saisie[data-lu]::before { content: attr(data-lu); content: attr(data-lu) / ""; order: 1; display: flex; justify-content: flex-end; width: 0; transform: translateX(-8px); white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
+.saisie[data-lu] > span { order: 2; }
+.saisie[data-lu]:has(> input:disabled)::before { color: var(--muted); }
+.saisie[data-lu]:focus-within::before { display: none; }
+.saisie[data-lu]:not(:focus-within) > input { color: transparent; }
+@media (forced-colors: active) { .saisie[data-lu]::before { display: none; } }
+/* Curseurs : toute la ligne, 44 px de haut pour le doigt */
+input[type="range"].curseur { width: 100%; height: 44px; margin: 0; accent-color: var(--accent); cursor: pointer; touch-action: pan-y; }
+.champ-curseur { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-items: baseline; }
+.champ-curseur label { font-size: var(--t-m); }
+.champ-curseur output { font: 700 var(--t-l)/1.2 var(--font-display); }
+.champ-curseur > :is(input, p) { grid-column: 1 / -1; }
+.champ-curseur p { margin: 0; }
+.curseur-bornes { display: flex; justify-content: space-between; margin-top: -6px !important; }
+#cur-epargne { margin: -6px 0; }
+/* Mon profil : le résultat reste en haut de l'écran pendant qu'on remplit */
+.profil-resultat { position: sticky; top: 8px; z-index: 5; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; margin-bottom: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); box-shadow: 0 -12px 0 var(--bg), 0 4px 14px rgb(0 0 0 / 0.08); }
+.profil-resultat a { display: grid; color: inherit; text-decoration: none; border-radius: 6px; }
+.profil-resultat a:hover b { color: var(--accent); }
+.profil-resultat a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.profil-resultat b { font: 700 var(--t-l)/1.25 var(--font-display); }
+.profil-resultat :is(span, small) { font-size: var(--t-s); line-height: 1.35; color: var(--muted); }
+.profil-resultat small.bouge { color: var(--fg); font-weight: 600; }
+#profil-resultat[aria-busy="true"] > * { opacity: 1; } /* reste net pendant le recalcul : il se lit en continu */
+.profil-resultat > p { grid-column: 1 / -1; margin: 0; }
+#profil :is(input, select, textarea, button, summary) { scroll-margin-top: 110px; }
 .saisie.auto { border-color: var(--accent); background: var(--accent-soft); }
 /* Saisie refusée ou incohérente (aria-invalid posé par app.js) : pas :invalid natif, qui marquerait 3 250 € avec step="100" */
 .saisie:has(> input[aria-invalid="true"]) { border-color: var(--warn); background: var(--warn-soft); box-shadow: 0 0 0 1px var(--warn); }
@@ -157,10 +189,20 @@ legend { font-family: var(--font-display); font-weight: 700; padding: 0; margin-
 @media (max-width: 900px) { .tuiles.quatre { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .tuiles.trois { grid-template-columns: minmax(0, 1fr); } } /* « Mon avenir en 3 chiffres » : une tuile par ligne sur téléphone */
 @media (max-width: 560px) { .tuiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.tuile { background: var(--bg); border-radius: 8px; padding: 10px 12px; display: grid; gap: 2px; }
+.tuile { background: var(--bg); border-radius: 8px; padding: 10px 12px; display: grid; gap: 2px; align-content: start; }
 .tuile span { font-size: var(--t-s); color: var(--muted); }
 .tuile b { font-family: var(--font-display); font-size: var(--t-xl); }
-.graphe { width: 100%; height: auto; display: block; }
+.graphe { width: 100%; height: auto; display: block; touch-action: pan-y; } /* glisser de côté lit les valeurs, glisser vers le haut fait défiler */
+.graphe:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.confirmation { position: fixed; z-index: 60; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: calc(100vw - 32px); padding: 12px 18px; border-radius: var(--r); background: var(--fg); color: var(--bg); font-weight: 600; box-shadow: 0 6px 24px rgb(0 0 0 / .25); pointer-events: none; }
+.confirmation:empty { opacity: 0; } .confirmation:not(:empty)::before { content: "✓"; content: "✓" / ""; margin-right: 8px; }
+/* Transitions courtes : page qui change, détail qu'on ouvre, confirmation */
+@keyframes apparait { from { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  main > section, .s-ouvre > :not(summary) { animation: apparait .18s ease-out; }
+  .confirmation { transition: opacity .2s ease; }
+  button, .bouton, summary, .barre-bas a { transition: background-color .15s ease, border-color .15s ease; }
+}
 .graphe text { fill: var(--muted); font-size: 12px; font-family: var(--font-body); }
 .graphe .grille-l { stroke: var(--line); stroke-width: 1; }
 .graphe .axe { stroke: var(--faint); stroke-width: 1; }
@@ -211,6 +253,7 @@ table { border-collapse: collapse; width: 100%; font-size: var(--t-m); }
 th { text-align: left; font-weight: 600; color: var(--muted); font-size: var(--t-xs); text-transform: uppercase; letter-spacing: 0.04em; }
 th, td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
 td.m, th.m { text-align: right; white-space: nowrap; }
+tr:not(.ligne-choisie) > :is(th, td):first-child { padding-left: 0; } tr:not(.ligne-choisie) > :is(th, td):last-child { padding-right: 0; } /* bords alignés sur le titre du bloc */
 tr:last-child td { border-bottom: 0; }
 ol.etapes { margin: 10px 0 0; padding-left: 20px; color: var(--muted); font-size: var(--t-m); display: grid; gap: 4px; }
 .deux { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
@@ -229,7 +272,6 @@ ul.consignes li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap
 /* Réglages */
 .reglages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
 @media (max-width: 960px) { .reglages { grid-template-columns: minmax(0, 1fr); } }
-.groupe h2 { margin-bottom: 4px; }
 .groupe .aide { color: var(--muted); font-size: var(--t-m); margin: 0 0 12px; }
 .groupe table input { width: 100%; min-width: 64px; }
 .groupe td { padding: 4px; }
@@ -240,7 +282,8 @@ button.principal { background: var(--accent); color: var(--accent-ink); border-c
 button.lien { border: 0; background: none; padding: 4px 6px; color: var(--muted); font-weight: 500; }
 button:disabled { opacity: 0.5; cursor: default; }
 .apercu { margin-bottom: 16px; }
-.groupe.large { grid-column: 1 / -1; }
+.groupe.large:has(> details[open]) { grid-column: 1 / -1; } /* repliée, elle tient dans une colonne */
+@media (max-width: 560px) { .reglages { gap: 8px; } }
 .groupe td:first-child .saisie input { min-width: 84px; }
 .legende { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: var(--t-m); }
 .legende span { white-space: nowrap; }
@@ -256,6 +299,7 @@ td .lien-fiche { color: inherit; font-weight: inherit; text-decoration: underlin
 .carte-guide { grid-column: 1 / -1; background: var(--accent-soft); border-color: transparent; }
 .carte-guide .etiquette { justify-self: start; }
 .carte p { margin: 0; color: var(--muted); font-size: var(--t-m); }
+@media (max-width: 560px) { .cartes { gap: 8px; } .carte { padding: 10px 14px; gap: 2px; } .carte p { font-size: var(--t-s); line-height: 1.4; } }
 .fiche-detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; max-width: 760px; }
 .fiche-detail > * { min-width: 0; }
 .fiche-detail h3 { margin-bottom: 8px; }
@@ -291,13 +335,14 @@ ul.echeances li:last-child { border-bottom: 0; }
 
 /* Pages en étapes */
 .etape { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin: 0 0 16px; }
-.etape p { margin: 0; color: var(--muted); max-width: 75ch; }
+.etape p, p.intro { margin: 0; color: var(--muted); max-width: 75ch; }
 .etape p b { color: var(--fg); }
 .colonnes-profil { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
 @media (max-width: 860px) { .colonnes-profil { grid-template-columns: minmax(0, 1fr); } }
 #profil .proches { border-bottom: 1px solid var(--line); margin-bottom: 16px; padding-bottom: 16px; }
 #profil .proches .champ { max-width: 520px; }
 .suite { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; margin-top: 16px; }
+#bloc-donnees, #bloc-synchro { margin-top: 16px; }
 .suite b { font-family: var(--font-display); font-size: var(--t-xl); margin-left: 6px; }
 a.bouton { display: inline-block; font-weight: 600; border-radius: 8px; padding: 8px 14px; text-decoration: none;
   border: 1px solid var(--line); background: var(--surface); color: var(--fg); white-space: nowrap; }
@@ -313,6 +358,10 @@ details.autres-actions { margin-top: 12px; }
 details.autres-actions > summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: var(--t-m); }
 details.autres-actions > ol.a-faire { margin-top: 12px; }
 details.toutes-fiches > summary { cursor: pointer; color: var(--accent); font-size: var(--t-l); }
+details > summary.small, details.toutes-fiches > summary { list-style: none; cursor: pointer; }
+details > summary.small::-webkit-details-marker, details.toutes-fiches > summary::-webkit-details-marker { display: none; }
+details > summary.small::before, details.toutes-fiches > summary::before { content: ""; display: inline-block; vertical-align: 2px; width: 6px; height: 6px; margin: 0 9px 0 2px; border: solid var(--accent); border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+details[open] > summary.small::before, details.toutes-fiches[open] > summary::before { transform: rotate(45deg); }
 ul.familles { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 8px; font-size: var(--t-m); }
 ul.familles li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; align-items: baseline; }
 .compte-titre { display: flex; align-items: baseline; gap: 8px; }
@@ -364,7 +413,7 @@ ul.infos li::before { content: "i"; width: 20px; height: 20px; border-radius: 50
 .panneau.attention h2 { color: var(--warn); }
 a.terme { color: inherit; text-decoration: underline dotted; text-decoration-color: var(--faint); text-underline-offset: 3px; }
 a.terme:hover, a.terme:focus-visible { color: var(--accent); text-decoration-color: var(--accent); }
-a.aide-lien { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; font-size: var(--t-xs); font-weight: 700;
+a.aide-lien { padding: 1px 5px; border-radius: 9px; /* en ligne, collé au dernier mot : jamais seul à la ligne */ font-size: var(--t-xs); font-weight: 700;
   border: 1px solid var(--line); background: var(--bg); color: var(--muted); text-decoration: none; margin-left: 6px; vertical-align: 1px; }
 a.aide-lien { position: relative; } a.aide-lien::after { content: ""; position: absolute; inset: -12px -6px; } /* zone à toucher plus grande que le rond */
 a.aide-lien:hover, a.aide-lien:focus-visible { border-color: var(--accent); color: var(--accent); }
@@ -383,7 +432,7 @@ a.aide-lien:hover, a.aide-lien:focus-visible { border-color: var(--accent); colo
 /* Trajectoire par tranches */
 .mini-barre { display: flex; gap: 2px; height: 14px; min-width: 140px; }
 .mini-barre span { height: 100%; border-radius: 3px; min-width: 2px; }
-td.bascules { font-size: var(--t-s); color: var(--muted); min-width: 200px; }
+td.bascules { font-size: var(--t-s); color: var(--muted); min-width: 300px; } #tr-tranches td:first-child { white-space: nowrap; }
 td.bascules div + div { margin-top: 3px; }
 ul.bascules { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
 ul.bascules li { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 10px; font-size: var(--t-m); }
@@ -396,8 +445,9 @@ ul.bascules li b.quand { font-family: var(--font-display); }
 tr.ligne-choisie td { background: var(--act-soft); }
 tr.ligne-ideale td:first-child { font-weight: 700; }
 ul.objectifs { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-ul.objectifs li { display: grid; grid-template-columns: minmax(0, 1fr) 120px 52px 90px; gap: 10px; align-items: center; font-size: var(--t-m); }
-@media (max-width: 640px) { ul.objectifs li { grid-template-columns: minmax(0, 1fr) 60px; } ul.objectifs li .jauge { grid-column: 1 / -1; grid-row: 2; } ul.objectifs li .small { grid-column: 2; } }
+ul.objectifs li { display: grid; grid-template-columns: minmax(0, 1fr) 120px 104px 112px; gap: 10px; align-items: center; font-size: var(--t-m); }
+@media (max-width: 640px) { ul.objectifs li { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: start; } ul.objectifs li > span:first-child { grid-row: 1 / 3; } ul.objectifs li :is(b, .small) { text-align: right; } ul.objectifs li .jauge { grid-column: 1 / -1; grid-row: 3; margin: 4px 0 8px; } }
+ul.objectifs li :is(b, .small) { white-space: nowrap; }
 .sous-bloc { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 4px; }
 .sous-bloc h3 { font-size: var(--t-m); }
 .jauge { display: block; height: 8px; border-radius: 4px; background: var(--bg); overflow: hidden; }
@@ -416,6 +466,7 @@ ul.endettement { list-style: none; margin: 0; padding: 0; display: grid; gap: 14
 ol.mode { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; max-width: 75ch; }
 .saisie-releve td { vertical-align: middle; }
 .saisie-releve .saisie { max-width: 150px; margin-left: auto; }
+@media (max-width: 480px) { .saisie-releve :is(th, td) { padding-left: 4px; padding-right: 4px; font-size: var(--t-s); } .saisie-releve th { font-size: var(--t-xs); letter-spacing: 0; } .saisie-releve td .saisie { max-width: 112px; } .saisie-releve .saisie span { padding-right: 6px; } }
 .depot { margin-top: 10px; padding: 12px; border: 2px dashed var(--line); border-radius: 10px; }
 .depot.survol { border-color: var(--accent); background: var(--accent-soft); }
 .depot input[type="file"] { max-width: 100%; }
@@ -439,8 +490,15 @@ html.discret .apercu-brut td.nombre { filter: blur(6px); }
 .etape-ideale > h3 { display: flex; align-items: baseline; gap: 10px; margin: 18px 0 0; font-family: var(--font-display); font-size: var(--t-xl); }
 .etape-ideale > h3 .num { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: var(--t-m); flex: none; }
 .etape-ideale > p { margin: 0; color: var(--muted); font-size: var(--t-m); }
-.produits { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 12px; }
-.produit { display: grid; gap: 8px; align-content: start; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; min-width: 0; }
+.produits { align-items: start; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 12px; }
+.produit > summary { display: grid; grid-template-columns: minmax(0, 1fr) auto 12px; gap: 4px 10px; align-items: center; min-height: 48px; cursor: pointer; list-style: none; }
+.produit > summary::-webkit-details-marker { display: none; }
+.produit > summary::after { content: ""; grid-column: 3; grid-row: 1; width: 7px; height: 7px; border: solid var(--accent); border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-2px, -2px); }
+.produit[open] > summary::after { transform: rotate(-135deg); }
+.produit > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.produit .resume { grid-column: 1 / -1; color: var(--muted); font-size: var(--t-m); padding-bottom: 6px; } .produit[open] .resume { display: none; }
+.produit[open] { padding-bottom: 14px; } .produit > p, .produit > ul { margin: 0 0 8px; }
+.produit { align-content: start; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 4px 14px; min-width: 0; }
 .produit.fait { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
 .produit .tete { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
 .produit h4 { margin: 0; font-size: var(--t-l); }
@@ -448,7 +506,7 @@ html.discret .apercu-brut td.nombre { filter: blur(6px); }
 .produit .pourquoi { margin: 0; font-size: var(--t-m); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .chips li { font-size: var(--t-s); padding: 3px 8px; border-radius: 999px; background: var(--bg); color: var(--fg); }
-.pour-toi { display: flex; gap: 8px; align-items: flex-start; border-top: 1px solid var(--line); padding-top: 8px; font-size: var(--t-m); }
+.pour-toi { border-top: 1px solid var(--line); padding-top: 8px; font-size: var(--t-m); }
 .etat-pt { font-size: var(--t-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; padding: 3px 7px; border-radius: 6px; white-space: nowrap; flex: none; }
 .etat-pt.fait { background: var(--accent-soft); color: var(--accent); }
 .etat-pt.afaire { background: var(--act-soft); color: var(--act); }
@@ -531,7 +589,7 @@ html:not([data-niveau="debutant"]) [data-seul="debutant"] { display: none !impor
 .evenement input[type="number"], textarea { border: 1px solid var(--bord-champ); border-radius: 8px; background: var(--bg); color: var(--fg); padding: 7px 8px; font: inherit; min-width: 0; }
 .evenement input:disabled { color: var(--muted); }
 @media (max-width: 640px) { .evenement { grid-template-columns: 1fr 1fr; } .evenement .ev-suppr { grid-column: 1 / -1; justify-self: start; } }
-html.discret input[type="number"]:not(:focus) { filter: blur(6px); }
+html.discret input[type="number"]:not(:focus), html.discret .saisie[data-lu]::before { filter: blur(6px); }
 html.discret .num { letter-spacing: 0.05em; }
 /* Assistant : bouton dans l'en-tête + panneau de discussion (les montants de ses réponses sont masqués par Alt + H comme le reste) */
 .assistant { position: fixed; right: 16px; bottom: 16px; z-index: 40; font-family: var(--font-body); }
@@ -582,6 +640,10 @@ html.discret .num { letter-spacing: 0.05em; }
 #bandeau-corrections details { flex-basis: 100%; }
 #bandeau-corrections summary { cursor: pointer; }
 #bandeau-corrections ul { margin: 6px 0 0; padding-left: 18px; overflow-wrap: anywhere; }
+/* Message d'attente : après 0,7 s seulement, pour ne pas clignoter quand l'app est déjà sur l'appareil */
+#chargement { margin: 24px 0; padding: 16px; border: 1px dashed var(--line); border-radius: var(--r); background: var(--surface); color: var(--muted); animation: chargement-visible 1ms .7s both; }
+html[data-demarre] #chargement { display: none; }
+@keyframes chargement-visible { from { visibility: hidden; } to { visibility: visible; } }
 #ecran-secours { position: fixed; inset: 0; z-index: 10000; overflow: auto; padding: 32px 16px; background: var(--bg); color: var(--fg); }
 #ecran-secours > * { max-width: 640px; margin-left: auto; margin-right: auto; }
 #ecran-secours h1 { font-size: var(--t-2xl); margin-top: 0; }
@@ -654,10 +716,13 @@ html[data-niveau="debutant"] #profil details.pli > summary::before, html[data-ni
 .titre-plis { margin: 14px 0 0; }
 @media (max-width: 480px) {
   details.pli > summary { padding: 6px 0; }
-  details.pli > summary > .pli-cle { flex: 0 0 100%; padding-left: 24px; }
+  details.pli > summary > .pli-cle { flex: 0 0 100%; box-sizing: border-box; padding-left: 24px; }
   th.m { white-space: normal; }
   /* Tableaux de chiffres : la première colonne reste visible quand on fait glisser */
   table.col-fixe th:first-child, table.col-fixe td:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); box-shadow: 1px 0 0 var(--line); }
+  .tableau-fiche th { white-space: normal; }
+  .fiche-detail table.col-fixe :is(th, td):first-child { background: var(--bg); min-width: 90px; max-width: 45vw; }
+  .fiche-detail .encart table.col-fixe :is(th, td):first-child { background: inherit; }
   table.col-fixe tr.ligne-choisie td:first-child { background: var(--act-soft); }
   td.verdict-achat { min-width: 120px; }
   table.table-cartes td.texte { display: block; text-align: left; }
@@ -680,20 +745,44 @@ html[data-niveau="debutant"] #profil details.pli > summary::before, html[data-ni
    « Modifications non enregistrées ». */
 .outils, .etats { display: flex; align-items: center; gap: 8px; } .etats { margin-left: auto; }
 .outils .assistant-bouton { min-height: 40px; white-space: nowrap; }
-header.top { align-items: center; gap: 8px 16px; }
+header.top { align-items: center; gap: 4px 16px; }
+html:not([data-vue="accueil"]) header.top .sous-titre { display: none; }
 nav.onglets a { padding: 10px 11px; }
 .ac-hero .lien-fiche { display: inline-block; padding: 13px 4px; margin: -13px 0; }
 .tiroir { flex: 1 1 100%; min-width: 0; display: flex; flex-direction: column; }
-.tiroir .ligne-actions { order: -1; }
-header.top nav.onglets { margin: 8px 0 16px; }
+.tiroir .ligne-actions { order: -1; column-gap: 12px; }
+header.top nav.onglets { margin: 4px 0 16px; }
 .icone { flex: none; }
 /* Accueil */
-.ac-grille { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.ac-grille { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .ac-hero, #ac-alertes { margin-bottom: 16px; }
 #ac-alertes:has(#bloc-alertes[hidden]) { display: none; }
 #ac-alertes { padding: 0 16px; border-left: 4px solid var(--warn); } #ac-alertes summary { min-height: 48px; display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; }
 #ac-alertes summary::after { content: "›"; margin-left: auto; color: var(--muted); font-size: var(--t-2xl); } #ac-alertes[open] summary::after { transform: rotate(90deg); }
 .ac-hero .note { margin: 4px 0 0; }
+.ac-hero:has(> #ac-repartition) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 40px; align-items: center; }
+.ac-barre { display: grid; gap: 4px; font-size: var(--t-m); color: var(--muted); margin-bottom: 10px; }
+.ac-barre .barre { height: 18px; margin: 0; } .ac-barre .barre i { min-width: 3px; border-radius: 4px; }
+.ac-legende { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: var(--t-m); } .ac-legende li { white-space: nowrap; }
+@media (max-width: 760px) { .ac-hero:has(> #ac-repartition) { grid-template-columns: minmax(0, 1fr); } }
+/* Plan du mois : une ligne par mouvement, à toucher pour l'explication */
+.mvts-titre { margin: 18px 0 2px; font-size: var(--t-m); color: var(--muted); font-weight: 600; }
+.mvts { list-style: none; margin: 0; padding: 0; } .mvts > li { border-bottom: 1px solid var(--line); } .mvts > li:last-child { border-bottom: 0; }
+div.mvt, .mvt > summary { display: grid; grid-template-columns: minmax(0, 1fr) auto 12px; gap: 2px 12px; align-items: baseline; padding: 11px 0; list-style: none; }
+.mvt > summary { cursor: pointer; } .mvt > summary::-webkit-details-marker { display: none; }
+.mvt > summary::after { content: ""; grid-column: 3; grid-row: 1; width: 7px; height: 7px; border: solid var(--accent); border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-3px, -3px); }
+.mvt[open] > summary::after { transform: rotate(-135deg); }
+.mvt > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.mvt-nom { font-size: var(--t-l); } .mvt-montant { font-family: var(--font-display); font-size: var(--t-xl); white-space: nowrap; }
+.mvt-note { grid-column: 1 / -1; color: var(--muted); font-size: var(--t-m); }
+.mvt-part { grid-column: 1 / 3; height: 5px; margin-top: 4px; border-radius: 3px; background: var(--accent-soft); } .mvt-part i { display: block; height: 100%; min-width: 3px; border-radius: 3px; background: var(--accent); }
+.mvt-detail { background: var(--accent-soft); border-radius: 8px; padding: 8px 12px 10px; margin: 0 0 12px; font-size: var(--t-m); } .mvt-detail p { margin: 4px 0 0; } .mvt-detail ul { margin: 6px 0 0; padding-left: 18px; }
+.piste { grid-column: 2 / -1; display: grid; gap: 2px; } .piste-titre { font-family: var(--font-display); } .piste ul { margin: 2px 0 0; padding-left: 18px; }
+ol.a-faire .piste li { display: list-item; counter-increment: none; } ol.a-faire .piste li::before { content: none; }
+/* La réponse d'abord : première tuile en grand, sur toute la largeur */
+.tuile.cle { grid-column: 1 / -1; background: none; padding: 0 0 4px; } .tuile.cle b { font-size: var(--t-4xl); line-height: 1.2; }
+@media (max-width: 560px) { .tuile.cle ~ .tuile:last-child:nth-child(even) { grid-column: 1 / -1; } }
+details.methode { margin-top: 10px; }
 .ac-total { margin: 6px 0 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; color: var(--muted); }
 .ac-total b { font-family: var(--font-display); font-size: var(--t-4xl); line-height: 1.2; color: var(--fg); }
 .ac-etat { margin: 6px 0 0; font-weight: 600; }
@@ -732,9 +821,11 @@ header.top nav.onglets { margin: 8px 0 16px; }
   #btn-discret { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; font-size: var(--t-xl); }
   #btn-discret .txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   #btn-discret[aria-pressed="true"] { background: var(--accent-soft); border-radius: var(--r); }
-  .barre-bas { position: fixed; inset: auto 0 0 0; z-index: 45; display: grid; grid-template-columns: repeat(5, auto); background: var(--surface); border-top: 1px solid var(--line); padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); }
+  .barre-bas { position: fixed; inset: auto 0 0 0; z-index: 45; display: grid; grid-template-columns: repeat(6, auto); background: var(--surface); border-top: 1px solid var(--line); padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); }
   .barre-bas a, .barre-bas button { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 52px; padding: 0 4px; border: 0; background: none; border-radius: 8px; color: var(--muted); text-decoration: none; font: 600 var(--t-xs)/1.2 var(--font-body); }
+  .barre-bas :is(a, button) { min-width: 44px; padding: 0 2px; } .barre-bas span { white-space: nowrap; }
   .barre-bas .icone { width: 24px; height: 24px; }
+  @media (max-width: 350px) { .barre-bas { padding-inline: 0; } .barre-bas span { letter-spacing: -0.02em; } }
   .barre-bas a[aria-current], .barre-bas button.ici, .barre-bas button[aria-expanded="true"] { color: var(--accent); background: var(--accent-soft); }
   .tiroir { display: none; }
   header.top.ouvert .tiroir { display: flex; gap: 12px; position: fixed; inset: auto 0 calc(61px + env(safe-area-inset-bottom)) 0; z-index: 44; max-height: calc(100vh - 120px); overflow-y: auto; background: var(--surface); border-radius: 16px 16px 0 0; border-top: 1px solid var(--line); padding: 16px 20px; }
@@ -758,6 +849,11 @@ header.top nav.onglets { margin: 8px 0 16px; }
   /* Avertissement global, visible à tous les niveaux */
   .pied-app { margin: 32px 0 0; padding: 12px 0 24px; border-top: 1px solid var(--line); color: var(--muted); font-size: var(--t-m); line-height: 1.5; }
   .pied-app p { margin: 0; max-width: 72ch; }
+/* Au doigt : champs de 16 px au moins, sinon un iPhone agrandit toute la page dès qu'on en touche un. Le montant dessiné suit. */
+@media (max-width: 640px), (pointer: coarse) {
+  :is(input, select, textarea):not(.dec-corps input) { font-size: var(--t-l) !important; }
+  .saisie[data-lu]::before { font-size: var(--t-l); }
+}
 </style>
 </head>
 <body>
@@ -780,6 +876,7 @@ header.top nav.onglets { margin: 8px 0 16px; }
   <symbol id="i-crayon" viewBox="0 0 24 24"><path d="M4 20l1-4L16.5 4.5l3 3L8 19z"/></symbol>
   <symbol id="i-accueil" viewBox="0 0 24 24"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></symbol>
   <symbol id="i-mois" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8.5 3v4M15.5 3v4M9 15l2 2 4-4"/></symbol>
+  <symbol id="i-retraite" viewBox="0 0 24 24"><path d="M12 4a8.5 8.5 0 0 1 8.5 8.5h-17A8.5 8.5 0 0 1 12 4zM12 2.5V4M12 12.5V19a2.2 2.2 0 0 0 4.4 0"/></symbol>
   <symbol id="i-avenir" viewBox="0 0 24 24"><path d="M4 4v16h16M7.5 15l4-4.5 3 2.5 5-6"/></symbol>
   <symbol id="i-profil" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
@@ -809,6 +906,8 @@ header.top nav.onglets { margin: 8px 0 16px; }
   </header>
 
   <main id="contenu" tabindex="-1">
+  <!-- Première ouverture : le temps de télécharger l'app (visites suivantes : déjà sur l'appareil). Masqué dès que data-demarre est posé. -->
+  <p id="chargement" role="status">Préparation de l'application… Seule la première ouverture prend quelques secondes : ensuite, tout est déjà sur ton appareil.</p>
   <!-- Nouvelle version du service worker installée : proposée, jamais imposée (app.js, surveillerMiseAJour) -->
   <div class="bandeau-scenario" id="bandeau-maj" role="status" aria-live="polite" hidden>
     <span>Nouvelle version disponible.</span>
@@ -844,15 +943,16 @@ header.top nav.onglets { margin: 8px 0 16px; }
     <div id="ac-contenu"></div>
   </section>
   <section id="vue-profil" hidden>
-    <div class="etape"><p><b>Étape 1 sur 4.</b> Décris ta situation d'aujourd'hui. Les résultats se mettent à jour à chaque saisie, dans « <span data-lib="reequilibrage">Rééquilibrage</span> » et « <span data-lib="trajectoire">Trajectoire</span> ».</p></div>
+    <div class="etape"><p class="intro"><b>Étape 1 sur 4.</b> Décris ta situation : tout le site se met à jour à chaque saisie.</p></div>
     <div class="cta-decouverte" id="cta-decouverte" hidden>
-      <p><b id="cta-decouverte-titre">Nouveau ici ?</b> Réponds à 5 questions rapides : ton profil est pré-rempli avec des hypothèses prudentes et ton plan d'action s'affiche tout de suite.</p>
+      <p><b id="cta-decouverte-titre">Nouveau ici ?</b> Réponds à 5 questions : des hypothèses prudentes remplissent le reste.</p>
       <button type="button" class="principal" id="cta-decouverte-bouton"><svg class="icone" aria-hidden="true"><use href="#i-eclair"/></svg> Mon plan en 5 questions</button>
     </div>
     <div class="badge-avances" id="badge-avances" role="status" hidden>
       <p><b id="badge-avances-titre"></b><small id="badge-avances-liste"></small></p>
       <button type="button" class="lien" id="badge-avances-voir">Les voir</button>
     </div>
+    <div class="profil-resultat" id="profil-resultat" role="status" aria-label="Résultat avec ces réponses"></div>
     <form id="profil" autocomplete="off">
       <div class="panneau proches">
         <div class="champ"><label for="sel-profil"><b>Profil</b></label><select id="sel-profil"><option value="exemple:exemple">Exemple</option></select></div>
@@ -869,7 +969,7 @@ header.top nav.onglets { margin: 8px 0 16px; }
             <div class="champ" data-min="intermediaire"><label for="p-risque">Profil de risque</label><select id="p-risque" data-p="profilRisque"></select></div>
             <p class="note" id="aide-risque" data-min="intermediaire" style="margin:-4px 0 0"></p>
             <p class="conseil" id="conseil-risque" data-min="intermediaire"></p>
-            <div class="champ large" data-min="intermediaire"><label for="p-statut-pro">Situation professionnelle</label><select id="p-statut-pro" data-p="statutPro"><option value="">À préciser</option><option value="stable">CDI, fonctionnaire</option><option value="precaire">CDD, intérim</option><option value="independant">Indépendant</option><option value="etudiant">Étudiant</option><option value="retraite">Retraité</option></select></div>
+            <div class="champ large"><label for="p-statut-pro">Situation professionnelle</label><select id="p-statut-pro" data-p="statutPro"><option value="">À préciser</option><option value="stable">CDI, fonctionnaire</option><option value="precaire">CDD, intérim</option><option value="independant">Indépendant</option><option value="etudiant">Étudiant</option><option value="retraite">Retraité</option></select></div>
             <fieldset id="bloc-independant" data-min="avance" class="champs" hidden>
               <legend class="note" style="padding:0">Ton activité d'indépendant</legend>
               <div class="champ"><label for="p-ind-forme">Forme d'exercice</label><select id="p-ind-forme" data-p="independant.forme"><option value="">À préciser</option><option value="microBnc">Micro BNC (profession libérale)</option><option value="microBicServices">Micro BIC prestations de services</option><option value="microBicVente">Micro BIC vente de marchandises</option><option value="sasu">SASU (président assimilé salarié)</option><option value="eurl">EURL à l'IS (gérant majoritaire TNS)</option></select></div>
@@ -886,9 +986,10 @@ header.top nav.onglets { margin: 8px 0 16px; }
           </fieldset></div>
           <div class="panneau"><fieldset>
             <legend>Ton budget</legend>
-            <p class="note" style="margin:0">Salaire = épargne + dépenses : remplis deux des trois montants, le troisième se calcule. Si tu remplis les trois, l'écart éventuel s'affiche.</p>
+            <p class="note" style="margin:0">Remplis deux des trois montants : le troisième se calcule (revenu = épargne + dépenses).</p>
             <div class="champ"><label for="p-salaire" data-terme="net après impôt">Salaire net après impôt (versé sur ton compte)</label><div class="saisie" data-budget="salaireNetMensuel"><input id="p-salaire" type="number" min="0" step="100" data-p="salaireNetMensuel"><span>€/mois</span></div></div>
             <div class="champ"><label for="p-epargne">Épargne</label><div class="saisie" data-budget="epargneMensuelle"><input id="p-epargne" type="number" min="0" step="50" data-p="epargneMensuelle"><span>€/mois</span></div></div>
+            <input type="range" class="curseur" id="cur-epargne" min="0" max="3000" step="50" aria-label="Épargne par mois, au curseur">
             <div class="champ"><label for="p-depenses">Dépenses (loyer et crédits compris)</label><div class="saisie" data-budget="depensesMensuelles"><input id="p-depenses" type="number" min="0" step="50" data-p="depensesMensuelles"><span>€/mois</span></div></div>
             <div class="note" id="note-budget" role="status" hidden></div>
             <div class="champ" data-min="intermediaire"><label for="p-credits">Dont mensualités de crédits en cours (auto, conso…)</label><div class="saisie"><input id="p-credits" type="number" min="0" step="50" data-p="creditsMensuels"><span>€/mois</span></div></div>
@@ -940,7 +1041,7 @@ header.top nav.onglets { margin: 8px 0 16px; }
               <div class="champ" data-min="intermediaire"><label for="lg-credit">Crédit restant à rembourser (ta part)</label><div class="saisie"><input id="lg-credit" type="number" min="0" step="1000" data-p="logement.creditRestant"><span>€</span></div></div>
               <div class="champ" data-min="intermediaire"><label for="lg-taux">Taux de ce crédit (hors assurance)</label><div class="saisie"><input id="lg-taux" type="number" min="0" max="20" step="0.05" data-p="logement.tauxCredit" placeholder="non renseigné"><span>%</span></div></div>
               <div class="champ" data-min="intermediaire"><label for="lg-assurance">Assurance de ce crédit (ta part)</label><div class="saisie"><input id="lg-assurance" type="number" min="0" step="5" data-p="logement.assuranceCredit" placeholder="0"><span>€/mois</span></div></div>
-              <div class="champ" data-min="intermediaire"><label for="lg-fin">Fin de ce crédit</label><div class="saisie"><input id="lg-fin" type="number" min="2026" max="2075" step="1" data-p="logement.finCredit" placeholder="année"><span>en</span></div></div>
+              <div class="champ" data-min="intermediaire"><label for="lg-fin">Fin de ce crédit</label><div class="saisie"><input id="lg-fin" type="number" min="2026" max="2075" step="1" data-p="logement.finCredit" placeholder="année"><span></span></div></div>
               <div class="champ" data-min="intermediaire"><label for="lg-mens">Mensualité de ce crédit (ta part)</label><div class="saisie"><input id="lg-mens" type="number" min="0" step="10" data-p="logement.mensualite" placeholder="0"><span>€/mois</span></div></div>
               <div id="bloc-locatif" class="champs">
                 <div class="champ" data-min="avance"><label for="lg-loyer">Loyer encaissé (logement entier, hors charges)</label><div class="saisie"><input id="lg-loyer" type="number" min="0" step="50" data-p="logement.loyerPercu" placeholder="0"><span>€/mois</span></div></div>
@@ -986,7 +1087,7 @@ header.top nav.onglets { margin: 8px 0 16px; }
           <div class="panneau" data-min="intermediaire"><details class="pli" data-pli="p-foyer">
             <summary><h2 id="titre-p-foyer">Foyer</h2><span class="pli-cle" id="cle-p-foyer"></span></summary><fieldset aria-labelledby="titre-p-foyer">
             <div class="champ"><label for="p-enfants">Enfants à charge</label><div class="saisie"><input id="p-enfants" type="number" min="0" max="15" step="1" data-p="enfants" placeholder="0"></div></div>
-            <p class="note" style="margin:-4px 0 0">Chaque enfant ajoute une demi-part d'impôt (une part entière à partir du 3e), avantage plafonné à 1 807 € par demi-part, et relève le seuil du LEP. Les dépenses liées (études…) se prévoient dans « Événements de vie ».</p>
+            <p class="note" style="margin:-4px 0 0">Chaque enfant ajoute une demi-part d'impôt (une part entière à partir du 3e), avantage plafonné à <span data-bareme="ir.plafondDemiPart"></span> par demi-part, et relève le seuil du LEP. Les dépenses liées (études…) se prévoient dans « Événements de vie ».</p>
             <div id="bloc-conjoint" class="champs">
               <div class="champ"><label for="c-prenom">Prénom du conjoint</label><input id="c-prenom" type="text" class="texte" maxlength="40" data-p="conjoint.prenom"></div>
               <div class="champ"><label for="c-age">Âge du conjoint</label><div class="saisie"><input id="c-age" type="number" min="18" max="120" step="1" data-p="conjoint.age"><span>ans</span></div></div>
@@ -1010,11 +1111,11 @@ header.top nav.onglets { margin: 8px 0 16px; }
         <div class="pile">
           <div class="panneau" data-seul="debutant" id="bloc-placements-debutant"><fieldset>
             <legend>Ton argent placé aujourd'hui</legend>
-            <p class="note" style="margin:0">Le total de chaque famille de comptes suffit : le détail est réparti pour toi, avec des hypothèses prudentes.</p>
+            <p class="note" style="margin:0">Le total par famille suffit : le détail est réparti pour toi, prudemment.</p>
             <div class="champs">
             <div class="ligne-pd" id="ligne-pd-livrets">
               <div class="champ"><label for="pd-livrets">Livrets (Livret A, LDDS…)</label><div class="saisie"><input id="pd-livrets" type="number" min="0" max="100000000" step="500" data-groupe="livrets"><span>€</span></div></div>
-              <p class="note" id="aide-pd-livrets" style="margin:0">Ce que tu peux retirer à tout moment. Rempli dans l'ordre : Livret A (22 950 €), puis LDDS (12 000 €), puis livret bancaire.</p>
+              <p class="note" id="aide-pd-livrets" style="margin:0">Ce que tu peux retirer à tout moment. Rempli dans l'ordre : Livret A (<span data-bareme="plafonds.livretA"></span>), puis LDDS (<span data-bareme="plafonds.ldds"></span>), puis livret bancaire.</p>
               <p class="note" id="lecture-pd-livrets" style="margin:0" hidden>Détail saisi compte par compte : modifiable en mode Intermédiaire. <button type="button" class="lien" data-aller-niveau="intermediaire">Passer en Intermédiaire</button></p>
             </div>
             <div class="ligne-pd" id="ligne-pd-assuranceVie">
@@ -1024,7 +1125,7 @@ header.top nav.onglets { margin: 8px 0 16px; }
             </div>
             <div class="ligne-pd" id="ligne-pd-bourse">
               <div class="champ"><label for="pd-bourse">Bourse (PEA, compte-titres)</label><div class="saisie"><input id="pd-bourse" type="number" min="0" max="100000000" step="500" data-groupe="bourse"><span>€</span></div></div>
-              <p class="note" id="aide-pd-bourse" style="margin:0">Rempli d'abord en PEA (jusqu'à 150 000 €), le surplus en compte-titres.</p>
+              <p class="note" id="aide-pd-bourse" style="margin:0">Rempli d'abord en PEA (jusqu'à <span data-bareme="plafonds.pea"></span>), le surplus en compte-titres.</p>
               <p class="note" id="lecture-pd-bourse" style="margin:0" hidden>Détail saisi compte par compte : modifiable en mode Intermédiaire. <button type="button" class="lien" data-aller-niveau="intermediaire">Passer en Intermédiaire</button></p>
             </div>
             <div class="ligne-pd" id="ligne-pd-autres">
@@ -1146,7 +1247,7 @@ header.top nav.onglets { margin: 8px 0 16px; }
           </fieldset></details></div>
           <div class="panneau"><details class="pli" data-pli="p-retraite">
             <summary><h2 id="titre-p-retraite">Ta retraite</h2><span class="pli-cle" id="cle-p-retraite"></span></summary><fieldset aria-labelledby="titre-p-retraite">
-            <p class="note" style="margin:0">Ces hypothèses servent dès maintenant dans <span data-lib="trajectoire">Trajectoire</span> et <span data-lib="retraite">Retraite</span> : à la retraite, le plan se verse ce revenu sur tes placements.</p>
+            <p class="note" style="margin:0">Ces hypothèses servent dans <span data-lib="trajectoire">Trajectoire</span> et <span data-lib="retraite">Retraite</span> : le plan se verse ce revenu sur tes placements.</p>
             <div class="champ"><label for="r0-revenu" data-terme="retraite par capitalisation">Retraite convenable (après impôt, en euros d'aujourd'hui)</label><div class="saisie"><input id="r0-revenu" type="number" min="0" step="100" data-p="retraite.revenu" placeholder="2000"><span>€/mois</span></div></div>
             <div class="champ"><label for="r0-age">Âge où tu veux arrêter de travailler</label><div class="saisie"><input id="r0-age" type="number" min="18" max="64" step="1" data-p="retraite.ageDepart" placeholder="64"><span>ans</span></div></div>
             <div class="champ large" data-min="intermediaire"><label for="r0-mode">Retraite publique (Sécurité sociale et complémentaire)</label><select id="r0-mode" data-p="retraite.modePension"><option value="auto">Estimée automatiquement</option><option value="manuel">Montant que j'indique</option><option value="zero">Ne pas la compter (prudence)</option></select></div>
@@ -1171,13 +1272,14 @@ header.top nav.onglets { margin: 8px 0 16px; }
         </div>
       </div>
       <div class="panneau suite">
-        <span>Capital total <b class="num" id="total-capital-bas">0 €</b></span>
+        <span data-min="intermediaire">Capital total <b class="num" id="total-capital-bas">0 €</b></span>
         <a class="bouton principal" href="#reequilibrage">Étape 2 : <span data-lib-suite="reequilibrage">voir mon rééquilibrage</span> →</a>
       </div>
       <div class="panneau" id="bloc-donnees">
         <h2 style="margin:0 0 4px;font-size: var(--t-xl)">Tes données</h2>
-        <p class="note" style="margin:0 0 8px">Sauvegarde ton profil, tes relevés de suivi et tes scénarios dans un fichier (.json), pour les garder, changer de navigateur ou les transférer. Le fichier ne contient que des montants et des dates.</p>
+        <p class="note" style="margin:0 0 8px">Sauvegarde ton profil, tes relevés de suivi et tes scénarios dans un fichier (.json), pour les garder ou les transférer. Le fichier ne contient que des montants et des dates.</p>
         <div class="ligne-actions"><button type="button" id="btn-export-json">Exporter mes données (.json)</button><button type="button" id="btn-import-json">Importer un fichier…</button><button type="button" id="btn-partager" title="Copie un lien qui ouvre ce profil (sans prénom ni nom d'établissement) chez la personne qui le reçoit"><svg class="icone" aria-hidden="true"><use href="#i-lien"/></svg><span class="txt"> Partager ce profil</span></button><input type="file" id="fichier-import" accept="application/json,.json" hidden></div>
+        <p id="etat-sauvegarde" class="small" style="margin:8px 0 0"></p>
         <div id="msg-donnees" class="small" style="margin-top:8px"></div>
         <div id="msg-partage" class="small" style="margin-top:8px" role="status" aria-live="polite"></div>
       </div>
@@ -1195,9 +1297,9 @@ header.top nav.onglets { margin: 8px 0 16px; }
 
   <!-- ===================== 3. TRAJECTOIRE ===================== -->
   <section id="vue-trajectoire" hidden>
-    <div class="etape"><p><b>Étape 3 sur 4.</b> Quand acheter ta résidence principale, et comment ton patrimoine peut évoluer d'ici 70 ans, en suivant le plan.</p><a class="bouton" href="#reequilibrage">← <span data-lib="reequilibrage">Rééquilibrage</span></a></div>
+    <div class="etape"><p class="intro"><b>Étape 3 sur 4.</b> Ton achat et ton patrimoine dans le temps, en suivant le plan.</p></div>
     <div class="pile" id="achat-trajectoire" data-min="intermediaire" style="margin-bottom:16px"></div>
-    <div class="barre-actions">
+    <div class="barre-actions" data-min="intermediaire">
       <label class="coche" data-min="intermediaire"><input type="checkbox" id="t-reel" checked> En euros d'aujourd'hui (inflation déduite)</label>
       <label class="coche" data-min="intermediaire"><input type="checkbox" id="t-achat" checked> Inclure l'achat de la résidence</label>
     </div>
@@ -1207,15 +1309,16 @@ header.top nav.onglets { margin: 8px 0 16px; }
 
   <!-- ===================== 4. RETRAITE ===================== -->
   <section id="vue-retraite" hidden>
-    <div class="etape" data-seul="debutant"><p><b>Étape 4 sur 4.</b> Une seule question : est-ce que ta retraite tient ? Tu choisis l'âge où tu veux arrêter de travailler et le revenu que tu veux par mois ; on te dit si l'argent suffit, et sinon ce qu'il faut changer.</p><a class="bouton" href="#trajectoire">← <span data-lib="trajectoire">Trajectoire</span></a></div>
-    <div class="etape" data-min="intermediaire"><p><b>Étape 4 sur 4.</b> Ta retraite par capitalisation : à partir de 64 ans, tu te verses chaque mois un revenu pris sur tes placements, sans compter sur la retraite publique. Combien peux-tu te verser, combien de temps l'argent dure-t-il, et que restera-t-il à transmettre ?</p><a class="bouton" href="#trajectoire">← <span data-lib="trajectoire">Trajectoire</span></a></div>
+    <div class="etape"><p class="intro"><b>Étape 4 sur 4.</b> Choisis ton âge et ton revenu : on te dit si l'argent suffit.</p></div>
     <div class="pile" id="contenu-retraite"></div>
+    <div class="etape" style="margin-top:16px"><a class="bouton" href="#trajectoire">← <span data-lib="trajectoire">Trajectoire</span></a></div>
   </section>
 
   <!-- ===================== TRANSMISSION ===================== -->
   <section id="vue-transmission" hidden>
     <div class="pile" id="contenu-transmission">
-      <section class="panneau" id="tm-avertissement" role="note"><p style="margin:0"><b>Estimation pédagogique à valeurs constantes, barèmes 2026 ; ne remplace pas l'avis d'un notaire.</b></p></section>
+      <p class="intro" id="tm-avertissement" role="note"><b>Estimation à valeurs constantes, barèmes <span data-bareme="millesime"></span> :</b> ne remplace pas l'avis d'un notaire.</p>
+      <div class="pile" id="tm-resultat"></div>
       <div class="panneau"><fieldset>
         <legend>Situation familiale</legend>
         <p class="note tm-rappel" id="tm-rappel" style="margin:0"></p>
@@ -1232,15 +1335,14 @@ header.top nav.onglets { margin: 8px 0 16px; }
             <div class="champ" id="tm-ch-propres-conjoint" data-min="avance"><label for="tm-propres-conjoint">Patrimoine personnel de ton conjoint</label><div class="saisie"><input id="tm-propres-conjoint" type="number" min="0" max="100000000" step="1000" data-p="succession.patrimoineConjointPropre" placeholder="0"><span>€</span></div><small class="aide">En plus des comptes déjà saisis : biens à son seul nom, héritages, donations reçues.</small></div>
             <div class="champ" id="tm-ch-assurance" data-min="avance"><label for="tm-assurance">Part du crédit couverte par l'assurance emprunteur</label><div class="saisie"><input id="tm-assurance" type="number" min="0" step="5" data-p="succession.quotiteAssuranceEmprunteur" placeholder="100" max="100"><span>%</span></div></div>
             <div class="champ" id="tm-ch-donation-anterieure" data-min="avance"><label for="tm-don-montant">Donation déjà faite à chaque enfant (moins de 15 ans)</label><div class="saisie"><input id="tm-don-montant" type="number" min="0" max="100000000" step="1000" data-p="succession.donationAnterieure.montantParEnfant" placeholder="0"><span>€</span></div></div>
-            <div class="champ" id="tm-ch-donation-annee" data-min="avance"><label for="tm-don-annee">Année de cette donation</label><div class="saisie"><input id="tm-don-annee" type="number" min="1990" max="2100" step="1" data-p="succession.donationAnterieure.annee" placeholder="année"><span>en</span></div></div>
+            <div class="champ" id="tm-ch-donation-annee" data-min="avance"><label for="tm-don-annee">Année de cette donation</label><div class="saisie"><input id="tm-don-annee" type="number" min="1990" max="2100" step="1" data-p="succession.donationAnterieure.annee" placeholder="année"><span></span></div></div>
         </div>
       </fieldset></div>
-      <div class="pile" id="tm-resultat"></div>
       <div class="pile" id="tm-statuts" data-min="intermediaire"></div>
       <div class="pile" id="tm-partage" data-min="avance"></div>
       <div class="panneau" id="tm-donation" data-min="intermediaire"><fieldset>
         <legend>Donation de nue-propriété</legend>
-        <p class="note" id="tm-don-note" style="margin:0">Donner la nue-propriété d'un bien en gardant l'usufruit : les droits sont calculés sur la seule valeur de la nue-propriété (art. 669 du CGI), et l'abattement de 100 000 € par enfant se recharge tous les 15 ans.</p>
+        <p class="note" id="tm-don-note" style="margin:0">Donner la nue-propriété d'un bien en gardant l'usufruit : les droits sont calculés sur la seule valeur de la nue-propriété (art. 669 du CGI), et l'abattement de <span data-bareme="dmtg.ABATTEMENT_ENFANT"></span> par enfant se recharge tous les 15 ans.</p>
         <div class="champs">
             <div class="champ" id="tm-ch-don-valeur" data-min="intermediaire"><label for="tm-don-valeur">Valeur du bien à donner</label><div class="saisie"><input id="tm-don-valeur" type="number" min="0" max="100000000" step="5000" data-p="succession.projetDonation.valeur" placeholder="0"><span>€</span></div></div>
             <div class="champ" id="tm-ch-don-croissance" data-min="intermediaire"><label for="tm-don-croissance">Croissance annuelle estimée de ce bien</label><div class="saisie"><input id="tm-don-croissance" type="number" min="-10" step="0.5" data-p="succession.projetDonation.croissance" placeholder="3" max="15"><span>%/an</span></div></div>
@@ -1276,13 +1378,15 @@ header.top nav.onglets { margin: 8px 0 16px; }
 
   <!-- ===================== MON PLAN ===================== -->
   <section id="vue-plan" hidden>
+    <div class="etape"><p class="intro">Les règles que suit tout le site. Ouvre une section pour la modifier.</p></div>
+    <div class="panneau apercu" id="apercu"></div>
     <div class="barre-actions">
       <button type="button" class="principal" id="btn-enregistrer">Enregistrer le plan</button>
       <button type="button" id="btn-annuler">Annuler les modifications</button>
       <span id="zone-defaut"><button type="button" class="lien" id="btn-defaut">Revenir au plan par défaut</button></span>
+      <button type="button" id="btn-deplier-plan">Tout déplier</button>
       <span class="info-droits" id="info-droits"></span>
     </div>
-    <div class="panneau apercu" id="apercu"></div>
     <div class="reglages" id="reglages"></div>
   </section>
   </main>
@@ -1291,6 +1395,7 @@ header.top nav.onglets { margin: 8px 0 16px; }
   </footer>
 </div>
 <div class="bulle" id="bulle" hidden></div>
+<div class="confirmation" id="confirmation" role="status"></div>
 
 <dialog class="decouverte" id="choix-niveau" aria-labelledby="choix-niveau-titre">
   <form id="choix-niveau-form" method="dialog">
@@ -1320,6 +1425,7 @@ header.top nav.onglets { margin: 8px 0 16px; }
   <a href="#accueil" data-vue="accueil"><svg class="icone" aria-hidden="true"><use href="#i-accueil"/></svg><span>Accueil</span></a>
   <a href="#reequilibrage" data-vue="reequilibrage"><svg class="icone" aria-hidden="true"><use href="#i-mois"/></svg><span>Ce mois-ci</span></a>
   <a href="#trajectoire" data-vue="trajectoire"><svg class="icone" aria-hidden="true"><use href="#i-avenir"/></svg><span>Avenir</span></a>
+  <a href="#retraite" data-vue="retraite"><svg class="icone" aria-hidden="true"><use href="#i-retraite"/></svg><span>Retraite</span></a>
   <a href="#mon-profil" data-vue="profil"><svg class="icone" aria-hidden="true"><use href="#i-profil"/></svg><span>Profil</span></a>
   <button type="button" id="btn-menu" aria-expanded="false" aria-controls="menu-entete"><svg class="icone" aria-hidden="true"><use href="#i-plus"/></svg><span>Plus</span></button>
 </nav>

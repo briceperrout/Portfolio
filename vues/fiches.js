@@ -1,10 +1,11 @@
 // Règle d'architecture : une vue exporte rendre<Nom>() et monter<Nom>() (écouteurs, appelée une seule fois par app.js
 // au démarrage) et n'a aucun effet de bord au niveau module. Elle importe ui/commun.js et les modules métier, et des
 // fonctions (jamais de const/let) d'app.js : import circulaire sûr car ces fonctions sont hissées.
-import { nomVue, texteAuNiveau } from "../niveaux.js";
-import { montrer, $, etat, echapper, GEOM, graduation, keur } from "../ui/commun.js";
+import { nomVue, nomsAuNiveau, texteAuNiveau } from "../niveaux.js";
+import { premierePhrase } from "../utilitaires.js";
+import { montrer, methode, ouvrirPli, suivrePlis, $, etat, echapper, GEOM, graduation, keur } from "../ui/commun.js";
 import { eur, pct, economieInteressement, capitalDe } from "../moteur.js";
-import { PFU, PRELEVEMENTS, foyerFiscal, decomposerSalaire, PLAFONDS, enTaux } from "../fiscal.js";
+import { PFU, PRELEVEMENTS, foyerFiscal, decomposerSalaire, PLAFONDS, AV_DECES, TAUX_LIVRETS, enTaux } from "../fiscal.js";
 import { OFFRES_ACTIONS, PRIMES, ENTREPRISES } from "../entreprises.js";
 import { FRAIS_CHARGE, FRAIS_OPTIMISE, comparerFrais } from "../projection.js";
 import { FICHES as CONTENU_FICHES, VERIFIE_LE, PARCOURS_DEBUTANT } from "../fiches.js";
@@ -123,22 +124,23 @@ function blocDansTonPlanCommun(f, res) {
 // Les placements à avoir, dans l'ordre où les remplir, et où tu en es pour chacun.
 // statut : fait | afaire | verifier | non (pas pour toi) | plustard
 const PASTILLES = { fait: "C'est fait", afaire: "À faire", verifier: "À vérifier", non: "Pas pour toi", plustard: "Plus tard" };
+const SANS_EMPLOYEUR = ["independant", "etudiant", "retraite"]; // abondement : rien à demander
 function produitsIdeaux(res) {
   const plan = etat.brouillon, p = normaliserProfil(etat.profil), P = p.placements ?? {};
   const H = plan.hypotheses ?? {}, A = p.abondement ?? {}, acces = A.acces ?? "?";
   const cible = (envs) => res.reeq.comptes.filter((c) => envs.includes(c.enveloppe)).reduce((t, c) => t + c.cible, 0);
   const tmi = p.tmi !== "" && p.tmi != null ? Number(p.tmi) : null;
   const age = Number(p.age) || 30;
-  const L = [];
+  const L = [], masque = niveauCourant() === "debutant" ? " (au niveau Intermédiaire)" : ""; // « Ton employeur » et « Tes impôts » n'y sont pas affichés
 
   // 1. Le coussin de sécurité
   const lep = P.lep ?? 0;
   L.push({ etape: 1, id: "lep", nom: "LEP (livret d'épargne populaire)", fiche: "lep", badge: "Si tu y as droit",
     pourquoi: "Le meilleur livret de France : plus rapporteur que le Livret A, sans risque, sans impôt, disponible à tout moment.",
-    chips: ["2,5 % par an", "0 impôt", "Plafond 10 000 €", "Revenus modestes"],
+    chips: [`${enTaux(TAUX_LIVRETS.lep)} par an`, "0 impôt", `Plafond ${eur(PLAFONDS.lep)}`, "Revenus modestes"],
     ...(!p.eligibleLEP ? { statut: "non", texte: "Réservé aux revenus modestes. Si tes revenus baissent, pense à lui : c'est le premier à remplir." }
       : lep >= 9999 ? { statut: "fait", texte: `Rempli (${eur(lep)}).` }
-      : { statut: "afaire", texte: lep > 0 ? `${eur(lep)} sur 10 000 € : à compléter en premier.` : "Tu y as droit : ouvre-le et remplis-le en premier." }) });
+      : { statut: "afaire", texte: lep > 0 ? `${eur(lep)} sur ${eur(PLAFONDS.lep)} : à compléter en premier.` : "Tu y as droit : ouvre-le et remplis-le en premier." }) });
   if (age <= 25) L.push({ etape: 1, id: "livret-jeune", nom: "Livret Jeune", fiche: "livret-jeune", badge: "De 12 à 25 ans",
     pourquoi: "Un petit livret réservé aux jeunes, souvent mieux payé que le Livret A, sans impôt.",
     chips: ["Taux ≥ Livret A", "0 impôt", "Plafond 1 600 €"],
@@ -147,7 +149,7 @@ function produitsIdeaux(res) {
   const secA = SEC.reduce((t, e) => t + (P[e] ?? 0), 0), secC = res.alloc?.securite ?? cible(SEC), apport = res.alloc?.projet ?? 0;
   L.push({ etape: 1, id: "livret-a", nom: "Livret A + LDDS", fiche: "livrets", badge: "Indispensable",
     pourquoi: "Ton épargne de sécurité : l'argent des imprévus (panne, perte d'emploi), garanti par l'État et disponible en un clic. C'est elle qui te permet de ne jamais vendre ta bourse au mauvais moment.",
-    chips: ["1,7 % par an", "0 impôt", `Plafonds ${eur(PLAFONDS.livretA)} + ${eur(PLAFONDS.ldds)}`, "Dispo immédiate"],
+    chips: [`${enTaux(TAUX_LIVRETS.livretA)} par an`, "0 impôt", `Plafonds ${eur(PLAFONDS.livretA)} + ${eur(PLAFONDS.ldds)}`, "Dispo immédiate"],
     ...(secA >= secC * 0.95 ? { statut: "fait", texte: `${eur(secA)} sur tes livrets : ton épargne de sécurité (${eur(secC)} selon ton plan) est en place${apport > 0.5 ? `, et ${eur(apport)} y sont gardés pour l'apport de ton achat` : ""}.${secA - secC - apport > 2000 ? ` Le surplus (${eur(secA - secC - apport)}) travaillera mieux ailleurs : voir l'onglet Rééquilibrage.` : ""}` }
       : { statut: "afaire", texte: `${eur(secA)} sur tes livrets, pour ${eur(secC)} d'épargne de sécurité visés par ton plan.` }) });
 
@@ -156,7 +158,8 @@ function produitsIdeaux(res) {
   L.push({ etape: 2, id: "abondement", nom: "Épargne salariale avec abondement (PEE, PER d'entreprise)", fiche: "epargne-salariale", badge: "Si ton employeur le propose",
     pourquoi: "Le seul placement qui double ton argent le jour même : ton employeur ajoute jusqu'à 3 € pour chaque euro versé. Aucun autre produit ne rapporte autant.",
     chips: ["Jusqu'à +300 % immédiat", "Pas d'impôt sur le revenu", "Souvent 500 à 4 000 €/an offerts", "Bloqué 5 ans ou jusqu'à la retraite"],
-    ...(acces === "?" ? { statut: "verifier", texte: "Demande à ton employeur s'il propose un PEE ou un PER d'entreprise avec abondement, puis indique-le dans « Mon profil »." }
+    ...(acces === "?" && SANS_EMPLOYEUR.includes(p.statutPro) ? { statut: "non", texte: `L'abondement vient d'un employeur. Si tu en as un, indique-le dans « Mon profil »${masque}.` }
+      : acces === "?" ? { statut: "verifier", texte: `Demande à ton employeur s'il propose un PEE ou un PER d'entreprise avec abondement, puis indique-le dans « Mon profil »${masque}.` }
       : acces === "non" ? { statut: "non", texte: "Ton employeur n'en propose pas. Si tu changes d'emploi, pose la question." }
       : !ab ? { statut: "verifier", texte: "Tu as un plan, mais pas d'abondement indiqué : vérifie le règlement du plan." }
       : ab.complet ? { statut: "fait", texte: `Tu touches tout l'abondement : ${eur(ab.abondementAn)} offerts par an.` }
@@ -179,7 +182,7 @@ function produitsIdeaux(res) {
     pourquoi: "L'État paie une partie de ton épargne : chaque versement baisse ton impôt de 30 à 45 %, et l'argent est investi en bourse jusqu'à la retraite (ou l'achat de ta résidence principale).",
     chips: ["−30 à −45 % d'impôt", "Investi en ETF", "Bloqué jusqu'à la retraite", "Plafond sur l'avis d'impôt"],
     ...(p.refusPER ? { statut: "non", texte: `Tu l'as écarté${per?.economiePossible > 0.5 ? ` : environ ${eur(per.economiePossible)} d'impôt par an laissés de côté` : ""}.` }
-      : tmi == null ? { statut: "verifier", texte: "Indique ta tranche d'imposition dans « Mon profil » pour savoir s'il vaut le coup." }
+      : tmi == null ? { statut: "verifier", texte: `Indique ta tranche d'imposition dans « Mon profil »${masque} pour savoir s'il vaut le coup.` }
       : per?.actif ? ((P.per ?? 0) > 0 ? { statut: "fait", texte: `Ouvert. Le plan y verse ${eur(per.mensuel)} par mois : environ ${eur(per.economie)} d'impôt en moins par an${per.exact ? "" : " (estimation à ta tranche)"}.` }
         : { statut: "afaire", texte: `À ouvrir : ${eur(per.mensuel)} par mois, environ ${eur(per.economie)} d'impôt en moins par an${per.exact ? "" : " (estimation à ta tranche)"}.` })
       : per?.raison === "pas-de-flux-bourse" ? { statut: "plustard", texte: `Intéressant pour toi : ${calcul} Mais pour l'instant toute ton épargne va à la sécurité ou à l'apport ; le plan commencera le PER ensuite.` }
@@ -188,8 +191,8 @@ function produitsIdeaux(res) {
       : { statut: "non", texte: `${calcul} ${cmp && cmp.gain > 5 ? "Le gain existe, mais ton plan ne prend le PER qu'à partir d'une tranche de 30 %." : "Pas la peine de bloquer l'argent jusqu'à la retraite : le PEA fait aussi bien ou mieux."}` }) });
   const avOuverte = !!p.assuranceVie?.ouverte;
   L.push({ etape: 4, id: "assurance-vie", nom: "Assurance-vie", fiche: avOuverte ? "assurance-vie" : "meilleures-assurances-vie", badge: "Indispensable",
-    pourquoi: "Le couteau suisse : disponible à tout moment, impôts allégés après 8 ans, et jusqu'à 152 500 € par enfant transmis sans droits de succession.",
-    chips: ["Fiscalité douce après 8 ans", "152 500 € transmis sans droits", "Fonds euros garanti ou ETF", "Ouvrir tôt pour prendre date"],
+    pourquoi: `Le couteau suisse : disponible à tout moment, impôts allégés après 8 ans, et jusqu'à ${eur(AV_DECES.ABATTEMENT_990I)} par enfant transmis sans droits de succession.`,
+    chips: ["Fiscalité douce après 8 ans", `${eur(AV_DECES.ABATTEMENT_990I)} transmis sans droits`, "Fonds euros garanti ou ETF", "Ouvrir tôt pour prendre date"],
     ...(avOuverte ? { statut: "fait", texte: `Ouverte${(P.assuranceVie ?? 0) + (P.assuranceVieUC ?? 0) > 0 ? ` (${eur((P.assuranceVie ?? 0) + (P.assuranceVieUC ?? 0))})` : ""}.` }
       : { statut: "afaire", texte: "À étudier : un petit montant suffit, en ligne et sans frais d'entrée : le compteur des 8 ans démarre à l'ouverture. Voir la fiche « Comparer les assurances-vie »." }) });
 
@@ -222,9 +225,9 @@ function argentPerdu(res) {
   const out = [], tmi = Number(p.tmi) || 0;
   const ab = res.abondement;
   if (ab && !ab.complet) out.push(["Abondement non touché", ab.plafond - ab.abondementAn, "epargne-salariale"]);
-  if ((A.acces ?? "?") === "?" && !["independant", "etudiant", "retraite"].includes(p.statutPro)) out.push(["Abondement possible, à vérifier auprès de ton employeur", null, "epargne-salariale"]);
+  if ((A.acces ?? "?") === "?" && !SANS_EMPLOYEUR.includes(p.statutPro)) out.push(["Abondement possible, à vérifier auprès de ton employeur", null, "epargne-salariale"]);
   if (p.refusPER && res.per?.economiePossible > 0.5) out.push(["Impôt non économisé (PER écarté)", res.per.economiePossible, "per"]);
-  if (p.eligibleLEP && (P.lep ?? 0) < 9999) out.push(["LEP pas rempli (2,5 % au lieu de 1,7 %)", ((PLAFONDS.lep - (P.lep ?? 0)) * 0.8) / 100, "lep"]);
+  if (p.eligibleLEP && (P.lep ?? 0) < 9999) out.push([`LEP pas rempli (${enTaux(TAUX_LIVRETS.lep)} au lieu de ${enTaux(TAUX_LIVRETS.livretA)})`, ((PLAFONDS.lep - (P.lep ?? 0)) * (TAUX_LIVRETS.lep - TAUX_LIVRETS.livretA)) / 100, "lep"]);
   const inter = Number(A.interessement) || 0;
   if (inter > 0 && A.placer === false && !["non", "?"].includes(A.acces) && tmi > 0) out.push(["Impôt payé sur l'intéressement reçu au lieu d'être placé", economieInteressement(p, inter).economie, "epargne-salariale"]);
   if ((P.livretBancaire ?? 0) > 1000 && (P.livretA ?? 0) + (P.ldds ?? 0) < 34900) out.push(["Super livret imposé alors que le Livret A et le LDDS ne sont pas pleins", null, "livret-bancaire"]);
@@ -232,7 +235,7 @@ function argentPerdu(res) {
 }
 export function rendreEpargneIdeale() {
   const res = etat.resultat, el = $("#ideale");
-  if (!res) { el.innerHTML = `<p class="note">Remplis d'abord « Mon profil ».</p>`; return; }
+  if (!res) { el.innerHTML = `<p class="note">Remplis d'abord « ${nomVue("profil", niveauCourant())} ».</p>`; return; }
   const L = produitsIdeaux(res);
   const concernes = L.filter((x) => x.statut !== "non" && x.statut !== "plustard");
   const faits = concernes.filter((x) => x.statut === "fait").length;
@@ -244,23 +247,27 @@ export function rendreEpargneIdeale() {
     4: ["Les cadeaux fiscaux", "Ouvrir tôt pour prendre date, et laisser l'État payer une partie de ton épargne."],
     5: ["Quand le reste est en place", "Pour aller plus loin, une fois les bases solides."],
   };
-  const carte = (x) => `<article class="produit ${x.statut}">
-      <div class="tete"><h4>${lienFiche(x.fiche, echapper(x.nom))}</h4><span class="etiquette ${x.badge === "Indispensable" ? "projet" : x.badge.startsWith("Si") ? "action" : ""}">${echapper(x.badge)}</span></div>
+  // Repliée : le nom, où tu en es, et ce qu'il reste à faire ; ouverte : à quoi ça sert, les chiffres, ta situation, la fiche
+  const carte = (x) => `<details class="produit ${x.statut}" data-pli="ideal-${x.fiche}-${echapper(x.nom)}"${ouverts.has(x.nom) ? " open" : ""}>
+      <summary><h4>${echapper(x.nom)}</h4><span class="etat-pt ${x.statut}">${PASTILLES[x.statut]}</span>${["afaire", "verifier"].includes(x.statut) ? `<span class="resume">${echapper(premierePhrase(x.texte))}</span>` : ""}</summary>
       <p class="pourquoi">${texteLie(x.pourquoi, x.fiche)}</p>
-      <ul class="chips">${x.chips.map((c) => `<li>${echapper(c)}</li>`).join("")}</ul>
-      <div class="pour-toi"><span class="etat-pt ${x.statut}">${PASTILLES[x.statut]}</span><span>${echapper(x.texte)}</span></div>
-    </article>`;
+      <ul class="chips"><li><b>${echapper(x.badge)}</b></li>${x.chips.map((c) => `<li>${echapper(c)}</li>`).join("")}</ul>
+      <p class="pour-toi">${echapper(x.texte)}</p>
+      <p class="fiche">${lienFiche(x.fiche)}</p>
+    </details>`;
+  const ouverts = new Set([...el.querySelectorAll("details.produit[open] h4")].map((h) => h.textContent)); // un nouveau rendu garde ce qui est ouvert
   const perdu = argentPerdu(res);
   const totalPerdu = perdu.reduce((t, x) => t + (x[1] ?? 0), 0);
-  el.innerHTML = `
+  el.innerHTML = nomsAuNiveau(`
+    <p class="intro">Les placements à avoir, dans l'ordre où les remplir. Touche un nom pour le détail.</p>
     <section class="panneau">
       <div class="ideal-tete">
-        <div><h2>L'épargne idéale</h2>
-          <p>Les placements qu'il faut avoir et dont il faut profiter quand on y a droit, dans l'ordre où les remplir. C'est la logique de ton plan : d'abord la sécurité, puis l'argent offert, puis la bourse dans les enveloppes les moins imposées. Pour chacun, où tu en es d'après ton profil.</p></div>
+<div><h2>Où tu en es</h2>
+          <p>La sécurité d'abord, puis l'argent offert, puis la bourse dans les enveloppes les moins imposées.</p></div>
         <div class="score"><b>${faits} / ${concernes.length}</b><span>placements qui te concernent déjà en place</span><span class="jauge"><span style="width:${part}%;background:var(--accent)"></span></span></div>
       </div>
     </section>
-    <section class="panneau bandeau-frais"><h3>⚠︎ Attention aux frais</h3><p class="small" style="margin:0">Pour chaque placement ci-dessous, ouvre-le là où les frais sont bas : 0 % sur les versements, environ 0,5 % par an, des ETF. Avec 2 % de frais par an au lieu de 0,5 %, 100 € par mois pendant 30 ans donnent 69 400 € au lieu de 91 400 €. <a class="lien-fiche" href="#fiche-frais">Tout sur les frais</a></p></section>
+    <section class="panneau bandeau-frais"><h3>⚠︎ Attention aux frais</h3><p class="small" style="margin:0">Ouvre chaque placement là où les frais sont bas : 0 % sur les versements, environ 0,5 % par an, des ETF. <a class="lien-fiche" href="#fiche-frais">Tout sur les frais</a></p>${methode("Avec 2 % de frais par an au lieu de 0,5 %, 100 € par mois pendant 30 ans donnent 69 400 € au lieu de 91 400 €.", "Pourquoi ?")}</section>
     ${perdu.length ? `<section class="panneau attention"><h3 style="margin:0 0 8px">Ce que tu laisses sur la table</h3>
       <div class="table-wrap"><table class="table-perdu"><tbody>${perdu.map(([t, m, f]) => `<tr><td>${lienFiche(f, echapper(t))}</td><td class="m">${m == null ? "à vérifier" : `${eur(m)} par an`}</td></tr>`).join("")}</tbody></table></div>
       ${totalPerdu > 0.5 ? `<p class="small" style="margin:8px 0 0">Au moins <b>${eur(totalPerdu)} par an</b>, soit ${eur(totalPerdu * 10)} sur 10 ans sans compter ce que cet argent aurait rapporté.</p>` : ""}</section>` : ""}
@@ -268,15 +275,15 @@ export function rendreEpargneIdeale() {
       const items = L.filter((x) => x.etape === Number(n));
       return items.length ? `<section class="etape-ideale"><h3><span class="num">${n}</span>${titre}</h3><p>${intro}</p><div class="produits">${items.map(carte).join("")}</div></section>` : "";
     }).join("")}
-    <section class="panneau" style="margin-top:18px"><h3 style="margin:0 0 8px">Les règles d'or</h3>
+    <section class="panneau">${ouvrirPli("ideal-regles", "Les règles d'or", "5 réflexes")}
       <ul class="points">
         <li>Ouvre tôt le PEA et l'assurance-vie, même avec 10 € : leurs avantages fiscaux dépendent de leur âge, pas du montant.</li>
         <li>Programme des versements automatiques chaque mois, le lendemain de la paie : on n'épargne pas ce qui reste, on dépense ce qui reste.</li>
         <li>Pas plus d'un mois de dépenses sur le compte courant : au-delà, l'argent perd de la valeur avec l'inflation.</li>
         <li>Ne jamais vendre sa bourse dans une crise : c'est l'épargne de sécurité qui paie les imprévus (voir la simulation de crise dans Trajectoire).</li>
         <li>Fuir les frais : pas de frais d'entrée sur une assurance-vie, des ETF plutôt que des fonds à 2 % par an.</li>
-      </ul></section>
-    <section class="panneau"><h3 style="margin:0 0 8px">À éviter</h3>
+      </ul></details></section>
+    <section class="panneau">${ouvrirPli("ideal-eviter", "À éviter", "5 pièges")}
       <ul class="points">
         <li>Les produits « garantis » à rendement mirobolant, les placements promis sur les réseaux sociaux, le trading de produits complexes.</li>
         <li>Les contrats vendus en agence avec 3 à 5 % de frais sur chaque versement.</li>
@@ -284,7 +291,7 @@ export function rendreEpargneIdeale() {
         <li>Mettre toute son épargne salariale en actions de sa propre entreprise.</li>
         <li>Laisser l'intéressement ou la participation partir par défaut sans choisir les fonds.</li>
       </ul>
-      <p class="small muted" style="margin:8px 0 0">Les taux et plafonds sont ceux de novembre 2026. Les détails, les cas particuliers et les sources sont dans chaque fiche.</p></section>`;
+      <p class="small muted" style="margin:8px 0 0">Les taux et plafonds sont ceux de novembre 2026. Les détails, les cas particuliers et les sources sont dans chaque fiche.</p></section>`, niveauCourant());
 }
 
 const HAUT_FICHES = ["frais", "lexique", "risques", "net-impot"];
@@ -412,12 +419,28 @@ function blocSimulateurFrais() {
   </div>`;
 }
 
+// Tableaux d'une fiche sur téléphone (styles sous 480 px seulement) : en cartes dès qu'une colonne contient un texte long,
+// qui serait sinon caché hors de l'écran ; les tableaux de chiffres glissent, première colonne fixe.
+function adapterTableaux(racine) {
+  for (const t of racine.querySelectorAll("table")) {
+    const titres = [...t.querySelectorAll("thead th")].map((h) => h.textContent.trim());
+    if (titres.length < 3) continue;
+    const lignes = [...t.querySelectorAll("tbody tr")].map((l) => [...l.cells]);
+    if (!lignes.some((l) => l.slice(1).some((d) => d.textContent.trim().length > 40))) { t.classList.add("col-fixe"); continue; }
+    t.classList.add("table-cartes");
+    for (const l of lignes) l.forEach((d, i) => {
+      if (!i) return;
+      d.dataset.label = titres[i] ?? "";
+      if (d.textContent.trim().length > 24 || d.children.length) d.classList.add("texte");
+    });
+  }
+}
 export function rendreFiches() {
   const id = location.hash.startsWith("#fiche-") ? location.hash.slice(7).split("?")[0] : null;
   const f = CONTENU_FICHES.find((x) => x.id === id);
   const verifie = new Date(VERIFIE_LE + "T12:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
   if (!f) {
-    const intro = `<p class="note" style="margin:0 0 12px">Un mémo par compte : ce que c'est, où l'ouvrir, comment faire, et ce que ton plan prévoit. Les mots compliqués sont expliqués dans le lexique. Informations vérifiées le ${verifie}.</p>`;
+    const intro = `<p class="intro" style="margin:0 0 12px">Un mémo par compte : ce que c'est, où l'ouvrir, ce que ton plan prévoit.</p>`;
     const tout = `<div class="cartes">${CONTENU_FICHES.filter((x) => x.guide || HAUT_FICHES.includes(x.id)).map((x) => `<a class="carte carte-guide" href="#fiche-${x.id}"><span class="etiquette projet">${x.id === "a-propos" ? "À propos" : x.guide ? "À lire en premier" : x.id === "risques" ? "Se protéger" : x.id === "net-impot" ? "Comprendre sa paie" : x.id === "frais" ? "Attention aux frais" : "Les mots expliqués"}</span><h2>${x.titre}</h2><p>${echapper(x.accroche)}</p></a>`).join("")}</div>
       <h3 class="annee" style="margin:20px 0 8px">Une fiche par compte</h3>
       <div class="cartes">${CONTENU_FICHES.filter((x) => !x.guide && !HAUT_FICHES.includes(x.id)).map((x) => `<a class="carte" href="#fiche-${x.id}"><h2>${x.titre}</h2><p>${echapper(x.accroche)}</p></a>`).join("")}</div>`;
@@ -431,7 +454,7 @@ export function rendreFiches() {
   }
   const res = etat.resultat;
   const L = (t) => texteLie(t, f.id);
-  $("#contenu-fiches").innerHTML = `<article class="fiche-detail">
+  const html = `<article class="fiche-detail">
     <a class="retour" href="#fiches">← Toutes les fiches</a>
     <h2 class="titre-fiche">${f.titre}</h2>
     <p class="accroche">${L(f.accroche)}</p>
@@ -444,10 +467,13 @@ export function rendreFiches() {
     ${f.attention?.length ? `<section class="vigilance"><h3>Points de vigilance</h3><ul class="points">${f.attention.map((p) => `<li>${L(p)}</li>`).join("")}</ul></section>` : ""}
     <p class="note">${f.guide || f.id === "lexique" ? `Mis à jour le ${verifie}.` : `Informations vérifiées le ${verifie}. Taux, plafonds et fiscalité évoluent : les revérifier avant d'agir. Les plateformes citées sont des exemples, pas des recommandations.`}${f.sources.length ? ` Sources : ${f.sources.map(([t, u]) => `<a href="${u}" target="_blank" rel="noopener">${echapper(t)}</a>`).join(" · ")}.` : ""}</p>
   </article>`;
+  $("#contenu-fiches").innerHTML = f.id === "mode-emploi" ? html : nomsAuNiveau(html, niveauCourant()); // le mode d'emploi explique les deux séries de noms
+  adapterTableaux($("#contenu-fiches"));
 }
 
 // Écouteurs des fiches, de l'épargne idéale (entreprises) et du simulateur de frais, attachés une seule fois au démarrage par app.js
 export function monterFiches() {
+  suivrePlis($("#vue-ideale"));
   document.addEventListener("click", (ev) => {
     const b = ev.target.closest?.("[data-entreprise]");
     if (!b) return;

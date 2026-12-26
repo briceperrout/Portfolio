@@ -2,7 +2,7 @@
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { PLAN } from "./plan.js";
 import { analyser, GROUPES_PLACEMENTS, totalGroupe, repartirGroupe, repartirCapitalPrudent } from "./moteur.js";
-import { NIVEAUX, INFOS_NIVEAUX, MATRICE, COMPTES_AUTRES, LIBELLES_VUES, nomVue, nomCourt, libelleOnglet, suiteVue, rang, visible, reglagesAvancesActifs, niveauLePlusBas, texteAuNiveau } from "./niveaux.js";
+import { NIVEAUX, INFOS_NIVEAUX, MATRICE, COMPTES_AUTRES, LIBELLES_VUES, nomVue, nomCourt, libelleOnglet, suiteVue, rang, visible, reglagesAvancesActifs, niveauLePlusBas, texteAuNiveau, nomsAuNiveau } from "./niveaux.js";
 
 export const resultats = { ok: 0, echecs: [] };
 const verifier = (condition, message) => { if (condition) resultats.ok++; else resultats.echecs.push(message); };
@@ -34,6 +34,9 @@ verifier(NIVEAUX.every((n) => INFOS_NIVEAUX[n]?.nom && INFOS_NIVEAUX[n]?.descrip
   }
   verifier(dit("intermediaire", /bloc « Ton employeur »/).length === 1, "intermédiaire : consigne directe vers le bloc visible");
   egal(texteAuNiveau({ texte: "a" }, "debutant"), "a", "texteAuNiveau : sans variante, texte inchangé");
+  const renvoi = "Dans « Mon profil », puis « Trajectoire » (onglet Retraite, l'onglet « Rééquilibrage ») ; « Mon plan » et la retraite.";
+  egal(nomsAuNiveau(renvoi, "debutant"), "Dans « Ma situation », puis « Mon avenir » (onglet Ma retraite, l'onglet « Mon plan du mois ») ; « Mon plan » et la retraite.", "nomsAuNiveau : noms des pages du niveau Débutant");
+  egal([nomsAuNiveau(renvoi, "intermediaire"), nomsAuNiveau(renvoi, "avance")], [renvoi, renvoi], "nomsAuNiveau : texte inchangé aux autres niveaux");
 }
 
 // ---------------------------------------------------------------- cohérence MATRICE ↔ index.html
@@ -131,8 +134,8 @@ egal([nomVue("inconnue", "debutant"), libelleOnglet("profil", "n'importe quoi")]
 // Ancres et identifiants inchangés ; chaque data-lib du HTML désigne une vue de la table
 for (const [ancre, id] of [["#mon-profil", "lien-profil"], ["#reequilibrage", "lien-reequilibrage"], ["#trajectoire", "lien-trajectoire"], ["#retraite", "lien-retraite"], ["#epargne-ideale", "lien-ideale"], ["#fiches", "lien-fiches"]]) verifier(html.includes(`<a href="${ancre}" id="${id}"`), `ancre ${ancre} et id ${id} inchangés`);
 verifier(html.includes('<a href="#accueil" id="lien-accueil"'), "onglet Accueil présent");
-egal(["accueil", "reequilibrage", "trajectoire", "profil"].map((v) => nomCourt(v, "debutant")), ["Accueil", "Plan du mois", "Avenir", "Situation"], "barre du bas en débutant");
-for (const n of ["intermediaire", "avance"]) egal(["accueil", "reequilibrage", "trajectoire", "profil"].map((v) => nomCourt(v, n)), ["Accueil", "Rééquilibrage", "Trajectoire", "Profil"], `barre du bas en ${n}`);
+egal(["accueil", "reequilibrage", "trajectoire", "retraite", "profil"].map((v) => nomCourt(v, "debutant")), ["Accueil", "Ce mois-ci", "Avenir", "Retraite", "Situation"], "barre du bas en débutant");
+for (const n of ["intermediaire", "avance"]) egal(["accueil", "reequilibrage", "trajectoire", "retraite", "profil"].map((v) => nomCourt(v, n)), ["Accueil", "Ce mois-ci", "Trajectoire", "Retraite", "Profil"], `barre du bas en ${n}`);
 // Un conteneur qui porte le nom d'une ancre d'onglet fait défiler la page jusqu'à lui à l'ouverture
 for (const [, ancre] of html.matchAll(/<a href="#([a-z-]+)" id="lien-/g)) verifier(!html.includes(`id="${ancre}"`), `aucun élément ne porte l'identifiant « ${ancre} » (ancre d'onglet)`);
 const refs = [...html.matchAll(/data-lib(?:-suite)?="([a-z]+)"/g)].map((m) => m[1]);

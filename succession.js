@@ -289,7 +289,7 @@ function repartirAV(e, hypotheses) {
   }
   const exoneres = (/** @type {{ lien: string }} */ b) => b.lien === "conjoint" || b.lien === "pacs";
   const primesNonExonerees = benef.filter((b) => !exoneres(b)).reduce((s, b) => s + primes757 * b.part, 0);
-  if (primes757 > 0) hypotheses.push("Abattement 757 B de 30 500 € réparti au prorata des primes entre bénéficiaires non exonérés.");
+  if (primes757 > 0) hypotheses.push(`Abattement 757 B de ${AV_DECES.ABATTEMENT_757B.toLocaleString("fr-FR")} € réparti au prorata des primes entre bénéficiaires non exonérés.`);
   /** @type {Record<string, PartAV>} */
   const parts = {};
   for (const b of benef) {

@@ -1,15 +1,22 @@
 // Export et import des données (.json) : profil, relevés du Suivi et scénarios gardés.
 // Aucun effet de bord au niveau du module : les écouteurs sont posés par monterDonnees(), appelée une fois par app.js.
-import { $, clone, memo, cle, etat, echapper, proches, docCourant, validerProfil } from "./commun.js";
+import { $, confirmer, clone, memo, cle, etat, echapper, proches, docCourant, validerProfil, suivreSauvegarde, noterSauvegarde } from "./commun.js";
 import { suiviCourant, ecrireSuivi, suivisTest } from "../vues/suivi.js";
 import { scenariosGardes, garderScenarios } from "../vues/trajectoire.js";
-import { entrerProfil, signalerCorrections, telechargerFichier, slug, retourMonProfil } from "../app.js";
+import { entrerProfil, signalerCorrections, telechargerFichier, slug, retourMonProfil, rafraichirAlertes } from "../app.js";
 import { rendreChampsPlacements, remplirProfil, apresSaisieProfil } from "../vues/profil.js";
 // ---------------------------------------------------------------- export / import des données (.json)
 let importEnAttente = null;
 // `format` de l'export = version du schéma du profil (VERSION_SCHEMA_PROFIL) ; absent ou illisible : version courante
 function versionImport(data) { return Number.isInteger(data?.format) ? { version: data.format } : {}; }
-async function exporterDonnees() {
+/** Date du dernier export de ce profil, sous les boutons de « Tes données ». */
+export function rendreEtatSauvegarde() {
+  const el = $("#etat-sauvegarde"), s = etat.partage || etat.db ? null : suivreSauvegarde();
+  el.hidden = !s;
+  if (s) el.textContent = s.derniere ? `Dernière sauvegarde de ce profil : ${new Date(s.derniere).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}.` : "Ce profil n'a encore jamais été sauvegardé dans un fichier.";
+}
+/** Télécharge le fichier de sauvegarde ; retourne null, ou la raison de l'échec. */
+export async function exporterDonnees() {
   // Scénario partagé : on n'exporte que lui, jamais les relevés ni les scénarios du profil enregistré
   const { suivi } = etat.partage ? { suivi: null } : suiviCourant();
   const nom = etat.partage ? "scenario-partage" : docCourant()?.nom ?? (proches.courant.col === "exemple" ? "exemple" : "profil");
@@ -19,7 +26,10 @@ async function exporterDonnees() {
   try {
     await telechargerFichier(fichier, blob);
     $("#msg-donnees").textContent = `Fichier « ${fichier} » prêt (${(data.suivi?.releves ?? []).length} relevé(s)).`;
-  } catch (e) { $("#msg-donnees").textContent = e?.code === "dismissed" || e?.code === "declined" ? "Export annulé." : `Export impossible (${e?.code ?? e?.message ?? "erreur"}).`; }
+    confirmer("Sauvegarde téléchargée");
+    if (!etat.partage && !etat.simulation) { noterSauvegarde(d); rendreEtatSauvegarde(); rafraichirAlertes(); }
+    return null;
+  } catch (e) { return ($("#msg-donnees").textContent = e?.code === "dismissed" || e?.code === "declined" ? "Export annulé." : `Export impossible (${e?.code ?? e?.message ?? "erreur"}).`); }
 }
 // Suivi d'un fichier importé : un objet dont les relevés, s'il y en a, forment un tableau d'objets ; sinon il est ignoré
 function suiviImportable(suivi) {
@@ -27,7 +37,7 @@ function suiviImportable(suivi) {
   return objet(suivi) && (suivi.releves === undefined || (Array.isArray(suivi.releves) && suivi.releves.every(objet)));
 }
 export function monterDonnees() {
-  $("#btn-export-json").addEventListener("click", exporterDonnees);
+  $("#btn-export-json").addEventListener("click", () => exporterDonnees());
   $("#btn-import-json").addEventListener("click", () => $("#fichier-import").click());
   $("#fichier-import").addEventListener("change", async (e) => {
     const f = e.target.files?.[0]; e.target.value = "";
@@ -59,7 +69,9 @@ export function monterDonnees() {
       try { if (test) suivisTest.set(cle(proches.courant), clone(data.suivi)); else await ecrireSuivi(d, clone(data.suivi)); }
       catch (err) { console.error(err); }
     }
-    rendreChampsPlacements(); remplirProfil(); apresSaisieProfil();
+    noterSauvegarde(new Date(data.exporteLe)); // le fichier importé est une sauvegarde
+    rendreChampsPlacements(); remplirProfil(); apresSaisieProfil(); rendreEtatSauvegarde();
+    confirmer("Données importées");
     $("#msg-donnees").textContent = "Données importées : profil, relevés et scénarios remplacés.";
   });
 

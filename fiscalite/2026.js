@@ -40,8 +40,10 @@ export const FISCALITE_2026 = deepFreeze({
   // Taux de prélèvement en % : source unique pour plan.js, evolution-fiscale.js et locatif.js
   prelevements: {
     IR_PFU: 12.8,           // part impôt sur le revenu du prélèvement forfaitaire unique — art. 200 A CGI
-    PS_CAPITAL: 18.6,       // LFSS 2026 : dividendes, intérêts, plus-values, PEA
-    PS_PATRIMOINE: 17.2,    // assurance-vie, revenus fonciers, plus-values immobilières
+    PS_CAPITAL: 18.6,       // LFSS 2026 (CSG à 10,6 %) : dividendes, intérêts, plus-values de titres, PEA, location meublée non professionnelle
+    // CSG restée à 9,2 % (art. L. 136-8 IV CSS) : assurance-vie, PEL, revenus fonciers, plus-values des articles 150 U à 150 UC CGI
+    // (immobilier, et biens meubles dont l'or sur option : renvoi au 2° du I de l'art. L. 136-7 CSS ; lecture du texte, pas encore commentée au BOFiP)
+    PS_PATRIMOINE: 17.2,
     IR_AV_8ANS: 7.5,        // assurance-vie de plus de 8 ans (après abattement) — art. 125-0 A CGI
     CSG_CRDS_ACTIVITE: 9.7, // CSG et CRDS sur l'abondement et l'épargne salariale
     IR_PV_IMMO: 19,         // impôt sur la plus-value immobilière des particuliers — art. 200 B CGI
@@ -67,6 +69,8 @@ export const FISCALITE_2026 = deepFreeze({
     CONCUBIN: { abattement: 1594, taux: 60 }, // art. 777 tableau III + 788 IV
     ABATTEMENT_RP: 20,              // % — art. 764 bis
     FORFAIT_FUNERAIRE: 1500,        // art. 775
+    DON_FAMILIAL: 31865,            // art. 790 G : somme d'argent, donateur de moins de 80 ans, tous les 15 ans
+    DON_LOGEMENT_NEUF: { montant: 100000, jusquau: "2026-12-31" }, // art. 790 A bis : exonération temporaire, par donateur
     VERIFIE_LE: "2026-11-17",
   },
   avDeces: {
@@ -183,6 +187,9 @@ export const FISCALITE_2026 = deepFreeze({
   },
 
   // Plafonds réglementaires en €
+  // Taux des livrets réglementés, en % par an : révisés le 1er février et le 1er août
+  tauxLivrets: { livretA: 1.7, lep: 2.5 },
+
   plafonds: {
     livretA: 22950,  // Livret A, par personne — art. L221-1 Code monétaire et financier
     ldds: 12000,     // LDDS, par personne

@@ -1,14 +1,15 @@
 import { PLAN } from "./plan.js";
 import { DEVISES, NOM_DEVISE, devisesParDefaut, tauxEffectifs, consoliderEtrangers, avecComptesEtrangers } from "./devises.js";
+import { decouperPiste, libelleMouvement as mouvementEnPhrase } from "./utilitaires.js";
 import { analyser, grouperAllocation, eur, pct, pretTauxZero, profilRisque, dureeTexte, diagnosticAchat, normaliserFoyer } from "./moteur.js";
-import { mensualitePret } from "./locatif.js";
-import { achatPourProjection, comparaisonAchatLocation, projeter, situationFuture } from "./projection.js";
+import { mensualitePret, psLoyers } from "./locatif.js";
+import { SIMULATIONS_MAX, achatPourProjection, comparaisonAchatLocation, projeter, situationFuture } from "./projection.js";
 import { echeancesProfil, echeancesGenerales } from "./calendrier.js";
 import { genererRecapHTML, encoderProfilPartage, decoderProfilPartage } from "./recap.js";
 import { FICHES as CONTENU_FICHES } from "./fiches.js";
 import { lierTermes } from "./lexique.js";
-import { estimerPension } from "./pension.js";
-import { decomposerSalaire, foyerFiscal, PRELEVEMENTS, PFU, alerteMillesime, enTaux, MILLESIME } from "./fiscal.js";
+import { pensionAutomatique } from "./pension.js";
+import { decomposerSalaire, foyerFiscal, PRELEVEMENTS, PFU, alerteMillesime, enTaux, MILLESIME, FISCALITE } from "./fiscal.js";
 import { endettementBancaire, simulerIndependant } from "./moteur.js";
 import { monterAssistant } from "./assistant.js";
 import { masquerTexte, contientMontant } from "./discretion.js";
@@ -16,14 +17,14 @@ import { detecterAlertes } from "./alertes.js";
 import { creditsMensuelsDe } from "./credits.js";
 import { NIVEAUX, INFOS_NIVEAUX, visible, reglagesAvancesActifs, niveauLePlusBas, nomVue, nomCourt, libelleOnglet, suiteVue, texteAuNiveau, niveauAProposer } from "./niveaux.js";
 
-import { $, ouvrirPli, poserCle, suivrePlis, surveillerTableaux, clone, lire, ecrire, fusion, memo, cleProfilCourant, horsSauvegarde, keur, etat, echapper, DEPART_DEFAUT, PTZ_DEFAUT, SUCCESSION_DEFAUT, PROFIL_EXEMPLE, PROFIL_VIDE, proches, cle, docCourant, icone, changerIcone, GEOM, majGeometrie, graduation, repereAge, ORDRE, COULEUR, TYPES_EV, validerProfil, migrerPlan, decrireCorrections, mettreDeCoteIllisibles, copiesIllisibles, verifierNombre, BORNES_PROFIL } from "./ui/commun.js";
+import { $, estAffiche, confirmer, suivreSauvegarde, ouvrirPli, poserCle, suivrePlis, methode, garderFocus, surveillerTableaux, collerPonctuation, clone, lire, ecrire, fusion, memo, cleProfilCourant, horsSauvegarde, keur, etat, echapper, DEPART_DEFAUT, PTZ_DEFAUT, SUCCESSION_DEFAUT, PROFIL_EXEMPLE, PROFIL_VIDE, proches, cle, docCourant, icone, changerIcone, GEOM, majGeometrie, graduation, repereAge, ORDRE, COULEUR, COULEUR_FAMILLE, TYPES_EV, validerProfil, migrerPlan, decrireCorrections, mettreDeCoteIllisibles, copiesIllisibles, verifierNombre, BORNES_PROFIL } from "./ui/commun.js";
 import { monterSaisie, lireSaisieNumerique, saisieNumerique, brutDe, uniteDe, bornesDe } from "./ui/saisie.js";
-import { monterDonnees } from "./ui/donnees.js";
+import { monterDonnees, exporterDonnees, rendreEtatSauvegarde } from "./ui/donnees.js";
 import { donneesBrutes } from "./ui/secours.js";
 import { monterSynchro, demarrerSynchro } from "./ui/synchro.js";
 import { monterDecouverte, profilEstVierge, ouvrirDecouverte, exempleAffiche } from "./ui/decouverte.js";
 import { monterProches, profilModifie, chargerDansFormulaire, planifierSauvegardeProfil, sauverProfilCourant, rendreEtatProfil, rendreProches, brancherProches, nouvelId } from "./ui/proches.js";
-import { majClesProfil, plisProfilAuNiveau, monterProfil, rendreChoixEtablissements, rendreChoixProfil, rendreChampsPlacements, rendreArbitrageCredit, rendreScpi, blocExpositionChange, remplirProfil, apresSaisieProfil, majAideRetraite0, rendreEquilibre } from "./vues/profil.js";
+import { planifierResultatProfil, ouvrirResultatProfil, majClesProfil, plisProfilAuNiveau, monterProfil, rendreChoixEtablissements, rendreChoixProfil, rendreChampsPlacements, rendreArbitrageCredit, rendreScpi, blocExpositionChange, remplirProfil, apresSaisieProfil, majAideRetraite0, rendreEquilibre } from "./vues/profil.js";
 import { rendreTransmission, monterTransmission } from "./vues/transmission.js";
 import { rendreSuivi, monterSuivi, suiviCourant, ouvrirSuivi } from "./vues/suivi.js";
 import { rendreFiches, rendreEpargneIdeale, monterFiches } from "./vues/fiches.js";
@@ -168,14 +169,14 @@ export function completerProfil(p) {
 }
 // Phrase sur le taux d'impôt appliqué aux loyers (tranche retenue, changement de tranche, décote)
 export function A_MAX() { return etat.brouillon?.achatRP?.tauxEndettementMax ?? 35; }
-export function texteTauxLoyers(T, debut = "") {
+export function texteTauxLoyers(T, regime, debut = "") {
   if (!T) return "";
   const t = pct(T.taux);
   const pourquoi = T.parSaisie ? `ta tranche saisie (${T.tmiSans < T.taux ? `plus haute que celle de ton salaire seul, ${T.tmiSans} %` : `${pct(T.taux)}`})`
     : T.franchit ? `tes loyers font passer une partie de tes revenus de la tranche à ${T.tmiSans} % à celle à ${T.tmiAvec} %`
     : Math.abs(T.taux - T.tmiSans) > 1 && T.tmiSans > 0 ? `tranche à ${T.tmiSans} %, plus la décote qui diminue quand les revenus montent`
     : `tranche à ${T.tmiSans} %${T.estimee ? ", estimée depuis ton salaire" : ""}`;
-  return `${debut}Impôt sur les loyers calculé à <b>${t}</b> (${pourquoi}), plus ${enTaux(PRELEVEMENTS.PS_PATRIMOINE)} de prélèvements sociaux. Si tu as d'autres revenus que ton salaire, indique ta tranche dans « Ton budget ».`;
+  return `${debut}Impôt sur les loyers calculé à <b>${t}</b> (${pourquoi}), plus ${enTaux(psLoyers(regime))} de prélèvements sociaux. Si tu as d'autres revenus que ton salaire, indique ta tranche dans « Ton budget ».`;
 }
 
 // Taux d'endettement selon la règle des banques (HCSF) : aujourd'hui, puis après chaque projet
@@ -235,18 +236,7 @@ export function normaliserProfil(source) {
   if (mode === "zero") { rr.pension = 0; rr.pensionParAge = null; }
   else if (mode === "auto") {
     rr.pension = 0; rr.pensionParAge = null;
-    if (Number(p.salaireNetMensuel) > 0 && Number(p.age) > 0) {
-      try {
-        const plan = etat.brouillon, legal = plan.hypotheses?.ageRetraite ?? 64, parAge = {};
-        for (let a = Math.ceil(Number(p.age)); a <= legal; a++) {
-          const est = estimerPension(plan, p, { ageDebut: rr.ageDebutCarriere, trimestresDeja: rr.trimestresDeja, ageArret: a, ageDemande: rr.ageDemande, trimestresEnfants: rr.trimestresEnfants });
-          parAge[a] = { pension: Math.round(est.demande.apres / 10) * 10, agePension: Math.ceil(est.demande.age), trimestres: est.trimestres, requis: est.regles.trimestres, decote: est.demande.decote };
-        }
-        rr.pensionParAge = parAge;
-        const x = parAge[Math.min(legal, Math.round(Number(rr.ageDepart) || legal))] ?? parAge[legal];
-        if (x) { rr.pension = x.pension; rr.agePension = x.agePension; }
-      } catch (e) { /* profil incomplet */ }
-    }
+    try { Object.assign(rr, pensionAutomatique(etat.brouillon, p)); } catch { /* profil incomplet */ }
   }
   return p;
 }
@@ -302,7 +292,7 @@ function graphiqueAchat(achat) {
   const ligne = (k) => pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p[k]).toFixed(1)}`).join("");
   const graduations = [0, 0.25, 0.5, 0.75, 1].map((t) => ymax * t);
   const pasX = Math.ceil(pts.length / Math.min(12, Math.floor((W - g - d) / 52)));
-  let svg = `<svg class="graphe" viewBox="0 0 ${W} ${H}" role="img" aria-label="Apport disponible et apport nécessaire selon l'âge">`;
+  let svg = `<svg class="graphe" viewBox="0 0 ${W} ${H}" role="img" tabindex="0" aria-label="Apport disponible et apport nécessaire selon l'âge">`;
   for (const v of graduations) svg += `<line class="grille-l" x1="${g}" x2="${W - d}" y1="${y(v)}" y2="${y(v)}"/><text x="${g - 8}" y="${y(v) + 4}" text-anchor="end">${graduation(v)}</text>`;
   pts.forEach((p, i) => { if (i % pasX === 0) svg += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${p.age} ans</text>`; });
   svg += `<line class="axe" x1="${g}" x2="${W - d}" y1="${H - b}" y2="${H - b}"/>`;
@@ -336,7 +326,7 @@ function graphiqueAcheterLouer(r) {
   const ligne = (k) => pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p[k]).toFixed(1)}`).join("");
   const n = pts.length - 1, place = (W - g - d) / 52; // 52 px par libellé d'année
   const pasX = [1, 2, 5, 10, 15, 20].find((p) => n / p <= place) ?? n;
-  let svg = `<svg class="graphe" viewBox="0 0 ${W} ${H}" role="img" aria-label="Patrimoine de l'acheteur et du locataire selon la durée">`;
+  let svg = `<svg class="graphe" viewBox="0 0 ${W} ${H}" role="img" tabindex="0" aria-label="Patrimoine de l'acheteur et du locataire selon la durée">`;
   for (let v = ymin; v <= ymax + pasY / 2; v += pasY) { svg += `<line class="grille-l" x1="${g}" x2="${W - d}" y1="${y(v)}" y2="${y(v)}"/><text x="${g - 8}" y="${y(v) + 4}" text-anchor="end">${graduation(v)}</text>`; }
   pts.forEach((p, i) => { if (i === n || (i % pasX === 0 && x(n) - x(i) >= 52)) svg += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${p.annee} ans</text>`; });
   svg += `<line class="axe" x1="${g}" x2="${W - d}" y1="${y(0)}" y2="${y(0)}"/>`;
@@ -427,7 +417,7 @@ export function blocAchat(res) {
   const ref = a.imperatif && a.horizon ? diagnosticAchat(plan, a.horizon) : ch && !ch.horsLimite ? ch : i;
   const libRef = a.imperatif ? "Achat impératif" : ch ? "Âge choisi" : "Âge idéal";
   const tuiles = ref
-    ? [[libRef, `${ref.age} ans`], ["Dans", ref.annees === 0 ? "dès maintenant" : `${ref.annees} an${ref.annees > 1 ? "s" : ""}`], ["Apport nécessaire", eur(ref.apportRequis)],
+    ? [[libRef, `${ref.age} ans`, ref.annees === 0 ? "dès maintenant" : `dans ${ref.annees} an${ref.annees > 1 ? "s" : ""}`], ["Apport nécessaire", eur(ref.apportRequis)],
        [`Prêt sur ${ref.duree || "–"} ans`, eur(ref.pret ?? 0)], ["Mensualité", eur(ref.mensualite ?? 0)], ["Effort vs loyer", effort(ref.mensualite ?? 0)]]
     : [["Âge idéal", `hors de portée avant ${A.ageMaxFinPret - 1} ans`]];
 
@@ -469,10 +459,10 @@ export function blocAchat(res) {
       : `<b>Finançable.</b> Achat impératif dans ${hz.annees} an(s), à ${hz.age} ans : apport nécessaire ${eur(hz.apportRequis)}, dont ${eur(hz.apportFutur)} viendront de l'épargne. La répartition met ${eur(hz.aProtegerMaintenant)} à l'abri dès maintenant${hz.prisSurPlacements > 0.5 ? `, dont ${eur(hz.prisSurPlacements)} pris sur les placements` : ""}.`}</p>`;
   }
   return `<section class="panneau"><h2>Résidence principale · ${eur(a.prix)} (${a.type})</h2>
-    <p class="note" style="margin:4px 0 0">Apport disponible aujourd'hui : ${eur(a.surplus)} (livrets et PEL ${eur(a.livrets)} moins ${eur(a.securite)} de sécurité)${a.aide > 0 ? `, plus ${eur(a.aide)} d'aide familiale` : ""}${a.serie[0]?.vente > 0 ? `, plus la revente de ton logement actuel (${eur(a.serie[0].vente)} net du crédit aujourd'hui, revalorisé chaque année)` : ""}, puis ${eur(a.epargneApport)} d'épargne par mois mise de côté. Prêt sur ${A.dureeMaxAnnees} ans au plus, remboursé avant ${A.ageMaxFinPret} ans, mensualité ≤ ${A.tauxEndettementMax} % des revenus selon la règle des banques (HCSF) : salaire net avant impôt plus 70 % des loyers que tu perçois, moins tous tes crédits en cours${a.credits > 0 ? ` (dont ${eur(a.credits)} de crédits à la consommation)` : ""}, y compris celui d'un bien locatif.</p>
-    <div class="tuiles">${tuiles.map(([k, v]) => `<div class="tuile"><span>${k}</span><b class="num">${v}</b></div>`).join("")}</div>
+    <div class="tuiles quatre">${tuiles.map(([k, v, sous], n) => `<div class="tuile${n ? "" : " cle"}"><span>${k}</span><b class="num">${v}</b>${sous ? `<span>${sous}</span>` : ""}</div>`).join("")}</div>
     ${horizon}${test}
     ${graphiqueAchat(a)}
+    ${methode(`Apport disponible aujourd'hui : ${eur(a.surplus)} (livrets et PEL ${eur(a.livrets)} moins ${eur(a.securite)} de sécurité)${a.aide > 0 ? `, plus ${eur(a.aide)} d'aide familiale` : ""}${a.serie[0]?.vente > 0 ? `, plus la revente de ton logement actuel (${eur(a.serie[0].vente)} net du crédit aujourd'hui, revalorisé chaque année)` : ""}, puis ${eur(a.epargneApport)} d'épargne par mois mise de côté. Prêt sur ${A.dureeMaxAnnees} ans au plus, remboursé avant ${A.ageMaxFinPret} ans, mensualité ≤ ${A.tauxEndettementMax} % des revenus selon la règle des banques (HCSF) : salaire net avant impôt plus 70 % des loyers que tu perçois, moins tous tes crédits en cours${a.credits > 0 ? ` (dont ${eur(a.credits)} de crédits à la consommation)` : ""}, y compris celui d'un bien locatif.`)}
     ${blocCoutsEtAcheterLouer(res)}
     ${ouvrirPli("achat-ages", "Et si j'achetais plus tôt ou plus tard ?", i ? `Âge idéal : ${i.age} ans` : a.imperatif ? "Date fixée" : "Aucun âge finançable")}
     <p class="note" style="margin:0 0 6px">Livrets, épargne, aide : livrets au-delà de la sécurité, épargne mise de côté chaque mois${a.aide > 0 ? ` et ${eur(a.aide)} d'aide familiale (comptée à chaque âge)` : " et aide familiale (aucune indiquée)"}. Autres placements : bourse, assurance-vie… vendables pour compléter (valeur d'aujourd'hui). Prêt possible : le maximum que la banque prêterait avec ton salaire à cet âge. Le même calcul sert pour l'âge choisi et l'achat impératif.</p>
@@ -566,14 +556,15 @@ const ACTIONS_DEBUTANT = 3; // actions affichées d'emblée en débutant
 let niveauPlis = null;
 let autresActionsOuvertes = false; // le <details> des autres actions reste ouvert d'un rendu à l'autre
 suivrePlis($("#resultats"));
+garderFocus($("#contenu"));
 surveillerTableaux($("#contenu"));
+collerPonctuation(document.body);
 // Lien d'évitement : l'adresse désigne la vue affichée, elle ne doit donc pas changer
 document.querySelector(".evitement").addEventListener("click", (e) => { e.preventDefault(); $("#contenu").focus(); });
 $("#resultats").addEventListener("toggle", (e) => { if (e.target.id === "res-autres-actions") autresActionsOuvertes = e.target.open; }, true);
 
 // Version débutant de « Répartition cible » : 3 familles (regroupement d'affichage, res.alloc n'est pas modifié)
 function blocFamilles(res) {
-  const COULEUR_FAMILLE = { abri: "--s6", prudent: "--s4", dynamique: "--s1" };
   const DETAIL = { abri: "disponible tout de suite, sans risque de perte (livrets, apport de ton projet)", prudent: "évolue peu (assurance-vie, obligations, or)", dynamique: "fait grandir ton capital sur le long terme, avec des hauts et des bas (bourse, bitcoin, immobilier SCPI)" };
   const F = grouperAllocation(res.alloc).filter((f) => f.montant > 0.5);
   const parId = Object.fromEntries(F.map((f) => [f.id, f]));
@@ -589,11 +580,8 @@ function blocFamilles(res) {
 }
 
 const nomEnveloppe = (id) => (id ? etat.brouillon.enveloppes[id]?.libelle ?? id : "⚠︎ aucun compte");
-// Un mouvement du mois en toutes lettres (« Verser sur PEA ») : plan du mois et accueil
-export function libelleMouvement(m) {
-  if (m.sens === "arbitrage") return `${m.transfert ? "Transférer de" : "Arbitrer de"} ${nomEnveloppe(m.enveloppe)} vers ${nomEnveloppe(m.vers)}`;
-  return `${m.sens === "retrait" ? (m.annuel ? "Vendre une fois cette année sur" : "Retirer de") : "Verser sur"} ${nomEnveloppe(m.enveloppe)}`;
-}
+// Un mouvement du mois en toutes lettres (« Verser sur le PEA ») : plan du mois et accueil
+export function libelleMouvement(m) { return mouvementEnPhrase(m, etat.brouillon); }
 export function rendreResultats() {
   majBadgeAvances();
   let res, sim;
@@ -612,6 +600,7 @@ export function rendreResultats() {
   rendreEquilibre();
   majClesProfil();
   if (!$("#vue-accueil").hidden) rendreAccueil();
+  planifierResultatProfil();
   if (!$("#vue-ideale").hidden) rendreEpargneIdeale();
   const etranger = sim.futur ? 0 : consoliderEtrangers(etat.profil, tauxEffectifs(etat.profil, etat.tauxDuJour).taux).totalEUR;
   $("#total-capital").textContent = eur(res.capital);
@@ -629,28 +618,44 @@ export function rendreResultats() {
   const ordreMvt = (m) => (m.sens === "versement" ? 1 : 0); // opérations ponctuelles d'abord, versements ensuite (tri stable)
   const mouvementsTries = [...res.mouvements].sort((a, b) => ordreMvt(a) - ordreMvt(b));
   const aRetraits = mouvementsTries.some((m) => m.sens === "retrait");
-  const idxVersement = mouvementsTries.findIndex((m) => m.sens === "versement");
-  const mvts = mouvementsTries.map((m, i) => (aRetraits && i === idxVersement ? '<tr><td class="muted small" colspan="2">Puis verser :</td></tr>' : "") + `<tr><td>${texteLie(libelleMouvement(m))}${m.note ? `<div class="note">${texteLie(texteAuNiveau({ texte: m.note, horsNiveau: m.horsNiveau }, niveau))}</div>` : ""}${blocPourquoi(m.pourquoi)}</td>
-    <td class="m"><span class="${m.sens === "retrait" ? "ecart-moins" : m.sens === "versement" ? "ecart-plus" : "muted"}">${m.sens === "retrait" ? "−" : m.sens === "versement" ? "+" : "⇄ "}${eur(m.montant)}</span></td></tr>`).join("");
+  const verseMax = Math.max(1, ...res.mouvements.filter((m) => m.sens === "versement").map((m) => m.montant));
+  // Une ligne par mouvement : le compte, la condition éventuelle et le montant ; toucher la ligne ouvre l'explication
+  const ligneMvt = (m) => {
+    const verse = m.sens === "versement", note = m.note ? texteAuNiveau({ texte: m.note, horsNiveau: m.horsNiveau }, niveau) : "", fiche = plan.enveloppes[m.enveloppe]?.fiche;
+    const tete = `<span class="mvt-nom">${echapper(verse ? env(m.enveloppe) : libelleMouvement(m))}</span><b class="num mvt-montant ${m.sens === "retrait" ? "ecart-moins" : verse ? "ecart-plus" : ""}">${m.sens === "retrait" ? "−" : verse ? "+" : "⇄ "}${eur(m.montant)}</b>`
+      + (note ? `<span class="mvt-note">${echapper(note)}</span>` : "") + (verse ? `<span class="mvt-part" aria-hidden="true"><i style="width:${((100 * m.montant) / verseMax).toFixed(1)}%"></i></span>` : "");
+    const detail = contenuPourquoi(m.pourquoi) + (fiche && FICHES[fiche] ? `<p class="fiche">${lienFiche(fiche)}</p>` : "");
+    return `<li>${detail ? `<details class="mvt"><summary>${tete}</summary><div class="mvt-detail">${detail}</div></details>` : `<div class="mvt">${tete}</div>`}</li>`;
+  };
+  const groupeMvts = (titreGroupe, L) => (L.length ? `<h3 class="mvts-titre">${titreGroupe}</h3><ul class="mvts">${L.map(ligneMvt).join("")}</ul>` : "");
+  const versements = mouvementsTries.filter((m) => m.sens === "versement"), deplacements = mouvementsTries.filter((m) => m.sens !== "versement");
+  const mvts = groupeMvts("D'abord, déplacer", deplacements) + groupeMvts(deplacements.length ? "Puis, verser sur" : "Verser sur", versements);
   const sommeMvt = (sens) => res.mouvements.filter((m) => m.sens === sens).reduce((s, m) => s + m.montant, 0);
   const bilanMvts = (() => {
-    if (!aRetraits) return "";
+    if (!aRetraits) return `${eur(res.profil.epargneMensuelle)} d'épargne du mois.`;
     const E = res.profil.epargneMensuelle, R = sommeMvt("retrait"), V = sommeMvt("versement");
     return Math.abs(V - (E + R)) <= 1
-      ? `Tu verses <b>${eur(V)}</b> : tes ${eur(E)} d'épargne du mois et ${eur(R)} retirés ou vendus.`
+      ? `${eur(E)} d'épargne du mois et ${eur(R)} retirés ou vendus.`
       : `Épargne du mois ${eur(E)} · retraits et ventes ${eur(R)} · versements ${eur(V)}.`;
   })();
   const boutonNiveau = (c) => { const n = niveauAProposer(c, niveau); return n ? ` <button type="button" class="lien" data-aller-niveau="${n}">Passer en ${INFOS_NIVEAUX[n].nom}</button>` : ""; };
   const item = (c) => `<li><span>${texteLie(texteAuNiveau(c, niveau))}${boutonNiveau(c)}</span>${blocPourquoi(c.pourquoi)}${c.fiche && FICHES[c.fiche] ? `<span class="fiche small">${lienFiche(c.fiche, `Fiche ${FICHES[c.fiche].replace(/ \(.*\)$/, "")}`)}</span>` : ""}</li>`;
+  // Piste : une phrase d'abord ; la suite, le « pourquoi » et le changement de niveau sont dans « En savoir plus »
+  const piste = (c) => {
+    const d = decouperPiste(texteAuNiveau(c, niveau)), plus = (d.reste ? `<p>${texteLie(d.reste)}</p>` : "") + boutonNiveau(c) + contenuPourquoi(c.pourquoi);
+    return `<li><div class="piste">${d.titre ? `<b class="piste-titre">${texteLie(d.titre)}</b>` : ""}${d.phrase ? `<span>${texteLie(d.phrase)}</span>` : ""}${d.points.length ? `<ul>${d.points.map((x) => `<li>${texteLie(x)}</li>`).join("")}</ul>` : ""}</div>`
+      + (plus ? `<details class="pourquoi piste-plus"><summary>En savoir plus</summary>${plus}</details>` : "")
+      + (c.fiche && FICHES[c.fiche] ? `<span class="fiche small">${lienFiche(c.fiche, `Fiche ${FICHES[c.fiche].replace(/ \(.*\)$/, "")}`)}</span>` : "") + "</li>";
+  };
   const parNiveau = (n) => res.consignes.filter((c) => c.niveau === n);
   const aFaire = parNiveau("action"), alertes = parNiveau("alerte"), infos = parNiveau("info");
   const titre = (t, n) => `<h2 class="compte-titre">${t} <span class="compteur">${n}</span></h2>`;
   // Débutant : les 3 premières actions (déjà triées par importance), les autres dans un <details>
-  const liste = (L, debut = 0) => `<ol class="a-faire"${debut ? ` style="counter-reset: af ${debut}"` : ""}>${L.map(item).join("")}</ol>`;
+  const liste = (L, debut = 0) => `<ol class="a-faire"${debut ? ` style="counter-reset: af ${debut}"` : ""}>${L.map(piste).join("")}</ol>`;
   const reste = aFaire.length - ACTIONS_DEBUTANT;
   const aFaireHTML = !aFaire.length ? '<p class="muted small" style="margin:10px 0 0">Rien à faire de particulier : continue les versements du mois.</p>'
     : reste > 0
-      ? `${liste(aFaire.slice(0, ACTIONS_DEBUTANT))}<details class="autres-actions" id="res-autres-actions"${autresActionsOuvertes ? " open" : ""}><summary>${reste > 1 ? `Voir les ${reste} autres actions` : "Voir l'autre action"}</summary>${liste(aFaire.slice(ACTIONS_DEBUTANT), ACTIONS_DEBUTANT)}</details>`
+      ? `${liste(aFaire.slice(0, ACTIONS_DEBUTANT))}<details class="autres-actions" id="res-autres-actions"${autresActionsOuvertes ? " open" : ""}><summary>${reste > 1 ? `Voir les ${reste} autres pistes` : "Voir l'autre piste"}</summary>${liste(aFaire.slice(ACTIONS_DEBUTANT), ACTIONS_DEBUTANT)}</details>`
       : liste(aFaire);
 
   const nomProfil = proches.courant.col === "exemple" ? "Exemple" : docCourant()?.nom ?? "";
@@ -666,28 +671,30 @@ export function rendreResultats() {
     + siNiveau("intermediaire", () => `<section class="panneau" id="res-infos" data-min="intermediaire">${infosReplies ? ouvrirPli("res-infos", "Bon à savoir", `${infos.length} point${infos.length > 1 ? "s" : ""}`) : titre("Bon à savoir", infos.length)}
           ${infos.length ? `<ul class="infos">${infos.map(item).join("")}</ul>` : '<p class="muted small" style="margin:10px 0 0">Rien de plus à signaler.</p>'}${infosReplies ? "</details>" : ""}</section>`);
   $("#resultats").innerHTML = `
-    <div class="etape" style="margin:0"><p><b>Étape 2 sur 4.</b> Ce que le plan propose pour ce profil : d'abord les pistes à étudier, dans l'ordre, puis les versements du mois${deb ? "" : " et le montant visé sur chaque compte"}.</p></div>
-    ${exempleAffiche() ? `<div class="cta-decouverte" id="res-exemple"><p><b>Ceci est un profil d'exemple, pas le tien.</b> Les montants et les pistes ci-dessous sont ceux de l'exemple.</p><button type="button" class="principal" id="btn-exemple-decouverte">Mon plan en 5 questions</button></div>` : ""}
+    <div class="etape" style="margin:0"><p><b>Étape 2 sur 4.</b> Ton mois d'abord, puis les pistes à étudier.</p></div>
+    ${exempleAffiche() ? `<div class="cta-decouverte" id="res-exemple"><p><b>Ceci est un profil d'exemple, pas le tien.</b></p><button type="button" class="principal" id="btn-exemple-decouverte">Mon plan en 5 questions</button></div>` : ""}
     ${bandeauFutur}
-    <div class="panneau entete-res">
-      <div class="qui-res"><b>${echapper(nomProfil || "Profil")}</b><span class="small muted">${p.agePrincipal ?? p.age} ans · ${eur(res.capital)} placés · ${eur(p.epargneMensuelle)} d'épargne par mois<span id="res-profil-risque" data-min="intermediaire"> · profil ${echapper(profilRisque(plan, p).libelle ?? "")}</span></span></div>
-      <div class="ligne-actions"><a class="bouton" href="#mon-profil">Modifier mon profil</a><button type="button" id="btn-recap">Télécharger le récapitulatif</button></div>
-      ${recapMessage ? `<p class="small muted" style="margin:0;flex-basis:100%">${echapper(recapMessage)}</p>` : ""}
-    </div>
     <div class="grille-res${colDroite ? "" : " une-colonne"}">
       <div class="pile">
-        <section class="panneau">${titre("À étudier", aFaire.length)}
-          <p class="note" style="margin:4px 0 0">Des pistes calculées par les règles du plan, de la plus importante à la moins urgente. Ce ne sont pas des recommandations personnalisées : à toi de décider. Les mots soulignés en pointillé mènent à leur fiche.</p>
-          ${aFaireHTML}</section>
-        <section class="panneau"><h2>Ce mois-ci · exemple de répartition de ${eur(p.epargneMensuelle)} d'épargne</h2>
-          <p class="note" style="margin:4px 0 0">Une répartition possible, calculée par le plan pour rapprocher chaque compte de sa cible. À adapter à ta situation.</p>
-          <div class="table-wrap" style="margin-top:8px"><table><tbody>${mvts || '<tr><td class="muted">Aucun mouvement ce mois-ci.</td></tr>'}</tbody></table></div>${bilanMvts ? `<p class="note" id="res-bilan-mvts" style="margin:8px 0 0">${bilanMvts}</p>` : ""}</section>
+        <section class="panneau" id="res-mois"><h2>Ce mois-ci</h2>
+          ${versements.length ? `<p class="ac-total"><b class="num">${eur(sommeMvt("versement"))}</b><span>à placer</span></p>` : ""}
+          <p class="note" style="margin:2px 0 0">${bilanMvts ? `<span id="res-bilan-mvts">${bilanMvts}</span> ` : ""}Exemple calculé par le plan pour rapprocher chaque compte de sa cible : à adapter à ta situation.</p>
+          ${mvts || '<p class="muted" style="margin:10px 0 0">Aucun mouvement ce mois-ci.</p>'}</section>
+        <section class="panneau" id="res-pistes">${titre("À étudier", aFaire.length)}
+          <p class="note" style="margin:4px 0 0">Calculées par les règles du plan, de la plus importante à la moins urgente. Ce ne sont pas des recommandations personnalisées : à toi de décider.</p>
+          ${aFaireHTML}
+          ${aFaire.length ? '<p class="note" style="margin:8px 0 0">Les mots soulignés en pointillé mènent à leur fiche.</p>' : ""}</section>
+        <section class="panneau" id="res-repartition"><h2>Répartition cible</h2><p class="note" style="margin:4px 0 0">${deb ? "Comment le plan répartit ton capital en trois familles : l'argent à l'abri pour les imprévus et tes projets, une part prudente qui bouge peu, et une part dynamique pour le long terme." : "Comment le plan répartit ton capital entre les grandes familles de placements."}</p>${deb ? blocFamilles(res) : blocAllocation(res)}</section>
         ${siNiveau("intermediaire", () => `<section class="panneau" id="res-montants" data-min="intermediaire">${ouvrirPli("res-montants", "Montant visé sur chaque compte", toutOk ? "À l'équilibre" : eq == null ? "Plus de 10 ans" : eq <= 1 ? "Équilibre ce mois-ci" : `Équilibre dans ${dureeTexte(eq)}`)}<p class="note" style="margin:4px 0 8px">${eqTexte} L'argent déjà placé reste sur son compte quand le plan l'autorise ; l'épargne du mois comble les manques et les excédents sont déplacés petit à petit.</p>
           ${rythme ? `<div id="res-rythme" data-min="avance">${rythme}</div>` : ""}
           <div class="table-wrap"><table class="table-cartes"><thead><tr><th>Compte</th><th class="m">Actuel</th><th class="m">Cible</th><th class="m">Écart</th></tr></thead><tbody>${comptes}</tbody></table></div></details></section>`)}
-        <section class="panneau" id="res-repartition"><h2>Répartition cible</h2><p class="note" style="margin:4px 0 0">${deb ? "Comment le plan répartit ton capital en trois familles : l'argent à l'abri pour les imprévus et tes projets, une part prudente qui bouge peu, et une part dynamique pour le long terme." : "Comment le plan répartit ton capital entre les grandes familles de placements."}</p>${deb ? blocFamilles(res) : blocAllocation(res)}</section>
         ${siNiveau("avance", () => blocExpositionChange())}
         ${deb ? ligneBourseDebutant : siNiveau("intermediaire", () => blocPocheBourse(res))}
+        <div class="panneau entete-res">
+          <div class="qui-res"><b>${echapper(nomProfil || "Profil")}</b><span class="small muted">${p.agePrincipal ?? p.age} ans · ${eur(res.capital)} placés · ${eur(p.epargneMensuelle)} d'épargne par mois<span id="res-profil-risque" data-min="intermediaire"> · profil ${echapper(profilRisque(plan, p).libelle ?? "")}</span></span></div>
+          <div class="ligne-actions"><a class="bouton" href="#mon-profil">Modifier mon profil</a><button type="button" id="btn-recap">Télécharger le récapitulatif</button></div>
+          ${recapMessage ? `<p class="small muted" style="margin:0;flex-basis:100%">${echapper(recapMessage)}</p>` : ""}
+        </div>
         <div class="etape" style="margin:0"><a class="bouton" href="#mon-profil">← ${nomVue("profil", niveauCourant())}</a><a class="bouton principal" href="#trajectoire">Étape 3 : ${suiteVue("trajectoire", niveauCourant())} →</a></div>
       </div>
       ${colDroite ? `<div class="pile">${colDroite}</div>` : ""}
@@ -699,7 +706,8 @@ export function rendreResultats() {
 
 // « Pourquoi ? » sous une action du plan : la règle pour tous, les chiffres, le calcul et la source dès Intermédiaire.
 // Les montants passent par eur() : le mode discrétion les masque comme le reste de la vue.
-function blocPourquoi(P) {
+function blocPourquoi(P) { const c = contenuPourquoi(P); return c && `<details class="pourquoi"><summary>Pourquoi ?</summary>${c}</details>`; }
+function contenuPourquoi(P) {
   if (!P?.regle) return "";
   const valeur = (x) => (x.format === "eur" ? eur(x.valeur) : x.format === "pct" ? pct(x.valeur) : x.format === "mois" ? dureeTexte(x.valeur) : String(x.valeur));
   const S = P.source ?? {};
@@ -708,7 +716,7 @@ function blocPourquoi(P) {
     + `<ul>${P.entrees.map((x) => `<li>${echapper(x.libelle)} : <b>${echapper(valeur(x))}</b></li>`).join("")}</ul>`
     + `<p class="pourquoi-calcul"><b>Calcul :</b> ${echapper(P.calcul)}</p>`
     + (source ? `<p class="muted">Source : ${source}</p>` : "") + "</div>");
-  return `<details class="pourquoi"><summary>Pourquoi ?</summary><p>${texteLie(P.regle)}</p>${detail}</details>`;
+  return `<p>${texteLie(P.regle)}</p>${detail}`;
 }
 
 // Rythme du rééquilibrage : automatique (selon les montants) ou choisi
@@ -759,6 +767,7 @@ $("#resultats").addEventListener("click", async (e) => {
     const html = genererRecapHTML({ plan, nom, profil: res.profil, res, proj, echeances, fiches: CONTENU_FICHES, planDate, niveau: niveauCourant(), niveauNom: INFOS_NIVEAUX[niveauCourant()].nom, tauxDuJour: etat.tauxDuJour });
     const d = new Date();
     await telechargerFichier(`plan-action-${slug(nom)}-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}.html`, new Blob([html], { type: "text/html" }));
+    confirmer("Récapitulatif téléchargé");
     recapMessage = "Fichier enregistré : ouvre-le dans un navigateur, puis « Imprimer ou enregistrer en PDF ».";
   } catch (err) {
     recapMessage = err?.code === "declined" ? "Téléchargement annulé." : `Téléchargement impossible ici (${err?.code ?? err?.message ?? "erreur"}).`;
@@ -766,26 +775,73 @@ $("#resultats").addEventListener("click", async (e) => {
   rendreResultats();
 });
 
-// Bulle au survol (segments de la barre, colonnes du graphique)
+// Bulle des valeurs (segments de la barre, colonnes des graphiques) : à la souris, au doigt (glisser d'un âge à l'autre) et au clavier.
+// `mode` : "souris", "doigt" (bulle au-dessus du doigt, gardée quand il se lève) ou "clavier" (dite aux lecteurs d'écran).
+let modeBulle = null;
+function cacherBulle() {
+  modeBulle = null; $("#bulle").hidden = true;
+  document.querySelectorAll("line.curseur").forEach((c) => c.setAttribute("visibility", "hidden"));
+}
+function placerBulle(x, y) {
+  const b = $("#bulle"), l = b.offsetWidth, h = b.offsetHeight, marge = modeBulle === "doigt" ? 28 : 14;
+  const dessus = y - h - marge, dessous = y + marge;
+  const haut = modeBulle === "doigt" ? (dessus >= 8 ? dessus : dessous) : (dessous + h <= window.innerHeight - 8 ? dessous : dessus);
+  b.style.left = `${Math.max(8, Math.min(modeBulle === "doigt" ? x - l / 2 : x + 12, window.innerWidth - l - 8))}px`;
+  b.style.top = `${Math.max(8, Math.min(haut, window.innerHeight - h - 8))}px`;
+}
+function montrerBulle(s, mode, x, y) {
+  const b = $("#bulle");
+  if (modeBulle !== mode || s.dataset.bulle !== b.dataset.source || b.hidden) {
+    cacherBulle(); modeBulle = mode;
+    if (mode === "clavier") b.setAttribute("aria-live", "polite"); else b.removeAttribute("aria-live");
+    b.hidden = false; b.dataset.source = s.dataset.bulle; b.textContent = s.dataset.bulle;
+    const curseur = s.dataset.curseur && document.getElementById(s.dataset.curseur);
+    if (s.dataset.x && curseur) { curseur.setAttribute("x1", s.dataset.x); curseur.setAttribute("x2", s.dataset.x); curseur.setAttribute("visibility", "visible"); }
+  }
+  placerBulle(x, y);
+}
+/** Colonne du graphique la plus proche de l'abscisse x (en pixels de l'écran) : le doigt n'a pas à viser juste. */
+function colonneProche(svg, x) {
+  let mieux = null, ecart = Infinity;
+  for (const c of svg.querySelectorAll("rect[data-bulle]")) {
+    const r = c.getBoundingClientRect(), d = Math.abs(x - (r.left + r.right) / 2);
+    if (d < ecart) { ecart = d; mieux = c; }
+  }
+  return mieux;
+}
+const graphiqueDe = (e) => { const g = e.target.closest?.("svg.graphe"); return g?.querySelector("rect[data-bulle]") ? g : null; };
 document.addEventListener("pointerover", (e) => {
-  const s = e.target.closest?.("[data-bulle]"); const b = $("#bulle");
-  document.querySelectorAll(".curseur").forEach((c) => c.setAttribute("visibility", "hidden"));
-  if (!s) { b.hidden = true; return; }
-  b.textContent = s.dataset.bulle; b.hidden = false;
-  const curseur = s.dataset.curseur && document.getElementById(s.dataset.curseur);
-  if (s.dataset.x && curseur) { curseur.setAttribute("x1", s.dataset.x); curseur.setAttribute("x2", s.dataset.x); curseur.setAttribute("visibility", "visible"); }
+  const doigt = e.pointerType === "touch", g = doigt && graphiqueDe(e);
+  const s = g ? colonneProche(g, e.clientX) : e.target.closest?.("[data-bulle]");
+  if (s) montrerBulle(s, doigt ? "doigt" : "souris", e.clientX, e.clientY); else cacherBulle();
 });
 document.addEventListener("pointermove", (e) => {
-  const b = $("#bulle"); if (b.hidden) return;
-  const x = Math.min(e.clientX + 12, window.innerWidth - b.offsetWidth - 8);
-  b.style.left = `${Math.max(8, x)}px`; b.style.top = `${e.clientY + 14}px`;
+  if ($("#bulle").hidden || modeBulle === "clavier") return;
+  const g = e.pointerType === "touch" && graphiqueDe(e), s = g && colonneProche(g, e.clientX);
+  if (s) montrerBulle(s, "doigt", e.clientX, e.clientY); else placerBulle(e.clientX, e.clientY);
 });
+addEventListener("hashchange", cacherBulle);
+document.addEventListener("pointercancel", cacherBulle); // le geste est devenu un défilement de la page
+addEventListener("scroll", () => { if (modeBulle && modeBulle !== "clavier") cacherBulle(); }, { passive: true });
 document.addEventListener("focusin", (e) => {
-  const s = e.target.closest?.(".seg"); const b = $("#bulle");
-  if (!s) { b.hidden = true; return; }
-  const r = s.getBoundingClientRect();
-  b.textContent = s.dataset.bulle; b.hidden = false;
-  b.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - b.offsetWidth - 8))}px`; b.style.top = `${r.bottom + 8}px`;
+  const s = e.target.closest?.(".seg");
+  if (s) { const r = s.getBoundingClientRect(); montrerBulle(s, "clavier", r.left, r.bottom); }
+  else if (modeBulle === "clavier") cacherBulle();
+});
+document.addEventListener("focusout", () => { if (modeBulle === "clavier") cacherBulle(); });
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { cacherBulle(); return; }
+  const g = document.activeElement?.matches?.("svg.graphe") ? graphiqueDe(e) : null; if (!g || e.metaKey || e.ctrlKey || e.altKey) return;
+  const L = [...g.querySelectorAll("rect[data-bulle]")], i = L.findIndex((c) => modeBulle === "clavier" && c.dataset.bulle === $("#bulle").dataset.source);
+  const n = { ArrowRight: i + 1, ArrowLeft: i < 0 ? L.length - 1 : i - 1, Home: 0, End: L.length - 1 }[e.key]; if (n === undefined) return;
+  e.preventDefault();
+  const s = L[Math.max(0, Math.min(n, L.length - 1))], r = s.getBoundingClientRect(); montrerBulle(s, "clavier", r.left, r.top);
+});
+
+// Détail qu'on vient d'ouvrir : il apparaît en douceur (pas à chaque recalcul de la page)
+document.addEventListener("click", (e) => {
+  const d = e.target.closest?.("summary")?.parentElement; if (!d || d.open) return;
+  d.classList.add("s-ouvre"); setTimeout(() => d.classList.remove("s-ouvre"), 300);
 });
 
 // ---------------------------------------------------------------- trajectoire
@@ -935,13 +991,13 @@ document.addEventListener("keydown", (e) => {
 });
 
 // ---------------------------------------------------------------- menu « Plus » (téléphone)
-// Sous 640 px, la barre du bas mène aux quatre vues principales ; les autres onglets, le niveau de lecture et les réglages
+// Sous 640 px, la barre du bas mène aux cinq vues principales ; les autres onglets, le niveau de lecture et les réglages
 // s'ouvrent avec « Plus » (CSS : header.top.ouvert .tiroir). Sur ordinateur, tout reste visible en haut de la page.
 function ouvrirMenu(ouvert, { focus = false } = {}) {
   document.querySelector("header.top").classList.toggle("ouvert", ouvert);
   document.documentElement.classList.toggle("tiroir-ouvert", ouvert); // la page derrière ne défile plus
   $("#btn-menu").setAttribute("aria-expanded", String(ouvert));
-  if (ouvert) [...document.querySelectorAll("#menu-entete a")].find((a) => a.checkVisibility())?.focus();
+  if (ouvert) [...document.querySelectorAll("#menu-entete a")].find(estAffiche)?.focus();
   else if (focus) $("#btn-menu").focus();
 }
 const menuOuvert = () => $("#btn-menu").getAttribute("aria-expanded") === "true";
@@ -958,6 +1014,7 @@ function majBoutonTheme() {
   const sombre = themeEffectif() === "dark", b = $("#btn-theme");
   changerIcone(b, sombre ? "soleil" : "lune"); b.querySelector(".txt").textContent = sombre ? " Mode clair" : " Mode sombre";
   b.setAttribute("aria-pressed", String(sombre));
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", sombre ? "#0f1312" : "#1d5c48")); // barre du téléphone
 }
 function appliquerTheme(t) {
   if (t === "dark" || t === "light") document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
@@ -1025,8 +1082,15 @@ $("#selecteur-niveau").addEventListener("keydown", (e) => {
   appliquerNiveau(n); $(`#selecteur-niveau [data-niveau="${n}"]`).focus();
 });
 // Les champs masqués (détail des comptes, regroupement débutant) doivent être à jour dès qu'un niveau les révèle
-document.addEventListener("niveau:change", () => remplirProfil());
-document.addEventListener("click", (e) => { const b = e.target.closest("[data-aller-niveau]"); if (b) appliquerNiveau(b.dataset.allerNiveau); });
+document.addEventListener("niveau:change", () => { remplirProfil(); afficherAlertes(); });
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-aller-niveau]"); if (!b) return;
+  appliquerNiveau(b.dataset.allerNiveau);
+  if (!b.isConnected || estAffiche(b)) return;
+  // Le bloc du bouton est remplacé par le suivant : le clavier passe à son premier champ
+  const suite = [...document.querySelectorAll("#contenu :is(input, select, button, summary)")].find((x) => estAffiche(x) && b.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING);
+  /** @type {HTMLElement | undefined} */ (suite)?.focus();
+});
 $("#badge-avances-voir").addEventListener("click", () => {
   appliquerNiveau($("#badge-avances").dataset.niveauCible || "avance");
   if (location.hash.split("?")[0] !== "#mon-profil") location.hash = "#mon-profil"; else window.scrollTo(0, 0);
@@ -1131,8 +1195,11 @@ monterDecouverte(); // parcours Découverte (ui/decouverte.js), posé à cet end
 monterSuivi(); // écouteurs de la vue Suivi et du calendrier (vues/suivi.js), attachés à cet endroit comme avant le découpage
 
 // ---------------------------------------------------------------- réglages du plan
+// cle : le réglage principal du groupe, affiché dans le titre de la section repliée
+const nb = (x) => (Number.isFinite(x) ? x.toLocaleString("fr-FR", { maximumFractionDigits: 2 }) : "—");
 const GROUPES = [
-  { titre: "Épargne de sécurité", aide: "Montant retenu : le plus grand des trois critères, puis limité par le plafond. Laisser vide pour ignorer.", champs: [
+  { id: "securite", titre: "Épargne de sécurité", cle: (p) => [p.securite.moisDepenses ? `${p.securite.moisDepenses} mois de dépenses` : "", `${eur(p.securite.minimum ?? 0)} au moins`].filter(Boolean).join(", "),
+    aide: "Montant retenu : le plus grand des trois critères, puis limité par le plafond. Laisser vide pour ignorer.", champs: [
     { c: "securite.minimum", l: "Minimum", u: "€" },
     { c: "securite.pourcentCapital", l: "Part du capital", u: "%" },
     { c: "securite.moisDepenses", l: "Mois de dépenses", u: "mois", vide: true },
@@ -1141,10 +1208,12 @@ const GROUPES = [
     { c: "securite.moisDepensesSelonStatut.independant", l: "Indépendant : au moins", u: "mois" },
     { c: "securite.moisDepensesSelonStatut.precaire", l: "CDD, intérim : au moins", u: "mois" },
   ] },
-  { titre: "Profils de risque", aide: "Chaque proche choisit son profil dans « Mon profil ». Part prudente : % du capital placé d'emblée en assurance-vie et obligations. Décalage : années ajoutées à l'âge de départ de la prudence (négatif = plus tôt). Coefficients appliqués aux % des paliers.", special: "risque", champs: [
+  { id: "risque", titre: "Profils de risque", cle: (p) => `Par défaut : ${p.profilsRisque[p.profilsRisque.defaut]?.libelle ?? "à choisir"}`,
+    aide: "Chaque proche choisit son profil dans « Mon profil ». Part prudente : % du capital placé d'emblée en assurance-vie et obligations. Décalage : années ajoutées à l'âge de départ de la prudence (négatif = plus tôt). Coefficients appliqués aux % des paliers.", special: "risque", champs: [
     { c: "profilsRisque.defaut", l: "Profil par défaut", type: "choix", options: Object.keys(PLAN.profilsRisque).filter((k) => k !== "defaut").map((k) => [k, PLAN.profilsRisque[k].libelle]) },
   ] },
-  { titre: "Retraite publique (estimation)", aide: "Paramètres de l'estimation de la retraite publique dans l'onglet Retraite (salarié du privé). Âge légal et trimestres pour les nés à partir de 1969 ; les générations précédentes suivent le tableau de la fiche.", champs: [
+  { id: "retraite", titre: "Retraite publique (estimation)", cle: (p) => `${nb(p.retraitePublique.ageLegal)} ans, ${nb(p.retraitePublique.trimestresRequis)} trimestres`,
+    aide: "Paramètres de l'estimation de la retraite publique dans l'onglet Retraite (salarié du privé). Âge légal et trimestres pour les nés à partir de 1969 ; les générations précédentes suivent le tableau de la fiche.", champs: [
     { c: "retraitePublique.ageLegal", l: "Âge légal", u: "ans" },
     { c: "retraitePublique.trimestresRequis", l: "Trimestres pour le taux plein", u: "trim." },
     { c: "retraitePublique.ageTauxPlein", l: "Taux plein automatique", u: "ans" },
@@ -1154,14 +1223,16 @@ const GROUPES = [
     { c: "retraitePublique.netSurBrutSalaire", l: "Salaire net / brut", u: "%" },
     { c: "retraitePublique.netSurBrutPension", l: "Pension nette / brute", u: "%" },
   ] },
-  { titre: "Bitcoin : quand acheter", aide: "On n'achète que si le cours est au moins X % sous le record ; sinon l'argent prévu attend sur le livret. Le site ne peut pas vérifier le record : mets-le à jour après un nouveau plus haut, ou change la date de vérification s'il tient toujours. Passé le délai de validité après la date du record, la condition est suspendue et une alerte te demande de le vérifier.", champs: [
+  { id: "bitcoin", titre: "Bitcoin : quand acheter", cle: (p) => `${nb(p.bitcoin.baisseMinPourAcheter)} % sous le record`,
+    aide: "On n'achète que si le cours est au moins X % sous le record ; sinon l'argent prévu attend sur le livret. Le site ne peut pas vérifier le record : mets-le à jour après un nouveau plus haut, ou change la date de vérification s'il tient toujours. Passé le délai de validité après la date du record, la condition est suspendue et une alerte te demande de le vérifier.", champs: [
     { c: "bitcoin.recordDollars", l: "Record historique", u: "$" },
     { c: "bitcoin.dateRecord", l: "Date du record (AAAA-MM-JJ)", type: "texte" },
     { c: "bitcoin.recordVerifieLe", l: "Record vérifié le (AAAA-MM-JJ)", type: "texte" },
     { c: "bitcoin.baisseMinPourAcheter", l: "Acheter seulement si le cours est sous son record d'au moins", u: "%" },
     { c: "bitcoin.validiteRecordMois", l: "Record à revérifier après", u: "mois" },
   ] },
-  { titre: "Bourse : ce qu'on achète", aide: "Répartition de chaque versement destiné à la bourse (PEA, compte-titres, assurance-vie en unités de compte, PER). Affichée dans les mouvements du mois et la fiche PEA.", champs: [
+  { id: "bourse", titre: "Bourse : ce qu'on achète", cle: (p) => (p.investissementBourse ?? []).map((l) => `${nb(l.part)} %`).join(" et "),
+    aide: "Répartition de chaque versement destiné à la bourse (PEA, compte-titres, assurance-vie en unités de compte, PER). Affichée dans les mouvements du mois et la fiche PEA.", champs: [
     { c: "investissementBourse.0.nom", l: "Ligne 1", type: "texte" },
     { c: "investissementBourse.0.part", l: "Ligne 1 : part", u: "%" },
     { c: "investissementBourse.0.exemples", l: "Ligne 1 : exemples éligibles PEA", type: "texte" },
@@ -1169,31 +1240,37 @@ const GROUPES = [
     { c: "investissementBourse.1.part", l: "Ligne 2 : part", u: "%" },
     { c: "investissementBourse.1.exemples", l: "Ligne 2 : exemples éligibles PEA", type: "texte" },
   ] },
-  { titre: "Paliers de capital", aide: "Part du capital total par classe. La bourse reçoit le reste. Entre deux paliers, la répartition évolue progressivement.", special: "paliers" },
-  { titre: "Ajustement selon l'âge", aide: "À partir de l'âge de départ, des points de % passent chaque année des classes risquées vers l'assurance-vie et les obligations.", champs: [
+  { id: "paliers", titre: "Paliers de capital", cle: (p) => `${p.paliers.length} palier${p.paliers.length > 1 ? "s" : ""}`,
+    aide: "Part du capital total par classe. La bourse reçoit le reste. Entre deux paliers, la répartition évolue progressivement.", special: "paliers" },
+  { id: "age", titre: "Ajustement selon l'âge", cle: (p) => `Dès ${nb(p.age.ageDebut)} ans`,
+    aide: "À partir de l'âge de départ, des points de % passent chaque année des classes risquées vers l'assurance-vie et les obligations.", champs: [
     { c: "age.ageDebut", l: "Âge de départ", u: "ans" },
     { c: "age.pointsParAn", l: "Points basculés par an", u: "pts", pas: 0.5 },
     { c: "age.maxPoints", l: "Maximum basculé", u: "pts" },
     { c: "age.vitesseRelative.bitcoin", l: "Vitesse de réduction du bitcoin", u: "×", pas: 0.5 },
     { c: "age.vitesseRelative.bourse", l: "Vitesse de réduction de la bourse", u: "×", pas: 0.5 },
   ] },
-  { titre: "Protection de l'apport", aide: "Part de l'apport mise à l'abri selon le nombre d'années avant l'achat. Horizon vide = au-delà. Seule la part que l'épargne future ne couvrira pas est protégée ; sans date impérative, l'âge choisi (ou l'âge idéal) fixe le nombre d'années.", special: "apport", champs: [
+  { id: "apport", titre: "Protection de l'apport", cle: (p) => `${p.apport.protection.length} tranche${p.apport.protection.length > 1 ? "s" : ""}`,
+    aide: "Part de l'apport mise à l'abri selon le nombre d'années avant l'achat. Horizon vide = au-delà. Seule la part que l'épargne future ne couvrira pas est protégée ; sans date impérative, l'âge choisi (ou l'âge idéal) fixe le nombre d'années.", special: "apport", champs: [
     { c: "apport.horizonImperatifMax", l: "Achat impératif : dans au plus", u: "ans" },
     { c: "apport.partSiImperatif", l: "Achat impératif : part protégée", u: "%", pas: 5 },
   ] },
-  { titre: "Rééquilibrage des placements existants", aide: "L'épargne du mois comble d'abord les manques. Les excédents sont déplacés par petites étapes ; les écarts sous la tolérance sont ignorés.", champs: [
+  { id: "reequilibrage", titre: "Rééquilibrage des placements existants", cle: (p) => `Sur ${nb(p.reequilibrage.dureeMois)} à ${nb(p.reequilibrage.dureeMaxMois)} mois`,
+    aide: "L'épargne du mois comble d'abord les manques. Les excédents sont déplacés par petites étapes ; les écarts sous la tolérance sont ignorés.", champs: [
     { c: "reequilibrage.dureeMois", l: "Étaler les transferts sur au moins", u: "mois" },
     { c: "reequilibrage.dureeMaxMois", l: "et au plus (rythme automatique)", u: "mois" },
     { c: "reequilibrage.toleranceEuros", l: "Tolérance", u: "€", pas: 100 },
     { c: "reequilibrage.sansRetraitAvantAnnees.pea", l: "Aucun retrait du PEA avant", u: "ans" },
     { c: "reequilibrage.arbitrageInterne", l: "Arbitrer dans l'assurance-vie plutôt que racheter", type: "coche" },
   ] },
-  { titre: "Bitcoin, or et SCPI", aide: "Au-delà du maximum, le bitcoin quitte la plateforme pour un portefeuille matériel. L'or et les SCPI s'achètent par tranches : l'épargne attend sur le livret.", champs: [
+  { id: "achats", titre: "Bitcoin, or et SCPI", cle: (p) => `${eur(p.remplissage.bitcoin[0]?.max ?? 0)} au plus sur la plateforme`,
+    aide: "Au-delà du maximum, le bitcoin quitte la plateforme pour un portefeuille matériel. L'or et les SCPI s'achètent par tranches : l'épargne attend sur le livret.", champs: [
     { c: "remplissage.bitcoin.0.max", l: "Maximum gardé sur la plateforme", u: "€", pas: 500 },
     { c: "flux.seuilsAchat.or", l: "Tranche d'achat de l'or", u: "€", pas: 100 },
     { c: "flux.seuilsAchat.scpi", l: "Tranche d'achat des SCPI", u: "€", pas: 100 },
   ] },
-  { titre: "Hypothèses de projection", aide: "Rendements annuels moyens. Bourse, or, bitcoin et SCPI sont bruts ; livrets et assurance-vie sont nets. La volatilité fixe la largeur de l'éventail.", special: "rendements", champs: [
+  { id: "hypotheses", titre: "Hypothèses de projection", cle: (p) => `Bourse ${nb(p.hypotheses.rendements.bourse)} %, inflation ${nb(p.hypotheses.inflation)} %`,
+    aide: "Rendements annuels moyens. Bourse, or, bitcoin et SCPI sont bruts ; livrets et assurance-vie sont nets. La volatilité fixe la largeur de l'éventail.", special: "rendements", champs: [
     { c: "hypotheses.fraisEntree.scpi", l: "Frais d'entrée SCPI", u: "%" },
     { c: "hypotheses.inflation", l: "Inflation", u: "%", pas: 0.1 },
     { c: "hypotheses.correlations", id: "hyp-correlations", min: "avance", l: "Corrélations entre actifs", type: "choix", options: [["dynamiques", "Dynamiques (krachs communs)"], ["independantes", "Indépendantes (modèle simple)"]] },
@@ -1209,7 +1286,8 @@ const GROUPES = [
     { c: "hypotheses.valorisationImmobiliere", l: "Valorisation de la résidence", u: "%/an", pas: 0.1 },
     { c: "hypotheses.simulations", l: "Scénarios tirés au hasard", u: "", pas: 100 },
   ] },
-  { titre: "Fiscalité à la sortie", aide: `Part des gains prélevée si l'on vendait tout (règles ${MILLESIME} : flat tax ${enTaux(PFU)}, PEA de plus de 5 ans ${enTaux(PRELEVEMENTS.PS_CAPITAL)}, assurance-vie de plus de 8 ans ${enTaux(PRELEVEMENTS.IR_AV_8ANS)} + ${enTaux(PRELEVEMENTS.PS_PATRIMOINE)}, SCPI : TMI + ${enTaux(PRELEVEMENTS.PS_PATRIMOINE)}). À revérifier chaque année.`, champs: [
+  { id: "fiscalite", titre: "Fiscalité à la sortie", cle: (p) => `PEA ${nb(p.fiscalite.gains.pea)} %, compte-titres ${nb(p.fiscalite.gains.cto)} %`,
+    aide: `Part des gains prélevée si l'on vendait tout (règles ${MILLESIME} : flat tax ${enTaux(PFU)}, PEA de plus de 5 ans ${enTaux(PRELEVEMENTS.PS_CAPITAL)}, assurance-vie de plus de 8 ans ${enTaux(PRELEVEMENTS.IR_AV_8ANS)} + ${enTaux(PRELEVEMENTS.PS_PATRIMOINE)}, SCPI : TMI + ${enTaux(PRELEVEMENTS.PS_PATRIMOINE)}). À revérifier chaque année.`, champs: [
     { c: "fiscalite.gains.pea", l: "PEA (plus de 5 ans)", u: "%", pas: 0.1 },
     { c: "fiscalite.gains.cto", l: "Compte-titres", u: "%", pas: 0.1 },
     { c: "fiscalite.gains.assuranceVie", l: "Assurance-vie (plus de 8 ans)", u: "%", pas: 0.1 },
@@ -1220,7 +1298,8 @@ const GROUPES = [
     { c: "fiscalite.or.plusValue", l: "Or : taxe sur la plus-value", u: "%", pas: 0.1 },
     { c: "fiscalite.or.abattementParAnApres2Ans", l: "Or : abattement par an après 2 ans", u: "%", pas: 1 },
   ] },
-  { titre: "Achat de la résidence principale", aide: "Apport disponible = livrets au-dessus de l'épargne de sécurité, plus la part de l'épargne du mois mise de côté pour l'achat.", champs: [
+  { id: "achat", titre: "Achat de la résidence principale", cle: (p) => `Crédit à ${nb(p.achatRP.tauxCredit)} % sur ${nb(p.achatRP.dureeMaxAnnees)} ans au plus`,
+    aide: "Apport disponible = livrets au-dessus de l'épargne de sécurité, plus la part de l'épargne du mois mise de côté pour l'achat.", champs: [
     { c: "achatRP.partEpargneVersApport", l: "Épargne du mois mise de côté", u: "%", pas: 5 },
     { c: "achatRP.tauxEndettementMax", l: "Taux d'endettement max", u: "%" },
     { c: "achatRP.dureeMaxAnnees", l: "Durée max du prêt", u: "ans" },
@@ -1231,10 +1310,12 @@ const GROUPES = [
     { c: "achatRP.fraisNotairePourcent.neuf", l: "Frais de notaire (neuf)", u: "%", pas: 0.5 },
     { c: "achatRP.ageMaxFinPret", l: "Âge max en fin de prêt", u: "ans" },
   ] },
-  { titre: "Couple / foyer", aide: "Âge utilisé pour la répartition et les projections d'un couple. Le prêt, lui, est toujours limité par l'âge du plus âgé.", champs: [
+  { id: "foyer", titre: "Couple / foyer", cle: (p) => (p.foyer?.ageReference === "plus-age" ? "Âge du plus âgé" : "Moyenne des deux âges"),
+    aide: "Âge utilisé pour la répartition et les projections d'un couple. Le prêt, lui, est toujours limité par l'âge du plus âgé.", champs: [
     { c: "foyer.ageReference", l: "Âge de référence du foyer", type: "choix", options: [["moyenne", "Moyenne des deux âges"], ["plus-age", "Âge du plus âgé"]] },
   ] },
-  { titre: "PER (plan d'épargne retraite)", aide: "Le PER prend une part de l'épargne destinée à la bourse quand la tranche d'imposition est assez élevée. Plafonds de déduction 2026 à revérifier chaque année.", champs: [
+  { id: "per", titre: "PER (plan d'épargne retraite)", cle: (p) => `Dès la tranche à ${nb(p.per.tmiMin)} %`,
+    aide: "Le PER prend une part de l'épargne destinée à la bourse quand la tranche d'imposition est assez élevée. Plafonds de déduction 2026 à revérifier chaque année.", champs: [
     { c: "per.tmiMin", l: "PER conseillé à partir d'une TMI de", u: "%" },
     { c: "per.partEpargneSelonTMI.30", l: "Part de l'épargne mensuelle (TMI 30 %)", u: "%" },
     { c: "per.partEpargneSelonTMI.41", l: "Part de l'épargne mensuelle (TMI 41 %)", u: "%" },
@@ -1245,19 +1326,22 @@ const GROUPES = [
     { c: "per.reinvestirEconomie", l: "Réépargner l'économie d'impôt", type: "coche" },
     { c: "etablissements.per.recommande", l: "PER : ton choix (facultatif)", type: "texte" },
   ] },
-  { titre: "Calendrier et suivi", aide: "Échéances affichées dans l'onglet Suivi.", champs: [
+  { id: "calendrier", titre: "Calendrier et suivi", cle: (p) => `Un relevé tous les ${nb(p.calendrier.frequenceReleveMois)} mois`,
+    aide: "Échéances affichées dans l'onglet Suivi.", champs: [
     { c: "calendrier.moisRevue", l: "Mois de la revue annuelle (1 à 12)", u: "mois" },
     { c: "calendrier.frequenceReleveMois", l: "Un relevé de suivi tous les", u: "mois" },
     { c: "calendrier.horizonAnnees", l: "Échéances affichées sur", u: "ans" },
   ] },
-  { titre: "Établissements", aide: "Le site ne désigne aucun établissement. Si tu indiques le tien, il est cité comme ton choix. Listes séparées par des virgules ; les noms doivent correspondre aux choix proposés dans le formulaire.", champs: [
+  { id: "etablissements", titre: "Établissements", cle: (p) => [p.etablissements.pea?.recommande, p.etablissements.assuranceVie?.recommande].filter(Boolean).join(", ") || "Aucun choisi",
+    aide: "Le site ne désigne aucun établissement. Si tu indiques le tien, il est cité comme ton choix. Listes séparées par des virgules ; les noms doivent correspondre aux choix proposés dans le formulaire.", champs: [
     { c: "etablissements.pea.recommande", l: "PEA : ton établissement (facultatif)", type: "texte" },
     { c: "etablissements.pea.aConserver", l: "PEA : établissements aux frais bas", type: "liste" },
     { c: "etablissements.pea.choix", l: "PEA : choix du formulaire", type: "liste" },
     { c: "etablissements.assuranceVie.recommande", l: "Assurance-vie : ton contrat (facultatif)", type: "texte" },
     { c: "etablissements.assuranceVie.aConserver", l: "Assurance-vie : types à conserver", type: "liste" },
   ] },
-  { titre: "Assurance-vie et plafonds", aide: "Répartition de la part prudente, et plafonds de versement réglementaires (à mettre à jour si la loi change).", champs: [
+  { id: "av", titre: "Assurance-vie et plafonds", cle: (p) => `${nb(p.repartitionPrudent.fondsEuros)} % en fonds euros`,
+    aide: "Répartition de la part prudente, et plafonds de versement réglementaires (à mettre à jour si la loi change).", champs: [
     { c: "repartitionPrudent.fondsEuros", l: "Fonds euros", u: "%" },
     { c: "repartitionPrudent.obligations", l: "Obligations", u: "%" },
     { c: "enveloppes.livretA.plafond", l: "Plafond Livret A", u: "€" },
@@ -1268,7 +1352,8 @@ const GROUPES = [
     { c: "lep.seuilRFR1Part", l: "LEP : revenu fiscal max (1 part)", u: "€" },
     { c: "lep.seuilRFRCouple", l: "LEP : revenu fiscal max (couple)", u: "€" },
   ] },
-  { titre: "Résidence fiscale hors de France", aide: "Hors de France, PEA, PER, LEP, Livret A, LDDS et PEL ne reçoivent plus d'argent neuf (les comptes existants sont conservés), et les gains sont imposés au taux moyen du pays. Taux approximatifs, à vérifier sur place.", special: "pays" },
+  { id: "pays", titre: "Résidence fiscale hors de France", cle: (p) => `${Object.keys(p.residence?.pays ?? {}).filter((k) => k !== "FR").length} pays`,
+    aide: "Hors de France, PEA, PER, LEP, Livret A, LDDS et PEL ne reçoivent plus d'argent neuf (les comptes existants sont conservés), et les gains sont imposés au taux moyen du pays. Taux approximatifs, à vérifier sur place.", special: "pays" },
 ];
 
 // Bornes des Réglages du plan [min, max] : par unité, sauf exceptions nommées (premier motif qui correspond).
@@ -1280,7 +1365,7 @@ const BORNES_UNITE = {
 };
 const BORNES_REGLAGES = [
   [/^hypotheses\.rendements\./, -50, 100], [/^hypotheses\.volatilites\./, 0, 200], [/^hypotheses\.inflation$/, -5, 30],
-  [/^hypotheses\.simulations$/, 100, 5000], [/^profilsRisque\.\w+\.decalageAge$/, -20, 20],
+  [/^hypotheses\.simulations$/, 100, SIMULATIONS_MAX], [/^profilsRisque\.\w+\.decalageAge$/, -20, 20],
   [/age[A-Z]\w*$|\.phases\.\d+\.0$/, 18, 120], // âges (fin de projection, âge légal, fin de prêt, fin d'une phase de carrière…)
   [/^calendrier\.moisRevue$/, 1, 12], [/^calendrier\.frequenceReleveMois$|^reequilibrage\.duree(Max)?Mois$/, 1, 120],
   [/^achatRP\.dureeMaxAnnees$/, 1, 40], [/^bitcoin\.validiteRecordMois$/, 1, 60], [/^per\.tmi/, 0, 45], [/^residence\.pays\./, 0, 100], [/^apport\.protection\./, 0, 60],
@@ -1347,11 +1432,19 @@ function rendreReglages() {
       if (f.type === "coche") return `<label class="coche"><input id="${id}" type="checkbox" data-chemin="${f.c}" data-coche="1" ${lire(plan, f.c) ? "checked" : ""}> ${f.l}</label>`;
       return `<div class="champ"><label for="${id}">${f.l}</label>${saisie(`id="${id}" data-chemin="${f.c}" ${f.vide ? 'data-vide="1" placeholder="—"' : ""} step="${f.pas ?? 1}" ${attrsBornes(f.c, f.u ?? "")}`, f.u, lire(plan, f.c))}</div>`;
     }).join("");
-    return `<section class="panneau groupe${g.special === "paliers" ? " large" : ""}"><h2>${g.titre}</h2><p class="aide">${g.aide}</p>${corps}${champs ? `<div class="champs" ${corps ? 'style="margin-top:14px"' : ""}>${champs}</div>` : ""}</section>`;
+    return `<section class="panneau groupe${g.special === "paliers" ? " large" : ""}">${ouvrirPli(`plan-${g.id}`, g.titre, echapper(cleGroupe(g, plan)), "h2")}<p class="aide">${g.aide}</p>${corps}${champs ? `<div class="champs" ${corps ? 'style="margin-top:14px"' : ""}>${champs}</div>` : ""}</details></section>`;
   }).join("");
   $("#reglages").innerHTML = html;
   appliquerDroitsPlan();
+  majBoutonPlis();
 }
+function cleGroupe(g, plan) { try { return g.cle(plan); } catch { return "À vérifier"; } } // plan partiel : la section reste ouvrable
+// Résumés des sections repliées ; un champ refusé dans une section se signale dans son titre
+function majClesPlan() {
+  for (const g of GROUPES) poserCle(`plan-${g.id}`, document.querySelector(`#reglages details[data-pli="plan-${g.id}"] [aria-invalid="true"]`) ? "⚠︎ À corriger" : cleGroupe(g, etat.brouillon));
+}
+const plisPlan = () => [...document.querySelectorAll("#reglages details.pli")];
+function majBoutonPlis() { $("#btn-deplier-plan").textContent = plisPlan().every((d) => d.open) ? "Tout replier" : "Tout déplier"; }
 
 // Lecture seule pour les proches : ils voient le plan sans pouvoir le modifier
 function appliquerDroitsPlan() {
@@ -1369,6 +1462,10 @@ function appliquerDroitsPlan() {
 
 function apresChangementPlan() { rendreChoixEtablissements(); rendreChoixProfil(); rendreStatut(); rendreResultats(); planifierTrajectoire(); }
 
+suivrePlis($("#reglages"));
+$("#reglages").addEventListener("toggle", majBoutonPlis, true);
+$("#btn-deplier-plan").addEventListener("click", () => { const L = plisPlan(), ouvrir = L.some((d) => !d.open); for (const d of L) d.open = ouvrir; majBoutonPlis(); });
+for (const type of ["input", "change", "focusout"]) $("#reglages").addEventListener(type, () => setTimeout(majClesPlan)); // après la vérification du champ
 $("#reglages").addEventListener("input", (e) => {
   if (!etat.auteur) return;
   const el = e.target; const plan = etat.brouillon;
@@ -1399,7 +1496,9 @@ $("#reglages").addEventListener("click", (e) => {
   else if (t.id === "ajout-tranche") plan.apport.protection.push({ horizonMaxAnnees: null, part: 0 });
   else if (t.dataset.supprTranche) plan.apport.protection.splice(+t.dataset.supprTranche, 1);
   else return;
+  const ajout = { "ajout-palier": `#pal-${plan.paliers.length - 1}-capital`, "ajout-tranche": `#app-${plan.apport.protection.length - 1}-h` }[t.id];
   rendreReglages(); apresChangementPlan();
+  $(ajout ?? (t.dataset.supprPalier ? "#ajout-palier" : "#ajout-tranche"))?.focus(); // la section est redessinée : le clavier garde sa place
 });
 
 // Boutons
@@ -1433,6 +1532,7 @@ $("#btn-enregistrer").addEventListener("click", async () => {
     }
     etat.reference = clone(etat.brouillon); etat.majLe = majLe;
     $("#info-droits").textContent = etat.db ? "Enregistré. Tes proches voient ce plan." : "Enregistré dans ce navigateur.";
+    confirmer("Plan enregistré");
   } catch (err) {
     $("#info-droits").textContent = `Échec de l'enregistrement (${err?.code ?? err?.message ?? "erreur"}). Tes modifications sont toujours là, réessaie dans un instant.`;
   }
@@ -1462,6 +1562,7 @@ export function rendreVue() {
   $("#titre-vue").textContent = nomVue(vue, niveauCourant()); // titre de la page sur téléphone, à la place du nom de l'app
   document.documentElement.dataset.vue = vue;
   if (vue === "accueil") rendreAccueil();
+  if (vue === "profil" && avant !== "vue-profil") ouvrirResultatProfil();
   if (vue === "trajectoire") rendreTrajectoire();
   if (vue === "retraite") rendreRetraite();
   if (vue === "transmission") rendreTransmission();
@@ -1747,13 +1848,13 @@ function montrerAlerteMillesime() {
 }
 
 // Centre d'alertes proactives (alertes.js) : calcul local, masquage par période, par profil et par appareil (jamais synchronisé).
-// Le niveau de lecture est géré en CSS par data-min ; textContent seulement (le texte vient de calculs, jamais de HTML).
+// Les alertes d'un niveau supérieur ne sont pas affichées ; textContent seulement (le texte vient de calculs, jamais de HTML).
 let alertesCourantes = [], alertesProfil = null; // dernières alertes calculées sur le profil réel, et le profil concerné
 const cleMasquageAlerte = (a) => `alerte-vue:${cleProfilCourant()}:${a.cle}`;
 function afficherAlertes() {
   const bloc = $("#bloc-alertes");
   if (!bloc) return;
-  const visibles = alertesCourantes.filter((a) => !memo.get(cleMasquageAlerte(a)));
+  const visibles = alertesCourantes.filter((a) => visible(a.min, niveauCourant()) && !memo.get(cleMasquageAlerte(a))); // le titre ne compte que ce qui se lit à ce niveau
   bloc.replaceChildren();
   for (const a of visibles) {
     const carte = document.createElement("div");
@@ -1772,6 +1873,12 @@ function afficherAlertes() {
       fiche.className = "lien-fiche"; fiche.href = `#fiche-${a.fiche}`; fiche.textContent = `Fiche ${FICHES[a.fiche]}`;
       actions.append(fiche);
     }
+    if (a.action === "exporter") {
+      const exporter = document.createElement("button");
+      exporter.type = "button"; exporter.textContent = "Exporter mes données";
+      exporter.addEventListener("click", async () => { const echec = await exporterDonnees(); if (echec) texte.textContent = echec; }); // réussi : le rappel disparaît
+      actions.append(exporter);
+    }
     const masquer = document.createElement("button");
     masquer.type = "button"; masquer.textContent = "Masquer";
     masquer.addEventListener("click", () => { memo.set(cleMasquageAlerte(a), true); afficherAlertes(); }); // aucun recalcul
@@ -1782,12 +1889,15 @@ function afficherAlertes() {
   bloc.hidden = visibles.length === 0;
   $("#ac-alertes-titre").textContent = visibles.length > 1 ? `${visibles.length} points à surveiller` : visibles[0]?.titre ?? "";
 }
+/** Après un export : le rappel de sauvegarde n'a plus lieu d'être. */
+export function rafraichirAlertes() { alertesCourantes = alertesCourantes.filter((a) => a.id !== "sauvegarde"); afficherAlertes(); }
 // `gele` : situation future simulée. Profil partagé ou exemple intact : aucune alerte. Simulation What-If ou situation future : on garde
 // les dernières alertes du profil réel, sans rien recalculer.
 function majAlertes(analyse, gele = false) {
   try {
     const bloc = $("#bloc-alertes");
     if (!bloc) return;
+    rendreEtatSauvegarde();
     if (etat.partage || exempleAffiche()) { alertesCourantes = []; alertesProfil = null; bloc.replaceChildren(); bloc.hidden = true; return; }
     if (etat.simulation || gele) {
       if (alertesProfil !== cleProfilCourant()) { alertesCourantes = []; alertesProfil = null; }
@@ -1796,7 +1906,7 @@ function majAlertes(analyse, gele = false) {
     }
     let releves = null, reference = null;
     try { const { suivi, test } = suiviCourant(); if (!test && suivi?.releves?.length) { releves = suivi.releves; reference = suivi.reference ?? null; } } catch { /* sans Suivi : pas de bilan mensuel */ }
-    try { alertesCourantes = detecterAlertes(etat.brouillon, profilPourMoteur(), { analyse, releves, reference }); alertesProfil = cleProfilCourant(); }
+    try { alertesCourantes = detecterAlertes(etat.brouillon, profilPourMoteur(), { analyse, releves, reference, sauvegarde: etat.db || memo.get("sync-config")?.code ? null : suivreSauvegarde() }); alertesProfil = cleProfilCourant(); }
     catch (e) { console.warn("Alertes indisponibles", e); alertesCourantes = []; }
     afficherAlertes();
   } catch (e) { console.warn("Alertes : rendu impossible", e); }
@@ -1805,6 +1915,8 @@ function majAlertes(analyse, gele = false) {
 // ---------------------------------------------------------------- démarrage
 // Toute exception d'ici à la fin du chargement des profils (brancherStockage) affiche l'écran de secours (ui/secours.js).
 signalerCorrections(PROFIL_INITIAL.corrections);
+// Montants et année des textes fixes d'index.html : <span data-bareme="plafonds.pea"> est rempli depuis fiscalite/<année>.js
+for (const el of document.querySelectorAll("[data-bareme]")) { const v = lire(FISCALITE, el.dataset.bareme); el.textContent = el.dataset.bareme === "millesime" ? v : eur(v); }
 rendreChampsPlacements();
 remplirProfil();
 rendreReglages();

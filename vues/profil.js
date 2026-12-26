@@ -10,7 +10,7 @@ import { FICHES as CONTENU_FICHES } from "../fiches.js";
 import { LEXIQUE } from "../lexique.js";
 import { DEPARTEMENTS, chargerPrix, chargerDepartement, departementCharge, departementDe, prixCharges, estimer, estimerLoyer, libelleCommune, chercherCommunes, codeCommune } from "../immobilier.js";
 import { estimerPension, ageEnTexte } from "../pension.js";
-import { decomposerSalaire, foyerFiscal, impotBareme, tauxMarginalEffectif, BAREME, PLAFONDS, PLUS_VALUES_IMMO, LOCATIF } from "../fiscal.js";
+import { decomposerSalaire, foyerFiscal, impotBareme, tauxMarginalEffectif, BAREME, PLAFONDS, PLUS_VALUES_IMMO, LOCATIF, TAUX_LIVRETS, enTaux } from "../fiscal.js";
 import { plafondPEREstime, revenuImposableDe, economieInteressement, lepEstime, simulerIndependant, releveDepuisImport } from "../moteur.js";
 import { TYPES_CREDIT, creditsDuProfil, mensualitesConso, prioriserCredits, arbitrerRemboursement } from "../credits.js";
 import { $, ouvrirPli, poserCle, suivrePlis, lire, ecrire, memo, etat, echapper, cle, verifierNombre, verifierChamp, bornesDuChemin, incoherencesProfil, marquerChamp, BORNES_PROFIL, equilibrerBudget, saisisInitiaux } from "../ui/commun.js";
@@ -19,6 +19,9 @@ import { majCtaDecouverte } from "../ui/decouverte.js";
 import { planifierSauvegardeProfil } from "../ui/proches.js";
 import { monterImportReleve, libelleCompte } from "../ui/import-releve.js";
 import { planifierTrajectoire } from "../vues/trajectoire.js";
+import { projectionEnCache, obtenirProjection, chiffresAvenir } from "./projection-commune.js";
+import { verdictRetraite, VERDICT_RETRAITE } from "./retraite.js";
+import { arrondiLisible, eurArrondi, eurEnviron, pourcentChances } from "../utilitaires.js";
 import { titreFiche, lienFiche, profilPourMoteur, texteTauxLoyers, planifierEndettement, normaliserProfil, rendreResultats, cadre, comparerPERPEA, rendreEvenements, majAideFrais } from "../app.js";
 // ---------------------------------------------------------------- profil
 export function rendreChoixEtablissements() {
@@ -71,7 +74,7 @@ export function rendreChoixProfil() {
       ? `<b>⚠︎ C'est étonnant :</b> avec ton salaire, ton revenu fiscal de référence serait d'environ ${eur(LE.rfr)}, au-dessus du plafond de ${eur(LE.seuil)} pour ton foyer. C'est possible seulement si tes revenus d'une des deux années précédentes étaient plus bas (voir ton avis d'impôt) ; sinon, la banque refusera l'ouverture : décoche la case. ${echapper(texte)}`
       : echapper(texte);
     $("#aide-lep").classList.toggle("attention", etonnant);
-    const lien = $("#ligne-lep .aide-lien"); if (lien) lien.dataset.bulle = `LEP : 2,5 % sans impôt, plafond ${eur(PLAFONDS.lep)}. ${texte}`;
+    const lien = $("#ligne-lep .aide-lien"); if (lien) lien.dataset.bulle = `LEP : ${enTaux(TAUX_LIVRETS.lep)} sans impôt, plafond ${eur(PLAFONDS.lep)}. ${texte}`;
   }
   // Salaire dans 10 ans
   // Abondement : combien verser pour tout toucher
@@ -138,7 +141,7 @@ export function rendreChoixProfil() {
   }
   // Plafond PER : où le trouver, et l'estimation du site
   const plafEst = salN > 0 ? plafondPEREstime(plan, pN.foyer?.actif ? etat.profil.salaireNetMensuel : salN) : null;
-  $("#p-plafond-per").placeholder = plafEst ? `≈ ${Math.round(plafEst / 10) * 10}` : "estimé";
+  $("#p-plafond-per").placeholder = plafEst ? `≈ ${(Math.round(plafEst / 10) * 10).toLocaleString("fr-FR")}` : "estimé";
   $("#aide-plafond-per").innerHTML = `Il est écrit sur ton avis d'impôt (espace impots.gouv.fr → Documents), cadre « Plafond épargne retraite », ligne « Plafond pour les cotisations versées en 2026 » : ce total inclut les plafonds non utilisés des années précédentes.${plafEst ? ` Sans l'avis, estimation : environ <b>${eur(plafEst)}</b> par an (10 % de tes revenus d'activité, sans les reports).` : ""} <a class="lien-fiche" href="#fiche-per">Pas à pas</a>`;
   // PER : ce qu'il rapporte avec la tranche saisie (ou estimée)
   const tmiP = pN.tmi !== "" && pN.tmi != null ? Number(pN.tmi) : null;
@@ -303,7 +306,7 @@ function ligneCredit(c) {
   const type = nd("select", { "data-cr": "type", "aria-label": "Type de crédit" });
   for (const [id, nom] of Object.entries(TYPES_CREDIT)) { const o = nd("option", { value: id }); o.textContent = nom; type.append(o); }
   type.value = c.type in TYPES_CREDIT ? c.type : "autre";
-  const nombreChamp = (cle, etiquette, attrs, valeur) => { const i = nd("input", { type: "number", min: "0", max: String(bornesDuChemin(`credits[0].${cle}`)?.max ?? BORNES_PROFIL.capitalMax), "data-cr": cle, ...attrs }); i.value = valeur != null && valeur !== "" && valeur !== 0 ? valeur : ""; return champCredit(etiquette, i); };
+  const nombreChamp = (cle, etiquette, { unite, ...attrs }, valeur) => { const i = nd("input", { type: "number", min: "0", max: String(bornesDuChemin(`credits[0].${cle}`)?.max ?? BORNES_PROFIL.capitalMax), "data-cr": cle, ...attrs }); i.value = valeur != null && valeur !== "" && valeur !== 0 ? valeur : ""; return champCredit(etiquette, nd("span", { class: "saisie" }, i, nd("span", {}, unite))); };
   const libelle = nd("input", { type: "text", maxlength: "60", "data-cr": "libelle", placeholder: "Libellé (facultatif)", "aria-label": "Libellé du crédit" });
   libelle.value = c.libelle ?? "";
   const fin = nd("input", { type: "month", "data-cr": "finCredit", "aria-label": "Date de fin du crédit" });
@@ -315,11 +318,11 @@ function ligneCredit(c) {
   suppr.textContent = "Supprimer";
   ligne.append(
     champCredit("Type", type), champCredit("Libellé", libelle),
-    nombreChamp("capitalRestant", "Capital restant dû (€)", { step: "100" }, c.capitalRestant),
-    nombreChamp("taux", "Taux annuel (%)", { step: "0.05", max: "30" }, c.taux),
+    nombreChamp("capitalRestant", "Capital restant dû", { step: "100", unite: "€" }, c.capitalRestant),
+    nombreChamp("taux", "Taux annuel", { step: "0.05", max: "30", unite: "%" }, c.taux),
     champCredit("Fin du crédit", fin),
-    nombreChamp("mensualite", "Mensualité hors assurance (€, facultatif)", { step: "10", placeholder: "calculée" }, c.mensualite),
-    nombreChamp("assuranceMensuelle", "Assurance (€/mois)", { step: "1" }, c.assuranceMensuelle),
+    nombreChamp("mensualite", "Mensualité hors assurance (facultatif)", { step: "10", placeholder: "calculée", unite: "€/mois" }, c.mensualite),
+    nombreChamp("assuranceMensuelle", "Assurance", { step: "1", unite: "€/mois" }, c.assuranceMensuelle),
     lVariable,
   );
   if (c.type === "immo") {
@@ -576,7 +579,7 @@ function majEstimations() {
   for (const base of BASES_EST) {
     const lieu = etat.profil[base] ?? {};
     const out = $(`#est-${base}`); if (!out) continue;
-    if (!lieu.departement) { out.innerHTML = '<span class="muted small">Choisis un département ou tape directement la commune, puis le type et la surface.</span>'; if (base === "projetRP") fixerLoyerEstime(null); continue; }
+    if (!lieu.departement) { out.innerHTML = '<span class="muted small">Choisis la commune, puis le type et la surface.</span>'; if (base === "projetRP") fixerLoyerEstime(null); continue; }
     const d = prixCharges();
     if (!d) {
       out.innerHTML = '<span class="muted small">Chargement des prix…</span>';
@@ -741,7 +744,7 @@ function majSituation() {
   $("#titre-budget-conjoint").textContent = concubin ? `Budget de ${nom}` : `Salaire de ${nom}`;
   $("#c-salaire").closest(".champ").querySelector("label").textContent = "Son salaire net après impôt";
   const lab = (id, t) => { const l = $(id)?.closest(".champ")?.querySelector("label"); if (l) l.firstChild.textContent = t; };
-  lab("#p-salaire", s === "seul" ? "Salaire net après impôt (versé sur ton compte)" : "Ton salaire net après impôt");
+  lab("#p-salaire", p.statutPro === "retraite" ? "Ta pension nette après impôt" : s === "seul" ? "Salaire net après impôt (versé sur ton compte)" : "Ton salaire net après impôt");
   lab("#p-epargne", marie ? "Épargne du couple (les deux salaires)" : concubin ? "Ton épargne" : "Épargne");
   lab("#p-depenses", marie ? "Dépenses du couple (loyer et crédits compris)" : concubin ? "Tes dépenses (ta part du loyer et des crédits comprise)" : "Dépenses (loyer et crédits compris)");
   const vueFoyer = concubin && p.foyer?.vue !== "moi";
@@ -848,7 +851,7 @@ function majVisibiliteProfil() {
   if (loue) {
     let fl = null; try { fl = fluxLocatif(etat.brouillon, normaliserProfil(p)); } catch (e) { console.error(e); }
     $("#note-locatif").innerHTML = fl && fl.loyers > 0
-      ? `Par an (ta part) : ${eur(fl.loyers)} de loyers − ${eur(fl.charges)} de charges ${fl.impot < 0 ? `+ ${eur(-fl.impot)} d'économie d'impôt (déficit foncier imputé sur tes autres revenus)` : `− ${eur(fl.impot)} d'impôt et de prélèvements sociaux`}${fl.regime === "lmnp-reel" ? " (l'amortissement efface en général l'impôt pendant des années ; il est réintégré dans la plus-value à la revente depuis 2025)" : ""}${fl.mensualiteAn > 0 ? ` − ${eur(fl.mensualiteAn)} de crédit` : ""} = <b>${fl.cashflow >= 0 ? "+" : "−"}${eur(Math.abs(fl.cashflow))}</b>, soit ${fl.cashflow >= 0 ? "+" : "−"}${eur(Math.abs(fl.cashflow / 12))} par mois. Ce flux s'ajoute à ton épargne dans Trajectoire et Retraite (et continue à la retraite) : ne compte donc ni ces loyers ni ce crédit dans ton budget.${fl.mensualiteAn > 0 && L.finCredit ? ` À la fin du crédit (${L.finCredit}), il augmente de ${eur(fl.mensualiteAn / 12)} par mois.` : ""}${texteDeficitFoncier(fl)}${texteDeficitMeuble(fl)}${fl.microDepasse ? ` Attention : ${texteBasculeMicro(fl.regimeChoisi, fl.seuilMicro)}, l'impôt est calculé au régime réel${fl.regime === "lmnp-reel" ? " (amortissement compris)" : ""}.` : ""}${fl.imposable > 0 ? texteTauxLoyers(fl.T, " ") : ""}`
+      ? `Par an (ta part) : ${eur(fl.loyers)} de loyers − ${eur(fl.charges)} de charges ${fl.impot < 0 ? `+ ${eur(-fl.impot)} d'économie d'impôt (déficit foncier imputé sur tes autres revenus)` : `− ${eur(fl.impot)} d'impôt et de prélèvements sociaux`}${fl.regime === "lmnp-reel" ? " (l'amortissement efface en général l'impôt pendant des années ; il est réintégré dans la plus-value à la revente depuis 2025)" : ""}${fl.mensualiteAn > 0 ? ` − ${eur(fl.mensualiteAn)} de crédit` : ""} = <b>${fl.cashflow >= 0 ? "+" : "−"}${eur(Math.abs(fl.cashflow))}</b>, soit ${fl.cashflow >= 0 ? "+" : "−"}${eur(Math.abs(fl.cashflow / 12))} par mois. Ce flux s'ajoute à ton épargne dans Trajectoire et Retraite (et continue à la retraite) : ne compte donc ni ces loyers ni ce crédit dans ton budget.${fl.mensualiteAn > 0 && L.finCredit ? ` À la fin du crédit (${L.finCredit}), il augmente de ${eur(fl.mensualiteAn / 12)} par mois.` : ""}${texteDeficitFoncier(fl)}${texteDeficitMeuble(fl)}${fl.microDepasse ? ` Attention : ${texteBasculeMicro(fl.regimeChoisi, fl.seuilMicro)}, l'impôt est calculé au régime réel${fl.regime === "lmnp-reel" ? " (amortissement compris)" : ""}.` : ""}${fl.imposable > 0 ? texteTauxLoyers(fl.T, fl.regime, " ") : ""}`
       : "Indique le loyer encaissé et les charges pour calculer ce que ce bien te rapporte vraiment, impôt compris.";
   }
   if (p.proprietaire && Number(L.creditRestant) > 0) {
@@ -862,7 +865,7 @@ function majVisibiliteProfil() {
     let pr = null, an = null;
     try { pr = projetLocatifDe(etat.brouillon, normaliserProfil(p)); an = analyseLocatif(etat.brouillon, pr, 20); } catch (e) { console.error(e); }
     $("#note-projet-locatif").innerHTML = pr && an
-      ? `Coût total ${eur(pr.cout)} (dont ${eur(pr.frais)} de frais de notaire), prêt de ${eur(pr.pret)} sur ${pr.duree} ans à ${pct(pr.taux)} : <b>${eur(pr.mensualite)}</b> par mois, assurance comprise. 1re année : cash-flow de <b>${an.cashflow1 >= 0 ? "+" : "−"}${eur(Math.abs(an.cashflow1 / 12))}</b> par mois après impôt${an.cashflow1 < 0 ? " (c'est ton effort d'épargne)" : ""}. Les intérêts baissent chaque année : au régime réel, l'impôt monte ; à la fin du crédit, le loyer devient un revenu. ${pr.anneeImposable == null ? "Au régime choisi, ces loyers ne seraient pas imposés pendant 30 ans." : `${pr.anneeImposable > 0 ? `Pas d'impôt sur les loyers les ${pr.anneeImposable} premières années (${pr.regime === "lmnp-reel" ? "l'amortissement" : "les charges et les intérêts"} l'effacent). ` : ""}${texteTauxLoyers(pr.impot)}`}${texteDeficitFoncier(pr.flux(0), "La 1re année, ")}${texteDeficitMeuble(pr.flux(0), "La 1re année, ")}${pr.anneeBasculeReel != null ? ` Attention : ${pr.anneeBasculeReel === 0 ? "dès la 1re année" : `à partir de la ${pr.anneeBasculeReel + 1}e année`}, ${texteBasculeMicro(pr.regime, pr.seuilMicro)} : le calcul passe au régime réel.` : ""}<br>
+      ? `Coût total ${eur(pr.cout)} (dont ${eur(pr.frais)} de frais de notaire), prêt de ${eur(pr.pret)} sur ${pr.duree} ans à ${pct(pr.taux)} : <b>${eur(pr.mensualite)}</b> par mois, assurance comprise. 1re année : cash-flow de <b>${an.cashflow1 >= 0 ? "+" : "−"}${eur(Math.abs(an.cashflow1 / 12))}</b> par mois après impôt${an.cashflow1 < 0 ? " (c'est ton effort d'épargne)" : ""}. Les intérêts baissent chaque année : au régime réel, l'impôt monte ; à la fin du crédit, le loyer devient un revenu. ${pr.anneeImposable == null ? "Au régime choisi, ces loyers ne seraient pas imposés pendant 30 ans." : `${pr.anneeImposable > 0 ? `Pas d'impôt sur les loyers les ${pr.anneeImposable} premières années (${pr.regime === "lmnp-reel" ? "l'amortissement" : "les charges et les intérêts"} l'effacent). ` : ""}${texteTauxLoyers(pr.impot, pr.flux(0).regime)}`}${texteDeficitFoncier(pr.flux(0), "La 1re année, ")}${texteDeficitMeuble(pr.flux(0), "La 1re année, ")}${pr.anneeBasculeReel != null ? ` Attention : ${pr.anneeBasculeReel === 0 ? "dès la 1re année" : `à partir de la ${pr.anneeBasculeReel + 1}e année`}, ${texteBasculeMicro(pr.regime, pr.seuilMicro)} : le calcul passe au régime réel.` : ""}<br>
         <b>Sur 20 ans</b> : rendement net (TRI) d'environ <b>${pct(an.tri * 100)}</b> par an, revente comprise (bien ${eur(an.vente)}, crédit restant ${eur(an.dette)}, impôt sur la plus-value ${eur(an.impotPV)}${an.surtaxePV > 0 ? `, dont ${eur(an.surtaxePV)} de taxe sur les plus-values de plus de ${eur(PLUS_VALUES_IMMO.surtaxe.seuil)}` : ""}). Le même argent (apport + efforts) placé sur un PEA : environ <b>${pct(an.triPEA * 100)}</b> par an, soit ${eur(an.peaNet)} après impôts contre ${eur(an.final)} pour le locatif. ${an.tri > an.triPEA + 0.005 ? "Le locatif fait mieux grâce à l'effet de levier du crédit." : an.tri < an.triPEA - 0.005 ? "Le PEA fait mieux, sans les soucis de gestion." : "Les deux se valent : le PEA est plus simple et disponible."} Le projet est compté dans Trajectoire et Retraite (et dans ta capacité d'emprunt pour ta résidence) ; compare avec et sans dans « Comparer deux scénarios ». <a class="lien-fiche" href="#fiche-residence">Hypothèses</a>`
       : "Indique au moins le prix du bien.";
   }
@@ -876,7 +879,7 @@ function majVisibiliteProfil() {
   const rp = !!p.projetRP?.actif;
   $("#p-rp-prix").disabled = $("#p-rp-type").disabled = $("#p-rp-imp").disabled = $("#p-rp-aide").disabled = !rp;
   $("#p-rp-copro").disabled = $("#p-rp-loyer-eq").disabled = $("#p-rp-ptz").disabled = !rp;
-  $("#p-rp-loyer-eq").placeholder = p.projetRP?.loyerEstime > 0 ? `${Math.round(p.projetRP.loyerEstime)} (estimé)` : "loyer estimé";
+  $("#p-rp-loyer-eq").placeholder = p.projetRP?.loyerEstime > 0 ? `${Math.round(p.projetRP.loyerEstime).toLocaleString("fr-FR")} (estimé)` : "loyer estimé";
   { const ptz = p.projetRP?.ptz ?? {};
     $("#bloc-ptz").hidden = !(rp && ptz.actif);
     $("#ligne-ptz-travaux").hidden = ptz.typeOperation !== "ancienTravaux"; }
@@ -889,6 +892,40 @@ function majVisibiliteProfil() {
   $("#p-av-type").disabled = $("#p-av-date").disabled = $("#p-av-apres70").disabled = !p.assuranceVie?.ouverte;
   $("#p-futur-age").disabled = $("#p-futur-cap").disabled = $("#p-futur-sal").disabled = $("#p-futur-ep").disabled = !p.futur?.actif;
   $("#ligne-rp-h").hidden = !rp || !p.projetRP?.imperatif; // la durée ne sert qu'à un achat impératif : sinon on masque le champ (la valeur reste dans le profil)
+}
+// Curseur d'épargne : de 0 aux revenus du foyer. Ses bornes ne bougent pas pendant qu'on le tient.
+function majCurseurEpargne() {
+  const c = $("#cur-epargne"), b = lireBudget("toi"), v = Number(b.epargneMensuelle) || 0;
+  if (document.activeElement !== c) c.max = String(Math.ceil(Math.max((Number(b.salaireNetMensuel) || 0) + (Number(b.conjoint) || 0), v, 1000) / 50) * 50);
+  if (Number(c.value) !== v) c.value = String(v);
+  c.setAttribute("aria-valuetext", `${eur(v)} par mois`);
+}
+// Résultat sous les yeux pendant la saisie : placements à la retraite et verdict, comparés à l'arrivée sur la page
+let minuteurResultat = null, jetonResultat = 0;
+let depart = { de: null, placements: 0 }; // profil et montant affichés en arrivant
+export function planifierResultatProfil(delai = 200) {
+  clearTimeout(minuteurResultat);
+  if (!$("#vue-profil").hidden) minuteurResultat = setTimeout(rendreResultatProfil, delai);
+}
+export function ouvrirResultatProfil() { depart = { de: null, placements: 0 }; planifierResultatProfil(0); }
+function rendreResultatProfil() {
+  const el = $("#profil-resultat"), res = etat.resultat, moi = ++jetonResultat;
+  const ecrireSi = (html) => { el.removeAttribute("aria-busy"); if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; } };
+  if (!res || (!(res.capital > 0) && !(res.profil.epargneMensuelle > 0))) { ecrireSi("<p>Indique ton épargne ou tes placements : le résultat s'affichera ici.</p>"); return; }
+  const afficher = (r) => {
+    const { age, placements, retraite: R, futur } = chiffresAvenir(r);
+    if (depart.de !== etat.profil) depart = { de: etat.profil, placements };
+    const d = placements - depart.placements, bouge = arrondiLisible(placements) !== arrondiLisible(depart.placements) && arrondiLisible(Math.abs(d)) > 0;
+    ecrireSi(`<a href="#trajectoire"><span>Placements à ${age} ans</span><b class="num">${eurEnviron(placements)}</b><small${bouge ? ' class="bouge"' : ""}>${bouge ? `${eurArrondi(Math.abs(d))} de ${d > 0 ? "plus" : "moins"}` : "euros d'aujourd'hui"}</small></a>`
+      + (R ? `<a href="#retraite"><span>${futur ? `Ta retraite à ${R.age} ans` : "Ta retraite"}</span><b>${VERDICT_RETRAITE[verdictRetraite(R.probaDure)]}</b><small>à ${pourcentChances(R.probaDure)}</small></a>` : ""));
+  };
+  const deja = projectionEnCache(true, { legere: true });
+  if (deja) { afficher(deja); return; }
+  if (el.children.length) el.setAttribute("aria-busy", "true"); else ecrireSi("<p>Calcul du résultat…</p>");
+  obtenirProjection(true, { legere: true }).then((r) => { if (moi === jetonResultat) afficher(r); }).catch((e) => {
+    if (e.message === "annulé" || moi !== jetonResultat) return;
+    console.error(e); ecrireSi("<p>Résultat impossible à calculer pour ce profil.</p>");
+  });
 }
 export function apresSaisieProfil() {
   memo.set("profil-v2", etat.profil);
@@ -903,6 +940,7 @@ export function apresSaisieProfil() {
 // Formulaire Profil : bornes max du schéma posées sur les champs data-p (index.html ne porte que les min), erreurs de saisie
 // en cours, puis règles croisées (incoherencesProfil : avertissements, la valeur reste enregistrée)
 function afficherEtatsProfil() {
+  majCurseurEpargne();
   const incoherences = new Map();
   for (const i of incoherencesProfil(etat.profil)) incoherences.set(i.chemin, [...(incoherences.get(i.chemin) ?? []), i.message]);
   document.querySelectorAll('#profil input[type="number"]').forEach((el) => {
@@ -934,8 +972,16 @@ export function majAideRetraite0() {
   if ($("#r0-loyers")) { $("#r0-loyers").checked = etat.profil.retraite?.compterLoyers !== false; $("#r0-loyers").closest("label").hidden = !(etat.profil.proprietaire && etat.profil.logement?.usage === "loue") && !etat.profil.projetLocatif?.actif; }
   if ($("#r0-or")) { $("#r0-or").checked = !!etat.profil.retraite?.vendreOr; }
   const legal = plan.hypotheses?.ageRetraite ?? 64, dep = Math.min(legal, Number(rr.ageDepart) || legal), x = rr.pensionParAge?.[dep];
+  // Retraité : plus d'âge d'arrêt à choisir, et sa pension est le revenu saisi
+  const retraite = etat.profil.statutPro === "retraite", champAge = $("#r0-age")?.closest(".champ");
+  if (champAge) champAge.hidden = retraite;
+  if ($("#r0-revenu")) $("#r0-revenu").placeholder = (retraite && Number(etat.profil.depensesMensuelles) > 0 ? Math.round(etat.profil.depensesMensuelles) : plan.retraite?.revenuMensuelDefaut ?? 2000).toLocaleString("fr-FR");
+  if (retraite && mode === "auto") {
+    el.innerHTML = pension > 0 ? `Tu es à la retraite : le revenu indiqué dans « Ton budget » (${eur(pension)} par mois) est compté comme ta pension.` : "Tu es à la retraite : indique ta pension dans « Ton budget », à la place du salaire.";
+    return;
+  }
   if (mode === "auto") {
-    el.innerHTML = x ? `En arrêtant à <b>${dep} ans</b> : environ <b>${eur(x.pension)}</b> par mois après impôt, versés à partir de ${x.agePension} ans (${x.trimestres} trimestres sur ${x.requis} pour le taux plein${x.decote ? `, décote de ${x.decote} trimestres` : ""}). Le montant se recalcule quand tu changes l'âge d'arrêt : arrêter plus tôt, c'est moins de trimestres et une retraite plus basse.${rr.pensionParAge?.[legal] && dep < legal ? ` À ${legal} ans, ce serait ${eur(rr.pensionParAge[legal].pension)}.` : ""} Estimation pour un salarié du privé${etat.profil.foyer?.actif ? ", pour toi seul (pas celle de ton conjoint)" : ""}. <a class="lien-fiche" href="#retraite">Le détail dans l'onglet 4</a>` : "Indique ton âge et ton salaire pour estimer ta retraite publique.";
+    el.innerHTML = x ? `En arrêtant à <b>${dep} ans</b> : environ <b>${eur(x.pension)}</b> par mois après impôt, versés à partir de ${x.agePension} ans (${x.trimestres} trimestres sur ${x.requis} pour le taux plein${x.decote ? `, décote de ${x.decote} trimestres` : ""}). Arrêter plus tôt, c'est moins de trimestres et une retraite plus basse.${rr.pensionParAge?.[legal] && dep < legal ? ` À ${legal} ans, ce serait ${eur(rr.pensionParAge[legal].pension)}.` : ""} Estimation pour un salarié du privé${etat.profil.foyer?.actif ? ", pour toi seul (pas celle de ton conjoint)" : ""}. <a class="lien-fiche" href="#retraite">Le détail dans l'onglet 4</a>` : "Indique ton âge et ton salaire pour estimer ta retraite publique.";
     return;
   }
   let est = null; try { est = estimerPensionProfil(); } catch { /* profil incomplet */ }
@@ -963,7 +1009,7 @@ export function majClesProfil() {
   o("achat", p.projetRP?.actif ? (p.projetRP.prix > 0 ? eur(p.projetRP.prix) : "Prix à indiquer") : "Aucun projet");
   o("locatif", p.projetLocatif?.actif ? (p.projetLocatif.prix > 0 ? eur(p.projetLocatif.prix) : "Prix à indiquer") : "Aucun projet");
   const age = p.retraite?.ageDepart ?? etat.brouillon.hypotheses?.ageRetraite ?? 64;
-  o("retraite", `À ${age} ans${p.retraite?.revenu > 0 ? `, ${eur(p.retraite.revenu)} par mois` : ""}`);
+  o("retraite", `${p.statutPro === "retraite" ? "Déjà à la retraite" : `À ${age} ans`}${p.retraite?.revenu > 0 ? `, ${eur(p.retraite.revenu)} par mois` : ""}`);
   o("evenements", p.evenements?.length ? pluriel(p.evenements.length, "événement") : "Aucun");
   // Un champ refusé ou incohérent dans une section repliée se signale dans son titre
   for (const d of document.querySelectorAll("#profil details.pli")) if ([...d.querySelectorAll('[aria-invalid="true"]')].some((e) => !e.closest("[hidden]"))) poserCle(d.dataset.pli, "⚠︎ À corriger");
@@ -1154,5 +1200,13 @@ export function monterProfil() {
     planifierTrajectoire();
     planifierSauvegardeProfil();
   });
+  // Curseur d'épargne : même chemin qu'une saisie au clavier, au plus une fois par image affichée
+  let imageCurseur = 0;
+  $("#cur-epargne").addEventListener("input", (e) => {
+    e.stopPropagation();
+    cancelAnimationFrame(imageCurseur);
+    imageCurseur = requestAnimationFrame(() => { const el = $("#p-epargne"); el.value = e.target.value; el.dispatchEvent(new Event("input", { bubbles: true })); });
+  });
+  $("#cur-epargne").addEventListener("blur", majCurseurEpargne);
   $("#profil").addEventListener("submit", (e) => e.preventDefault());
 }

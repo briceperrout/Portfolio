@@ -4,22 +4,24 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 import worker, { QuotaIA, MODEL_FAST, MODEL_REASONING, choisirModele, choixRepli, corpsOpenAI, questionComplexe, tokensDuJour } from "./worker.js";
-import { CONSIGNE_VOCALE, CONSIGNES_NIVEAU, DELAI_SILENCE_MS, choisirVoixFr, decouperPhrases, apercuRequeteCloud, extraireBalises, libelleModele, preparerRequeteCloud, texteParle, resumerProfilPourLLM } from "./assistant.js";
+import { CONSIGNE_VOCALE, CONSIGNES_NIVEAU, DELAI_SILENCE_MS, choisirVoixFr, decouperPhrases, apercuRequeteCloud, extraireBalises, libelleModele, preparerRequeteCloud, texteParle, resumerProfilPourLLM, memoFiscal, repondreLocal } from "./assistant.js";
 
 import { PLAN } from "./plan.js";
 import { echeancesProfil } from "./calendrier.js";
-import { planifierRetraits, impotsAuDeces, STRATEGIES_DECUMULATION } from "./pension.js";
+import { planifierRetraits, impotsAuDeces, pensionAutomatique, STRATEGIES_DECUMULATION } from "./pension.js";
 import { impotBaremeIndexe, margeTranche } from "./fiscal.js";
 import { FICHES, PARCOURS_DEBUTANT } from "./fiches.js";
 import { objectifDepuisProjet, FAMILLES_ALLOCATION, grouperAllocation, GROUPES_PLACEMENTS, totalGroupe, groupePersonnalise, repartirGroupe, contratsApresRepartition, repartirCapitalPrudent } from "./moteur.js";
 import { HISTORIQUE } from "./historique.js";
-import { echapper, premierePhrase, arrondiLisible, eurArrondi, eurEnviron, formulerChances, pourcentChances, AVERTISSEMENT } from "./utilitaires.js";
+import { echapper, coller, premierePhrase, decouperPiste, arrondiLisible, eurArrondi, eurEnviron, formulerChances, pourcentChances, AVERTISSEMENT, libelleMouvement } from "./utilitaires.js";
 import { lierTermes } from "./lexique.js";
 import { RE_MONTANT, contientMontant, masquerTexte } from "./discretion.js";
 import { DEVISES, DEVISES_COMPTES, TAUX_REFERENCE, TYPES_COMPTES_ETRANGERS, analyserTaux, tauxEffectifs, convertir, consoliderEtrangers, avecComptesEtrangers, expositionChange } from "./devises.js";
-import { eur, capitalDe, repartirEnEnveloppes, accepteArgentNeuf, consequencesDepart, allocationCible, analyser, profilDepuisDecouverte, recordBitcoinPerime } from "./moteur.js";
+import { texteDonFamilial, eur, capitalDe, repartirEnEnveloppes, accepteArgentNeuf, consequencesDepart, allocationCible, analyser, profilDepuisDecouverte, recordBitcoinPerime } from "./moteur.js";
 import { optionFiscale } from "./evolution-fiscale.js";
 import { encoderProfilPartage, decoderProfilPartage, genererRecapHTML } from "./recap.js";
+import * as commun from "./ui/commun.js";
+import { estCleSynchronisable } from "./sync.js";
 import { ouvrirPli, geometrieGraphe, graduation, repereAge, migrerPlan, validerProfil, migrerProfil, VERSION_SCHEMA_PROFIL, SCHEMA_PROFIL, BORNES_PROFIL, PROFIL_EXEMPLE, PROFIL_VIDE, fusion, decrireCorrections, verifierNombre, verifierChamp, bornesDuChemin, incoherencesProfil, mettreDeCoteIllisibles, equilibrerBudget, saisisInitiaux, estExempleIntact } from "./ui/commun.js";
 import { BITCOIN_DEBUT, comparerFrais, FRAIS_CHARGE, FRAIS_OPTIMISE, RENDEMENT_BRUT_FRAIS, projeter, projeterCentral, libertePatrimoine, moisPrecaution, capitalNecessaire, generateur, fenetresHistoriques, backtesterHistorique, MATRICES_CORRELATION, REGIMES, cholesky, etalonnerRegimes, preparerCorrelations, rendementsCorreles, SCENARIO_INFLATION, scenarioInflation, executerCalcul, retraitePessimiste, contexteRetraite, evaluerRetraite, resumerScenario, sensibilite, ECARTS_SENSIBILITE } from "./projection.js";
 import { calculer, definirFabriqueWorker } from "./ui/calcul.js";
@@ -1349,10 +1351,67 @@ egal(libelleModele(undefined), "", "libellé absent");
   verifier(duree < 500, `discrétion : 200 000 chiffres traités en ${Math.round(duree)} ms (< 500 ms)`);
 }
 
+// ---------------------------------------------------------------- utilitaires.js : ponctuation jamais seule en début de ligne
+egal(coller("Dans « Mon plan » : 30 % ou 5 € ? Oui !"), "Dans «\u00a0Mon plan\u00a0»\u00a0: 30\u00a0% ou 5\u00a0€\u00a0? Oui\u00a0!", "coller : guillemets, deux-points, pourcentage, euro, ponctuation double");
+egal([coller(" : suite"), coller("cadre « ")], ["\u00a0: suite", "cadre «\u00a0"], "coller : signe au bord d'un texte coupé par une balise");
+egal(coller("jusqu'à 15 000 € par an, 1 250 000 € ; en 2026 12 mois, art. 990 I"), "jusqu'à 15\u00a0000\u00a0€ par an, 1\u00a0250\u00a0000\u00a0€\u00a0; en 2026 12 mois, art. 990 I", "coller : milliers jamais coupés en fin de ligne");
+egal(coller("fin\n   » et  : deux"), "fin\n   » et  : deux", "coller : les suites d'espaces du code restent réductibles à l'affichage");
+egal(coller("et ≈ 217 000 € ; sous 88 200 $."), "et ≈\u00a0217\u00a0000\u00a0€\u00a0; sous 88\u00a0200\u00a0$.", "coller : « ≈ » et le dollar restent avec leur montant");
+egal(coller("122 k€ – 445 k€ ou 1,2 M€"), "122\u00a0k€ – 445\u00a0k€ ou 1,2\u00a0M€", "coller : k€ et M€ restent avec leur montant");
+{
+  const mvt = (sens, enveloppe, x = {}) => libelleMouvement({ sens, enveloppe, ...x }, PLAN);
+  egal([mvt("retrait", "livretA"), mvt("versement", "assuranceVieUC"), mvt("versement", "plateformeCrypto"), mvt("retrait", "scpi"), mvt("retrait", "pea", { annuel: true })],
+    ["Retirer du Livret A", "Verser sur l'assurance-vie (unités de compte)", "Verser sur la plateforme crypto agréée", "Retirer des SCPI", "Vendre une fois cette année sur le PEA"], "mouvements : phrases avec article");
+  egal([mvt("arbitrage", "assuranceVie", { vers: "assuranceVieUC" }), mvt("arbitrage", "cto", { vers: "pea", transfert: true })], ["Arbitrer de l'assurance-vie (fonds euros) vers l'assurance-vie (unités de compte)", "Transférer du compte-titres (CTO) vers le PEA"], "arbitrages : phrases avec article");
+  egal(mvt("versement", null), "Verser sur ⚠︎ aucun compte", "mouvement sans compte : signalé");
+  for (const id of Object.keys(PLAN.enveloppes)) verifier(/^Retirer (du |de la |de l'|des )\S/.test(mvt("retrait", id)), `article connu pour ${id} (${mvt("retrait", id)})`);
+}
+egal(coller(coller("à 30 % :")), coller("à 30 % :"), "coller : le refaire ne change rien");
+
 // ---------------------------------------------------------------- utilitaires.js : échappement HTML et liens du lexique
 egal(echapper("<a href='x'>&\\\""), "&lt;a href=&#39;x&#39;&gt;&amp;\\&quot;", "echapper : & < > \" et apostrophe");
 for (const [libelle, texte] of [["forme brute", "Les frais d'entrée sont variables."], ["forme échappée", echapper("Les frais d'entrée sont variables.")]]) {
   verifier(/<a class="terme"[^>]*>frais d(?:'|&#39;)entrée<\/a>/.test(lierTermes(texte)), `lierTermes lie « frais d'entrée » (${libelle})`);
+}
+
+// ---------------------------------------------------------------- personnes déjà à la retraite, ou au-delà de l'âge légal
+{
+  const retraite = (age, extra = {}) => ({ ...structuredClone(PROFIL_VIDE), age, statutPro: "retraite", salaireNetMensuel: 2200, epargneMensuelle: 200, depensesMensuelles: 2000,
+    placements: { livretA: 20000, assuranceVie: 100000, pea: 80000 }, pea: { ouvert: true, dateOuverture: "2010-01", versements: 50000 }, assuranceVie: { ouverte: true, dateOuverture: "2008-01" }, ...extra });
+  const avecPension = (p) => ({ ...p, retraite: { ...(p.retraite ?? {}), ...pensionAutomatique(PLAN, p) } });
+  const auto = pensionAutomatique(PLAN, retraite(72));
+  egal([auto.pension, auto.agePension], [2200, 72], "retraité : le revenu saisi est la pension, versée dès maintenant");
+  egal(pensionAutomatique(PLAN, retraite(72, { foyer: { actif: true, statut: "marie" }, conjoint: { ...PROFIL_VIDE.conjoint, age: 70, salaireNetMensuel: 1300 } })).pension, 3500, "couple retraité : les deux pensions comptent");
+  egal(pensionAutomatique(PLAN, retraite(72, { foyer: { actif: true, statut: "marie" }, conjoint: { ...PROFIL_VIDE.conjoint, age: 58, salaireNetMensuel: 1300 } })).pension, 2200, "conjoint encore en activité : son salaire n'est pas une pension");
+  egal(pensionAutomatique(PLAN, retraite(72, { salaireNetMensuel: 0 })).pension, 0, "retraité sans revenu saisi : 0 €");
+  for (const age of [60, 64, 65, 72, 85, 94, 100]) {
+    const r = projeterCentral(PLAN, avecPension(retraite(age)));
+    verifier(r.retraite?.iR === 0 && r.retraite.age === age && r.retraite.commencee === true, `retraité de ${age} ans : la retraite commence aujourd'hui`);
+    verifier(r.retraite?.ageFin >= Math.max(94, age + 5), `retraité de ${age} ans : au moins 5 ans de projection`);
+    egal(r.retraite?.revenu, 2000, `retraité de ${age} ans : le revenu visé est celui de ses dépenses`);
+    verifier(r.central.at(-1).financier > r.central[0].financier, `retraité de ${age} ans : pension supérieure aux dépenses, le capital n'est pas vidé`);
+  }
+  const p72 = avecPension(retraite(72));
+  verifier(projeterCentral(PLAN, p72).central[0].epargne === 200, "retraité : il continue d'épargner ce que sa pension laisse");
+  egal(projeterCentral(PLAN, avecPension(retraite(72, { depensesMensuelles: 2600 }))).central[0].epargne, 0, "retraité qui puise dans son capital : aucune épargne en plus");
+  verifier(projeterCentral(PLAN, avecPension(retraite(72, { depensesMensuelles: 2600 }))).central[0].retraitNet === 400, "retraité : seul le manque est pris sur les placements");
+  // Actif au-delà de l'âge légal : la retraite commence maintenant, avec une pension estimée
+  const actif67 = retraite(67, { statutPro: "stable" }), a67 = pensionAutomatique(PLAN, actif67);
+  verifier(a67.pension > 0 && a67.pension < 2200 && a67.agePension === 67, "actif de 67 ans : pension estimée pour un départ maintenant");
+  verifier(projeterCentral(PLAN, avecPension(actif67)).retraite?.iR === 0, "actif de 67 ans : la projection de retraite existe");
+  // Inchangé avant l'âge légal
+  const actif40 = retraite(40, { statutPro: "stable" });
+  egal(projeterCentral(PLAN, avecPension(actif40)).retraite.revenu, PLAN.retraite.revenuMensuelDefaut, "actif : revenu visé par défaut inchangé");
+  egal([projeterCentral(PLAN, avecPension(actif40)).retraite.commencee, projeterCentral(PLAN, avecPension(actif40)).retraite.age], [false, 64], "actif de 40 ans : départ à 64 ans, inchangé");
+  const s72 = sensibilite(PLAN, p72);
+  verifier(!s72.leviers.some((l) => l.cle === "age"), "retraité : l'âge de départ n'est plus un levier");
+  verifier(s72.age === 94 && Math.abs(s72.leviers.find((l) => l.cle === "rendement").haut.ecart) > 1000, "retraité : l'effet des leviers se mesure en fin de projection, pas aujourd'hui");
+  egal(sensibilite(PLAN, avecPension(retraite(40, { statutPro: "stable" }))).age, 64, "actif : les leviers se mesurent à l'âge de départ");
+  const depasse = (p) => incoherencesProfil(p).some((i) => i.chemin === "depensesMensuelles");
+  verifier(!depasse(retraite(72, { depensesMensuelles: 2600 })), "retraité : dépenser plus que sa pension n'est pas une incohérence");
+  verifier(depasse(retraite(40, { statutPro: "stable", depensesMensuelles: 2600 })), "actif : la même situation reste signalée");
+  egal(profilDepuisDecouverte(PLAN, { age: 72, salaireNetMensuel: 2000, epargneMensuelle: 100, capital: 50000, objectif: "epargne" }, PROFIL_VIDE).statutPro, "retraite", "découverte à 72 ans : profil retraité");
+  egal(profilDepuisDecouverte(PLAN, { age: 60, salaireNetMensuel: 2000, epargneMensuelle: 100, capital: 50000, objectif: "epargne" }, PROFIL_VIDE).statutPro, "stable", "découverte à 60 ans : inchangé");
 }
 
 // ---------------------------------------------------------------- ui/commun.js : validerProfil (schéma du profil, fonction pure)
@@ -1713,6 +1772,99 @@ for (const [libelle, texte] of [["forme brute", "Les frais d'entrée sont variab
   egal(v11({}).bitcoin.recordVerifieLe, PLAN.bitcoin.recordVerifieLe, "plan v11 : record par défaut, la vérification du site s'applique");
   egal(v11({ recordDollars: 100000 }).bitcoin.recordVerifieLe, "", "plan v11 : un record saisi n'est pas annoncé comme vérifié par le site");
   egal(migrerPlan(ancien({})).version, PLAN.version, "plan v11 : version mise à jour");
+  const v12 = (plusValue) => migrerPlan(fusion({ ...PLAN, version: 12 }, { fiscalite: { or: { plusValue } } })).fiscalite.or.plusValue;
+  egal(v12(37.6), 36.2, "plan v12 : l'ancien taux par défaut de l'or est corrigé");
+  egal(v12(30), 30, "plan v12 : un taux de l'or saisi est conservé");
+  egal(migrerPlan(fusion(PLAN, { fiscalite: { or: { plusValue: 37.6 } } })).fiscalite.or.plusValue, 37.6, "plan à jour : un taux de 37,6 % saisi ensuite est conservé");
+}
+
+// ---------------------------------------------------------------- protections du site sans en-têtes (GitHub Pages ignore _headers)
+{
+  const { readFileSync } = await import("node:fs");
+  const lire = (f) => readFileSync(new URL(f, import.meta.url), "utf8");
+  const html = lire("./index.html"), csp = lire("./_headers").match(/Content-Security-Policy: (.*)/)[1].trim();
+  const balise = html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]*)">/)?.[1] ?? "";
+  // frame-ancestors est ignoré dans une balise : seul l'en-tête peut le porter
+  egal(balise, csp.split(";").map((d) => d.trim()).filter((d) => !d.startsWith("frame-ancestors")).join("; "), "index.html : mêmes règles que _headers");
+  verifier(balise && html.indexOf("Content-Security-Policy") < html.search(/<(link|style|script)\b/), "index.html : règles posées avant toute ressource");
+  verifier(/<meta name="referrer" content="no-referrer">/.test(html), "index.html : aucune adresse transmise aux sites ouverts");
+}
+
+// ---------------------------------------------------------------- assistant : taux modifiés dans « Mon plan »
+{
+  const perso = fusion(PLAN, { fiscalite: { gains: { pea: 20, cto: 35 }, or: { plusValue: 40, taxeForfaitaire: 12 } } });
+  verifier(!/Mon plan/.test(memoFiscal(PLAN)), "mémo fiscal : rien à signaler avec les taux du site");
+  const ligne = memoFiscal(perso).split("\n").find((l) => /Mon plan/.test(l)) ?? "";
+  verifier(["PEA 20 % (règle : 18,6 %)", "compte-titres 35 % (règle : 31,4 %)", "or, plus-value 40 % (règle : 36,2 %)", "or, prix de vente 12 % (règle : 11,5 %)"].every((x) => ligne.includes(x)), `mémo fiscal : taux modifiés signalés à côté de la règle (${ligne})`);
+  verifier(!/assurance-vie/.test(ligne), "mémo fiscal : les taux inchangés ne sont pas cités");
+  verifier(memoFiscal(fusion(PLAN, { fiscalite: { gains: { scpi: 40 } } })).includes("SCPI 40 % (règle : ta tranche d'imposition"), "mémo fiscal : taux des SCPI fixé à la main");
+  const or = repondreLocal("Dois-je vendre mon or ou casser mon PEL pour mon apport ?", [], { plan: perso, profil: { ...PROFIL_EXEMPLE, placements: { ...PROFIL_EXEMPLE.placements, orPhysique: 10000, pel: 0 } } });
+  const texteOr = typeof or === "string" ? or : or.texte;
+  verifier(/\*\*40 %\*\* de la plus-value/.test(texteOr) && /\*\*12 %\*\* du prix \(≈ 1[ \u00a0\u202f]200/.test(texteOr), `réponse locale sur l'or : taux de « Mon plan » (${texteOr.slice(0, 260)})`);
+}
+
+// ---------------------------------------------------------------- don familial : l'exonération temporaire n'est annoncée que tant qu'elle existe
+{
+  const don = (date) => texteDonFamilial(20000, new Date(date));
+  verifier(/20[ \u00a0\u202f]000/.test(don("2026-12-31T12:00:00")) && /logement neuf/.test(don("2026-12-31T12:00:00")), "don : exonération du logement neuf annoncée jusqu'au 31 décembre 2026");
+  verifier(!/logement neuf|2026/.test(don("2027-01-01T00:30:00")) && /31[ \u00a0\u202f]865/.test(don("2027-01-01T00:30:00")), "don : plus annoncée à partir du 1er janvier 2027");
+}
+
+// ---------------------------------------------------------------- pistes à étudier : une phrase d'abord, le reste à la demande, aucun mot perdu
+{
+  const mots = (t) => t.toLowerCase().replace(/[\s:;.]+/g, " ").trim();
+  const recoller = (d) => [d.titre, d.phrase, d.points.join(" ; "), d.reste].filter(Boolean).join(" ");
+  const es = decouperPiste("Épargne salariale : vérifie si ton entreprise propose un PEE. C'est souvent le meilleur placement. Demande aux RH.");
+  egal(es, { titre: "Épargne salariale", phrase: "Vérifie si ton entreprise propose un PEE.", points: [], reste: "C'est souvent le meilleur placement. Demande aux RH." }, "piste : titre, phrase, reste");
+  egal(decouperPiste("Comptes à réduire sur 4 ans : Livret A (−5 544 €) ; LDDS (−12 000 €) ; PEL (−1 €).").points, ["Livret A (−5 544 €)", "LDDS (−12 000 €)", "PEL (−1 €)"], "piste : une énumération devient une liste");
+  egal(decouperPiste("Continue comme ça."), { titre: "", phrase: "Continue comme ça.", points: [], reste: "" }, "piste sans titre");
+  egal(decouperPiste("Compare (frais : courtage) les offres.").titre, "", "piste : deux-points entre parenthèses, pas un titre");
+  for (const [nom, p] of [["exemple", PROFIL_EXEMPLE], ["PEE", { ...PROFIL_EXEMPLE, age: 55, eligibleLEP: true, abondement: { actif: true, taux: 100, plafond: 1000, acces: "pee" } }]])
+    for (const c of analyser(PLAN, { ...p, capital: capitalDe(p) }).consignes.filter((x) => x.niveau === "action")) {
+      const d = decouperPiste(c.texte);
+      verifier(mots(recoller(d)) === mots(c.texte), `piste (${nom}) : aucun mot perdu (« ${c.texte.slice(0, 50)} »)`);
+      verifier(d.titre.length <= 60 && (d.points.length > 0 || d.phrase.length <= 190), `piste (${nom}) : début court (${d.phrase.length} caractères, « ${d.phrase.slice(0, 40)} »)`);
+    }
+}
+
+// ---------------------------------------------------------------- suivi des sauvegardes et stockage durable
+{
+  const garde = { localStorage: globalThis.localStorage, navigator: Object.getOwnPropertyDescriptor(globalThis, "navigator") };
+  const m = new Map();
+  globalThis.localStorage = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, String(v)), removeItem: (k) => void m.delete(k), key: (i) => [...m.keys()][i] ?? null, get length() { return m.size; } };
+  const courant = commun.proches.courant;
+  commun.proches.courant = { col: "exemple", id: "exemple" };
+  egal(commun.suivreSauvegarde(new Date("2027-01-10T10:00:00Z")), null, "sauvegarde : rien à suivre sur l'exemple");
+  commun.proches.courant = { col: "situations", id: "moi" };
+  egal(commun.suivreSauvegarde(new Date("2027-01-10T10:00:00Z")), { depuis: "2027-01-10T10:00:00.000Z", derniere: null }, "sauvegarde : le suivi commence au premier passage");
+  egal(commun.suivreSauvegarde(new Date("2027-02-10T10:00:00Z")).depuis, "2027-01-10T10:00:00.000Z", "sauvegarde : la date de départ ne bouge plus");
+  commun.noterSauvegarde(new Date("2027-02-11T10:00:00Z"));
+  egal(commun.suivreSauvegarde(new Date("2027-02-12T10:00:00Z")).derniere, "2027-02-11T10:00:00.000Z", "sauvegarde : date du dernier export retenue");
+  commun.noterSauvegarde(new Date("2026-12-01T10:00:00Z"));
+  egal(commun.suivreSauvegarde(new Date("2027-02-12T10:00:00Z")).derniere, "2027-02-11T10:00:00.000Z", "sauvegarde : un vieux fichier importé ne fait pas reculer la date");
+  commun.noterSauvegarde(new Date("illisible"));
+  egal(commun.suivreSauvegarde(new Date("2027-02-12T10:00:00Z")).derniere, "2027-02-11T10:00:00.000Z", "sauvegarde : date illisible ignorée");
+  commun.proches.courant = { col: "profils", id: "p2" };
+  egal(commun.suivreSauvegarde(new Date("2027-02-12T10:00:00Z")).derniere, null, "sauvegarde : suivi séparé pour chaque profil");
+  verifier([...m.keys()].every((k) => !estCleSynchronisable(k)), "sauvegarde : dates propres à cet appareil, jamais synchronisées");
+
+  let appels = 0, durable = false;
+  const poser = (storage) => Object.defineProperty(globalThis, "navigator", { value: { storage }, configurable: true, writable: true });
+  poser({ persisted: async () => durable, persist: async () => { appels++; return false; } });
+  await commun.demanderStockageDurable(new Date("2027-01-01T00:00:00Z"));
+  await commun.demanderStockageDurable(new Date("2027-01-02T00:00:00Z"));
+  egal(appels, 1, "stockage durable : pas redemandé le lendemain d'un refus");
+  await commun.demanderStockageDurable(new Date("2027-02-15T00:00:00Z"));
+  egal(appels, 2, "stockage durable : redemandé un mois plus tard");
+  durable = true;
+  await commun.demanderStockageDurable(new Date("2027-06-01T00:00:00Z"));
+  egal(appels, 2, "stockage durable : déjà accordé, rien à demander");
+  poser(undefined);
+  await commun.demanderStockageDurable(new Date("2028-01-01T00:00:00Z")); // navigateur sans cette fonction : aucune erreur
+
+  commun.proches.courant = courant;
+  if (garde.localStorage === undefined) delete globalThis.localStorage; else globalThis.localStorage = garde.localStorage;
+  if (garde.navigator) Object.defineProperty(globalThis, "navigator", garde.navigator); else delete globalThis.navigator;
 }
 
 // ---------------------------------------------------------------- performance de la projection sans changement de résultat

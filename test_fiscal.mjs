@@ -479,6 +479,21 @@ verifier("barème indexé 1,1", impotBaremeIndexe(33000, 2, 2, 1.1).impot, impot
   }, (c) => sommeDe(c.placements) + c.epargneMensuelle);
 }
 
+// Or, sur option : plus-value des biens meubles (150 UA CGI, visée au 2° du I de L. 136-7 CSS), restée à 17,2 % (L. 136-8 IV CSS)
+verifier("or : plus-value à 19 % + 17,2 %", PLAN.fiscalite.or.plusValue, 36.2, 0.001);
+{
+  const { readFileSync: lire } = await import("node:fs");
+  verifier("fiche or : taux du plan", lire(new URL("./fiches.js", import.meta.url), "utf8").includes(`ou ${String(PLAN.fiscalite.or.plusValue).replace(".", ",")} % de la plus-value`), true);
+}
+
+// Scénarios d'évolution fiscale : les taux annoncés suivent les règles de l'année et la variation simulée
+{
+  const { SCENARIOS_FISCAUX } = await import("./evolution-fiscale.js");
+  const s = (id) => SCENARIOS_FISCAUX.find((x) => x.id === id), vir = (x) => String(Math.round(x * 10) / 10).replace(".", ",");
+  verifier("scénario prélèvements sociaux : taux annoncés", s("ps").texte.includes(`${vir(PFU + s("ps").h.dPS)} % au lieu de ${vir(PFU)} %`), true);
+  verifier("scénario flat tax : nom et taux annoncés", s("pfu").nom.includes(`${vir(PFU + s("pfu").h.dIR)} %`) && s("pfu").texte.includes(`de ${vir(PRELEVEMENTS.IR_PFU)} % à ${vir(PRELEVEMENTS.IR_PFU + s("pfu").h.dIR)} %`), true);
+}
+
 // ---------------------------------------------------------------- taux écrits une seule fois (fiscalite/<année>.js)
 {
   const { readdirSync } = await import("node:fs");
@@ -487,10 +502,23 @@ verifier("barème indexé 1,1", impotBaremeIndexe(33000, 2, 2, 1.1).impot, impot
   const { PS_CAPITAL, PS_PATRIMOINE, IR_AV_8ANS, IR_PFU } = FISCALITE.prelevements, virgule = (x) => String(Math.round(x * 10) / 10).replace(".", ",");
   const taux = [PFU, PS_CAPITAL, PS_PATRIMOINE, IR_AV_8ANS + PS_PATRIMOINE, PLAN.fiscalite.or.taxeForfaitaire, PLAN.fiscalite.or.plusValue].map(virgule);
   const re = new RegExp(`(?<![\\d,])(?:${taux.join("|")})[ \u00a0\u202f]%`, "g");
-  const modules = [...["app", "moteur", "projection", "succession", "locatif", "immobilier", "calendrier", "alertes", "assistant", "plan", "recap"].map((f) => `./${f}.js`), ...["vues", "ui"].flatMap((d) => readdirSync(new URL(`./${d}/`, import.meta.url)).filter((f) => /^[\w-]+\.js$/.test(f)).map((f) => `./${d}/${f}`))];
+  // Plafonds, abattements et seuils de l'année, écrits « 152 500 € »
+  const aplatir = (o) => Object.values(o).flatMap((v) => (typeof v === "number" ? [v] : v && typeof v === "object" ? aplatir(v) : []));
+  const montants = [...new Set(aplatir([FISCALITE.plafonds, FISCALITE.avDeces, FISCALITE.assuranceVie, FISCALITE.dmtg, FISCALITE.locatif, FISCALITE.ir]))].filter((x) => Number.isInteger(x) && x >= 1000);
+  const reMontants = new RegExp(`(?<!\\d[ \u00a0\u202f]?|,)(?:${montants.map((x) => String(x).replace(/\B(?=(\d{3})+$)/g, "[ \u00a0\u202f]")).join("|")})[ \u00a0\u202f]€`, "g");
+  // Mêmes nombres, autre sujet : exemple de lecture à voix haute, garantie des dépôts, intéressement d'une entreprise citée, minimum de l'épargne de précaution
+  const AUTRE_SUJET = /^- Écris les chiffres normalement|Garantie à part \(en plus des|TotalEnergies|épargne de précaution sur des livrets \(6 mois/;
+  const montantsRecopies = (texte) => texte.split("\n").filter((l) => !AUTRE_SUJET.test(l)).flatMap((l) => l.match(reMontants) ?? []);
+  verifier("recherche des montants recopiés : elle les trouve", montantsRecopies("jusqu'à 152 500 € par bénéficiaire, 1 152 500 € non").length, 1, 0);
+  verifier("index.html : aucun plafond ni abattement recopié", montantsRecopies(lire("./index.html").replace(/<!--[\s\S]*?-->/g, "")).join(" ; "), "");
+  verifier("index.html : aucune année de barème figée", /barèmes? 20\d\d/.test(lire("./index.html")), false);
+  // Tous les modules du site ; les textes de fiches.js et lexique.js sont relus plus bas, historique.js ne contient que des séries passées
+  const modules = [".", "./ui", "./vues"].flatMap((d) => readdirSync(new URL(`${d}/`, import.meta.url)).filter((f) => /^[\w-]+\.js$/.test(f)).map((f) => `${d}/${f}`)).filter((f) => !["./fiches.js", "./lexique.js", "./historique.js", "./worker.js", "./service-worker.js"].includes(f));
   for (const f of modules) {
     const trouves = sansCommentaires(lire(f)).split("\n").filter((l) => !/^- Écris les chiffres normalement/.test(l)).flatMap((l) => l.match(re) ?? []);
     verifier(`${f} : aucun taux fiscal recopié (${trouves.join(", ")})`, trouves.length, 0, 0);
+    const recopies = montantsRecopies(sansCommentaires(lire(f)));
+    if (f !== "./entreprises.js") verifier(`${f} : aucun plafond ni abattement recopié (${recopies.join(" ; ")})`, recopies.length, 0, 0); // entreprises.js : barèmes propres à chaque employeur
   }
   // Fiches et lexique : textes rédigés à la main, donc relus à chaque changement de millésime
   for (const f of ["./fiches.js", "./lexique.js"]) {

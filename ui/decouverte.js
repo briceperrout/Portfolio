@@ -11,12 +11,12 @@ import { niveauCourant, appliquerNiveau, rendreVue } from "../app.js";
 const OBJECTIFS_DECOUVERTE = [
   { id: "rp", libelle: "Acheter ma résidence principale", detail: "Le plan met de côté l'apport et vérifie si l'achat est finançable (prix de départ prudent, modifiable ensuite)." },
   { id: "epargne", libelle: "Faire fructifier mon épargne", detail: "Le plan répartit ton capital et ton épargne mensuelle selon ton âge et ton capital, sans projet particulier." },
-  { id: "retraite", libelle: "Préparer ma retraite / mon indépendance financière", detail: "Le plan vise un revenu égal à tes dépenses actuelles, avec un départ à 60 ans si ton âge le permet ; la retraite publique est estimée automatiquement (modifiable dans l'onglet Retraite)." },
+  { id: "retraite", libelle: "Préparer ma retraite / mon indépendance financière", detail: "Le plan vise un revenu égal à tes dépenses actuelles, avec un départ à 60 ans si ton âge le permet ; la retraite publique est estimée automatiquement. Déjà à la retraite ? Le plan vérifie que ton argent dure." },
 ];
 const ETAPES_DECOUVERTE = [
   { cle: "age", titre: "Quel âge as-tu ?", unite: "ans", min: 18, max: 80, pas: 1, aide: "Il sert à fixer la part de risque : plus on est jeune, plus le plan en accepte." },
-  { cle: "salaireNetMensuel", titre: "Quel est ton salaire net mensuel ?", unite: "€ par mois", min: 1, max: 100000, pas: 50, aide: "Net après impôt si possible (même approximatif). Il sert à estimer tes dépenses, ton impôt et ce que la banque te prêterait." },
-  { cle: "epargneMensuelle", titre: "Combien mets-tu de côté chaque mois ?", unite: "€ par mois", min: 0, max: 100000, pas: 50, aide: "Ce que tu peux épargner sans te priver. 0 est une réponse valable : le reste de ton salaire est compté comme dépenses." },
+  { cle: "salaireNetMensuel", titre: "Combien gagnes-tu par mois ?", unite: "€ par mois", min: 1, max: 100000, pas: 50, aide: "Ton salaire net après impôt, ou ta pension si tu es à la retraite (même approximatif). Ce montant sert à estimer tes dépenses, ton impôt et ce que la banque te prêterait." },
+  { cle: "epargneMensuelle", titre: "Combien mets-tu de côté chaque mois ?", unite: "€ par mois", min: 0, max: 100000, pas: 50, aide: "Ce que tu peux épargner sans te priver. 0 est une réponse valable : le reste de ton revenu est compté comme dépenses." },
   { cle: "capital", titre: "Quel capital financier as-tu aujourd'hui ?", unite: "€", min: 0, max: 100000000, pas: 500, aide: "Livrets, placements, assurance-vie… hors immobilier. Il sera réparti prudemment : ton épargne de précaution sur des livrets (6 mois de dépenses, 10 000 € au moins, la moitié de ton capital au plus), le reste en PEA. Le plan part d'un profil de risque Prudent, modifiable dans « Mon profil »." },
   { cle: "objectif", titre: "Quel est ton objectif principal ?", choix: true },
 ];
@@ -62,7 +62,7 @@ function lireEtapeDecouverte() {
   if (brut === "" || !Number.isFinite(Number(brut))) return "Indique un nombre.";
   const v = Number(brut);
   if (v < E.min || v > E.max) return `Indique une valeur entre ${E.min.toLocaleString("fr-FR")} et ${E.max.toLocaleString("fr-FR")}.`;
-  if (E.cle === "epargneMensuelle" && v > decouverte.rep.salaireNetMensuel) return "Ton épargne mensuelle ne peut pas dépasser ton salaire.";
+  if (E.cle === "epargneMensuelle" && v > decouverte.rep.salaireNetMensuel) return "Ton épargne mensuelle ne peut pas dépasser ton revenu.";
   decouverte.rep[E.cle] = E.cle === "age" ? Math.round(v) : v;
   return null;
 }

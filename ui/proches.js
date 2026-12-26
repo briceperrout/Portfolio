@@ -1,6 +1,6 @@
 // Profils des proches : sélecteur, stockage (base partagée ou ce navigateur), enregistrement automatique du profil courant.
 // Aucun effet de bord au niveau du module : les écouteurs sont posés par monterProches(), appelée une fois par app.js.
-import { $, clone, memo, fusion, etat, proches, cle, docCourant, horsSauvegarde, echapper, PROFIL_VIDE, PROFIL_EXEMPLE, validerProfil, mettreDeCoteIllisibles } from "./commun.js";
+import { $, confirmer, clone, memo, fusion, etat, proches, cle, docCourant, horsSauvegarde, demanderStockageDurable, cleSauvegarde, echapper, PROFIL_VIDE, PROFIL_EXEMPLE, validerProfil, mettreDeCoteIllisibles } from "./commun.js";
 import { rendreSuivi, reinitialiserBrouillonReleve } from "../vues/suivi.js";
 import { planifierTrajectoire } from "../vues/trajectoire.js";
 import { majCtaDecouverte } from "./decouverte.js";
@@ -25,6 +25,7 @@ function modifierFiches(col, modifier) {
 export async function ecrireDoc(col, id, data) {
   if (etat.db) return etat.db.doc(`${col}/${id}`).set(data);
   modifierFiches(col, (tout) => { tout[id] = data; });
+  demanderStockageDurable();
 }
 async function effacerDoc(col, id) {
   if (etat.db) return etat.db.doc(`${col}/${id}`).delete();
@@ -50,6 +51,8 @@ function apresChangementListes() {
   }
   rendreProches();
   if (!$("#vue-suivi").hidden) rendreSuivi();
+  // Premier affichage avant la lecture des profils, ou profil renommé ailleurs : ces deux pages citent son nom
+  if (etat.resultat && (!$("#vue-accueil").hidden || !$("#vue-reequilibrage").hidden)) rendreResultats();
 }
 
 export function chargerDansFormulaire(p) {
@@ -158,18 +161,18 @@ async function validerNom() {
       const id = nouvelId();
       await ecrireDoc("profils", id, { nom, profil: clone(PROFIL_VIDE), majLe: maj });
       if (!proches.liste.some((x) => x.id === id)) proches.liste.push({ id, nom, profil: clone(PROFIL_VIDE), majLe: maj });
-      choisirProfil({ col: "profils", id });
+      choisirProfil({ col: "profils", id }); confirmer("Profil créé");
     } else if (z.action === "situation") {
       const id = etat.db ? proches.moi : "moi";
       const profil = clone(etat.profil);
       await ecrireDoc("situations", id, { nom, profil, majLe: maj });
       if (!proches.situations.some((x) => x.id === id)) proches.situations.push({ id, nom, profil, majLe: maj });
       proches.courant = { col: "situations", id }; memo.set("profil-courant", proches.courant);
-      proches.reference = fusion(PROFIL_VIDE, profil); proches.zone = null; proches.statut = "Enregistré"; rendreProches();
+      proches.reference = fusion(PROFIL_VIDE, profil); proches.zone = null; proches.statut = "Enregistré"; rendreProches(); confirmer("Situation enregistrée");
     } else if (z.action === "renommer") {
       const d = docCourant();
       await ecrireDoc(proches.courant.col, proches.courant.id, { nom, profil: clone(etat.profil), suivi: d?.suivi ?? null, majLe: maj });
-      if (d) d.nom = nom; proches.reference = clone(etat.profil); proches.zone = null; rendreProches();
+      if (d) d.nom = nom; proches.reference = clone(etat.profil); proches.zone = null; rendreProches(); confirmer("Profil renommé");
     }
   } catch (err) {
     proches.zone = null; proches.statut = `Action impossible (${err?.code ?? "erreur"}). Réessaie dans un instant.`; rendreProches();
@@ -212,8 +215,8 @@ export function monterProches() {
     else if (id === "suppr-oui" && d) {
       try {
         await effacerDoc(proches.courant.col, proches.courant.id);
-        try { localStorage.removeItem(`chat-hist:${cle(proches.courant)}`); } catch { /* stockage indisponible */ } // l'historique de l'assistant suit le profil
-        choisirProfil({ col: "exemple", id: "exemple" });
+        try { localStorage.removeItem(`chat-hist:${cle(proches.courant)}`); localStorage.removeItem(cleSauvegarde(proches.courant)); } catch { /* stockage indisponible */ } // l'historique de l'assistant suit le profil
+        choisirProfil({ col: "exemple", id: "exemple" }); confirmer("Profil supprimé");
       }
       catch (err) { proches.statut = `Suppression impossible (${err?.code ?? "erreur"}).`; proches.zone = null; }
     } else if (id === "nom-ok") { await validerNom(); return; }
