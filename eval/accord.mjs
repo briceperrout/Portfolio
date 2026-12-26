@@ -40,7 +40,7 @@ export function chargerNotes(dossier, numero) {
   return existsSync(fichier) ? lireNotes(readFileSync(fichier, "utf8"), chargerSelection(dossier, numero), basename(dossier), numero) : null;
 }
 
-/** Où en est le juge sur chaque sélection : { notee, consignes, retenu } ; `retenu` n'existe qu'une fois l'accord mesuré, et ne change plus. */
+/** Où en est le juge sur chaque sélection : { notee, consignes, retenu } ; `retenu` n'existe qu'une fois l'accord mesuré, et ne change plus ; `exception` raconte un écart aux règles accepté par Brice. */
 export const lireEtats = (dossier) => Object.fromEntries([1, 2].map((n) => [n, { notee: existsSync(fichierNotes(dossier, n)), ...(existsSync(fichierEtat(dossier, n)) ? JSON.parse(readFileSync(fichierEtat(dossier, n), "utf8")) : {}) }]));
 export function ecrireEtat(dossier, numero, ajout) {
   const { notee, ...etat } = lireEtats(dossier)[numero];

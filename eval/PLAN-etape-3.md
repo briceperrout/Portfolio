@@ -207,6 +207,11 @@ test("mesurerAccord : les seuils de la spec")
 - [ ] **Relecture indépendante** par un agent neuf, puis corrections, chacune avec un test qui échoue d'abord
 - [ ] **Commit** : `feat(eval): verdict final et cause des erreurs`
 
+### Écart décidé pendant la tâche 6
+
+Premier accord : 25 sur 30, donc juge refusé. Deux des désaccords portaient sur des réponses écrites fausses exprès, que Brice avait mal lues. Il a corrigé ces deux notes : 27 sur 30, sans erreur grave manquée.
+Brice a choisi de garder le juge, sans réviser ses consignes ni noter la sélection 2. Les notes d'origine sont conservées et le rapport affiche cet écart.
+
 ### Tâche 6 : la notation et les vrais jugements
 
 - [ ] **Envoyer la page à Brice et s'arrêter** jusqu'à ses 30 notes. Compter environ une minute par réponse.

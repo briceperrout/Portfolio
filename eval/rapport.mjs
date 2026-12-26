@@ -3,7 +3,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { chargerNotes, jugeRetenu } from "./accord.mjs";
+import { chargerNotes, jugeRetenu, lireEtats } from "./accord.mjs";
 import { cle, dossierCampagne, lireEchecs, lireReponses } from "./campagne.mjs";
 import { VERDICTS, empreinteReponse, lireJugements } from "./juge.mjs";
 import { chargerQuestions, estMasquee } from "./questions.mjs";
@@ -87,7 +87,8 @@ export function analyserCampagne(dossier) {
   const questions = chargerQuestions().filter((q) => q.valide), resume = resumer(questions, reponses.map((r) => r.ligne), verdicts);
   const gravesARelire = reponses.filter((r) => verdicts.get(r.cle) === "grave" && !avis(r.cle)).map((r) => r.cle);
   const provisoire = gravesARelire.length > 0 || Object.values(resume).some((r) => r.incompletes.length || r.jugees.nonJugees || r.jugees.aVerifier);
-  return { questions, reponses, retenu, jugements, decisions, verdicts, resume, gravesARelire, provisoire };
+  const exceptions = Object.values(lireEtats(dossier)).map((e) => e.exception).filter(Boolean);
+  return { exceptions, questions, reponses, retenu, jugements, decisions, verdicts, resume, gravesARelire, provisoire };
 }
 
 const NOMS = { "sans-reponse": "sans réponse", "a-verifier": "à vérifier par Brice" };
@@ -142,6 +143,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     }
     if (a.retenu || !a.provisoire) afficherVerdicts(a);
     else afficherControles(questions, lignes);
+    for (const e of a.exceptions) console.log(`\nÀ savoir : ${e}`);
     if (a.gravesARelire.length) console.log(`\nGraves à relire par Brice : ${a.gravesARelire.join(", ")}`);
     if (!a.provisoire) console.log("\nRésultat complet.");
     else console.log(a.retenu ? "\nRésultat provisoire : il reste des réponses à obtenir, à juger, à vérifier ou à relire." : "\nCe n'est pas encore la note : aucun juge n'est retenu, les conditions et la gravité ne sont pas jugées.");

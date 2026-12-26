@@ -629,6 +629,9 @@ test("analyserCampagne : un juge non retenu ne compte pas, Brice passe avant le 
   assert.deepEqual([lireEtats(dossier)[1], jugeRetenu(dossier)], [{ notee: true, consignes: EMPREINTE_CONSIGNES, retenu: true }, true]);
   const a = analyserCampagne(dossier);
   assert.deepEqual([a.verdicts.get(libre.cle), a.verdicts.get(notee.cle)], ["grave", "juste"]);
+  assert.deepEqual(a.exceptions, []);
+  ecrireEtat(dossier, 1, { exception: "Deux notes corrigées." }); // un écart aux règles reste visible dans le rapport
+  assert.deepEqual([analyserCampagne(dossier).exceptions, jugeRetenu(dossier)], [["Deux notes corrigées."], true]);
   assert.ok(a.gravesARelire.includes(libre.cle) && !a.gravesARelire.includes(notee.cle));
   const de = (r, verdict) => [r.cle, { demande: empreinteReponse(r.question, r.texte), verdict }];
   ecrire("decisions.json", JSON.stringify(Object.fromEntries([de(libre, "fausse"), de(notee, "grave")])));
