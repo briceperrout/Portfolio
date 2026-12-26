@@ -12,7 +12,7 @@ import { projectionCourante, projectionEnCache, obtenirProjection, marquerCalcul
 import { calculer } from "../ui/calcul.js";
 import { rendreRetraite } from "./retraite.js";
 import { echelle, cadre, colonnesSurvol, niveauCourant, profilPourMoteur, siNiveau, blocAchat, normaliserProfil, texteLie, rendreResultats, A_MAX } from "../app.js";
-import { planifierSauvegardeProfil } from "../ui/proches.js";
+import { planifierSauvegardeProfil, noterSuppression } from "../ui/proches.js";
 
 // Chiffre clé de la composition : la classe la plus lourde à l'âge de la retraite
 const clePrincipale = (p) => {
@@ -162,8 +162,8 @@ export function rendreTrajectoire() {
   const defl = (i) => (reel ? Math.pow(1 + (H.inflation ?? 0) / 100, -i) : 1);
   const C = r.central, E = r.eventail;
   const iF = C.length - 1;
-  const iR = r.retraite?.commencee ? iF : Math.max(0, Math.min(iF, (H.ageRetraite ?? 64) - C[0].age)); // déjà à la retraite : fin de la projection
-  const iRet = r.retraite?.commencee ? iF : Math.max(0, Math.min(C.length - 1, (r.retraite?.age ?? H.ageRetraite ?? 64) - C[0].age));
+  // Âge de départ choisi (déjà à la retraite : fin de la projection)
+  const iR = r.retraite?.commencee ? iF : Math.max(0, Math.min(iF, (r.retraite?.age ?? H.ageRetraite ?? 64) - C[0].age));
   const unite = reel ? "en euros d'aujourd'hui" : "en euros de l'époque";
 
   const tuiles = siNiveau("intermediaire", () => `<div class="tuiles quatre" id="tr-tuiles" data-min="intermediaire">${[
@@ -183,7 +183,7 @@ export function rendreTrajectoire() {
     } else if (etat.profil.projetRP?.actif && achatInclus()) t = "Aucun âge d'achat finançable avant la limite du plan : l'achat n'est pas inclus.";
     return t ? `<p class="small" style="margin:0" data-min="intermediaire">${echapper(t)}</p>` : "";
   });
-  const infoPER = siNiveau("intermediaire", () => r.per?.actif ? `<p class="small" data-min="intermediaire" style="margin:6px 0 0">PER : ${eur(r.per.annuel)} versés par an jusqu'à ${Math.min(H.ageRetraite ?? 64, 70)} ans, ${plan.per?.reinvestirEconomie ? `et ${eur(r.per.economie)} d'économie d'impôt réépargnés chaque année` : "économie d'impôt non réépargnée"}. Dans « après impôts », les versements déduits sont imposés à ${plan.per?.tmiRetraite ?? 0} % à la sortie (hypothèse).</p>` : "");
+  const infoPER = siNiveau("intermediaire", () => r.per?.actif ? `<p class="small" data-min="intermediaire" style="margin:6px 0 0">PER : ${eur(r.per.annuel)} versés par an jusqu'à ${Math.min(r.retraite?.age ?? H.ageRetraite ?? 64, 70)} ans, ${plan.per?.reinvestirEconomie ? `et ${eur(r.per.economie)} d'économie d'impôt réépargnés chaque année` : "économie d'impôt non réépargnée"}. Dans « après impôts », les versements déduits sont imposés à ${plan.per?.tmiRetraite ?? 0} % à la sortie (hypothèse).</p>` : "");
 
   // Repères : tous les 5 ans, plus la retraite, l'achat et la fin de la projection
   const idx = [...new Set(C.map((p, i) => i).filter((i) => i % 5 === 0 || i === iR || i === iF || C[i].evenement === "achat"))].sort((x, y) => x - y);
@@ -199,7 +199,7 @@ export function rendreTrajectoire() {
       ${celluleGain(E[i].p10, mis, f, i)}${celluleGain(E[i].p50, mis, f, i)}${celluleGain(E[i].p90, mis, f, i)}${celluleGain(C[i].financier, mis, f, i)}
       <td class="m"><b>${i === 0 ? "—" : pourcentChances(E[i].probaGain)}</b></td></tr>`;
     }).join("");
-    return `<section class="panneau" id="tr-rapporte" data-min="intermediaire">${ouvrirPli("tr-rapporte", `Ce que rapporte ton épargne`, `Chances d'avoir gagné à ${C[iRet].age} ans : ${pourcentChances(E[iRet].probaGain)}`)}
+    return `<section class="panneau" id="tr-rapporte" data-min="intermediaire">${ouvrirPli("tr-rapporte", `Ce que rapporte ton épargne`, `Chances d'avoir gagné à ${C[iR].age} ans : ${pourcentChances(E[iR].probaGain)}`)}
       ${(() => { const RR = r.retraite; return RR ? `<p class="verdict ok" style="margin:4px 0 8px"><b>Hypothèses retraite utilisées :</b> ${RR.commencee ? "retraite déjà commencée," : `arrêt de travail à ${RR.age} ans, puis`} ${eur(RR.revenu)} par mois (après impôt, en euros d'aujourd'hui) pris sur tes placements${RR.pension > 0 ? `, moins ${eur(RR.pension)} de retraite publique${RR.commencee ? "" : ` à partir de ${RR.agePension} ans`}` : ", sans retraite publique comptée"}. <a class="lien-fiche" href="#mon-profil">Modifier dans « Mon profil », bloc « Ta retraite »</a></p>` : ""; })()}
       <p class="note" style="margin:4px 0 8px">« Argent mis » : ton capital de départ, plus toute l'épargne versée jusqu'à cet âge${r.achat ? ", moins l'apport sorti pour l'achat" : ""}. Sous chaque montant, le gain ou la perte par rapport à cet argent mis. Pessimiste : 1 scénario sur 10 fait moins bien ; optimiste : 1 sur 10 fait mieux ; médiane : la moitié fait mieux, la moitié moins bien ; central : rendements moyens chaque année. Placements seulement, avant impôts.</p>
       <div class="table-wrap"><table class="col-fixe"><thead><tr><th>Âge</th><th class="m">Argent mis</th><th class="m">Pessimiste</th><th class="m">Médiane</th><th class="m">Optimiste</th><th class="m">Central</th><th class="m">Chances d'avoir gagné</th></tr></thead><tbody>${lignesGains}</tbody></table></div>
@@ -222,19 +222,19 @@ export function rendreTrajectoire() {
       ${cellule(E[i].p10, E[i].a10, E[i].t10)}${cellule(E[i].p50, E[i].a50, E[i].t50)}${cellule(E[i].p90, E[i].a90, E[i].t90)}
       <td class="m"><b>${eur(p.apresImpots * f)}</b><div class="small muted">impôts ${eur((p.impotPlacements + p.impotPER) * f)}</div></td></tr>`;
     }).join("");
-    return `<section class="panneau" id="tr-apres-impots" data-min="avance">${ouvrirPli("tr-apres-impots", `Après impôts, si tout était vendu`, `${eur(C[iRet].apresImpots * defl(iRet))} à ${C[iRet].age} ans`)}
-      <p class="note" style="margin:4px 0 8px">Patrimoine net : placements moins les impôts dus si tout était vendu à cet âge, plus ${etat.profil.proprietaire || r.achat ? "l'immobilier net du crédit restant (colonne « Immobilier net »)" : "l'immobilier s'il y en a"}. Chaque scénario a sa ligne ; sous chaque montant, le total des impôts qui seraient payés.</p>
+    return `<section class="panneau" id="tr-apres-impots" data-min="avance">${ouvrirPli("tr-apres-impots", `Après impôts, si tout était vendu`, `${eur(C[iR].apresImpots * defl(iR))} à ${C[iR].age} ans`)}
+      <p class="note" style="margin:4px 0 8px">Patrimoine net : placements moins les impôts dus si tout était vendu à cet âge, plus ${etat.profil.proprietaire || r.achat ? "l'immobilier net du crédit restant (colonne « Immobilier net »)" : "l'immobilier s'il y en a"}. Chaque scénario a sa colonne ; sous chaque montant, le total des impôts qui seraient payés.</p>
       <div class="table-wrap"><table class="col-fixe"><thead><tr><th>Âge</th><th class="m">Immobilier net</th><th class="m">Pessimiste</th><th class="m">Médiane</th><th class="m">Optimiste</th><th class="m">Central</th></tr></thead><tbody>${lignesImpots}</tbody></table></div>
-      <p class="note" style="margin:8px 0 0">Impôts calculés pour le scénario central selon la fiscalité ${plan.fiscalite?.verifieeLe ? `vérifiée le ${new Date(plan.fiscalite.verifieeLe + "T12:00").toLocaleDateString("fr-FR")}` : "du plan"} (gains de chaque compte, or au régime le plus favorable, résidence principale exonérée${r.per?.actif ? ", PER imposé à la sortie" : ""}) . Pessimiste, médiane et optimiste : chacun des scénarios tirés au hasard est taxé avec sa propre répartition et ses propres gains (moins de gains et plus de livrets quand les marchés ont stagné, donc moins d'impôt), puis on prend le 1er dixième, la médiane et le 9e dixième du résultat après impôts. Immobilier net : valeur du logement moins le crédit restant ; il est valorisé de ${pct(H.valorisationImmobiliere ?? 0)} par an (hypothèse modifiable dans « Mon plan »), donc en euros d'aujourd'hui il ne monte que si ce taux dépasse l'inflation (${pct(H.inflation ?? 0)}). Ne sont pas comptés : les impôts payés lors des rééquilibrages, les abattements annuels de l'assurance-vie et la plus-value d'un logement autre que la résidence principale.</p>
+      <p class="note" style="margin:8px 0 0">Impôts calculés pour le scénario central selon la fiscalité ${plan.fiscalite?.verifieeLe ? `vérifiée le ${new Date(plan.fiscalite.verifieeLe + "T12:00").toLocaleDateString("fr-FR")}` : "du plan"} (gains de chaque compte, or au régime le plus favorable, résidence principale exonérée${r.per?.actif ? ", PER imposé à la sortie" : ""}). Pessimiste, médiane et optimiste : chacun des scénarios tirés au hasard est taxé avec sa propre répartition et ses propres gains (moins de gains et plus de livrets quand les marchés ont stagné, donc moins d'impôt), puis on prend le 1er dixième, la médiane et le 9e dixième du résultat après impôts. Immobilier net : valeur du logement moins le crédit restant ; il est valorisé de ${pct(H.valorisationImmobiliere ?? 0)} par an (hypothèse modifiable dans « Mon plan »), donc en euros d'aujourd'hui il ne monte que si ce taux dépasse l'inflation (${pct(H.inflation ?? 0)}). Ne sont pas comptés : les impôts payés lors des rééquilibrages, les abattements annuels de l'assurance-vie et la plus-value d'un logement autre que la résidence principale.</p>
     </details></section>`;
   };
 
   $("#contenu-trajectoire").innerHTML = `
-    ${deb ? avenirEnTroisChiffres(r, defl, iRet) : ""}
+    ${deb ? avenirEnTroisChiffres(r, defl, iR) : ""}
     <section class="panneau" id="tr-trajectoire"><h2>Trajectoire du patrimoine</h2>
       ${tuiles}
-      <div style="margin-top:10px">${graphiqueTrajectoire(C, defl, r, iRet)}</div>
-      <p class="small" style="margin:6px 0 0" id="tr-ligne-retraite">À ${C[iRet].age} ans${r.retraite?.commencee ? "" : " (retraite)"} : patrimoine net <b class="num">${eur(C[iRet].net * defl(iRet))}</b>, dont ${eur(C[iRet].financier * defl(iRet))} de placements. Glisse sur le graphique pour lire chaque âge.</p>
+      <div style="margin-top:10px">${graphiqueTrajectoire(C, defl, r, iR)}</div>
+      <p class="small" style="margin:6px 0 0" id="tr-ligne-retraite">À ${C[iR].age} ans${r.retraite?.commencee ? "" : " (retraite)"} : patrimoine net <b class="num">${eur(C[iR].net * defl(iR))}</b>, dont ${eur(C[iR].financier * defl(iR))} de placements. Glisse sur le graphique pour lire chaque âge.</p>
       ${infoAchat}${infoPER}
       ${methode(`${etat.profil.foyer?.actif ? "Foyer : les âges affichés sont l'âge de référence du couple. " : ""}Chaque année, le plan est réappliqué : paliers, âge, protection de l'apport. L'épargne suit le salaire (${normaliserProfil(etat.profil).salaireDans10Ans > 0 ? "selon ton salaire espéré dans 10 ans, puis ta carrière" : `carrière « ${echapper((carriereDe(plan, etat.profil).libelle ?? "").split(" :")[0])} »`}) et s'arrête à ${r.retraite?.age ?? H.ageRetraite} ans. Montants ${unite}.`)}
     </section>
@@ -243,7 +243,7 @@ export function rendreTrajectoire() {
     ${siNiveau("intermediaire", () => `<section class="panneau" id="tr-eventail" data-min="intermediaire"><h2>Éventail des possibles · ${r.simulations} scénarios</h2>
       <p class="note" style="margin:4px 0 8px">Les rendements sont tirés au hasard chaque année selon la volatilité de chaque classe (bitcoin très variable). La médiane est sous le scénario central : les années de baisse pèsent plus que les années de hausse.</p>${graphiqueEventail(C, E, defl)}</section>`)}
     ${siNiveau("intermediaire", () => `<h2 class="titre-plis" id="tr-groupe-detail" data-min="intermediaire">Le détail des chiffres</h2>`)}
-    ${siNiveau("avance", () => `<section class="panneau" id="tr-composition" data-min="avance">${ouvrirPli("tr-composition", `Composition des placements · scénario central`, clePrincipale(C[iRet]))}
+    ${siNiveau("avance", () => `<section class="panneau" id="tr-composition" data-min="avance">${ouvrirPli("tr-composition", `Composition des placements · scénario central`, clePrincipale(C[iR]))}
       <p class="note" style="margin:4px 0 8px">Rendements moyens du plan chaque année. Glisse sur le graphique pour le détail.</p>${graphiqueComposition(C, defl, r.achat)}</details></section>`)}
     ${siNiveau("intermediaire", panneauRapporte)}
     ${siNiveau("avance", panneauApresImpots)}
@@ -408,17 +408,35 @@ export function scenariosGardes() {
     memo.set(cleScenarios(), L);
     try { localStorage.removeItem("scenarios"); localStorage.removeItem("scenario-A"); } catch {}
   }
-  return L.slice(0, MAX_SCENARIOS);
+  return L; // plus de MAX_SCENARIOS seulement après une synchronisation : tous gardés, les premiers affichés
 }
-export function garderScenarios(L) { return memo.set(cleScenarios(), L.slice(0, MAX_SCENARIOS)); }
+export function garderScenarios(L) { return memo.set(cleScenarios(), L); }
+let scenarioSupprime = null; // { cle, scenario, k } : dernier scénario supprimé, pour « Annuler »
+function supprimerScenario(k) {
+  const S = scenariosGardes(), [scenario] = S.splice(k, 1);
+  if (!scenario) return;
+  try { noterSuppression(`scenario:${cleProfilCourant()}:${scenario.date}`); } catch { /* stockage refusé : la suppression reste locale */ }
+  garderScenarios(S); confirmer("Scénario supprimé");
+  scenarioSupprime = { cle: cleScenarios(), scenario, k };
+  rafraichirScenarios();
+}
+function restaurerScenario() {
+  if (scenarioSupprime?.cle !== cleScenarios()) return;
+  const S = scenariosGardes(), { scenario, k } = scenarioSupprime;
+  S.splice(k, 0, { ...scenario, date: new Date().toISOString() }); // nouvelle date : la trace de suppression ne le vise plus
+  garderScenarios(S); confirmer("Scénario remis");
+  scenarioSupprime = null;
+  rafraichirScenarios();
+}
 function blocScenarios(r, reel) {
   const H = etat.brouillon.hypotheses, infl = (H.inflation ?? 0) / 100;
-  const S = scenariosGardes();
+  const gardes = scenariosGardes(), S = gardes.slice(0, MAX_SCENARIOS), enPlus = gardes.length - S.length;
+  const annuler = scenarioSupprime?.cle === cleScenarios() ? `<p class="small" style="margin:8px 0 0">« ${echapper(scenarioSupprime.scenario.nom || "sans nom")} » supprimé. <button type="button" class="lien" id="ab-annuler">Annuler</button></p>` : "";
   const lettre = (k) => String.fromCharCode(65 + k);
   const intro = `${ouvrirPli("bloc-ab", "Comparer des scénarios", S.length ? `${S.length} figé${S.length > 1 ? "s" : ""}` : "Aucun scénario figé")}
     <p class="note" style="margin:4px 0 8px">Par exemple « locataire, 100 % ETF », « achat de ma résidence », « investissement locatif » ou « départ à 55 ans ». Fige le scénario actuel sous un nom, change ton profil, fige le suivant (3 au plus) : ses indicateurs clés sont gardés et sa courbe se superpose au profil actuel (patrimoine net, scénario central). Glisse sur le graphique pour lire les écarts année par année.</p>
     <div class="ligne-actions"><input id="ab-nom" type="text" class="texte" maxlength="40" placeholder="Nom du scénario (ex. Locataire, 100 % ETF)" style="max-width:280px"><button type="button" class="principal" id="ab-figer" ${S.length >= MAX_SCENARIOS ? "disabled" : ""}>Figer le scénario actuel${S.length ? ` (${lettre(S.length)})` : " (A)"}</button>${S.length >= MAX_SCENARIOS ? `<span class="small muted">3 scénarios au plus : supprimes-en un pour en figer un autre.</span>` : ""}</div>
-    ${S.length ? `<ul class="points" style="margin:8px 0 0">${S.map((x, k) => `<li>${traitLegende(COULEURS_SC[k], TIRETS_SC[k])} <b>${lettre(k)} : ${echapper(x.nom || "sans nom")}</b> <span class="small muted">figé le ${new Date(x.date).toLocaleDateString("fr-FR")}</span> <button type="button" class="lien" data-suppr-sc="${k}">Supprimer</button></li>`).join("")}</ul>` : ""}`;
+    ${S.length ? `<ul class="points" style="margin:8px 0 0">${S.map((x, k) => `<li>${traitLegende(COULEURS_SC[k], TIRETS_SC[k])} <b>${lettre(k)} : ${echapper(x.nom || "sans nom")}</b> <span class="small muted">figé le ${new Date(x.date).toLocaleDateString("fr-FR")}</span> <button type="button" class="lien" data-suppr-sc="${k}" aria-label="Supprimer le scénario ${lettre(k)}">Supprimer</button></li>`).join("")}</ul>` : ""}${enPlus > 0 ? `<p class="small" style="margin:8px 0 0">${enPlus} autre${enPlus > 1 ? "s" : ""} scénario${enPlus > 1 ? "s" : ""} venu${enPlus > 1 ? "s" : ""} d'un autre appareil : supprimes-en un pour voir le suivant.</p>` : ""}${annuler}`;
   if (!S.length) return intro;
   const B = r.central.map((p, i) => ({ age: p.age, v: p.net, i }));
   const val = (x) => (reel ? x.v / Math.pow(1 + infl, x.i) : x.v);
@@ -459,9 +477,9 @@ function tableauIndicateurs(r, S, lettre) {
   const agePossible = (ind, k) => {
     if (k === 0) {
       const c = cacheAgeActuel.cle === cleAgeActuel() ? cacheAgeActuel : null;
-      return `<span id="ab-age-actuel">${c ? texteAgePossible(c.age, ind.ageLegal) : '<span class="muted small" role="status">calcul…</span>'}</span>`;
+      return `<span id="ab-age-actuel">${c ? texteAgePossible(c.age, Math.max(ind.ageLegal, ind.ageDepart ?? 0)) : '<span class="muted small" role="status">calcul…</span>'}</span>`;
     }
-    return ind.ageCalcule ? texteAgePossible(ind.agePossible, ind.ageLegal) : vide;
+    return ind.ageCalcule ? texteAgePossible(ind.agePossible, Math.max(ind.ageLegal, ind.ageDepart ?? 0)) : vide;
   };
   const lignes = [
     ["Âge de départ", (i) => `${i.ageDepart} ans`],
@@ -490,7 +508,7 @@ function completerAgeActuel() {
       cacheAgeActuel = { cle, age };
       const el = $("#ab-age-actuel"); if (!el) return;
       const ind = resumerScenario(projectionCourante(achatInclus(), { central: true }), { inflation: etat.brouillon.hypotheses.inflation });
-      el.textContent = texteAgePossible(age, ind?.ageLegal ?? etat.brouillon.hypotheses.ageRetraite ?? 64);
+      el.textContent = texteAgePossible(age, ind ? Math.max(ind.ageLegal, ind.ageDepart ?? 0) : etat.brouillon.hypotheses.ageRetraite ?? 64);
     })
     .catch((e) => { if (e.message !== "annulé") { console.error(e); const el = $("#ab-age-actuel"); if (el) el.textContent = "—"; } });
 }
@@ -832,12 +850,10 @@ export function monterTrajectoire() {
   });
   $("#contenu-trajectoire").addEventListener("click", (e) => {
     const t = e.target;
+    if (t.id === "ab-annuler") { restaurerScenario(); return; }
     if (t.id === "ab-figer") { figerScenario(t); return; }
     if (!t.dataset?.supprSc) return;
-    const S = scenariosGardes();
-    S.splice(Number(t.dataset.supprSc), 1);
-    garderScenarios(S); confirmer("Scénario supprimé");
-    rafraichirScenarios();
+    supprimerScenario(Number(t.dataset.supprSc));
   });
   $("#t-reel").addEventListener("change", rendreTrajectoire);
   $("#contenu-trajectoire").addEventListener("change", (e) => {

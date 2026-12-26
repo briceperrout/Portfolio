@@ -134,8 +134,9 @@ export async function dechiffrer(enveloppe, code, pin = "", { cle: cleFournie } 
 }
 
 // ---------------------------------------------------------------- instantané des données locales
-/** Seules ces clés partent sur le serveur : profils et situations enregistrés (relevés de suivi inclus) et scénarios. Jamais le thème, le brouillon, ni les réglages d'un appareil. */
-export const estCleSynchronisable = (k) => k === "local-profils" || k === "local-situations" || /^scenarios:/.test(k);
+/** Seules ces clés partent sur le serveur : profils et situations enregistrés (relevés de suivi inclus), scénarios, et traces de suppression (identifiant et date). Jamais le thème, le brouillon, ni les réglages d'un appareil. */
+export const CLE_SUPPRESSIONS = "local-supprimes"; // { "profils:id" | "scenario:<profil>:<date>": { majLe } }
+export const estCleSynchronisable = (k) => k === CLE_SUPPRESSIONS || k === "local-profils" || k === "local-situations" || /^scenarios:/.test(k);
 
 const lireJSON = (stockage, k) => { try { return JSON.parse(stockage.getItem(k)); } catch { return null; } };
 const IDS_INTERDITS = new Set(["__proto__", "constructor", "prototype"]);
@@ -168,11 +169,45 @@ export function assainirInstantane(inst) {
 
 const stable = (x) => JSON.stringify(x, (_, v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : v));
 
+const date = (x) => String(x ?? "");
+const plusRecent = (x, y) => (date(y?.majLe) > date(x?.majLe) ? y : x);
+
+/**
+ * Suivi prêt à être enregistré : chaque relevé ajouté ou changé est daté, chaque relevé retiré laisse une trace (`supprimes`).
+ * C'est ce qui permet à la fusion de garder les relevés notés sur deux appareils sans faire revenir ceux qui ont été supprimés.
+ */
+export function daterSuivi(ancien, nouveau, maintenant = new Date().toISOString()) {
+  if (!nouveau) return nouveau;
+  const avant = new Map((ancien?.releves ?? []).map((r) => [r.date, r]));
+  const releves = (nouveau.releves ?? []).map((r) => (avant.has(r.date) && stable(avant.get(r.date)) === stable(r) ? r : { ...r, majLe: maintenant }));
+  const restants = new Set(releves.map((r) => r.date));
+  const supprimes = { ...(ancien?.supprimes ?? {}), ...Object.fromEntries([...avant.keys()].filter((d) => !restants.has(d)).map((d) => [d, maintenant])) };
+  return { ...nouveau, releves, ...(Object.keys(supprimes).length ? { supprimes } : {}) };
+}
+
+// Relevés des deux côtés réunis, par mois ; au même mois, le dernier noté l'emporte ; une suppression plus récente l'emporte sur le relevé
+function fusionnerSuivi(recent, autre) {
+  if (!recent || !autre) return recent ?? autre ?? null;
+  const supprimes = { ...(autre.supprimes ?? {}) };
+  for (const [d, quand] of Object.entries(recent.supprimes ?? {})) if (date(quand) > date(supprimes[d])) supprimes[d] = quand;
+  const parMois = new Map();
+  for (const r of [...(Array.isArray(recent.releves) ? recent.releves : []), ...(Array.isArray(autre.releves) ? autre.releves : [])]) {
+    if (r?.date && !(date(supprimes[r.date]) > date(r.majLe))) parMois.set(r.date, parMois.has(r.date) ? plusRecent(parMois.get(r.date), r) : r);
+  }
+  const releves = [...parMois.values()].sort((a, b) => date(a.date).localeCompare(date(b.date)));
+  return { ...recent, reference: releves.length ? recent.reference ?? autre.reference ?? null : recent.reference ?? null, releves, ...(Object.keys(supprimes).length ? { supprimes } : {}) };
+}
+function fusionnerFiches(x, y) {
+  const recent = plusRecent(x, y), autre = recent === x ? y : x, suivi = fusionnerSuivi(recent.suivi, autre.suivi);
+  return suivi ? { ...recent, suivi } : recent;
+}
+
 /**
  * Fusion de deux instantanés (aucune donnée n'est perdue, sauf conflit sur une même fiche) :
- *  - profils / situations : union par identifiant ; sur une même fiche, la plus récente (`majLe`) l'emporte ;
- *  - scénarios (listes sans date) : l'instantané le plus récent l'emporte, l'autre côté sert de repli.
- * Limite assumée : une suppression n'est pas propagée (la fiche supprimée sur un appareil revient depuis l'autre).
+ *  - profils / situations : union par identifiant ; sur une même fiche, la plus récente (`majLe`) l'emporte, et les relevés
+ *    de suivi des deux côtés sont réunis (voir fusionnerSuivi) ;
+ *  - scénarios : union, un scénario étant reconnu à sa date ;
+ *  - suppressions : une trace datée (CLE_SUPPRESSIONS) retire l'élément partout, sauf s'il a été modifié depuis.
  */
 export function fusionnerInstantanes(local, distant) {
   const L = assainirInstantane(local), D = assainirInstantane(distant);
@@ -184,11 +219,15 @@ export function fusionnerInstantanes(local, distant) {
       const r = {};
       for (const id of new Set([...Object.keys(a), ...Object.keys(b)])) {
         const x = a[id], y = b[id];
-        r[id] = x === undefined ? y : y === undefined ? x : String(y.majLe ?? "") > String(x.majLe ?? "") ? y : x;
+        r[id] = x === undefined ? y : y === undefined ? x : k === CLE_SUPPRESSIONS ? plusRecent(x, y) : fusionnerFiches(x, y);
       }
       donnees[k] = r;
-    } else donnees[k] = D.majLe > L.majLe ? b : a;
+    } else {
+      const parDate = new Map([...b, ...a].map((s) => [s?.date ?? stable(s), s]));
+      donnees[k] = [...parDate.values()].sort((s, t) => date(s?.date).localeCompare(date(t?.date)));
+    }
   }
+  retirerSupprimes(donnees);
   const instantane = { format: FORMAT, majLe: D.majLe > L.majLe ? D.majLe : L.majLe, donnees };
   return {
     instantane,
@@ -197,13 +236,34 @@ export function fusionnerInstantanes(local, distant) {
   };
 }
 
-/** Écrit dans le stockage les clés de l'instantané ; retourne la liste des clés réellement modifiées. */
+// Retire de `donnees` ce qu'une trace de suppression vise, sauf une fiche modifiée après la suppression
+function retirerSupprimes(donnees) {
+  for (const [element, trace] of Object.entries(donnees[CLE_SUPPRESSIONS] ?? {})) {
+    const [type, ...reste] = element.split(":"), id = reste.join(":");
+    if (type === "scenario") {
+      for (const [k, liste] of Object.entries(donnees)) if (k.startsWith("scenarios:")) donnees[k] = liste.filter((s) => `${k.slice(10)}:${s?.date}` !== id);
+      continue;
+    }
+    const fiche = donnees[`local-${type}`]?.[id];
+    if (fiche && date(fiche.majLe) > date(trace.majLe)) continue;
+    if (fiche) { donnees[`local-${type}`] = { ...donnees[`local-${type}`] }; delete donnees[`local-${type}`][id]; }
+    delete donnees[`scenarios:${element}`];
+  }
+}
+
+/** Écrit dans le stockage les clés de l'instantané, et retire les scénarios d'un profil supprimé ; retourne la liste des clés réellement modifiées. */
 export function appliquerInstantane(stockage, inst) {
   const modifiees = [];
   for (const [k, v] of Object.entries(assainirInstantane(inst).donnees)) {
     if (stable(lireJSON(stockage, k)) === stable(v)) continue;
     stockage.setItem(k, JSON.stringify(v));
     modifiees.push(k);
+  }
+  const { donnees } = assainirInstantane(inst);
+  for (const element of Object.keys(donnees[CLE_SUPPRESSIONS] ?? {})) {
+    const k = `scenarios:${element}`;
+    if (donnees[k] !== undefined || stockage.getItem(k) === null) continue;
+    stockage.removeItem(k); modifiees.push(k);
   }
   return modifiees;
 }

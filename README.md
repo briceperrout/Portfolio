@@ -82,7 +82,7 @@ violation se voie avant la production. Une limite assumée : `style-src` autoris
 puisque le CSS est écrit dans `index.html`.
 
 L'application n'a aucune dépendance d'exécution : ni `package.json`, ni `node_modules`, ni étape de
-build. On parle d'environ 19 000 lignes de JavaScript natif (hors tests). Le shell du service worker
+build. On parle d'environ 21 700 lignes de JavaScript natif (hors tests). Le shell du service worker
 (49 fichiers : modules, HTML, icônes, polices) pèse 1,6 Mo non compressé.
 
 La synchronisation est chiffrée de bout en bout, en AES-GCM 256 bits, avec une clé dérivée dans le
@@ -96,7 +96,8 @@ mode strict. Ces règles sont écrites une seule fois, dans `anonymisation.json`
 
 Les barèmes fiscaux sont figés par année (`fiscalite/2026.js`). Un outil compare deux millésimes
 (`outils/comparer-millesimes.mjs`), et des tests vérifient la cohérence entre millésime, loi de finances
-et année de revenus. Les taux ne sont écrits nulle part ailleurs : c'est une règle de relecture du dépôt.
+et année de revenus. Aucun calcul n'utilise un taux écrit ailleurs : c'est une règle de relecture du dépôt.
+Les fiches et le lexique, eux, citent des chiffres dans leur texte : ils sont à relire à chaque millésime.
 
 Le service worker est vérifié en CI. Les empreintes `CACHE_VERSION` et `CACHE_DONNEES` sont calculées
 par `node outils/empreinte-shell.mjs` puis contrôlées par la CI (`--verifier`), et un test parcourt le
@@ -109,9 +110,10 @@ Côté Worker, le quota OpenAI est strict. Le Durable Object `QuotaIA` réserve 
 chaque appel puis régularise au réel. S'y ajoutent une limite de débit par réseau et un budget journalier
 par empreinte salée du réseau.
 
-Enfin, les tests : 4 054 vérifications automatisées (3 980 en JavaScript sur 12 suites, 74 en Python),
+Enfin, les tests : 4 152 vérifications automatisées (4 078 en JavaScript sur 13 suites, 74 en Python),
 plus un test de fumée dans un vrai navigateur (Playwright et axe-core : onglets par niveau, hors-ligne,
-import piégé, mobile en 375 px). Mesurée par `node --test --experimental-test-coverage`, la couverture
+import piégé, mobile en 375 px), lancé en CI dans Chromium et dans WebKit, le moteur de Safari.
+Mesurée par `node --test --experimental-test-coverage`, la couverture
 atteint environ 92 % des lignes (15 692 sur 17 041, tests et outils exclus) sur les modules que les
 tests chargent. Le moins couvert est `assistant.js` (45 %), dont l'interface passe par le test de
 fumée. `app.js` et `vues/` ne sont couverts que par ce test de fumée.
@@ -295,8 +297,9 @@ npx wrangler deploy
 
 Sans ce namespace, `/api/sync` répond 503 et l'application reste entièrement locale. En local,
 `python3 serveur.py` offre la même route, avec un stockage dans `.sync_local/` (ignoré par Git).
-Quelques limites assumées : supprimer une fiche sur un appareil ne la supprime pas sur les autres, et
-KV n'est cohérent qu'à terme (la fusion côté client rattrape les écritures simultanées). Surtout, qui
+Les relevés notés sur deux appareils sont réunis, et une suppression (profil, relevé, scénario) se propage
+à tous. Une limite assumée : KV n'est cohérent qu'à terme (la fusion côté client rattrape les écritures
+simultanées). Surtout, qui
 possède le lien possède les données : il ne faut l'envoyer qu'à soi-même. Pour un plafond strict, posez
 une règle de *rate limiting* Cloudflare sur `/api/*`.
 

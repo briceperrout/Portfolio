@@ -10,6 +10,7 @@ import { versCSV, echeancesProfil, echeancesGenerales } from "../calendrier.js";
 import { normaliserProfil, profilPourMoteur, lienFiche, rendreResultats, texteLie, niveauCourant, telechargerFichier, echelle, colonnesSurvol } from "../app.js";
 import { remplirProfil } from "./profil.js";
 import { ecrireDoc } from "../ui/proches.js";
+import { daterSuivi } from "../sync.js";
 import { lireSaisieNumerique } from "../ui/saisie.js";
 import { planifierTrajectoire } from "./trajectoire.js";
 import { zoneImportReleve, rendreImportReleve, monterImportReleve, oublierImportReleve } from "../ui/import-releve.js";
@@ -117,11 +118,13 @@ export function suiviCourant() {
   return { suivi: suivisTest.get(k) ?? null, test: true, exemple: false, doc: d };
 }
 
-export async function ecrireSuivi(d, suivi) {
+/** Enregistre le suivi (et les placements du relevé, s'ils sont donnés). En cas d'échec, rien n'a changé à l'écran ni en mémoire. */
+export async function ecrireSuivi(d, brut, placements = null) {
+  const profil = { ...clone(etat.profil), ...(placements ? { placements: clone(placements) } : {}) }, courant = proches.courant;
+  const suivi = daterSuivi(d.suivi, brut);
+  await ecrireDoc(courant.col, courant.id, { nom: d.nom, profil, suivi, majLe: new Date().toISOString() });
   d.suivi = suivi;
-  const profil = clone(etat.profil);
-  await ecrireDoc(proches.courant.col, proches.courant.id, { nom: d.nom, profil, suivi, majLe: new Date().toISOString() });
-  proches.reference = profil;
+  if (cle(proches.courant) === cle(courant)) proches.reference = profil;
 }
 
 function referenceDepuis(placements) {
@@ -129,6 +132,8 @@ function referenceDepuis(placements) {
 }
 
 let messageSuivi = "";
+let noteReleve = ""; // note en cours de saisie, gardée quand la page se redessine
+let avantAction = null; // suivi et placements d'avant la dernière suppression (ou le dernier remplacement), pour « Annuler »
 let tousLesComptes = false;
 let brouillonReleve = null;
 let moisReleve = null; // montants en cours de saisie dans « Noter un relevé »
@@ -175,14 +180,17 @@ async function actionSuivi(e) {
     rendreSuivi(); return;
   }
   const { suivi: actuel, test, doc: d } = suiviCourant();
-  const suivi = clone(actuel ?? { releves: [] });
-  let fait = "";
+  let suivi = clone(actuel ?? { releves: [] });
+  let fait = "", placementsNotes = null, noter = null, annulation = null;
+  const retenir = () => ({ profil: cle(proches.courant), suivi: clone(actuel), placements: clone(etat.profil.placements ?? {}) });
   try {
     if (t.id === "btn-releve") {
       const date = $("#suivi-mois").value || moisCourant();
+      if (date > moisCourant()) { messageSuivi = `Le mois du relevé (${libMois(date)}) est dans le futur : choisis ${libMois(moisCourant())} ou un mois passé.`; rendreSuivi(); return; }
+      const remplace = suivi.releves.some((r) => r.date === date);
       const placements = placementsBrouillon();
       const plusRecent = !suivi.releves.some((r) => r.date > date);
-      const note = ($("#releve-note")?.value ?? "").trim().slice(0, 140);
+      const note = noteReleve.trim().slice(0, 140);
       const pru = {};
       for (const id of COMPTES_PRU) {
         const e = brouillonPRU?.[id]; if (!e) continue;
@@ -193,14 +201,20 @@ async function actionSuivi(e) {
       }
       suivi.releves = suivi.releves.filter((r) => r.date !== date).concat([{ date, placements, total: totalPlacements(placements), ...(Object.keys(pru).length ? { pru } : {}), ...(note ? { note } : {}) }]).sort((a, b) => a.date.localeCompare(b.date));
       if (!suivi.reference) suivi.reference = { date: suivi.releves[0].date, points: referenceDepuis(suivi.releves[0].placements) };
-      brouillonReleve = null; moisReleve = null; brouillonPRU = null; oublierImportReleve("suivi");
-      if (plusRecent) appliquerPlacements(placements);
+      if (plusRecent) placementsNotes = placements;
+      if (remplace) annulation = retenir();
+      noter = () => reinitialiserBrouillonReleve(); // la saisie n'est effacée qu'une fois le relevé enregistré
       fait = `Relevé de ${libMois(date)} noté${test ? " (essai, non enregistré)" : ""}`;
-      messageSuivi = `Relevé de ${libMois(date)} noté${test ? " (test, non enregistré)" : ""}.${plusRecent ? " Tes montants de « Mon profil » sont mis à jour : les versements du mois prochain sont recalculés ci-dessous." : ""}`;
+      messageSuivi = `Relevé de ${libMois(date)} noté${test ? " (test, non enregistré)" : ""}${remplace ? " : il remplace celui du même mois" : ""}.${plusRecent ? " Tes montants de « Mon profil » sont mis à jour : les versements du mois prochain sont recalculés ci-dessous." : ""}`;
+    } else if (t.id === "btn-annuler-releve") {
+      if (avantAction?.profil !== cle(proches.courant)) return;
+      suivi = clone(avantAction.suivi); placementsNotes = avantAction.placements;
+      messageSuivi = "Annulé : les relevés sont comme avant."; fait = "Annulé";
     } else if (t.dataset.supprReleve) {
+      annulation = retenir();
       suivi.releves = suivi.releves.filter((r) => r.date !== t.dataset.supprReleve);
       if (!suivi.releves.length) suivi.reference = null;
-      messageSuivi = "Relevé supprimé."; fait = "Relevé supprimé";
+      messageSuivi = `Relevé de ${libMois(t.dataset.supprReleve)} supprimé.`; fait = "Relevé supprimé";
     } else if (t.id === "btn-recaler") {
       const der = suivi.releves[suivi.releves.length - 1];
       if (!der) return;
@@ -209,10 +223,13 @@ async function actionSuivi(e) {
       messageSuivi = `Prévision recalée sur ${libMois(der.date)} avec le plan actuel.`;
     } else return;
     if (test) suivisTest.set(cle(proches.courant), suivi);
-    else await ecrireSuivi(d, suivi);
+    else await ecrireSuivi(d, suivi, placementsNotes);
+    avantAction = annulation;
+    noter?.();
+    if (placementsNotes) appliquerPlacements(placementsNotes);
     confirmer(fait);
   } catch (err) {
-    messageSuivi = `Enregistrement impossible (${err?.code ?? "erreur"}). Réessaie dans un instant.`;
+    messageSuivi = `Enregistrement impossible (${err?.code ?? "erreur"}) : rien n'a été changé. Réessaie dans un instant.`;
   }
   rendreSuivi();
 }
@@ -376,11 +393,11 @@ export function rendreSuivi() {
       return `<span class="muted">Prochain relevé conseillé : ${libMois(er.prochain)}.</span>`;
     })()}</p>
     <p class="note" style="margin:4px 0 10px">Les montants sont pré-remplis avec ceux de ton profil : corrige ceux qui ont changé, puis note le relevé.</p>
-    <div class="ligne-actions" style="margin-bottom:8px"><label for="suivi-mois" class="small">Mois du relevé</label><input type="month" id="suivi-mois" value="${moisReleve ?? moisCourant()}" style="width:auto"></div>
+    <div class="ligne-actions" style="margin-bottom:8px"><label for="suivi-mois" class="small">Mois du relevé</label><input type="month" id="suivi-mois" max="${moisCourant()}" value="${moisReleve ?? moisCourant()}" style="width:auto"></div>
     <div class="table-wrap"><table class="saisie-releve"><thead><tr><th>Compte</th><th class="m">${der ? `Relevé de ${libMois(der.date)}` : "Dernier relevé"}</th><th class="m">Solde aujourd'hui</th></tr></thead>
       <tbody>${lignesSaisie || '<tr><td colspan="3" class="muted">Aucun compte avec un montant : affiche tous les comptes.</td></tr>'}</tbody>
       <tfoot><tr><td><b>Total</b></td><td class="m muted">${der ? eur(der.total) : "—"}</td><td class="m"><b class="num" id="releve-total">${eur(totalPlacements(montants))}</b></td></tr></tfoot></table></div>
-    <div class="champ" style="margin-top:10px"><label for="releve-note">Note (facultatif) : ce qui explique un saut</label><input id="releve-note" type="text" class="texte" maxlength="140" placeholder="Ex. prime d'intéressement versée, achat d'une voiture 8 000 €, baisse des marchés"></div>
+    <div class="champ" style="margin-top:10px"><label for="releve-note">Note (facultatif) : ce qui explique un saut</label><input id="releve-note" type="text" class="texte" maxlength="140" value="${echapper(noteReleve)}" placeholder="Ex. prime d'intéressement versée, achat d'une voiture 8 000 €, baisse des marchés"></div>
     ${ouvrirPli("suivi-import", "Importer ou coller un relevé", "CSV, Excel ou OFX")}
     ${zoneImportReleve("suivi", { aide: "Export de BoursoBank, Trade Republic, Fortuneo, Linxea, d'une banque de réseau ou d'une néobanque… Colonnes reconnues : libellé du compte, solde (valorisation) et, si elles existent, versements cumulés (capital investi) et date. Une colonne mal reconnue se règle à la main." })}
     <details style="margin-top:10px"><summary class="small"><b>Coller un relevé</b> (texte, Excel ou export CSV : une ligne par compte)</summary>
@@ -392,7 +409,7 @@ export function rendreSuivi() {
       <button type="button" class="principal" id="btn-releve"${messageSuivi ? ' aria-describedby="suivi-message"' : ""}>Noter ce relevé</button>
       <button type="button" class="lien" id="releve-tous">${tousLesComptes ? "Masquer les comptes vides" : "Afficher tous les comptes"}</button>
     </div>
-    ${messageSuivi ? `<p class="small" id="suivi-message" style="margin:8px 0 0">${echapper(messageSuivi)}</p>` : ""}
+    ${messageSuivi ? `<p class="small" id="suivi-message" style="margin:8px 0 0">${echapper(messageSuivi)}${avantAction?.profil === cle(proches.courant) ? ' <button type="button" class="lien" id="btn-annuler-releve">Annuler</button>' : ""}</p>` : ""}
   </section>`;
 
   html += `<div id="suivi-mois-prochain">${htmlMoisProchain()}</div>`;
@@ -476,8 +493,8 @@ export function rendreSuivi() {
 }
 
 // Appelées par app.js : le brouillon de relevé est de l'état de module, jamais écrit depuis l'extérieur.
-export function reinitialiserBrouillonReleve() { brouillonReleve = null; moisReleve = null; brouillonPRU = null; oublierImportReleve("suivi"); }
-export function ouvrirSuivi() { messageSuivi = ""; rendreSuivi(); }
+export function reinitialiserBrouillonReleve() { noteReleve = ""; brouillonReleve = null; moisReleve = null; brouillonPRU = null; oublierImportReleve("suivi"); }
+export function ouvrirSuivi() { messageSuivi = ""; avantAction = null; rendreSuivi(); }
 
 // Écouteurs de l'onglet Suivi (relevés, fichier déposé, calendrier), attachés une seule fois au démarrage par app.js
 export function monterSuivi() {
@@ -500,6 +517,7 @@ export function monterSuivi() {
   $("#contenu-suivi").addEventListener("change", (e) => { if (e.target.id === "suivi-mois") { moisReleve = e.target.value || null; planifierApercuSuivi(); } });
   monterImportReleve("suivi", { racine: () => $("#contenu-suivi"), libelleAppliquer: "Utiliser ces montants", appliquer: appliquerImportSuivi });
   $("#contenu-suivi").addEventListener("input", (e) => {
+    if (e.target.id === "releve-note") { noteReleve = e.target.value; return; }
     const id = e.target.dataset?.releve; if (!id) return;
     const v = lireSaisieNumerique(e.target, { vide: 0 });
     if (v === undefined) return; // solde refusé (négatif, illisible…) : message sous le champ, relevé inchangé

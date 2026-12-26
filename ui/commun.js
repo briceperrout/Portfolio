@@ -228,6 +228,7 @@ const capital = (o) => nombre(0, BORNES_PROFIL.capitalMax, o);
 const pourcent = (o) => nombre(0, 100, o);
 const age = (o) => nombre(18, 120, o);
 const BOOLEEN = { t: "booleen" }, TEXTE = { t: "texte" };
+const MOIS = { t: "mois" }; // « AAAA-MM » ; toute autre valeur est retirée
 const FIN = { t: "fin" }; // fin de crédit : année (nombre), « AAAA-MM » ou null
 // Liste fermée : un nombre est accepté s'il s'écrit comme l'une des valeurs (tmi 30 ↔ "30", tranche PTZ 2 ↔ "2")
 const choix = (valeurs, o = {}) => ({ t: "choix", valeurs, nul: !!o.nul });
@@ -245,8 +246,8 @@ export const SCHEMA_PROFIL = geler(objet({
   tmi: choix(["", "0", "11", "30", "41", "45"], NUL),
   statutPro: choix(["", "stable", "precaire", "independant", "etudiant", "retraite"]),
   pays: TEXTE, profilRisque: TEXTE, carriere: TEXTE, rythmeReequilibrage: TEXTE,
-  eligibleLEP: BOOLEEN, proprietaire: BOOLEEN, refusPER: BOOLEEN,
-  placements: carte(capital()), lignesBourse: carte(capital()), prixETF: carte(capital()), verses: carte(capital(NUL)),
+  eligibleLEP: BOOLEEN, proprietaire: BOOLEEN, refusPER: BOOLEEN, parentIsole: BOOLEEN,
+  placements: carte(capital()), lignesBourse: carte(capital()), prixETF: carte(capital()), verses: carte(capital(NUL)), ventesGroupees: carte(MOIS),
   frais: carte(nombre(0, 5, NUL)), tauxChange: carte(nombre(0, 1_000_000)),
   credits: liste(objet({
     id: TEXTE, type: TEXTE, libelle: TEXTE, usage: TEXTE, capitalRestant: capital(), taux: nombre(0, 30, NUL), finCredit: FIN,
@@ -358,6 +359,7 @@ function repli(noeud, chemin) {
     case "booleen": return typeof d === "boolean" ? d : false;
     case "texte": return typeof d === "string" ? d : "";
     case "fin": return null;
+    case "mois": return ABSENT;
     case "choix": return accepteChoix(noeud, d) ? d : ABSENT;
     case "liste": return Array.isArray(d) ? d : [];
     default: return estObjet(d) ? d : {};
@@ -403,6 +405,8 @@ function validerNoeud(noeud, v, chemin, corr, profondeur) {
     case "fin":
       if (v === null || (Number.isInteger(v) && v >= 1900 && v <= 2200) || (typeof v === "string" && /^\d{4}(-(0[1-9]|1[0-2]))?$/.test(v))) return v;
       return remplacer("type");
+    case "mois":
+      return typeof v === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(v) ? v : remplacer("type");
     case "choix":
       return accepteChoix(noeud, v) ? v : remplacer("choix");
     case "liste": {

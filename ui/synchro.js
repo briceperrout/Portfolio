@@ -52,6 +52,8 @@ async function garderCleSync(code, cle) {
 function effacerCleSync() { return operationCles("readwrite", (m) => m.delete(ENTREE_CLE)).catch(() => { /* rien à effacer */ }); }
 function messageSync(t) { SYNC.message = t; const z = $("#msg-synchro"); if (z) z.textContent = t; }
 function heureFR(iso) { return new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }); }
+// « à 14:32 » aujourd'hui, sinon « le 3 mai à 14:32 »
+function quandFR(iso) { const d = new Date(iso); return `${d.toDateString() === new Date().toDateString() ? "" : `le ${d.toLocaleDateString("fr-FR", { day: "numeric", month: "long" })} `}à ${heureFR(iso)}`; }
 const ERREURS_SYNC = {
   reseau: "Serveur injoignable : la synchronisation reprendra automatiquement.",
   code_ou_pin_incorrect: "Code ou PIN incorrect pour ces données (ou données altérées).",
@@ -95,7 +97,7 @@ async function lancerSync(manuel, options = {}) {
     enregistrerCfgSync({ ...cfg, rev: r.rev, modifieLe: r.majLe || cfg.modifieLe, derniere: new Date().toISOString() });
     if (r.changeLocal && proches.mode === "local") chargerLocal(); // fiches mises à jour depuis un autre appareil
     messageSync(r.rev === 0
-      ? "Synchronisation active. Aucune donnée enregistrée pour l'instant : enregistre ton plan (« Enregistrer le plan ») pour qu'il soit envoyé."
+      ? "Synchronisation active. Aucune donnée enregistrée pour l'instant : crée un profil (« Nouveau proche ») pour qu'il soit envoyé."
       : `✓ Synchronisé à ${heureFR(SYNC.cfg.derniere)}${r.changeLocal ? " — données mises à jour depuis un autre appareil" : ""}.`);
     ok = true;
   } catch (e) {
@@ -125,7 +127,7 @@ function rendreSynchro() {
     <p class="note" id="note-sync-pin" style="margin:6px 0 10px">Le PIN n'est jamais enregistré : cet appareil garde seulement une clé qui en est dérivée, et la redemande si elle a été perdue ou si le groupe a été recréé.</p>` : "";
   const volatile = SYNC.cleVolatile ? `<p class="note" style="margin:0 0 6px">Ce navigateur ne peut pas garder la clé (stockage IndexedDB indisponible) : ton PIN sera redemandé à chaque ouverture.</p>` : "";
   zone.innerHTML = `
-    <p class="small" style="margin:0 0 6px">✓ Synchronisation <b>active</b> sur cet appareil${c.derniere ? ` · dernière à ${heureFR(c.derniere)}` : ""}${c.avecPin ? " · PIN requis sur les autres appareils" : ""}.</p>${verrou}${volatile}
+    <p class="small" style="margin:0 0 6px">✓ Synchronisation <b>active</b> sur cet appareil${c.derniere ? ` · dernière ${quandFR(c.derniere)}` : ""}${c.avecPin ? " · PIN requis sur les autres appareils" : ""}.</p>${verrou}${volatile}
     <div class="ligne-actions"><input class="texte" id="sync-lien-copie" type="text" readonly value="${echapper(lien)}" aria-label="Lien de synchronisation"><button type="button" id="btn-sync-copier">${icone("copier")} Copier le lien</button></div>
     <p class="note" style="margin:6px 0 10px">Ouvre ce lien sur ton autre appareil. Il donne accès à tes données : ne l'envoie qu'à toi-même (message à soi, gestionnaire de mots de passe). Code à saisir à la main : <b class="num">${echapper(formaterCode(c.code))}</b></p>
     <div class="ligne-actions"><button type="button" id="btn-sync-maintenant">Synchroniser maintenant</button><button type="button" id="btn-sync-stop">Arrêter sur cet appareil</button><button type="button" class="lien" id="btn-sync-effacer">Effacer du serveur…</button></div>`;

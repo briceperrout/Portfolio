@@ -72,7 +72,7 @@ export function livretsPleins(plan, profil, aujourdhui = new Date(), analyse = n
 
 /** Écart entre la répartition actuelle par enveloppe et la cible du plan (ecart = cible − actuel, en euros). */
 export function derive(plan, profil, aujourdhui = new Date(), analyse = null) {
-  const reeq = analyse?.reeq ?? reequilibrage(plan, profil);
+  const reeq = analyse?.reeq ?? reequilibrage(plan, profil, { aujourdhui });
   const comptes = reeq?.comptes ?? [];
   const total = comptes.reduce((s, c) => s + (Number(c.actuel) || 0), 0);
   if (!(total > 0)) return [];
@@ -226,7 +226,7 @@ export function creditCouteux(plan, profil, aujourdhui = new Date()) {
     niveau: "action",
     min: "intermediaire",
     titre: "Un crédit coûte plus que ton épargne",
-    texte: `Ton crédit ${nom} à ${taux} % coûte plus que ton épargne sans risque : rembourser ${eur(montant)} par anticipation économiserait environ ${eur(a.gainCertain)} d'intérêts, indemnité comprise. Vos livrets dépassent la réserve de précaution du plan. Simulation indicative.`,
+    texte: `Ton crédit ${nom} à ${taux} % coûte plus que ton épargne sans risque : rembourser ${eur(montant)} par anticipation économiserait environ ${eur(a.gainCertain)} d'intérêts, indemnité comprise. Tes livrets dépassent la réserve de précaution du plan. Simulation indicative.`,
     vue: "mon-profil",
     fiche: "remboursement-anticipe",
   }];

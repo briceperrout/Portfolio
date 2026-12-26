@@ -65,3 +65,35 @@ jobs:
         run: node e2e_fumee.mjs
         env:
           BASE_URL: http://localhost:8090
+
+  # Moteur de Safari : prévient d'une incompatibilité sur iPhone, iPad et Mac
+  fumee-webkit:
+    needs: tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Installer Playwright (WebKit) et axe-core
+        run: |
+          npm install --no-save --no-package-lock playwright@1.52.0 axe-core@4.10.2
+          npx playwright install --with-deps webkit
+      - name: Démarrer le serveur local
+        run: |
+          python3 serveur.py 8090 &
+          for i in $(seq 1 30); do
+            curl -fs http://localhost:8090/ > /dev/null && exit 0
+            sleep 1
+          done
+          echo "Le serveur ne répond pas après 30 s" >&2
+          exit 1
+      - name: Test de fumée dans WebKit
+        run: node e2e_fumee.mjs
+        env:
+          BASE_URL: http://localhost:8090
+          E2E_MOTEUR: webkit

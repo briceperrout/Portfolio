@@ -8,7 +8,7 @@ import { eurArrondi, eurEnviron, formulerChances, pourcentChances } from "../uti
 import { libertePatrimoine, capitalNecessaire, contexteRetraite, evaluerRetraite } from "../projection.js";
 import { ABATTEMENT_AV, AV_DECES, MILLESIME, PRELEVEMENTS, PFU, SEUIL_PRIMES_AV, enTaux } from "../fiscal.js";
 import { reserveAVTransmissible } from "../succession.js";
-import { estimerPension, ageEnTexte } from "../pension.js";
+import { estimerPension, pensionAutomatique, ageEnTexte } from "../pension.js";
 import { projectionCourante, projectionEnCache, obtenirProjection, marquerCalculEnCours, finCalcul, graphiqueEventail, blocObjectifs } from "./projection-commune.js";
 import { calculer } from "../ui/calcul.js";
 import { planifierTrajectoire, programmerRendu } from "./trajectoire.js";
@@ -89,9 +89,14 @@ function blocDroitsSuccession(D, priorite) {
 
 // Retraite déjà commencée (statut « Retraité », ou âge au-delà de l'âge légal)
 const dejaRetraite = () => etat.profil.statutPro === "retraite";
+// Départ le plus tardif que l'on peut choisir ; null dans le profil = l'âge légal du plan
+const ageMaxDepart = (legal) => Math.max(legal, etat.brouillon.retraite?.ageDepartMax ?? 70);
+const departEnregistre = (age, legal) => (age === legal ? null : age);
+// Couple : le montant compté est le total des deux retraites, on le dit
+export const detailPensionCouple = (rr) => (rr?.pensionConjoint > 0 ? ` C'est le total pour vous deux : ${eur(rr.pension - rr.pensionConjoint)} pour toi et ${eur(rr.pensionConjoint)} pour ton conjoint${dejaRetraite() ? "" : " (d'après son salaire et son âge, avec un arrêt au même moment que toi)"}.` : "");
 const NOTE_PENSION_TOUCHEE = "C'est le revenu que tu as indiqué dans « Ton budget » : tu es à la retraite, il est donc compté comme ta pension.";
 const desQuand = (R) => (R.commencee ? "" : ` à partir de ${R.agePension} ans`);
-const phraseCommencee = (R) => `${dejaRetraite() ? "Tu es déjà à la retraite" : `Tu as dépassé ${R.ageLegal} ans : le calcul suppose que tu arrêtes de travailler maintenant`}. Tu te verses ce revenu, dès aujourd'hui,`;
+const phraseCommencee = (R) => `${dejaRetraite() ? "Tu es déjà à la retraite" : `Tu as dépassé ${R.ageLegal} ans : le calcul suppose que tu arrêtes de travailler maintenant. Tu travailles encore ? Choisis l'âge où tu arrêteras`}. Tu te verses ce revenu, dès aujourd'hui,`;
 // Tirages Monte-Carlo dans le Worker : en attendant, le contenu précédent reste affiché, atténué, puis l'onglet se redessine
 // Âge de départ au curseur. Pendant le geste : âge et verdict suivent (aperçu, rien n'est enregistré) ; au relâchement, la page
 // se recalcule. Aucun rendu tant que le curseur est tenu : remplacer l'élément interromprait le geste.
@@ -110,7 +115,7 @@ function apercuAge(age) {
   clearTimeout(minuteurApercu);
   minuteurApercu = setTimeout(async () => {
     const legal = etat.brouillon.hypotheses.ageRetraite ?? 64;
-    const p = normaliserProfil({ ...etat.profil, retraite: { ...(etat.profil.retraite ?? {}), ageDepart: age >= legal ? null : age } });
+    const p = normaliserProfil({ ...etat.profil, retraite: { ...(etat.profil.retraite ?? {}), ageDepart: departEnregistre(age, legal) } });
     try {
       const r = await calculer("retraite-apercu", JSON.stringify([etat.brouillon, p]), { fn: "projeter", args: [etat.brouillon, p, { inclureAchat: true, legere: true }] });
       const el = $("#r-age-apercu");
@@ -150,10 +155,10 @@ export function rendreRetraite() {
     <div class="champs" style="max-width:600px;margin-top:10px">
       <div class="champ"><label for="r-revenu"><b>Une retraite convenable pour toi</b>, par mois, après impôt, en euros d'aujourd'hui</label><div class="saisie"><input id="r-revenu" type="number" min="0" max="1000000" step="100" value="${p0.retraite?.revenu ?? ""}" placeholder="${R?.revenu ?? plan.retraite?.revenuMensuelDefaut ?? 2000}"><span>€/mois</span></div></div>
       ${repere ? `<p class="note" style="margin:-4px 0 0">${repere}</p>` : ""}
-      ${R?.commencee ? "" : curseurAge("Âge où tu arrêtes de travailler", ageAuj, ageLegal, ageDepart, R)}
+      ${dejaRetraite() ? "" : curseurAge("Âge où tu arrêtes de travailler", ageAuj, ageMaxDepart(ageLegal), ageDepart, R)}
       <div class="champ large"><label for="r-mode">Retraite publique</label><select id="r-mode">${[["auto", "Estimée automatiquement"], ["manuel", "Montant que j'indique"], ["zero", "Ne pas la compter (prudence)"]].map(([v, l]) => `<option value="${v}" ${(etat.profil.retraite?.modePension ?? "auto") === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
       <div class="champ"><label for="r-pension">Retraite publique comptée (nette après impôt, en euros d'aujourd'hui)</label><div class="saisie"><input id="r-pension" type="number" min="0" max="1000000" step="10" value="${p0.retraite?.pension ?? ""}" placeholder="0" ${(etat.profil.retraite?.modePension ?? "auto") === "manuel" ? "" : "disabled"}><span>€/mois</span></div></div>
-      <p class="note" style="margin:-4px 0 0">${dejaRetraite() && (etat.profil.retraite?.modePension ?? "auto") === "auto" ? NOTE_PENSION_TOUCHEE : (etat.profil.retraite?.modePension ?? "auto") === "auto" ? `Calculée pour un arrêt à ${ageDepart} ans${(Number(p0.retraite?.pension) || 0) > 0 ? `, versée à partir de ${R?.agePension ?? ageLegal} ans` : ""} : elle change toute seule quand tu changes l'âge d'arrêt (moins de trimestres = retraite plus basse). Détail plus bas, dans « Estimer ta retraite publique ».` : (Number(p0.retraite?.pension) || 0) > 0 ? `Versée à partir de ${R?.agePension ?? ageLegal} ans.` : "Aucune retraite publique comptée : tout vient de tes placements."}</p>
+      <p class="note" style="margin:-4px 0 0">${dejaRetraite() && (etat.profil.retraite?.modePension ?? "auto") === "auto" ? NOTE_PENSION_TOUCHEE + detailPensionCouple(p0.retraite) : (etat.profil.retraite?.modePension ?? "auto") === "auto" ? `Calculée pour un arrêt à ${ageDepart} ans${(Number(p0.retraite?.pension) || 0) > 0 ? `, versée à partir de ${R?.agePension ?? ageLegal} ans` : ""} : elle change toute seule quand tu changes l'âge d'arrêt (moins de trimestres = retraite plus basse).${detailPensionCouple(p0.retraite)} Détail plus bas, dans « Estimer ta retraite publique ».` : (Number(p0.retraite?.pension) || 0) > 0 ? `Versée à partir de ${R?.agePension ?? ageLegal} ans.` : "Aucune retraite publique comptée : tout vient de tes placements."}</p>
       ${aLoyers ? `<label class="coche" data-min="avance"><input type="checkbox" id="r-loyers" ${etat.profil.retraite?.compterLoyers !== false ? "checked" : ""}> Compter les loyers nets de mes biens loués dans mes revenus à la retraite</label>
       <p class="note" data-min="avance" style="margin:-4px 0 0">${etat.profil.retraite?.compterLoyers !== false ? "Oui, ils sont comptés : chaque année, les loyers nets (après charges, impôt et crédit) rejoignent tes placements, ce qui réduit ce que tu dois y puiser. Décoche pour voir ta retraite sans eux (bien vendu, travaux, vacance…)." : "Non comptés : à partir de ta retraite, les loyers nets ne servent plus à financer ton revenu (le crédit encore en cours, lui, reste payé)."}</p>` : ""}
     </div>
@@ -180,7 +185,7 @@ export function rendreRetraite() {
   const ok = R.probaDure >= SEUIL_TENABLE;
   const reponse = `<section class="panneau" id="ret-reponse" data-min="intermediaire"><h2>Est-ce que ta retraite tient ?</h2>
     <p class="ac-total"><b>${VERDICT_RETRAITE[verdictRetraite(R.probaDure)]}</b></p>
-    <p class="verdict ${ok ? "ok" : "ko"}">Avec ${eur(R.revenu)} par mois (en euros d'aujourd'hui)${R.pension >= R.revenu ? `, couverts par ta retraite publique (${eur(R.pension)})${desQuand(R)}` : R.pension > 0 ? `, dont ${eur(R.pension)} de retraite publique${desQuand(R)}` : ""}, il y a ${probaTxt} que l'argent dure jusqu'à ${C[iF].age} ans (scénarios simulés).${ok ? "" : ` ${R.commencee ? "Leviers : viser un revenu plus bas, ou garder une part de bourse plus importante." : "Leviers : épargner plus, partir plus tard, viser un revenu plus bas, ou garder une part de bourse plus importante à la retraite."}`}</p>
+    <p class="verdict ${ok ? "ok" : "ko"}">Avec ${eur(R.revenu)} par mois (en euros d'aujourd'hui)${R.pension >= R.revenu ? `, couverts par ${p0.retraite?.pensionConjoint > 0 ? "vos deux retraites publiques" : "ta retraite publique"} (${eur(R.pension)})${desQuand(R)}` : R.pension > 0 ? `, dont ${eur(R.pension)} de retraite publique${desQuand(R)}` : ""}, il y a ${probaTxt} que l'argent dure jusqu'à ${C[iF].age} ans (scénarios simulés).${ok ? "" : ` ${R.commencee ? "Leviers : viser un revenu plus bas, ou garder une part de bourse plus importante." : "Leviers : épargner plus, partir plus tard, viser un revenu plus bas, ou garder une part de bourse plus importante à la retraite."}`}</p>
   </section>`;
   const verdict = `<p class="small" style="margin:10px 0 0">${R.epuiseA ? ` Dans le scénario central, les placements sont épuisés à ${R.epuiseA} ans.` : ` Dans le scénario central, il reste ${eur(Math.max(0, capF))} (en euros d'aujourd'hui) à ${C[iF].age} ans.`}${R.revenuPreserve != null ? ` Pour transmettre au moins le capital de départ (${eur(capR)}), le revenu possible est d'environ ${eur(R.revenuPreserve)} par mois.` : ""}</p>`;
 
@@ -300,15 +305,15 @@ async function chercherSuggestionRetraite(R, ageLegal, jeton, cle) {
     return r?.retraite?.probaDure ?? 0;
   };
   try {
-    const okAge = async (a, t) => (await proba({ ageDepart: a >= ageLegal ? null : a }, t)) >= SEUIL_TENABLE;
+    const ageMax = ageMaxDepart(ageLegal), okAge = async (a, t) => (await proba({ ageDepart: departEnregistre(a, ageLegal) }, t)) >= SEUIL_TENABLE;
     let age = null;
     const de = R.age + 1;
-    if (!R.commencee && de <= ageLegal && await okAge(ageLegal, RAPIDE)) {
-      let bas = de, haut = ageLegal;
+    if (!dejaRetraite() && de <= ageMax && await okAge(ageMax, RAPIDE)) {
+      let bas = de, haut = ageMax;
       while (bas < haut) { const m = Math.floor((bas + haut) / 2); if (await okAge(m, RAPIDE)) haut = m; else bas = m + 1; }
       age = haut;
-      while (age <= ageLegal && !(await okAge(age))) age++;
-      if (age > ageLegal) age = null;
+      while (age <= ageMax && !(await okAge(age))) age++;
+      if (age > ageMax) age = null;
     }
     const PAS = 50;
     const okRevenu = async (k, t) => (await proba({ revenu: k * PAS }, t)) >= SEUIL_TENABLE;
@@ -339,7 +344,7 @@ function rendreRetraiteDebutant() {
   const ageAuj = Math.ceil(p0.age ?? 0), ageLegal = H.ageRetraite ?? 64, ageDepart = R?.age ?? ageLegal;
   const reglages = `<section class="panneau" id="ret-simple" data-seul="debutant"><h2>${R?.commencee ? "Change le revenu" : "Change l'âge ou le revenu"}</h2>
     <div class="champs" style="max-width:600px;margin-top:10px">
-      ${R?.commencee ? "" : curseurAge("Âge où tu veux arrêter de travailler", ageAuj, ageLegal, ageDepart, R)}
+      ${dejaRetraite() ? "" : curseurAge("Âge où tu veux arrêter de travailler", ageAuj, ageMaxDepart(ageLegal), ageDepart, R)}
       <div class="champ"><label for="r-revenu">Revenu voulu par mois, après impôt, en euros d'aujourd'hui</label><div class="saisie"><input id="r-revenu" type="number" min="0" max="1000000" step="100" value="${p0.retraite?.revenu ?? ""}" placeholder="${R?.revenu ?? plan.retraite?.revenuMensuelDefaut ?? 2000}"><span>€/mois</span></div></div>
     </div>
   </section>`;
@@ -350,8 +355,8 @@ function rendreRetraiteDebutant() {
   const infl = (H.inflation ?? 0) / 100, reel = (v, i) => v / Math.pow(1 + infl, i);
   const mode = etat.profil.retraite?.modePension ?? "auto";
   const lignePension = mode === "zero" ? "Retraite publique : non comptée (réglage prudent, modifiable en niveau Intermédiaire)."
-    : R.pension > 0 && dejaRetraite() && mode === "auto" ? `Retraite publique : ${eur(R.pension)}/mois. ${NOTE_PENSION_TOUCHEE}`
-    : R.pension > 0 ? `Retraite publique ${mode === "auto" ? "estimée" : "comptée (montant saisi en niveau Intermédiaire)"} : ${eur(R.pension)}/mois${desQuand(R)}.`
+    : R.pension > 0 && dejaRetraite() && mode === "auto" ? `Retraite publique : ${eur(R.pension)}/mois. ${NOTE_PENSION_TOUCHEE}${detailPensionCouple(p0.retraite)}`
+    : R.pension > 0 ? `Retraite publique ${mode === "auto" ? "estimée" : "comptée (montant saisi en niveau Intermédiaire)"} : ${eur(R.pension)}/mois${desQuand(R)}.${mode === "auto" ? detailPensionCouple(p0.retraite) : ""}`
     : `Retraite publique : pas encore estimée (indique ton salaire dans « ${nomVue("profil", niveauCourant())} »). Pour l'instant, tes placements paient tout.`;
   const proba = R.probaDure, k = verdictRetraite(proba);
   const probaTxt = formulerChances(proba);
@@ -419,6 +424,7 @@ function majPension() {
   const manque = Math.max(0, est.regles.trimestres - est.trimestres);
   const agePension = Math.ceil(demande.age);
   const actuel = Number(rr.pension) || 0;
+  const auto = pensionAutomatique(plan, p0); // total du foyer : le tableau ci-dessous ne détaille que ta retraite
   out.innerHTML = `
     <p class="small" style="margin:0 0 8px">Né(e) vers ${est.naissance} : âge légal <b>${ageEnTexte(est.regles.ageLegal)}</b>, <b>${est.regles.trimestres} trimestres</b> pour le taux plein. Avec un premier emploi à ${est.debut} ans et un arrêt à ${ageArret} ans : <b>${est.trimestres} trimestres</b>${manque ? `, soit ${manque} de moins que le taux plein` : ", assez pour le taux plein"}. ${est.regime === "ssi" ? "Revenu annuel moyen cotisé (25 meilleures années, plafonné au PASS)" : "Salaire annuel moyen retenu (25 meilleures années, brut, plafonné)"} : ${eur(est.sam)} ; ${est.points.toLocaleString("fr-FR")} points de complémentaire (${est.libelleComplementaire ?? "Agirc-Arrco"}).</p>
     ${est.alertes?.length ? `<ul class="note attention" style="margin:0 0 8px">${est.alertes.map((a) => `<li>${echapper(a)}</li>`).join("")}</ul>` : ""}
@@ -427,11 +433,10 @@ function majPension() {
     <p class="note" style="margin:8px 0 0">En euros d'aujourd'hui. Approximations : ${est.regime === "ssi" ? `trimestres validés selon le revenu (150 h au SMIC = ${eur(Math.round(((RP.independants?.smicHoraire ?? 12.02) * (RP.independants?.heuresParTrimestre ?? 150))))} par trimestre)` : "4 trimestres par année travaillée"}, salaires passés déduits de ton profil de carrière, trimestres pour enfants seulement si tu les indiques, pas de trimestres pour chômage ou maladie, complémentaire réduite comme la base en cas de décote. Surcote de 1,25 % par trimestre travaillé après l'âge légal au-delà de la durée requise ; +10 % sur la base et la complémentaire avec au moins 3 enfants (champ « Enfants à charge » de « Mon profil » ; compte aussi les enfants élevés, même plus à charge) ; plus de malus Agirc-Arrco depuis décembre 2023. « Après impôt » : barème 2026 pour une personne seule, abattement de 10 % compris (<a class="lien-fiche" href="#fiche-net-impot">net avant ou après impôt ?</a>). Les règles peuvent encore changer d'ici ta retraite.</p>
     <div class="ligne-actions" style="margin-top:10px">
       ${(rr.modePension ?? "auto") === "auto"
-        ? `<span class="small"><b>✓ Comptée automatiquement</b> : ${eur(Math.round(demande.apres / 10) * 10)} par mois à partir de ${agePension} ans, recalculée si tu changes l'âge d'arrêt.</span><button type="button" class="lien" data-pension="0" data-age-pension="">Ne pas la compter (prudence)</button>`
-        : `<button type="button" class="principal" data-pension="auto" data-age-pension="">Revenir au calcul automatique (${eur(Math.round(demande.apres / 10) * 10)} par mois)</button>${actuel > 0 ? `<button type="button" class="lien" data-pension="0" data-age-pension="">Revenir à 0 € (prudence)</button><span class="small muted">Actuellement compté : ${eur(actuel)} à partir de ${PR?.agePension ?? agePension} ans.</span>` : ""}`}
+        ? `<span class="small"><b>✓ Comptée automatiquement</b> : ${eur(auto.pension)} par mois à partir de ${agePension} ans, recalculée si tu changes l'âge d'arrêt.${detailPensionCouple(auto)}</span><button type="button" class="lien" data-pension="0" data-age-pension="">Ne pas la compter (prudence)</button>`
+        : `<button type="button" class="principal" data-pension="auto" data-age-pension="">Revenir au calcul automatique (${eur(auto.pension)} par mois)</button>${actuel > 0 ? `<button type="button" class="lien" data-pension="0" data-age-pension="">Revenir à 0 € (prudence)</button><span class="small muted">Actuellement compté : ${eur(actuel)} à partir de ${PR?.agePension ?? agePension} ans.</span>` : ""}`}
     </div>`;
 }
-// Retraite publique automatique : les trimestres et l'âge de départ saisis changent le montant compté
 
 // Âge de départ possible et revenus « pessimistes » (9 scénarios sur 10)
 const clePessimiste = () => { const r = { ...(etat.profil.retraite ?? {}) }; delete r.ageDebutCarriere; delete r.trimestresDeja; delete r.ageDemande; return JSON.stringify([etat.brouillon, { ...etat.profil, retraite: r }]); };
@@ -443,7 +448,7 @@ function agePossibleCentral() {
   const ctx = contexteRetraite(etat.brouillon, profilPourMoteur());
   const { PR, profil } = ctx;
   const ok = (a) => !!evaluerRetraite(ctx, { age: a })?.preserve;
-  return chercherAge(ok, Math.ceil(profil.age), PR.ageLegal);
+  return chercherAge(ok, Math.ceil(profil.age), Math.max(PR.ageLegal, PR.age));
 }
 function chercherAge(ok, de, a) {
   if (a < de || !ok(a)) return null;
@@ -475,7 +480,7 @@ async function lancerPessimiste() {
   try {
     // Âge le plus tôt où le capital est transmis intact dans 9 cas sur 10
     const age = await etape("age");
-    $("#age-pessimiste") && ($("#age-pessimiste").innerHTML = age == null ? `pas avant ${PR.ageLegal} ans` : `${age} ans`);
+    $("#age-pessimiste") && ($("#age-pessimiste").innerHTML = age == null ? `pas avant ${Math.max(PR.ageLegal, PR.age)} ans` : `${age} ans`);
     // Revenus possibles à l'âge de départ choisi, dans 9 cas sur 10
     const revenuPreserve = await etape("preserve");
     if ($("#pess-preserve")) $("#pess-preserve").innerHTML = revenuPess(revenuPreserve);
