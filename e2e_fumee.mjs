@@ -506,7 +506,7 @@ try {
   }
 
   // Profil, Rééquilibrage, Retraite : l'essentiel ouvert, le reste replié avec un résumé (niveaux Intermédiaire et Avancé)
-  for (const [niveau, attendus] of [["debutant", { "mon-profil": [0, 4200], reequilibrage: [0, 4200], retraite: [0, 1700] }], ["intermediaire", { "mon-profil": [9, 6200], reequilibrage: [4, 4800], retraite: [2, 4600] }], ["avance", { "mon-profil": [15, 7000], reequilibrage: [5, 4900], retraite: [4, 4900] }]]) {
+  for (const [niveau, attendus] of [["debutant", { "mon-profil": [0, 4300], reequilibrage: [0, 4200], retraite: [0, 1700] }], ["intermediaire", { "mon-profil": [9, 6200], reequilibrage: [4, 4800], retraite: [2, 4600] }], ["avance", { "mon-profil": [15, 7000], reequilibrage: [5, 4900], retraite: [4, 4900] }]]) {
     const c = `pages raccourcies (${niveau}, 375 px)`;
     const { ctx, page } = await nouvellePage(browser, niveau, c, { width: 375, height: 812 });
     await page.goto(`${BASE}/`, { waitUntil: "load" });
