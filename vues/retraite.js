@@ -2,7 +2,7 @@
 // au démarrage) et n'a aucun effet de bord au niveau module. Elle importe ui/commun.js et les modules métier, et des
 // fonctions (jamais de const/let) d'app.js : import circulaire sûr car ces fonctions sont hissées.
 import { nomVue } from "../niveaux.js";
-import { $, ouvrirPli, poserCle, suivrePlis, etat, memo, echapper, keur, ORDRE, COULEUR } from "../ui/commun.js";
+import { $, ouvrirPli, poserCle, suivrePlis, methode, etat, memo, echapper, keur, ORDRE, COULEUR } from "../ui/commun.js";
 import { eur, pct } from "../moteur.js";
 import { eurArrondi, eurEnviron, formulerChances } from "../utilitaires.js";
 import { libertePatrimoine, capitalNecessaire, contexteRetraite, evaluerRetraite } from "../projection.js";
@@ -126,7 +126,7 @@ export function rendreRetraite() {
       ${aLoyers ? `<label class="coche" data-min="avance"><input type="checkbox" id="r-loyers" ${etat.profil.retraite?.compterLoyers !== false ? "checked" : ""}> Compter les loyers nets de mes biens loués dans mes revenus à la retraite</label>
       <p class="note" data-min="avance" style="margin:-4px 0 0">${etat.profil.retraite?.compterLoyers !== false ? "Oui, ils sont comptés : chaque année, les loyers nets (après charges, impôt et crédit) rejoignent tes placements, ce qui réduit ce que tu dois y puiser. Décoche pour voir ta retraite sans eux (bien vendu, travaux, vacance…)." : "Non comptés : à partir de ta retraite, les loyers nets ne servent plus à financer ton revenu (le crédit encore en cours, lui, reste payé)."}</p>` : ""}
     </div>
-    <p class="note" style="margin:8px 0 0">${(Number(p0.retraite?.pension) || 0) > 0 ? `Tes placements complètent la retraite publique à partir de ${R?.agePension ?? ageLegal} ans, et paient tout avant.` : "Par prudence, le plan compte 0 € de retraite publique : tout vient de tes placements. Pour l'estimer, voir « Estimer ta retraite publique » plus bas."} Tu arrêtes de travailler et d'épargner à ${ageDepart} ans (${ageLegal} ans au plus tard), puis tu te verses ce revenu jusqu'à ${R?.ageFin ?? ageLegal + (plan.retraite?.dureeAnnees ?? 30)} ans, relevé chaque année de l'inflation (${pct(H.inflation ?? 0)} par an)${R ? ` : ${eur(R.revenu)} d'aujourd'hui vaudront environ ${eur(R.revenu * Math.pow(1 + (H.inflation ?? 0) / 100, R.iR))} par mois en ${new Date().getFullYear() + R.iR}` : ""}.</p>
+    ${methode(`${(Number(p0.retraite?.pension) || 0) > 0 ? `Tes placements complètent la retraite publique à partir de ${R?.agePension ?? ageLegal} ans, et paient tout avant.` : "Par prudence, le plan compte 0 € de retraite publique : tout vient de tes placements. Pour l'estimer, voir « Estimer ta retraite publique » plus bas."} Tu arrêtes de travailler et d'épargner à ${ageDepart} ans (${ageLegal} ans au plus tard), puis tu te verses ce revenu jusqu'à ${R?.ageFin ?? ageLegal + (plan.retraite?.dureeAnnees ?? 30)} ans, relevé chaque année de l'inflation (${pct(H.inflation ?? 0)} par an)${R ? ` : ${eur(R.revenu)} d'aujourd'hui vaudront environ ${eur(R.revenu * Math.pow(1 + (H.inflation ?? 0) / 100, R.iR))} par mois en ${new Date().getFullYear() + R.iR}` : ""}.`)}
   </section>`;
   if (!R) {
     $("#contenu-retraite").innerHTML = saisie + `<section class="panneau"><p class="muted" style="margin:0">${(p0.age ?? 0) >= (H.ageRetraite ?? 64) ? "Ce profil a déjà l'âge de la retraite : la simulation part de la situation actuelle." : "Retraite hors de la période projetée."}</p></section>`;
@@ -146,8 +146,12 @@ export function rendreRetraite() {
     [`Chances que l'argent dure jusqu'à ${C[iF].age} ans`, probaTxt],
     [`À transmettre à ${C[iF].age} ans (médiane)`, eur(Math.max(0, medF))],
   ];
-  const ok = R.probaDure >= SEUIL_TENABLE, moyen = R.probaDure >= SEUIL_FRAGILE;
-  const verdict = `<p class="verdict ${ok ? "ok" : "ko"}"><b>${ok ? "Objectif tenable." : moyen ? "Objectif fragile." : "Objectif risqué."}</b> Avec ${eur(R.revenu)} par mois (en euros d'aujourd'hui)${R.pension > 0 ? `, dont ${eur(R.pension)} de retraite publique` : ""}, il y a ${probaTxt} que l'argent dure jusqu'à ${C[iF].age} ans (scénarios simulés).${R.epuiseA ? ` Dans le scénario central, les placements sont épuisés à ${R.epuiseA} ans.` : ` Dans le scénario central, il reste ${eur(Math.max(0, capF))} (en euros d'aujourd'hui) à ${C[iF].age} ans.`}${R.revenuPreserve != null ? ` Pour transmettre au moins le capital de départ (${eur(capR)}), le revenu possible est d'environ ${eur(R.revenuPreserve)} par mois.` : ""}${ok ? "" : " Leviers : épargner plus, partir plus tard, viser un revenu plus bas, ou garder une part de bourse plus importante à la retraite."}</p>`;
+  const ok = R.probaDure >= SEUIL_TENABLE;
+  const reponse = `<section class="panneau" id="ret-reponse" data-min="intermediaire"><h2>Est-ce que ta retraite tient ?</h2>
+    <p class="ac-total"><b>${VERDICT_RETRAITE[verdictRetraite(R.probaDure)]}</b></p>
+    <p class="verdict ${ok ? "ok" : "ko"}">Avec ${eur(R.revenu)} par mois (en euros d'aujourd'hui)${R.pension >= R.revenu ? `, couverts par ta retraite publique (${eur(R.pension)}) à partir de ${R.agePension} ans` : R.pension > 0 ? `, dont ${eur(R.pension)} de retraite publique à partir de ${R.agePension} ans` : ""}, il y a ${probaTxt} que l'argent dure jusqu'à ${C[iF].age} ans (scénarios simulés).${ok ? "" : " Leviers : épargner plus, partir plus tard, viser un revenu plus bas, ou garder une part de bourse plus importante à la retraite."}</p>
+  </section>`;
+  const verdict = `<p class="small" style="margin:10px 0 0">${R.epuiseA ? ` Dans le scénario central, les placements sont épuisés à ${R.epuiseA} ans.` : ` Dans le scénario central, il reste ${eur(Math.max(0, capF))} (en euros d'aujourd'hui) à ${C[iF].age} ans.`}${R.revenuPreserve != null ? ` Pour transmettre au moins le capital de départ (${eur(capR)}), le revenu possible est d'environ ${eur(R.revenuPreserve)} par mois.` : ""}</p>`;
 
   // Évolution pendant la retraite (en euros d'aujourd'hui)
   const defl = (i) => Math.pow(1 + infl, -(i + iR));
@@ -187,7 +191,7 @@ export function rendreRetraite() {
     <div class="ligne-actions" id="actions-age">${boutonsAge(centralAge, P?.age, ageDepart, ageLegal)}</div>
     <p class="note" style="margin:8px 0 0">Pessimiste : on rejoue 200 scénarios de marchés tirés au hasard (krachs compris) ; l'âge retenu est celui où le capital est transmis intact dans au moins 9 scénarios sur 10. C'est la version prudente à retenir.</p>
   </section>`;
-  $("#contenu-retraite").innerHTML = saisie + blocObjectifs(r, 'id="ret-objectifs" data-min="intermediaire"') + blocAge + blocLiberte(r) + blocPension(p0) + `
+  $("#contenu-retraite").innerHTML = reponse + saisie + blocObjectifs(r, 'id="ret-objectifs" data-min="intermediaire"') + blocAge + blocLiberte(r) + blocPension(p0) + `
     <section class="panneau" id="ret-resultat" data-min="intermediaire"><h2>Ce que ça donne</h2>
       <div class="tuiles">${tuiles.map(([k, v]) => `<div class="tuile"><span>${k}</span><b class="num">${v}</b></div>`).join("")}</div>
       <div class="tuiles" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0">
@@ -195,7 +199,7 @@ export function rendreRetraite() {
         <div class="tuile"><span>Pessimiste (9 cas sur 10) : revenu possible en consommant tout d'ici ${C[iF].age} ans</span><b class="num" id="pess-consomme">${P ? `${eur(P.revenuConsomme)}/mois` : '<span class="muted small">calcul en cours…</span>'}</b></div>
       </div>
       ${verdict}
-      <p class="note" style="margin:10px 0 0">Tous les montants sont en euros d'aujourd'hui (inflation déduite). Les revenus possibles sont calculés dans le scénario central (rendements moyens), impôts sur les ventes compris : environ ${pct(tauxPremiereAnnee)} de chaque retrait la première année, puis plus ensuite, car la part de gains dans ce qu'il reste augmente (le capital restant continue de rapporter). Chaque scénario tiré au hasard est taxé avec ses propres gains. L'abattement annuel de l'assurance-vie de plus de 8 ans (${eur(ABATTEMENT_AV.seul)} de gains, ${eur(ABATTEMENT_AV.couple)} pour un couple marié ou pacsé) est utilisé chaque année.</p>
+      ${methode(`Tous les montants sont en euros d'aujourd'hui (inflation déduite). Les revenus possibles sont calculés dans le scénario central (rendements moyens), impôts sur les ventes compris : environ ${pct(tauxPremiereAnnee)} de chaque retrait la première année, puis plus ensuite, car la part de gains dans ce qu'il reste augmente (le capital restant continue de rapporter). Chaque scénario tiré au hasard est taxé avec ses propres gains. L'abattement annuel de l'assurance-vie de plus de 8 ans (${eur(ABATTEMENT_AV.seul)} de gains, ${eur(ABATTEMENT_AV.couple)} pour un couple marié ou pacsé) est utilisé chaque année.`)}
     </section>
 ${economieRetraitsHtml(D)}
     <section class="panneau" id="ret-capital" data-min="intermediaire">${ouvrirPli("ret-capital", "Ton capital pendant la retraite", `${eurEnviron(capR)} à ${C[iR].age} ans`)}
@@ -237,6 +241,7 @@ ${economieRetraitsHtml(D)}
 // ---- Retraite, niveau Débutant : une seule question, « Est-ce que ma retraite tient ? ».
 // Mêmes tirages et mêmes seuils que « Ce que ça donne » (projeter en version allégée) : aucun écart entre les deux niveaux.
 const SEUIL_TENABLE = 0.9, SEUIL_FRAGILE = 0.7;
+export const VERDICT_RETRAITE = { tenable: "Elle tient", fragile: "Elle est fragile", "pas-tenable": "Elle ne tient pas" };
 export const verdictRetraite = (proba) => (proba >= SEUIL_TENABLE ? "tenable" : proba >= SEUIL_FRAGILE ? "fragile" : "pas-tenable");
 let cacheNecessaire = { cle: null, r: null };
 let suggestionRetraite = { cle: null, res: null };
@@ -301,7 +306,7 @@ function rendreRetraiteDebutant() {
   const p0 = normaliserProfil(etat.profil);
   const ageAuj = Math.ceil(p0.age ?? 0), ageLegal = H.ageRetraite ?? 64, ageDepart = R?.age ?? ageLegal;
   const optionsAge = Array.from({ length: Math.max(0, ageLegal - ageAuj + 1) }, (_, k) => ageAuj + k).map((a) => `<option value="${a}" ${a === ageDepart ? "selected" : ""}>${a} ans${a === ageLegal ? " max" : ""}</option>`).join("");
-  const reglages = `<section class="panneau" id="ret-simple" data-seul="debutant"><h2>Ta retraite en 2 questions</h2>
+  const reglages = `<section class="panneau" id="ret-simple" data-seul="debutant"><h2>Change l'âge ou le revenu</h2>
     <div class="champs" style="max-width:600px;margin-top:10px">
       ${optionsAge ? `<div class="champ"><label for="r-age">Âge où tu veux arrêter de travailler</label><select id="r-age">${optionsAge}</select></div>` : ""}
       <div class="champ"><label for="r-revenu">Revenu voulu par mois, après impôt, en euros d'aujourd'hui</label><div class="saisie"><input id="r-revenu" type="number" min="0" max="1000000" step="100" value="${p0.retraite?.revenu ?? ""}" placeholder="${plan.retraite?.revenuMensuelDefaut ?? 2000}"><span>€/mois</span></div></div>
@@ -317,7 +322,6 @@ function rendreRetraiteDebutant() {
     : R.pension > 0 ? `Retraite publique ${mode === "auto" ? "estimée" : "comptée (montant saisi en niveau Intermédiaire)"} : ${eur(R.pension)}/mois à partir de ${R.agePension} ans.`
     : "Retraite publique : pas encore estimée (indique ton salaire dans « Mon profil »). Pour l'instant, tes placements paient tout.";
   const proba = R.probaDure, k = verdictRetraite(proba);
-  const titre = { tenable: "Tenable", fragile: "Fragile", "pas-tenable": "Pas tenable" }[k];
   const probaTxt = formulerChances(proba);
   const capR = reel(C[R.iR].financier, R.iR);
   const cle = JSON.stringify([etat.brouillon, etat.profil]);
@@ -326,7 +330,7 @@ function rendreRetraiteDebutant() {
   const ecart = nec == null ? "" : capR >= nec
     ? (k === "tenable" ? "" : ` Avec des rendements moyens, ton capital suffirait ; mais quelques mauvaises années de bourse au mauvais moment suffisent à le vider : c'est ce qui rend le résultat ${k === "fragile" ? "fragile" : "risqué"}.`)
     : ` Il manque environ ${eurArrondi(nec - capR)} pour tenir avec des rendements moyens.`;
-  const verdict = `<p class="verdict ${k === "tenable" ? "ok" : "ko"}" id="ret-verdict"><b>${titre}.</b> Avec ${eur(R.revenu)} par mois (en euros d'aujourd'hui), il y a ${probaTxt} que ton argent dure jusqu'à ${R.ageFin} ans, sur des milliers de scénarios de bourse simulés, bons et mauvais.${k === "tenable" ? "" : " Plus ce chiffre est bas, plus tu risques de manquer d'argent."}${ecart}</p>`;
+  const verdict = `<p class="verdict ${k === "tenable" ? "ok" : "ko"}" id="ret-verdict">Avec ${eur(R.revenu)} par mois (en euros d'aujourd'hui), il y a ${probaTxt} que ton argent dure jusqu'à ${R.ageFin} ans, sur des milliers de scénarios de bourse simulés, bons et mauvais.${k === "tenable" ? "" : " Plus ce chiffre est bas, plus tu risques de manquer d'argent."}${ecart}</p>`;
   let suggestion = "";
   if (k !== "tenable") {
     const memoire = suggestionRetraite.cle === cle ? suggestionRetraite.res : null;
@@ -337,13 +341,14 @@ function rendreRetraiteDebutant() {
     [`Capital nécessaire à ${R.age} ans`, nec != null ? `${eurEnviron(nec)}` : "—", `pour que l'argent dure jusqu'à ${R.ageFin} ans (rendements moyens)`],
     [`Capital prévu à ${R.age} ans`, `${eurEnviron(capR)}`, "tes placements seuls, sans compter ta résidence (rendements moyens)"],
   ];
-  $("#contenu-retraite").innerHTML = reglages + `<section class="panneau" id="ret-verdict-bloc" data-seul="debutant"><h2>Est-ce que ma retraite tient ?</h2>
+  $("#contenu-retraite").innerHTML = `<section class="panneau" id="ret-verdict-bloc" data-seul="debutant"><h2>Est-ce que ma retraite tient ?</h2>
+      <p class="ac-total"><b>${VERDICT_RETRAITE[k]}</b></p>
       ${verdict}
       ${suggestion}
       <div class="tuiles" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px">${tuiles.map(([t, v, sous]) => `<div class="tuile"><span>${t}</span><b class="num">${v}</b><span class="small muted">${sous}</span></div>`).join("")}</div>
       <p class="note" style="margin:10px 0 0">${lignePension} <a class="lien-fiche" href="#fiche-retraite-publique">Comment elle est estimée</a></p>
-      <p class="note" style="margin:6px 0 0">Tous les montants sont en euros d'aujourd'hui (inflation déduite). Tu arrêtes de travailler et d'épargner à ${R.age} ans ; tu te verses ensuite ce revenu jusqu'à ${R.ageFin} ans, pris sur tes placements.</p>
-    </section>`;
+      ${methode(`Tous les montants sont en euros d'aujourd'hui (inflation déduite). Tu arrêtes de travailler et d'épargner à ${R.age} ans ; tu te verses ensuite ce revenu jusqu'à ${R.ageFin} ans, pris sur tes placements.`)}
+    </section>` + reglages;
 }
 
 // Estimation de la retraite publique (base + complémentaire)

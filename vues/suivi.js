@@ -1,7 +1,7 @@
 // Règle d'architecture : une vue exporte rendre<Nom>() et monter<Nom>() (écouteurs, appelée une seule fois par app.js
 // au démarrage) et n'a aucun effet de bord au niveau module. Elle importe ui/commun.js et les modules métier, et des
 // fonctions (jamais de const/let) d'app.js : import circulaire sûr car ces fonctions sont hissées.
-import { $, ouvrirPli, suivrePlis, clone, fusion, memo, etat, echapper, keur, proches, cle, docCourant, GEOM, graduation, PROFIL_VIDE, PROFIL_EXEMPLE } from "../ui/commun.js";
+import { $, montrer, ouvrirPli, suivrePlis, clone, fusion, memo, etat, echapper, keur, proches, cle, docCourant, GEOM, graduation, PROFIL_VIDE, PROFIL_EXEMPLE } from "../ui/commun.js";
 import { referenceSuivi, moisEntre, prevuA } from "../projection.js";
 import { releveDepuisImport, lireReleveColle, eur, pct, COMPTES_PRU, analyser, comparerReleve, etatReleve, calculerPRU } from "../moteur.js";
 import { nomVue, texteAuNiveau } from "../niveaux.js";
@@ -349,8 +349,9 @@ export function rendreSuivi() {
     <td class="m muted">${der ? eur(der.placements?.[id] ?? 0) : "—"}</td>
     <td class="m"><div class="saisie"><input type="number" min="0" max="100000000" step="10" data-releve="${id}" value="${Number(montants[id]) || 0}" aria-label="Solde ${echapper(env(id))}"><span>€</span></div></td></tr>`).join("");
 
-  let html = `<div class="etape" style="margin:0"><p><b>Le suivi, chaque mois.</b> Tu recopies le solde de chaque compte ; le site compare au plan et te dit quoi verser le mois suivant.</p></div>
-  <section class="panneau">${ouvrirPli("suivi-mode", "Comment ça marche", "En 3 étapes", "h2")}
+  const intro = `<div class="etape" style="margin:0"><p class="intro">Note tes soldes chaque mois : le site compare au plan et te dit quoi verser.</p></div>
+`;
+  let bilan = "", html = `  <section class="panneau">${ouvrirPli("suivi-mode", "Comment ça marche", "En 3 étapes", "h2")}
     <ol class="mode">
       <li>Une fois par mois (ou par trimestre), ouvre l'appli de chaque banque et recopie le solde de chaque compte dans « Noter un relevé » ci-dessous.</li>
       <li>Le site met à jour tes montants dans « Mon profil » et recalcule les versements du mois suivant pour continuer le ${lierTermes("rééquilibrage")}.</li>
@@ -375,11 +376,12 @@ export function rendreSuivi() {
       <tbody>${lignesSaisie || '<tr><td colspan="3" class="muted">Aucun compte avec un montant : affiche tous les comptes.</td></tr>'}</tbody>
       <tfoot><tr><td><b>Total</b></td><td class="m muted">${der ? eur(der.total) : "—"}</td><td class="m"><b class="num" id="releve-total">${eur(totalPlacements(montants))}</b></td></tr></tfoot></table></div>
     <div class="champ" style="margin-top:10px"><label for="releve-note">Note (facultatif) : ce qui explique un saut</label><input id="releve-note" type="text" class="texte" maxlength="140" placeholder="Ex. prime d'intéressement versée, achat d'une voiture 8 000 €, baisse des marchés"></div>
+    ${ouvrirPli("suivi-import", "Importer ou coller un relevé", "CSV, Excel ou OFX")}
     ${zoneImportReleve("suivi", { aide: "Export de BoursoBank, Trade Republic, Fortuneo, Linxea, d'une banque de réseau ou d'une néobanque… Colonnes reconnues : libellé du compte, solde (valorisation) et, si elles existent, versements cumulés (capital investi) et date. Une colonne mal reconnue se règle à la main." })}
     <details style="margin-top:10px"><summary class="small"><b>Coller un relevé</b> (texte, Excel ou export CSV : une ligne par compte)</summary>
       <textarea id="releve-colle" rows="5" style="width:100%;margin-top:6px" placeholder="Livret A ; 12 345,67&#10;LDDS ; 8 100&#10;PEA Trade Republic ; 31 250,40 €&#10;Assurance vie fonds euros ; 25 000"></textarea>
       <div class="ligne-actions" style="margin-top:6px"><button type="button" id="btn-coller">Remplir les montants</button><span class="small muted">Le nom du compte est reconnu par mots-clés (Livret A, LDDS, PEA, compte-titres, assurance vie, PER, SCPI, bitcoin…).</span></div>
-    </details>
+    </details></details>
     <div id="releve-apercu" aria-live="polite">${htmlApercuReleve()}</div>
     <div class="ligne-actions" style="margin-top:10px">
       <button type="button" class="principal" id="btn-releve"${messageSuivi ? ' aria-describedby="suivi-message"' : ""}>Noter ce relevé</button>
@@ -408,11 +410,12 @@ export function rendreSuivi() {
       ["Écart", p ? `${statut[2] >= 0 ? "+" : "−"}${eur(Math.abs(statut[2]))} (${statut[2] >= 0 ? "+" : "−"}${pct(Math.abs((100 * statut[2]) / (p.c || 1)))})` : "—"],
       [`Depuis ${libMois(prem.date)}`, `${variation >= 0 ? "+" : "−"}${eur(Math.abs(variation))}`],
     ];
-    html += `<section class="panneau"><h2>Où tu en es par rapport au plan</h2>
+    bilan = `<section class="panneau" id="suivi-bilan"><h2>Où tu en es par rapport au plan</h2>
       ${statut ? `<p class="small" style="margin:8px 0 0"><span class="niveau ${statut[0]}">${statut[0] === "alerte" ? "Attention" : "Bien"}</span> ${statut[1]}.</p>` : ""}
-      <div class="tuiles quatre">${tuiles.map(([k, v]) => `<div class="tuile"><span>${k}</span><b class="num">${v}</b></div>`).join("")}</div>
+      <div class="tuiles">${tuiles.map(([k, v], i) => `<div class="tuile${i ? "" : " cle"}"><span>${k}</span><b class="num">${v}</b></div>`).join("")}</div>
       ${mois > 0 ? `<p class="note" style="margin:0 0 10px">Sur ${mois} mois : environ ${eur(epargneEst)} venus de ton épargne (${eur(etat.profil.epargneMensuelle ?? 0)} par mois) et ${variation - epargneEst >= 0 ? "+" : "−"}${eur(Math.abs(variation - epargneEst))} de gains ou pertes des placements (estimation).</p>` : ""}
-      ${graphiqueSuivi(ref, releves)}</section>`;
+      ${graphiqueSuivi(ref, releves)}
+      <div class="ligne-actions" style="margin-top:12px"><button type="button" class="principal" id="btn-aller-releve">Noter un relevé</button></div></section>`;
 
     // Prix de revient (PRU) et plus-values latentes : PEA, PEA-PME, CTO, assurance-vie, PER
     const versProgrammes = {};
@@ -463,7 +466,7 @@ export function rendreSuivi() {
   } else {
     html += `<section class="panneau"><p class="muted" style="margin:0">Aucun relevé pour l'instant. Le premier relevé fixe le point de départ de la prévision ; les suivants montrent si ton patrimoine avance comme prévu.</p></section>`;
   }
-  $("#contenu-suivi").innerHTML = html + blocCalendrier();
+  $("#contenu-suivi").innerHTML = intro + bilan + html + blocCalendrier();
   rendreImportReleve("suivi");
 }
 
@@ -476,6 +479,7 @@ export function monterSuivi() {
   suivrePlis($("#contenu-suivi"));
   $("#contenu-suivi").addEventListener("change", (e) => { if (e.target.id === "cal-vue") { calendrier.vue = e.target.value; calendrier.message = ""; rendreSuivi(); } });
   $("#contenu-suivi").addEventListener("click", async (e) => {
+    if (e.target.id === "btn-aller-releve") { const m = $("#suivi-mois"); montrer(m); m.focus({ preventScroll: true }); }
     if (e.target.id === "cal-tout") { calendrier.complet = !calendrier.complet; rendreSuivi(); }
     if (e.target.id === "cal-export") {
       try {

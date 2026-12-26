@@ -17,7 +17,7 @@ import { detecterAlertes } from "./alertes.js";
 import { creditsMensuelsDe } from "./credits.js";
 import { NIVEAUX, INFOS_NIVEAUX, visible, reglagesAvancesActifs, niveauLePlusBas, nomVue, nomCourt, libelleOnglet, suiteVue, texteAuNiveau, niveauAProposer } from "./niveaux.js";
 
-import { $, suivreSauvegarde, ouvrirPli, poserCle, suivrePlis, garderFocus, surveillerTableaux, clone, lire, ecrire, fusion, memo, cleProfilCourant, horsSauvegarde, keur, etat, echapper, DEPART_DEFAUT, PTZ_DEFAUT, SUCCESSION_DEFAUT, PROFIL_EXEMPLE, PROFIL_VIDE, proches, cle, docCourant, icone, changerIcone, GEOM, majGeometrie, graduation, repereAge, ORDRE, COULEUR, COULEUR_FAMILLE, TYPES_EV, validerProfil, migrerPlan, decrireCorrections, mettreDeCoteIllisibles, copiesIllisibles, verifierNombre, BORNES_PROFIL } from "./ui/commun.js";
+import { $, suivreSauvegarde, ouvrirPli, poserCle, suivrePlis, methode, garderFocus, surveillerTableaux, clone, lire, ecrire, fusion, memo, cleProfilCourant, horsSauvegarde, keur, etat, echapper, DEPART_DEFAUT, PTZ_DEFAUT, SUCCESSION_DEFAUT, PROFIL_EXEMPLE, PROFIL_VIDE, proches, cle, docCourant, icone, changerIcone, GEOM, majGeometrie, graduation, repereAge, ORDRE, COULEUR, COULEUR_FAMILLE, TYPES_EV, validerProfil, migrerPlan, decrireCorrections, mettreDeCoteIllisibles, copiesIllisibles, verifierNombre, BORNES_PROFIL } from "./ui/commun.js";
 import { monterSaisie, lireSaisieNumerique, saisieNumerique, brutDe, uniteDe, bornesDe } from "./ui/saisie.js";
 import { monterDonnees, exporterDonnees, rendreEtatSauvegarde } from "./ui/donnees.js";
 import { donneesBrutes } from "./ui/secours.js";
@@ -428,7 +428,7 @@ export function blocAchat(res) {
   const ref = a.imperatif && a.horizon ? diagnosticAchat(plan, a.horizon) : ch && !ch.horsLimite ? ch : i;
   const libRef = a.imperatif ? "Achat impératif" : ch ? "Âge choisi" : "Âge idéal";
   const tuiles = ref
-    ? [[libRef, `${ref.age} ans`], ["Dans", ref.annees === 0 ? "dès maintenant" : `${ref.annees} an${ref.annees > 1 ? "s" : ""}`], ["Apport nécessaire", eur(ref.apportRequis)],
+    ? [[libRef, `${ref.age} ans`, ref.annees === 0 ? "dès maintenant" : `dans ${ref.annees} an${ref.annees > 1 ? "s" : ""}`], ["Apport nécessaire", eur(ref.apportRequis)],
        [`Prêt sur ${ref.duree || "–"} ans`, eur(ref.pret ?? 0)], ["Mensualité", eur(ref.mensualite ?? 0)], ["Effort vs loyer", effort(ref.mensualite ?? 0)]]
     : [["Âge idéal", `hors de portée avant ${A.ageMaxFinPret - 1} ans`]];
 
@@ -470,10 +470,10 @@ export function blocAchat(res) {
       : `<b>Finançable.</b> Achat impératif dans ${hz.annees} an(s), à ${hz.age} ans : apport nécessaire ${eur(hz.apportRequis)}, dont ${eur(hz.apportFutur)} viendront de l'épargne. La répartition met ${eur(hz.aProtegerMaintenant)} à l'abri dès maintenant${hz.prisSurPlacements > 0.5 ? `, dont ${eur(hz.prisSurPlacements)} pris sur les placements` : ""}.`}</p>`;
   }
   return `<section class="panneau"><h2>Résidence principale · ${eur(a.prix)} (${a.type})</h2>
-    <p class="note" style="margin:4px 0 0">Apport disponible aujourd'hui : ${eur(a.surplus)} (livrets et PEL ${eur(a.livrets)} moins ${eur(a.securite)} de sécurité)${a.aide > 0 ? `, plus ${eur(a.aide)} d'aide familiale` : ""}${a.serie[0]?.vente > 0 ? `, plus la revente de ton logement actuel (${eur(a.serie[0].vente)} net du crédit aujourd'hui, revalorisé chaque année)` : ""}, puis ${eur(a.epargneApport)} d'épargne par mois mise de côté. Prêt sur ${A.dureeMaxAnnees} ans au plus, remboursé avant ${A.ageMaxFinPret} ans, mensualité ≤ ${A.tauxEndettementMax} % des revenus selon la règle des banques (HCSF) : salaire net avant impôt plus 70 % des loyers que tu perçois, moins tous tes crédits en cours${a.credits > 0 ? ` (dont ${eur(a.credits)} de crédits à la consommation)` : ""}, y compris celui d'un bien locatif.</p>
-    <div class="tuiles">${tuiles.map(([k, v]) => `<div class="tuile"><span>${k}</span><b class="num">${v}</b></div>`).join("")}</div>
+    <div class="tuiles quatre">${tuiles.map(([k, v, sous], n) => `<div class="tuile${n ? "" : " cle"}"><span>${k}</span><b class="num">${v}</b>${sous ? `<span>${sous}</span>` : ""}</div>`).join("")}</div>
     ${horizon}${test}
     ${graphiqueAchat(a)}
+    ${methode(`Apport disponible aujourd'hui : ${eur(a.surplus)} (livrets et PEL ${eur(a.livrets)} moins ${eur(a.securite)} de sécurité)${a.aide > 0 ? `, plus ${eur(a.aide)} d'aide familiale` : ""}${a.serie[0]?.vente > 0 ? `, plus la revente de ton logement actuel (${eur(a.serie[0].vente)} net du crédit aujourd'hui, revalorisé chaque année)` : ""}, puis ${eur(a.epargneApport)} d'épargne par mois mise de côté. Prêt sur ${A.dureeMaxAnnees} ans au plus, remboursé avant ${A.ageMaxFinPret} ans, mensualité ≤ ${A.tauxEndettementMax} % des revenus selon la règle des banques (HCSF) : salaire net avant impôt plus 70 % des loyers que tu perçois, moins tous tes crédits en cours${a.credits > 0 ? ` (dont ${eur(a.credits)} de crédits à la consommation)` : ""}, y compris celui d'un bien locatif.`)}
     ${blocCoutsEtAcheterLouer(res)}
     ${ouvrirPli("achat-ages", "Et si j'achetais plus tôt ou plus tard ?", i ? `Âge idéal : ${i.age} ans` : a.imperatif ? "Date fixée" : "Aucun âge finançable")}
     <p class="note" style="margin:0 0 6px">Livrets, épargne, aide : livrets au-delà de la sécurité, épargne mise de côté chaque mois${a.aide > 0 ? ` et ${eur(a.aide)} d'aide familiale (comptée à chaque âge)` : " et aide familiale (aucune indiquée)"}. Autres placements : bourse, assurance-vie… vendables pour compléter (valeur d'aujourd'hui). Prêt possible : le maximum que la banque prêterait avec ton salaire à cet âge. Le même calcul sert pour l'âge choisi et l'achat impératif.</p>

@@ -1,8 +1,8 @@
 // Règle d'architecture : une vue exporte rendre<Nom>() et monter<Nom>() (écouteurs, appelée une seule fois par app.js
 // au démarrage) et n'a aucun effet de bord au niveau module. Elle importe ui/commun.js et les modules métier, et des
 // fonctions (jamais de const/let) d'app.js : import circulaire sûr car ces fonctions sont hissées.
-import { $, etat, memo, echapper, keur, cleProfilCourant, GEOM, graduation, repereAge, ORDRE, COULEUR, TYPES_EV, ouvrirPli, poserCle, suivrePlis } from "../ui/commun.js";
-import { eurArrondi, eurEnviron, arrondiLisible, pourcentChances } from "../utilitaires.js";
+import { $, etat, memo, echapper, keur, cleProfilCourant, GEOM, graduation, repereAge, ORDRE, COULEUR, TYPES_EV, ouvrirPli, poserCle, suivrePlis, methode } from "../ui/commun.js";
+import { eurArrondi, eurEnviron, pourcentChances } from "../utilitaires.js";
 import { eur, pct, diagnosticAchat, carriereDe, tauxGains, profilRisque } from "../moteur.js";
 import { libertePatrimoine, moisPrecaution, CRISES, simulerCrise, backtesterHistorique, scenarioInflation, SCENARIO_INFLATION, resumerScenario, ECARTS_SENSIBILITE } from "../projection.js";
 import { HISTORIQUE } from "../historique.js";
@@ -104,18 +104,18 @@ function avenirEnTroisChiffres(r, defl, iR) {
   const net = C[iR].net * defl(iR);
   const L = libertePatrimoine(r, H, etat.resultat?.alloc ?? {});
   let libre = "pas de calcul possible", libreSous = "", phraseLibre = "";
-  if (L && !(L.objectif > 0)) { libre = "déjà couverte"; libreSous = "ta retraite publique suffit"; phraseLibre = "Ta retraite publique couvre déjà tes besoins."; }
+  if (L && !(L.objectif > 0)) { libre = "déjà couverte"; libreSous = "ta retraite publique suffit"; }
   else if (L) {
     libre = L.fire ? (L.fire.age <= C[0].age ? "déjà atteinte" : `à ${L.fire.age} ans`) : `pas avant ${ageR} ans`;
     libreSous = `capital de ${keur(L.objectif)} (25 × tes besoins annuels)`;
-    phraseLibre = L.fire ? `Ton capital pourrait financer tes besoins ${L.fire.age <= C[0].age ? "dès aujourd'hui" : `dès ${L.fire.age} ans`}.` : `Ton capital ne suffirait pas à vivre de tes placements avant ${ageR} ans : il faut continuer d'épargner.`;
+    phraseLibre = L.fire ? "" : `Ton capital ne suffirait pas à vivre de tes placements avant ${ageR} ans : il faut continuer d'épargner.`;
   }
   let tuile3, phrase3;
   if (etat.profil.projetRP?.actif) {
     const A = resumeAchat(etat.resultat);
     if (!A) { tuile3 = ["Achat de ta résidence", "prix à renseigner", "dans Mon profil"]; phrase3 = "Renseigne le prix visé dans Mon profil pour savoir à quel âge acheter ta résidence principale."; }
     else if (A.impossible) { tuile3 = ["Achat de ta résidence", A.age ? `impossible à ${A.age} ans` : "hors de portée", "revois l'âge ou le prix dans Mon profil"]; phrase3 = "Ton projet de résidence principale n'est pas finançable en l'état."; }
-    else if (A.ok) { tuile3 = ["Achat de ta résidence", `finançable à ${A.age} ans`, A.aVendre > 0.5 ? `en vendant ${eurEnviron(A.aVendre)} de placements` : "apport couvert"]; phrase3 = `Ta résidence principale serait finançable à ${A.age} ans.`; }
+    else if (A.ok) { tuile3 = ["Achat de ta résidence", `finançable à ${A.age} ans`, A.aVendre > 0.5 ? `en vendant ${eurEnviron(A.aVendre)} de placements` : "apport couvert"]; phrase3 = ""; }
     else if (A.horsPortee) { tuile3 = ["Achat de ta résidence", `hors de portée avant ${A.horsPortee} ans`, `il manque au mieux ${eurEnviron(A.manque)} (à ${A.age} ans)`]; phrase3 = `Avec ces revenus, ton projet n'est pas finançable avant ${A.horsPortee} ans : il manque au mieux environ ${eurArrondi(A.manque)} d'apport (à ${A.age} ans).`; }
     else { tuile3 = ["Achat de ta résidence", `apport manquant : ${eurEnviron(A.manque)}`, `pour acheter à ${A.age} ans`]; phrase3 = `Il te manque encore environ ${eurArrondi(A.manque)} d'apport pour acheter ta résidence principale à ${A.age} ans.`; }
   } else {
@@ -124,9 +124,9 @@ function avenirEnTroisChiffres(r, defl, iR) {
     phrase3 = mois == null ? "" : mois < 3 ? "Ton épargne de précaution couvre moins de 3 mois de dépenses : c'est la première priorité." : mois < 6 ? "Ton épargne de précaution couvre déjà plusieurs mois de dépenses : c'est solide." : "Ton épargne de précaution couvre 6 mois de dépenses ou plus : tu es à l'abri des imprévus.";
   }
   const tuiles = [[`Ton patrimoine à la retraite`, `${eurEnviron(net)}`, `à ${ageR} ans : ${eurEnviron(C[iR].financier * defl(iR))} de placements${Math.abs(C[iR].net - C[iR].financier) > 500 ? ` et ${eurEnviron((C[iR].net - C[iR].financier) * defl(iR))} d'immobilier, crédits déduits` : ""}`], ["Liberté financière", libre, libreSous], tuile3];
-  const phrase = `En suivant ton plan, tu aurais ${arrondiLisible(net) === 0 ? "" : "environ "}${eurArrondi(net)} à ${ageR} ans, en euros d'aujourd'hui. ${phraseLibre} ${phrase3}`.replace(/\s+/g, " ").trim();
+  const phrase = `En suivant ton plan, avec des rendements moyens, en euros d'aujourd'hui. ${phraseLibre} ${phrase3}`.replace(/\s+/g, " ").trim();
   return `<section class="panneau" id="tr-avenir" data-seul="debutant"><h2>Mon avenir en 3 chiffres</h2>
-    <div class="tuiles trois">${tuiles.map(([k, v, sous]) => `<div class="tuile"><span>${k}</span><b class="num">${v}</b>${sous ? `<span class="small muted">${sous}</span>` : ""}</div>`).join("")}</div>
+    <div class="tuiles" style="grid-template-columns:repeat(2,minmax(0,1fr))">${tuiles.map(([k, v, sous], i) => `<div class="tuile${i ? "" : " cle"}"><span>${k}</span><b class="num">${v}</b>${sous ? `<span class="small muted">${sous}</span>` : ""}</div>`).join("")}</div>
     <p class="note" style="margin:0">${echapper(phrase)}</p>
   </section>`;
 }
@@ -232,10 +232,11 @@ export function rendreTrajectoire() {
   $("#contenu-trajectoire").innerHTML = `
     ${deb ? avenirEnTroisChiffres(r, defl, iRet) : ""}
     <section class="panneau" id="tr-trajectoire"><h2>Trajectoire du patrimoine</h2>
-      <p class="note" style="margin:4px 0 0">${etat.profil.foyer?.actif ? "Foyer : les âges affichés sont l'âge de référence du couple. " : ""}Chaque année, le plan est réappliqué : paliers, âge, protection de l'apport. L'épargne suit le salaire (${normaliserProfil(etat.profil).salaireDans10Ans > 0 ? "selon ton salaire espéré dans 10 ans, puis ta carrière" : `carrière « ${echapper((carriereDe(plan, etat.profil).libelle ?? "").split(" :")[0])} »`}) et s'arrête à ${r.retraite?.age ?? H.ageRetraite} ans. Montants ${unite}.</p>
-      ${tuiles}${infoAchat}${infoPER}
+      ${tuiles}
       <div style="margin-top:10px">${graphiqueTrajectoire(C, defl, r, iRet)}</div>
-      <p class="small" style="margin:6px 0 0" id="tr-ligne-retraite">À ${C[iRet].age} ans (retraite) : patrimoine net <b class="num">${eur(C[iRet].net * defl(iRet))}</b>, dont ${eur(C[iRet].financier * defl(iRet))} de placements. Survole le graphique pour lire chaque âge.</p>
+      <p class="small" style="margin:6px 0 0" id="tr-ligne-retraite">À ${C[iRet].age} ans (retraite) : patrimoine net <b class="num">${eur(C[iRet].net * defl(iRet))}</b>, dont ${eur(C[iRet].financier * defl(iRet))} de placements. Touche le graphique pour lire chaque âge.</p>
+      ${infoAchat}${infoPER}
+      ${methode(`${etat.profil.foyer?.actif ? "Foyer : les âges affichés sont l'âge de référence du couple. " : ""}Chaque année, le plan est réappliqué : paliers, âge, protection de l'apport. L'épargne suit le salaire (${normaliserProfil(etat.profil).salaireDans10Ans > 0 ? "selon ton salaire espéré dans 10 ans, puis ta carrière" : `carrière « ${echapper((carriereDe(plan, etat.profil).libelle ?? "").split(" :")[0])} »`}) et s'arrête à ${r.retraite?.age ?? H.ageRetraite} ans. Montants ${unite}.`)}
     </section>
     ${siNiveau("intermediaire", () => `<div id="tr-objectifs" data-min="intermediaire">${blocObjectifs(r)}</div>`)}
     ${siNiveau("intermediaire", () => blocTranches(r, defl, unite))}
@@ -243,7 +244,7 @@ export function rendreTrajectoire() {
       <p class="note" style="margin:4px 0 8px">Les rendements sont tirés au hasard chaque année selon la volatilité de chaque classe (bitcoin très variable). La médiane est sous le scénario central : les années de baisse pèsent plus que les années de hausse.</p>${graphiqueEventail(C, E, defl)}</section>`)}
     ${siNiveau("intermediaire", () => `<h2 class="titre-plis" id="tr-groupe-detail" data-min="intermediaire">Le détail des chiffres</h2>`)}
     ${siNiveau("avance", () => `<section class="panneau" id="tr-composition" data-min="avance">${ouvrirPli("tr-composition", `Composition des placements · scénario central`, clePrincipale(C[iRet]))}
-      <p class="note" style="margin:4px 0 8px">Rendements moyens du plan chaque année. Survole le graphique pour le détail.</p>${graphiqueComposition(C, defl, r.achat)}</details></section>`)}
+      <p class="note" style="margin:4px 0 8px">Rendements moyens du plan chaque année. Touche le graphique pour le détail.</p>${graphiqueComposition(C, defl, r.achat)}</details></section>`)}
     ${siNiveau("intermediaire", panneauRapporte)}
     ${siNiveau("avance", panneauApresImpots)}
     ${siNiveau("intermediaire", () => `<h2 class="titre-plis" id="tr-groupe-etsi" data-min="intermediaire">Et si… ?</h2>`)}
@@ -414,7 +415,7 @@ function blocScenarios(r, reel) {
   const S = scenariosGardes();
   const lettre = (k) => String.fromCharCode(65 + k);
   const intro = `${ouvrirPli("bloc-ab", "Comparer des scénarios", S.length ? `${S.length} figé${S.length > 1 ? "s" : ""}` : "Aucun scénario figé")}
-    <p class="note" style="margin:4px 0 8px">Par exemple « locataire, 100 % ETF », « achat de ma résidence », « investissement locatif » ou « départ à 55 ans ». Fige le scénario actuel sous un nom, change ton profil, fige le suivant (3 au plus) : ses indicateurs clés sont gardés et sa courbe se superpose au profil actuel (patrimoine net, scénario central). Survole le graphique pour lire les écarts année par année.</p>
+    <p class="note" style="margin:4px 0 8px">Par exemple « locataire, 100 % ETF », « achat de ma résidence », « investissement locatif » ou « départ à 55 ans ». Fige le scénario actuel sous un nom, change ton profil, fige le suivant (3 au plus) : ses indicateurs clés sont gardés et sa courbe se superpose au profil actuel (patrimoine net, scénario central). Touche le graphique pour lire les écarts année par année.</p>
     <div class="ligne-actions"><input id="ab-nom" type="text" class="texte" maxlength="40" placeholder="Nom du scénario (ex. Locataire, 100 % ETF)" style="max-width:280px"><button type="button" class="principal" id="ab-figer" ${S.length >= MAX_SCENARIOS ? "disabled" : ""}>Figer le scénario actuel${S.length ? ` (${lettre(S.length)})` : " (A)"}</button>${S.length >= MAX_SCENARIOS ? `<span class="small muted">3 scénarios au plus : supprimes-en un pour en figer un autre.</span>` : ""}</div>
     ${S.length ? `<ul class="points" style="margin:8px 0 0">${S.map((x, k) => `<li>${traitLegende(COULEURS_SC[k], TIRETS_SC[k])} <b>${lettre(k)} : ${echapper(x.nom || "sans nom")}</b> <span class="small muted">figé le ${new Date(x.date).toLocaleDateString("fr-FR")}</span> <button type="button" class="lien" data-suppr-sc="${k}">Supprimer</button></li>`).join("")}</ul>` : ""}`;
   if (!S.length) return intro;
@@ -799,7 +800,7 @@ function blocTranches(r, defl, unite) {
   const p0 = normaliserProfil(etat.profil);
   const hausse = p0.salaireDans10Ans > 0 ? `selon ton salaire espéré dans 10 ans (${eur(p0.salaireDans10Ans)}), puis ta carrière` : `selon ta carrière : ${echapper((carriereDe(plan, p0).libelle ?? "").toLowerCase())}, en plus de l'inflation (${pct(plan.hypotheses.inflation ?? 0)})`;
   return `<section class="panneau" id="tr-tranches" data-min="intermediaire"><h2>Tous les 5 ans</h2>
-    <p class="note" style="margin:4px 0 8px">Scénario central, en suivant le plan. Salaire ${hausse} ; l'épargne suit le salaire. Montants ${unite}. Survole une barre pour le détail.</p>
+    <p class="note" style="margin:4px 0 8px">Scénario central, en suivant le plan. Salaire ${hausse} ; l'épargne suit le salaire. Montants ${unite}. Touche une barre pour le détail.</p>
     <div class="table-wrap"><table class="col-fixe"><thead><tr><th><span class="sr">Année</span></th><th class="m">Âge</th><th class="m">Salaire net</th><th class="m">Épargne / mois</th><th class="m">Placements</th><th>Répartition</th><th>Ce qui change</th></tr></thead><tbody>${lignes}</tbody></table></div>
     <div class="legende-g">${legende}</div>
     ${ev.length ? `${ouvrirPli("tr-bascules", "Les bascules du plan", `${ev.length} étape${ev.length > 1 ? "s" : ""}`)}<ul class="bascules">${ev.map((e) => `<li><b class="quand">${C[e.y].age} ans</b><span>${texteLie(e.texte)}</span></li>`).join("")}</ul></details>` : ""}
@@ -810,7 +811,7 @@ function blocTranches(r, defl, unite) {
 export function monterTrajectoire() {
   suivrePlis($("#vue-trajectoire"));
   let refermer = []; // à l'impression, tout est déplié
-  addEventListener("beforeprint", () => { refermer = [...document.querySelectorAll("details:is(.pli, .piste-plus, .autres-actions):not([open])")]; refermer.forEach((e) => { e.open = true; }); });
+  addEventListener("beforeprint", () => { refermer = [...document.querySelectorAll("details:is(.pli, .piste-plus, .autres-actions, .methode, .produit):not([open])")]; refermer.forEach((e) => { e.open = true; }); });
   addEventListener("afterprint", () => { refermer.forEach((e) => { e.open = false; }); refermer = []; });
   $("#contenu-trajectoire").addEventListener("change", (e) => {
     const t = e.target;

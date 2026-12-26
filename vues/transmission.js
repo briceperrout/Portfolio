@@ -1,7 +1,7 @@
 // Règle d'architecture : une vue exporte rendre<Nom>() et monter<Nom>() (écouteurs, appelée une seule fois par app.js
 // au démarrage) et n'a aucun effet de bord au niveau module. Elle importe ui/commun.js et les modules métier, et des
 // fonctions (jamais de const/let) d'app.js : import circulaire sûr car ces fonctions sont hissées.
-import { $, lire, ecrire, memo, etat, echapper, DEPART_DEFAUT } from "../ui/commun.js";
+import { $, methode, lire, ecrire, memo, etat, echapper, DEPART_DEFAUT } from "../ui/commun.js";
 import { eur, pct, consequencesDepart, NOTE_CONSEQUENCES_DEPART } from "../moteur.js";
 import { tauxEffectifs, consoliderEtrangers } from "../devises.js";
 import { entreeDepuisProfil, comparerStatutsConjugaux, partageDepuisProfil, simulerSuccession, comparerOptionsConjoint, simulerDonationNP, optionsPossibles } from "../succession.js";
@@ -121,11 +121,11 @@ export function rendreTransmission() {
   const lignesH = r.heritiers.map((h) => `<tr><td>${heritierTexte(h)}</td><td>${h.recuSuccession > 0 ? DETENUS_TEXTE[h.droitsDetenus] ?? "" : "—"}</td><td class="m">${eur(h.recuSuccession)}</td><td class="m">${eur(h.avHorsSuccession)}</td><td class="m">${eur(h.abattement)}</td><td class="m">${eur(h.droitsTotal)}</td><td class="m"><b>${eur(h.net)}</b></td></tr>`).join("");
   const synthese = `<section class="panneau" id="tm-synthese">
     <h2>Ce que tes héritiers recevraient</h2>
-    <p class="small muted" style="margin:0 0 8px">Masse successorale nette : <b>${eur(M.masseNette)}</b> (actifs de la succession ${eur(M.actifBrut)}${M.abattementRP > 0 ? `, moins l'abattement de 20 % sur la résidence principale ${eur(M.abattementRP)}` : ""}, moins les dettes ${eur(M.passif)}, moins le forfait funéraire ${eur(M.forfaitFuneraire)}). L'assurance-vie et le PER sont hors succession.</p>
-    ${r.heritiers.length ? `<div class="table-wrap"><table><thead><tr><th>Héritier</th><th>Reçoit en</th><th class="m">Reçu (valeur fiscale)</th><th class="m">Assurance-vie et PER</th><th class="m">Abattement</th><th class="m">Droits</th><th class="m">Net</th></tr></thead><tbody>${lignesH}
-      <tr class="tm-ligne-total"><td colspan="5">Total</td><td class="m">${eur(r.totalDroits)}</td><td class="m">${eur(r.netTransmis)}</td></tr></tbody></table></div>
-    <p style="margin:8px 0 0">Droits totaux : <b>${eur(r.totalDroits)}</b> · net transmis : <b>${eur(r.netTransmis)}</b> · taux effectif : <b>${pct(r.tauxEffectif)}</b></p>` : `<p class="muted">Aucun héritier modélisé dans cette situation (voir les points hors périmètre).</p>`}
+    ${r.heritiers.length ? `<p class="ac-total"><b class="num">${eur(r.netTransmis)}</b><span>nets, après ${eur(r.totalDroits)} de droits (${pct(r.tauxEffectif)})</span></p>
+    <div class="table-wrap" style="margin-top:8px"><table><thead><tr><th>Héritier</th><th>Reçoit en</th><th class="m">Reçu (valeur fiscale)</th><th class="m">Assurance-vie et PER</th><th class="m">Abattement</th><th class="m">Droits</th><th class="m">Net</th></tr></thead><tbody>${lignesH}
+      <tr class="tm-ligne-total"><td colspan="5">Total</td><td class="m">${eur(r.totalDroits)}</td><td class="m">${eur(r.netTransmis)}</td></tr></tbody></table></div>` : `<p class="muted">Aucun héritier modélisé dans cette situation (voir les points hors périmètre).</p>`}
     ${r.hypotheses.length ? `<ul class="points tm-liste">${r.hypotheses.map((h) => `<li>${echapper(h)}</li>`).join("")}</ul>` : ""}
+    ${methode(`Masse successorale nette : <b>${eur(M.masseNette)}</b> (actifs de la succession ${eur(M.actifBrut)}${M.abattementRP > 0 ? `, moins l'abattement de 20 % sur la résidence principale ${eur(M.abattementRP)}` : ""}, moins les dettes ${eur(M.passif)}, moins le forfait funéraire ${eur(M.forfaitFuneraire)}). L'assurance-vie et le PER sont hors succession.`)}
     <details style="margin-top:8px"><summary class="small">Hors périmètre de cette estimation</summary><ul class="points">${r.horsPerimetre.map((h) => `<li>${echapper(h)}</li>`).join("")}</ul></details>
     <p class="note" style="margin:8px 0 0">${lienFiche("heritage", "Fiche Héritage et transmission")}</p>
   </section>`;

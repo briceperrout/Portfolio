@@ -5,7 +5,7 @@ import { $, etat, echapper, proches, docCourant, COULEUR_FAMILLE } from "../ui/c
 import { eur, pct, dureeTexte, grouperAllocation } from "../moteur.js";
 import { eurEnviron, formulerChances, decouperPiste } from "../utilitaires.js";
 import { projectionEnCache, obtenirProjection } from "./projection-commune.js";
-import { verdictRetraite } from "./retraite.js";
+import { verdictRetraite, VERDICT_RETRAITE } from "./retraite.js";
 import { resumeAchat } from "./trajectoire.js";
 import { suiviCourant } from "./suivi.js";
 import { exempleAffiche, ouvrirDecouverte } from "../ui/decouverte.js";
@@ -14,7 +14,6 @@ import { niveauCourant, libelleMouvement } from "../app.js";
 const MAX_MOUVEMENTS = 3;
 const ORDRE_SENS = { versement: 0, retrait: 1, arbitrage: 2 };
 const SIGNE = { versement: "+", retrait: "−", arbitrage: "⇄ " };
-const VERDICT = { tenable: "Elle tient", fragile: "Elle est fragile", "pas-tenable": "Elle ne tient pas" };
 const pluriel = (n, mot) => `${n} autre${n > 1 ? "s" : ""} ${mot}${n > 1 ? "s" : ""}`;
 
 // Écart entre les deux derniers relevés du Suivi (jamais sur les relevés fictifs de l'exemple)
@@ -86,7 +85,7 @@ function lignesAvenir(res, r) {
   const i = iR > 0 && iR < C.length ? iR : C.length - 1; // déjà à la retraite : fin de la projection
   const placements = reel(C[i].financier, i), total = reel(C[i].net, i);
   L.push(ligne("#trajectoire", `Tes placements à ${C[i].age} ans`, eurEnviron(placements), Math.abs(total - placements) > 500 ? `et ${eurEnviron(total)} en comptant l'immobilier, crédits déduits` : "en suivant le plan"));
-  if (R) L.push(ligne("#retraite", iR > 0 ? `Ta retraite à ${R.age} ans` : "Ta retraite", VERDICT[verdictRetraite(R.probaDure)], `${eur(R.revenu)} par mois jusqu'à ${R.ageFin} ans : ${formulerChances(R.probaDure)}`));
+  if (R) L.push(ligne("#retraite", iR > 0 ? `Ta retraite à ${R.age} ans` : "Ta retraite", VERDICT_RETRAITE[verdictRetraite(R.probaDure)], `${eur(R.revenu)} par mois jusqu'à ${R.ageFin} ans : ${formulerChances(R.probaDure)}`));
   return L.join("");
 }
 

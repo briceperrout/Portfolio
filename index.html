@@ -38,7 +38,7 @@
   --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --r: 10px;
   /* Tailles de texte : huit crans, aucun autre (12, 13, 14, 16, 18, 22, 28, 36 px) ; le dernier est réservé au total de l'accueil */
-  --t-xs: 0.75rem; --t-s: 0.8125rem; --t-m: 0.875rem; --t-l: 1rem; --t-xl: 1.125rem; --t-2xl: 1.375rem; --t-3xl: 1.75rem; --t-4xl: 2.25rem;
+  --t-xs: 0.75rem; --t-s: 0.875rem; --t-m: 0.9375rem; --t-l: 1rem; --t-xl: 1.125rem; --t-2xl: 1.375rem; --t-3xl: 1.75rem; --t-4xl: 2.25rem;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #0f1312; --surface: #181d1b; --fg: #edf1ef; --muted: #a5aea9; --faint: #7d8681;
@@ -107,7 +107,8 @@ nav.onglets a:focus-visible, button:focus-visible, input:focus-visible, select:f
 .grille { display: grid; grid-template-columns: minmax(0, 330px) minmax(0, 1fr); gap: 20px; align-items: start; }
 @media (max-width: 860px) { .grille { grid-template-columns: minmax(0, 1fr); } }
 .panneau { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; min-width: 0; }
-.pile { display: grid; gap: 16px; min-width: 0; }
+.pile { display: grid; gap: 16px; min-width: 0; } .pile > .pile:empty { display: none; }
+@media (min-width: 761px) { .panneau { padding: 20px; } .pile { gap: 20px; } }
 /* Tirages Monte-Carlo en cours dans le Worker (vues/projection-commune.js) : contenu précédent atténué, message en tête */
 .calcul-en-cours { background: var(--surface); border: 1px dashed var(--line); border-radius: var(--r); padding: 12px 16px; margin: 0; color: var(--muted); font-size: var(--t-m); }
 [aria-busy="true"] > :not(.calcul-en-cours):not(:focus-within) { opacity: 0.55; }
@@ -160,7 +161,7 @@ legend { font-family: var(--font-display); font-weight: 700; padding: 0; margin-
 @media (max-width: 900px) { .tuiles.quatre { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .tuiles.trois { grid-template-columns: minmax(0, 1fr); } } /* « Mon avenir en 3 chiffres » : une tuile par ligne sur téléphone */
 @media (max-width: 560px) { .tuiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.tuile { background: var(--bg); border-radius: 8px; padding: 10px 12px; display: grid; gap: 2px; }
+.tuile { background: var(--bg); border-radius: 8px; padding: 10px 12px; display: grid; gap: 2px; align-content: start; }
 .tuile span { font-size: var(--t-s); color: var(--muted); }
 .tuile b { font-family: var(--font-display); font-size: var(--t-xl); }
 .graphe { width: 100%; height: auto; display: block; }
@@ -295,7 +296,7 @@ ul.echeances li:last-child { border-bottom: 0; }
 
 /* Pages en étapes */
 .etape { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin: 0 0 16px; }
-.etape p { margin: 0; color: var(--muted); max-width: 75ch; }
+.etape p, p.intro { margin: 0; color: var(--muted); max-width: 75ch; }
 .etape p b { color: var(--fg); }
 .colonnes-profil { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
 @media (max-width: 860px) { .colonnes-profil { grid-template-columns: minmax(0, 1fr); } }
@@ -400,8 +401,9 @@ ul.bascules li b.quand { font-family: var(--font-display); }
 tr.ligne-choisie td { background: var(--act-soft); }
 tr.ligne-ideale td:first-child { font-weight: 700; }
 ul.objectifs { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-ul.objectifs li { display: grid; grid-template-columns: minmax(0, 1fr) 120px 52px 90px; gap: 10px; align-items: center; font-size: var(--t-m); }
-@media (max-width: 640px) { ul.objectifs li { grid-template-columns: minmax(0, 1fr) 60px; } ul.objectifs li .jauge { grid-column: 1 / -1; grid-row: 2; } ul.objectifs li .small { grid-column: 2; } }
+ul.objectifs li { display: grid; grid-template-columns: minmax(0, 1fr) 120px 104px 112px; gap: 10px; align-items: center; font-size: var(--t-m); }
+@media (max-width: 640px) { ul.objectifs li { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: start; } ul.objectifs li > span:first-child { grid-row: 1 / 3; } ul.objectifs li :is(b, .small) { text-align: right; } ul.objectifs li .jauge { grid-column: 1 / -1; grid-row: 3; margin: 4px 0 8px; } }
+ul.objectifs li :is(b, .small) { white-space: nowrap; }
 .sous-bloc { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 4px; }
 .sous-bloc h3 { font-size: var(--t-m); }
 .jauge { display: block; height: 8px; border-radius: 4px; background: var(--bg); overflow: hidden; }
@@ -420,6 +422,7 @@ ul.endettement { list-style: none; margin: 0; padding: 0; display: grid; gap: 14
 ol.mode { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; max-width: 75ch; }
 .saisie-releve td { vertical-align: middle; }
 .saisie-releve .saisie { max-width: 150px; margin-left: auto; }
+@media (max-width: 480px) { .saisie-releve :is(th, td) { padding-left: 4px; padding-right: 4px; font-size: var(--t-s); } .saisie-releve th { font-size: var(--t-xs); letter-spacing: 0; } .saisie-releve td .saisie { max-width: 112px; } .saisie-releve .saisie span { padding-right: 6px; } }
 .depot { margin-top: 10px; padding: 12px; border: 2px dashed var(--line); border-radius: 10px; }
 .depot.survol { border-color: var(--accent); background: var(--accent-soft); }
 .depot input[type="file"] { max-width: 100%; }
@@ -443,8 +446,15 @@ html.discret .apercu-brut td.nombre { filter: blur(6px); }
 .etape-ideale > h3 { display: flex; align-items: baseline; gap: 10px; margin: 18px 0 0; font-family: var(--font-display); font-size: var(--t-xl); }
 .etape-ideale > h3 .num { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: var(--t-m); flex: none; }
 .etape-ideale > p { margin: 0; color: var(--muted); font-size: var(--t-m); }
-.produits { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 12px; }
-.produit { display: grid; gap: 8px; align-content: start; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; min-width: 0; }
+.produits { align-items: start; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 12px; }
+.produit > summary { display: grid; grid-template-columns: minmax(0, 1fr) auto 12px; gap: 4px 10px; align-items: center; min-height: 48px; cursor: pointer; list-style: none; }
+.produit > summary::-webkit-details-marker { display: none; }
+.produit > summary::after { content: ""; grid-column: 3; grid-row: 1; width: 7px; height: 7px; border: solid var(--accent); border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-2px, -2px); }
+.produit[open] > summary::after { transform: rotate(-135deg); }
+.produit > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.produit .resume { grid-column: 1 / -1; color: var(--muted); font-size: var(--t-m); padding-bottom: 6px; } .produit[open] .resume { display: none; }
+.produit[open] { padding-bottom: 14px; } .produit > p, .produit > ul { margin: 0 0 8px; }
+.produit { align-content: start; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 4px 14px; min-width: 0; }
 .produit.fait { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
 .produit .tete { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
 .produit h4 { margin: 0; font-size: var(--t-l); }
@@ -452,7 +462,7 @@ html.discret .apercu-brut td.nombre { filter: blur(6px); }
 .produit .pourquoi { margin: 0; font-size: var(--t-m); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .chips li { font-size: var(--t-s); padding: 3px 8px; border-radius: 999px; background: var(--bg); color: var(--fg); }
-.pour-toi { display: flex; gap: 8px; align-items: flex-start; border-top: 1px solid var(--line); padding-top: 8px; font-size: var(--t-m); }
+.pour-toi { border-top: 1px solid var(--line); padding-top: 8px; font-size: var(--t-m); }
 .etat-pt { font-size: var(--t-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; padding: 3px 7px; border-radius: 6px; white-space: nowrap; flex: none; }
 .etat-pt.fait { background: var(--accent-soft); color: var(--accent); }
 .etat-pt.afaire { background: var(--act-soft); color: var(--act); }
@@ -688,12 +698,13 @@ html[data-niveau="debutant"] #profil details.pli > summary::before, html[data-ni
    « Modifications non enregistrées ». */
 .outils, .etats { display: flex; align-items: center; gap: 8px; } .etats { margin-left: auto; }
 .outils .assistant-bouton { min-height: 40px; white-space: nowrap; }
-header.top { align-items: center; gap: 8px 16px; }
+header.top { align-items: center; gap: 4px 16px; }
+html:not([data-vue="accueil"]) header.top .sous-titre { display: none; }
 nav.onglets a { padding: 10px 11px; }
 .ac-hero .lien-fiche { display: inline-block; padding: 13px 4px; margin: -13px 0; }
 .tiroir { flex: 1 1 100%; min-width: 0; display: flex; flex-direction: column; }
 .tiroir .ligne-actions { order: -1; }
-header.top nav.onglets { margin: 8px 0 16px; }
+header.top nav.onglets { margin: 4px 0 16px; }
 .icone { flex: none; }
 /* Accueil */
 .ac-grille { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
@@ -721,6 +732,10 @@ div.mvt, .mvt > summary { display: grid; grid-template-columns: minmax(0, 1fr) a
 .mvt-detail { background: var(--accent-soft); border-radius: 8px; padding: 8px 12px 10px; margin: 0 0 12px; font-size: var(--t-m); } .mvt-detail p { margin: 4px 0 0; } .mvt-detail ul { margin: 6px 0 0; padding-left: 18px; }
 .piste { grid-column: 2 / -1; display: grid; gap: 2px; } .piste-titre { font-family: var(--font-display); } .piste ul { margin: 2px 0 0; padding-left: 18px; }
 ol.a-faire .piste li { display: list-item; counter-increment: none; } ol.a-faire .piste li::before { content: none; }
+/* La réponse d'abord : première tuile en grand, sur toute la largeur */
+.tuile.cle { grid-column: 1 / -1; background: none; padding: 0 0 4px; } .tuile.cle b { font-size: var(--t-4xl); line-height: 1.2; }
+@media (max-width: 560px) { .tuile.cle ~ .tuile:last-child:nth-child(even) { grid-column: 1 / -1; } }
+details.methode { margin-top: 10px; }
 .ac-total { margin: 6px 0 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; color: var(--muted); }
 .ac-total b { font-family: var(--font-display); font-size: var(--t-4xl); line-height: 1.2; color: var(--fg); }
 .ac-etat { margin: 6px 0 0; font-weight: 600; }
@@ -873,9 +888,9 @@ ol.a-faire .piste li { display: list-item; counter-increment: none; } ol.a-faire
     <div id="ac-contenu"></div>
   </section>
   <section id="vue-profil" hidden>
-    <div class="etape"><p><b>Étape 1 sur 4.</b> Décris ta situation d'aujourd'hui. Les résultats se mettent à jour à chaque saisie, dans « <span data-lib="reequilibrage">Rééquilibrage</span> » et « <span data-lib="trajectoire">Trajectoire</span> ».</p></div>
+    <div class="etape"><p class="intro"><b>Étape 1 sur 4.</b> Décris ta situation : tout le site se met à jour à chaque saisie.</p></div>
     <div class="cta-decouverte" id="cta-decouverte" hidden>
-      <p><b id="cta-decouverte-titre">Nouveau ici ?</b> Réponds à 5 questions rapides : ton profil est pré-rempli avec des hypothèses prudentes et ton plan d'action s'affiche tout de suite.</p>
+      <p><b id="cta-decouverte-titre">Nouveau ici ?</b> Réponds à 5 questions : des hypothèses prudentes remplissent le reste.</p>
       <button type="button" class="principal" id="cta-decouverte-bouton"><svg class="icone" aria-hidden="true"><use href="#i-eclair"/></svg> Mon plan en 5 questions</button>
     </div>
     <div class="badge-avances" id="badge-avances" role="status" hidden>
@@ -1225,9 +1240,9 @@ ol.a-faire .piste li { display: list-item; counter-increment: none; } ol.a-faire
 
   <!-- ===================== 3. TRAJECTOIRE ===================== -->
   <section id="vue-trajectoire" hidden>
-    <div class="etape"><p><b>Étape 3 sur 4.</b> Quand acheter ta résidence principale, et comment ton patrimoine peut évoluer d'ici 70 ans, en suivant le plan.</p><a class="bouton" href="#reequilibrage">← <span data-lib="reequilibrage">Rééquilibrage</span></a></div>
+    <div class="etape"><p class="intro"><b>Étape 3 sur 4.</b> Ton achat et ton patrimoine dans le temps, en suivant le plan.</p></div>
     <div class="pile" id="achat-trajectoire" data-min="intermediaire" style="margin-bottom:16px"></div>
-    <div class="barre-actions">
+    <div class="barre-actions" data-min="intermediaire">
       <label class="coche" data-min="intermediaire"><input type="checkbox" id="t-reel" checked> En euros d'aujourd'hui (inflation déduite)</label>
       <label class="coche" data-min="intermediaire"><input type="checkbox" id="t-achat" checked> Inclure l'achat de la résidence</label>
     </div>
@@ -1237,15 +1252,16 @@ ol.a-faire .piste li { display: list-item; counter-increment: none; } ol.a-faire
 
   <!-- ===================== 4. RETRAITE ===================== -->
   <section id="vue-retraite" hidden>
-    <div class="etape" data-seul="debutant"><p><b>Étape 4 sur 4.</b> Une seule question : est-ce que ta retraite tient ? Tu choisis l'âge où tu veux arrêter de travailler et le revenu que tu veux par mois ; on te dit si l'argent suffit, et sinon ce qu'il faut changer.</p><a class="bouton" href="#trajectoire">← <span data-lib="trajectoire">Trajectoire</span></a></div>
-    <div class="etape" data-min="intermediaire"><p><b>Étape 4 sur 4.</b> Ta retraite par capitalisation : à partir de 64 ans, tu te verses chaque mois un revenu pris sur tes placements, sans compter sur la retraite publique. Combien peux-tu te verser, combien de temps l'argent dure-t-il, et que restera-t-il à transmettre ?</p><a class="bouton" href="#trajectoire">← <span data-lib="trajectoire">Trajectoire</span></a></div>
+    <div class="etape"><p class="intro"><b>Étape 4 sur 4.</b> Choisis ton âge et ton revenu : on te dit si l'argent suffit.</p></div>
     <div class="pile" id="contenu-retraite"></div>
+    <div class="etape" style="margin-top:16px"><a class="bouton" href="#trajectoire">← <span data-lib="trajectoire">Trajectoire</span></a></div>
   </section>
 
   <!-- ===================== TRANSMISSION ===================== -->
   <section id="vue-transmission" hidden>
     <div class="pile" id="contenu-transmission">
-      <section class="panneau" id="tm-avertissement" role="note"><p style="margin:0"><b>Estimation pédagogique à valeurs constantes, barèmes <span data-bareme="millesime"></span> ; ne remplace pas l'avis d'un notaire.</b></p></section>
+      <p class="intro" id="tm-avertissement" role="note"><b>Estimation à valeurs constantes, barèmes <span data-bareme="millesime"></span> :</b> ne remplace pas l'avis d'un notaire.</p>
+      <div class="pile" id="tm-resultat"></div>
       <div class="panneau"><fieldset>
         <legend>Situation familiale</legend>
         <p class="note tm-rappel" id="tm-rappel" style="margin:0"></p>
@@ -1265,7 +1281,6 @@ ol.a-faire .piste li { display: list-item; counter-increment: none; } ol.a-faire
             <div class="champ" id="tm-ch-donation-annee" data-min="avance"><label for="tm-don-annee">Année de cette donation</label><div class="saisie"><input id="tm-don-annee" type="number" min="1990" max="2100" step="1" data-p="succession.donationAnterieure.annee" placeholder="année"><span>en</span></div></div>
         </div>
       </fieldset></div>
-      <div class="pile" id="tm-resultat"></div>
       <div class="pile" id="tm-statuts" data-min="intermediaire"></div>
       <div class="pile" id="tm-partage" data-min="avance"></div>
       <div class="panneau" id="tm-donation" data-min="intermediaire"><fieldset>
@@ -1306,6 +1321,8 @@ ol.a-faire .piste li { display: list-item; counter-increment: none; } ol.a-faire
 
   <!-- ===================== MON PLAN ===================== -->
   <section id="vue-plan" hidden>
+    <div class="etape"><p class="intro">Les règles que suit tout le site. Ouvre une section pour la modifier.</p></div>
+    <div class="panneau apercu" id="apercu"></div>
     <div class="barre-actions">
       <button type="button" class="principal" id="btn-enregistrer">Enregistrer le plan</button>
       <button type="button" id="btn-annuler">Annuler les modifications</button>
@@ -1313,7 +1330,6 @@ ol.a-faire .piste li { display: list-item; counter-increment: none; } ol.a-faire
       <button type="button" id="btn-deplier-plan">Tout déplier</button>
       <span class="info-droits" id="info-droits"></span>
     </div>
-    <div class="panneau apercu" id="apercu"></div>
     <div class="reglages" id="reglages"></div>
   </section>
   </main>

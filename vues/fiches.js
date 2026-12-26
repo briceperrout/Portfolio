@@ -2,7 +2,8 @@
 // au démarrage) et n'a aucun effet de bord au niveau module. Elle importe ui/commun.js et les modules métier, et des
 // fonctions (jamais de const/let) d'app.js : import circulaire sûr car ces fonctions sont hissées.
 import { nomVue, texteAuNiveau } from "../niveaux.js";
-import { montrer, $, etat, echapper, GEOM, graduation, keur } from "../ui/commun.js";
+import { premierePhrase } from "../utilitaires.js";
+import { montrer, methode, ouvrirPli, suivrePlis, $, etat, echapper, GEOM, graduation, keur } from "../ui/commun.js";
 import { eur, pct, economieInteressement, capitalDe } from "../moteur.js";
 import { PFU, PRELEVEMENTS, foyerFiscal, decomposerSalaire, PLAFONDS, AV_DECES, TAUX_LIVRETS, enTaux } from "../fiscal.js";
 import { OFFRES_ACTIONS, PRIMES, ENTREPRISES } from "../entreprises.js";
@@ -244,23 +245,27 @@ export function rendreEpargneIdeale() {
     4: ["Les cadeaux fiscaux", "Ouvrir tôt pour prendre date, et laisser l'État payer une partie de ton épargne."],
     5: ["Quand le reste est en place", "Pour aller plus loin, une fois les bases solides."],
   };
-  const carte = (x) => `<article class="produit ${x.statut}">
-      <div class="tete"><h4>${lienFiche(x.fiche, echapper(x.nom))}</h4><span class="etiquette ${x.badge === "Indispensable" ? "projet" : x.badge.startsWith("Si") ? "action" : ""}">${echapper(x.badge)}</span></div>
+  // Repliée : le nom, où tu en es, et ce qu'il reste à faire ; ouverte : à quoi ça sert, les chiffres, ta situation, la fiche
+  const carte = (x) => `<details class="produit ${x.statut}" data-pli="ideal-${x.fiche}-${echapper(x.nom)}"${ouverts.has(x.nom) ? " open" : ""}>
+      <summary><h4>${echapper(x.nom)}</h4><span class="etat-pt ${x.statut}">${PASTILLES[x.statut]}</span>${["afaire", "verifier"].includes(x.statut) ? `<span class="resume">${echapper(premierePhrase(x.texte))}</span>` : ""}</summary>
       <p class="pourquoi">${texteLie(x.pourquoi, x.fiche)}</p>
-      <ul class="chips">${x.chips.map((c) => `<li>${echapper(c)}</li>`).join("")}</ul>
-      <div class="pour-toi"><span class="etat-pt ${x.statut}">${PASTILLES[x.statut]}</span><span>${echapper(x.texte)}</span></div>
-    </article>`;
+      <ul class="chips"><li><b>${echapper(x.badge)}</b></li>${x.chips.map((c) => `<li>${echapper(c)}</li>`).join("")}</ul>
+      <p class="pour-toi">${echapper(x.texte)}</p>
+      <p class="fiche">${lienFiche(x.fiche)}</p>
+    </details>`;
+  const ouverts = new Set([...el.querySelectorAll("details.produit[open] h4")].map((h) => h.textContent)); // un nouveau rendu garde ce qui est ouvert
   const perdu = argentPerdu(res);
   const totalPerdu = perdu.reduce((t, x) => t + (x[1] ?? 0), 0);
   el.innerHTML = `
+    <p class="intro">Les placements à avoir, dans l'ordre où les remplir. Touche un nom pour le détail.</p>
     <section class="panneau">
       <div class="ideal-tete">
-        <div><h2>L'épargne idéale</h2>
-          <p>Les placements qu'il faut avoir et dont il faut profiter quand on y a droit, dans l'ordre où les remplir. C'est la logique de ton plan : d'abord la sécurité, puis l'argent offert, puis la bourse dans les enveloppes les moins imposées. Pour chacun, où tu en es d'après ton profil.</p></div>
+<div><h2>Où tu en es</h2>
+          <p>La sécurité d'abord, puis l'argent offert, puis la bourse dans les enveloppes les moins imposées.</p></div>
         <div class="score"><b>${faits} / ${concernes.length}</b><span>placements qui te concernent déjà en place</span><span class="jauge"><span style="width:${part}%;background:var(--accent)"></span></span></div>
       </div>
     </section>
-    <section class="panneau bandeau-frais"><h3>⚠︎ Attention aux frais</h3><p class="small" style="margin:0">Pour chaque placement ci-dessous, ouvre-le là où les frais sont bas : 0 % sur les versements, environ 0,5 % par an, des ETF. Avec 2 % de frais par an au lieu de 0,5 %, 100 € par mois pendant 30 ans donnent 69 400 € au lieu de 91 400 €. <a class="lien-fiche" href="#fiche-frais">Tout sur les frais</a></p></section>
+    <section class="panneau bandeau-frais"><h3>⚠︎ Attention aux frais</h3><p class="small" style="margin:0">Ouvre chaque placement là où les frais sont bas : 0 % sur les versements, environ 0,5 % par an, des ETF. <a class="lien-fiche" href="#fiche-frais">Tout sur les frais</a></p>${methode("Avec 2 % de frais par an au lieu de 0,5 %, 100 € par mois pendant 30 ans donnent 69 400 € au lieu de 91 400 €.", "Pourquoi ?")}</section>
     ${perdu.length ? `<section class="panneau attention"><h3 style="margin:0 0 8px">Ce que tu laisses sur la table</h3>
       <div class="table-wrap"><table class="table-perdu"><tbody>${perdu.map(([t, m, f]) => `<tr><td>${lienFiche(f, echapper(t))}</td><td class="m">${m == null ? "à vérifier" : `${eur(m)} par an`}</td></tr>`).join("")}</tbody></table></div>
       ${totalPerdu > 0.5 ? `<p class="small" style="margin:8px 0 0">Au moins <b>${eur(totalPerdu)} par an</b>, soit ${eur(totalPerdu * 10)} sur 10 ans sans compter ce que cet argent aurait rapporté.</p>` : ""}</section>` : ""}
@@ -268,15 +273,15 @@ export function rendreEpargneIdeale() {
       const items = L.filter((x) => x.etape === Number(n));
       return items.length ? `<section class="etape-ideale"><h3><span class="num">${n}</span>${titre}</h3><p>${intro}</p><div class="produits">${items.map(carte).join("")}</div></section>` : "";
     }).join("")}
-    <section class="panneau" style="margin-top:18px"><h3 style="margin:0 0 8px">Les règles d'or</h3>
+    <section class="panneau">${ouvrirPli("ideal-regles", "Les règles d'or", "5 réflexes")}
       <ul class="points">
         <li>Ouvre tôt le PEA et l'assurance-vie, même avec 10 € : leurs avantages fiscaux dépendent de leur âge, pas du montant.</li>
         <li>Programme des versements automatiques chaque mois, le lendemain de la paie : on n'épargne pas ce qui reste, on dépense ce qui reste.</li>
         <li>Pas plus d'un mois de dépenses sur le compte courant : au-delà, l'argent perd de la valeur avec l'inflation.</li>
         <li>Ne jamais vendre sa bourse dans une crise : c'est l'épargne de sécurité qui paie les imprévus (voir la simulation de crise dans Trajectoire).</li>
         <li>Fuir les frais : pas de frais d'entrée sur une assurance-vie, des ETF plutôt que des fonds à 2 % par an.</li>
-      </ul></section>
-    <section class="panneau"><h3 style="margin:0 0 8px">À éviter</h3>
+      </ul></details></section>
+    <section class="panneau">${ouvrirPli("ideal-eviter", "À éviter", "5 pièges")}
       <ul class="points">
         <li>Les produits « garantis » à rendement mirobolant, les placements promis sur les réseaux sociaux, le trading de produits complexes.</li>
         <li>Les contrats vendus en agence avec 3 à 5 % de frais sur chaque versement.</li>
@@ -417,7 +422,7 @@ export function rendreFiches() {
   const f = CONTENU_FICHES.find((x) => x.id === id);
   const verifie = new Date(VERIFIE_LE + "T12:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
   if (!f) {
-    const intro = `<p class="note" style="margin:0 0 12px">Un mémo par compte : ce que c'est, où l'ouvrir, comment faire, et ce que ton plan prévoit. Les mots compliqués sont expliqués dans le lexique. Informations vérifiées le ${verifie}.</p>`;
+    const intro = `<p class="intro" style="margin:0 0 12px">Un mémo par compte : ce que c'est, où l'ouvrir, ce que ton plan prévoit.</p>`;
     const tout = `<div class="cartes">${CONTENU_FICHES.filter((x) => x.guide || HAUT_FICHES.includes(x.id)).map((x) => `<a class="carte carte-guide" href="#fiche-${x.id}"><span class="etiquette projet">${x.id === "a-propos" ? "À propos" : x.guide ? "À lire en premier" : x.id === "risques" ? "Se protéger" : x.id === "net-impot" ? "Comprendre sa paie" : x.id === "frais" ? "Attention aux frais" : "Les mots expliqués"}</span><h2>${x.titre}</h2><p>${echapper(x.accroche)}</p></a>`).join("")}</div>
       <h3 class="annee" style="margin:20px 0 8px">Une fiche par compte</h3>
       <div class="cartes">${CONTENU_FICHES.filter((x) => !x.guide && !HAUT_FICHES.includes(x.id)).map((x) => `<a class="carte" href="#fiche-${x.id}"><h2>${x.titre}</h2><p>${echapper(x.accroche)}</p></a>`).join("")}</div>`;
@@ -441,13 +446,14 @@ export function rendreFiches() {
     <section><h3>L'essentiel</h3><dl class="essentiel">${f.essentiel.map(([k, v]) => `<div><dt>${k}</dt><dd>${L(v)}</dd></div>`).join("")}</dl></section>
     ${f.sections.map((sec) => `<section><h3>${sec.titre}</h3>${sec.special === "entreprises" ? blocEntreprises() : sec.special === "top3" ? blocTop3(f) : sec.special === "primes" ? blocPrimes() : sec.special === "simulateurFrais" ? blocSimulateurFrais() : ""}${sec.points ? `<${sec.ordonne ? "ol" : "ul"} class="points">${sec.points.map((p) => `<li>${L(p)}</li>`).join("")}</${sec.ordonne ? "ol" : "ul"}>` : ""}${sec.tableau ? `<div class="table-wrap"><table class="tableau-fiche"><thead><tr>${sec.tableau.entetes.map((h) => `<th>${echapper(h)}</th>`).join("")}</tr></thead><tbody>${sec.tableau.lignes.map((l) => `<tr>${l.map((c, i) => `<td${i === 0 ? ' class="fort"' : ""}>${L(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : ""}</section>`).join("")}
     ${f.etapes?.length ? `<section><h3>Étapes</h3><ol class="points">${f.etapes.map((p) => `<li>${L(p)}</li>`).join("")}</ol></section>` : ""}
-    ${f.attention?.length ? `<section class="vigilance"><h3>Points de vigilance</h3><ul class="points">${f.attention.map((p) => `<li>${L(p)}</li>`).join("")}</ul></section>` : ""}
+    ${f.attention?.length ? `<section class="vigilance"><h3>Points de vigilance</h3><ul class="points">${f.attention.map((p) => `<li>${L(p)}</li>`).join("")}</ul></details></section>` : ""}
     <p class="note">${f.guide || f.id === "lexique" ? `Mis à jour le ${verifie}.` : `Informations vérifiées le ${verifie}. Taux, plafonds et fiscalité évoluent : les revérifier avant d'agir. Les plateformes citées sont des exemples, pas des recommandations.`}${f.sources.length ? ` Sources : ${f.sources.map(([t, u]) => `<a href="${u}" target="_blank" rel="noopener">${echapper(t)}</a>`).join(" · ")}.` : ""}</p>
   </article>`;
 }
 
 // Écouteurs des fiches, de l'épargne idéale (entreprises) et du simulateur de frais, attachés une seule fois au démarrage par app.js
 export function monterFiches() {
+  suivrePlis($("#vue-ideale"));
   document.addEventListener("click", (ev) => {
     const b = ev.target.closest?.("[data-entreprise]");
     if (!b) return;

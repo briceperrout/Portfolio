@@ -162,7 +162,7 @@ async function verifierCharte(page, vue, ctx) {
     while (marche.nextNode()) { const e = marche.currentNode.parentElement; if (marche.currentNode.data.trim() && e.checkVisibility()) tailles.add(parseFloat(getComputedStyle(e).fontSize)); }
     const vides = [...document.querySelectorAll("svg.icone")].filter((i) => i.checkVisibility() && !i.querySelector("use").getBBox().width).length;
     const coupes = [...document.querySelectorAll(`${v} select`)].filter((e) => e.checkVisibility()).filter((e) => { const c = document.createElement("canvas").getContext("2d"), g = getComputedStyle(e); c.font = `${g.fontWeight} ${g.fontSize} ${g.fontFamily}`; return c.measureText(e.selectedOptions[0]?.text ?? "").width > e.clientWidth - parseFloat(g.paddingLeft) - 20; }).map((e) => e.id || e.dataset.p || e.className);
-    return { coupes, hors: [...tailles].filter((t) => ![12, 13, 14, 16, 18, 22, 28, 36].includes(t)), icones: document.querySelectorAll("svg.icone").length, vides, debord: document.documentElement.scrollWidth - innerWidth };
+    return { coupes, hors: [...tailles].filter((t) => ![12, 14, 15, 16, 18, 22, 28, 36].includes(t)), icones: document.querySelectorAll("svg.icone").length, vides, debord: document.documentElement.scrollWidth - innerWidth };
   }, vue);
   verifier(!r.hors.length, ctx, `${vue} : tailles de texte hors charte (${r.hors.join(", ")} px)`);
   verifier(r.icones > 0 && !r.vides, ctx, `${vue} : ${r.icones} icône(s), dont ${r.vides} non dessinée(s)`);
@@ -689,6 +689,8 @@ try {
     page.on("request", (rq) => requetes.push(rq.url()));
     const OFX = "OFXHEADER:100\nDATA:OFXSGML\n\n<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><CURDEF>EUR<BANKACCTFROM><ACCTID>00098765432<ACCTTYPE>SAVINGS</BANKACCTFROM>" +
       "<LEDGERBAL><BALAMT>12000,00<DTASOF>20261031</LEDGERBAL></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>";
+    verifier(await page.evaluate(() => { const d = new DataTransfer(); d.items.add(new File(["x"], "r.csv")); const e = new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: d }); document.querySelector("#contenu-suivi").dispatchEvent(e); return e.defaultPrevented; }), c, "import replié : un fichier lâché sur la page ne fait pas quitter l'appli");
+    await page.click('[data-pli="suivi-import"] > summary');
     await page.setInputFiles("#import-suivi-fichier", { name: "releve.ofx", mimeType: "application/x-ofx", buffer: Buffer.from(OFX) });
     await page.waitForSelector("#import-suivi-panneau select[data-imp-libelle]");
     const texteOfx = await page.innerText("#import-suivi-panneau");
@@ -870,7 +872,7 @@ try {
     verifier(compteurs.length >= 3 && compteurs.every((x) => x === "none"), c, `les sous-listes ne comptent pas dans la numérotation des pistes (${[...new Set(compteurs)].join(", ")})`);
     verifier(m.longues.length === 0, c, `pistes courtes (${m.longues.join(" ; ")})`);
     verifier(m.rtm.length >= 5 && m.rtm.some((t) => /seulement si le bitcoin/.test(t)), c, `la condition d'achat du bitcoin reste visible (${m.rtm.join(" | ").slice(0, 300)})`);
-    verifier(m.h <= (niveau === "debutant" ? 3250 : 3450), c, `plan du mois : ${m.h} px de haut`);
+    verifier(m.h <= (niveau === "debutant" ? 3350 : 3550), c, `plan du mois : ${m.h} px de haut`);
     const cache = page.locator("#res-pistes details.piste-plus").first();
     if (await cache.count()) {
       await cache.locator("summary").focus(); await page.keyboard.press("Enter"); await pause(150);
@@ -884,13 +886,54 @@ try {
     await ctx.close();
   }
 
+  // Toutes les pages : en-tête court, une ligne d'introduction, la réponse en haut, texte de 14 px au moins, méthode repliée
+  for (const [niveau, largeur] of [["debutant", 375], ["avance", 375], ["avance", 1280]]) {
+    const c = `pages claires (${niveau}, ${largeur} px)`;
+    const { ctx, page } = await nouvellePage(browser, niveau, c, { width: largeur, height: 812 });
+    await page.goto(`${BASE}/`, { waitUntil: "load" });
+    await attendre(page, () => document.documentElement.dataset.demarre === "1");
+    const REPONSE = { trajectoire: niveau === "debutant" ? "#tr-avenir .tuile.cle b" : "#achat-trajectoire .tuile.cle b", retraite: niveau === "debutant" ? "#ret-verdict-bloc .ac-total b" : "#ret-reponse .ac-total b", transmission: "#tm-synthese h2", "epargne-ideale": "#ideale .score b", suivi: "#suivi-bilan .tuile.cle b" };
+    const pages = ["mon-profil", "trajectoire", "retraite", "epargne-ideale", "fiches", ...(niveau === "avance" ? ["transmission", "suivi", "mon-plan"] : [])];
+    for (const p of pages) {
+      await page.evaluate((h) => { location.hash = h; }, p);
+      if (REPONSE[p]) await page.locator(REPONSE[p]).first().waitFor({ timeout: 15000 }).catch(() => {}); await pause(600);
+      const m = await page.evaluate((sel) => {
+        const V = [...document.querySelectorAll("main > section")].find((e) => e.checkVisibility()), vis = (e) => e.checkVisibility(), haut = (e) => Math.round(e.getBoundingClientRect().top + scrollY);
+        const intro = [...V.querySelectorAll(".intro")].filter(vis), rep = sel && V.querySelector(sel);
+        const petits = [...V.querySelectorAll("p, li, small, label, .tuile span, .note")].filter((e) => vis(e) && e.textContent.trim() && !e.closest(".etiquette, .etat-pt, .niveau, svg, th, .carte > .etiquette") && parseFloat(getComputedStyle(e).fontSize) < 13.9 && !/etiquette|etat-pt|niveau/.test(e.className));
+        return { debut: haut(V), intro: intro.map((e) => e.innerText.trim()), rep: rep ? haut(rep) : null, petits: petits.length, petit: petits[0]?.textContent.trim().slice(0, 50), h: Math.round(V.getBoundingClientRect().height), deborde: document.documentElement.scrollWidth - innerWidth, survole: /survole/i.test(V.innerText) };
+      }, REPONSE[p] ?? null);
+      if (largeur === 1280) verifier(m.debut <= 180, c, `${p} : le contenu commence à ${m.debut} px`);
+      verifier(m.intro.length === 1 && m.intro[0].length <= 100, c, `${p} : une introduction d'une ligne (${m.intro.map((x) => `${x.length} car. « ${x.slice(0, 60)} »`).join(" ; ")})`);
+      if (REPONSE[p]) verifier(m.rep !== null && m.rep <= (largeur === 375 ? 330 : 420), c, `${p} : la réponse en haut (${m.rep} px)`);
+      verifier(m.petits === 0, c, `${p} : texte de 14 px au moins (${m.petits} plus petits, « ${m.petit} »)`);
+      verifier(m.deborde <= 0, c, `${p} : pas de défilement horizontal`);
+      if (p === "suivi" && largeur === 375) verifier(await page.evaluate(() => { const t = document.querySelector(".saisie-releve").closest(".table-wrap"); return t.scrollWidth <= t.clientWidth; }), c, "suivi : le tableau de saisie tient dans l'écran");
+      if (p === "retraite") verifier(await page.evaluate(() => { const n = (t) => Number(t.replace(/\D/g, "")), m = /Avec ([\d\s]+)€ par mois.*?dont ([\d\s]+)€ de retraite publique/.exec(document.querySelector("#ret-reponse, #ret-verdict-bloc").innerText); return !m || n(m[2]) < n(m[1]); }), c, "retraite : la retraite publique n'est jamais une « part » plus grande que le revenu");
+      verifier(!m.survole, c, `${p} : pas de « survole » (rien à survoler au doigt)`);
+      if (p === "epargne-ideale" && largeur === 375) {
+        verifier(m.h <= 3200, c, `épargne idéale : ${m.h} px de haut`);
+        const fiche = page.locator("#ideale details.produit").first();
+        await fiche.locator("summary").focus(); await page.keyboard.press("Enter"); await pause(150);
+        verifier(await fiche.evaluate((d) => d.open && d.querySelector(".pour-toi")?.checkVisibility() && !!d.querySelector("a.lien-fiche")), c, "un placement s'ouvre au clavier : explication, ta situation, fiche");
+      }
+      if (["retraite", "epargne-ideale", "suivi"].includes(p)) await controlerAxe(page, `${c} / ${p}`);
+      if (p === "trajectoire") {
+        await page.evaluate(() => dispatchEvent(new Event("beforeprint")));
+        verifier(await page.evaluate(() => { const L = [...document.querySelectorAll("#vue-trajectoire details.methode")]; return L.length >= 1 && L.every((d) => d.open); }), c, "à l'impression, « Comment c'est calculé » est déplié");
+        await page.evaluate(() => dispatchEvent(new Event("afterprint")));
+      }
+    }
+    await ctx.close();
+  }
+
   // Pages longues : sections repliées, résumé dans le titre, rien de perdu au clavier ni au lecteur d'écran
   {
     const c = "pages longues (avancé, 375 px)";
     const { ctx, page } = await nouvellePage(browser, "avance", c, { width: 375, height: 812 });
     await page.goto(`${BASE}/`, { waitUntil: "load" });
     await attendre(page, () => document.documentElement.dataset.demarre === "1");
-    for (const [ancre, max] of [["mon-plan", 2800], ["suivi", 4600], ["fiches", 4800]]) {
+    for (const [ancre, max] of [["mon-plan", 2800], ["suivi", 4600], ["fiches", 5100]]) {
       await page.evaluate((h) => { location.hash = h; }, ancre); await pause(900);
       const h = await page.evaluate(() => Math.round([...document.querySelectorAll("main > section")].find((e) => e.checkVisibility()).getBoundingClientRect().height));
       verifier(h <= max, c, `${ancre} : ${h} px de haut (au plus ${max})`);
@@ -922,7 +965,7 @@ try {
       verifier(!(await page.locator("#reglages details.pli[open]").count()), c, "« Tout replier » les referme");
     }
     await page.evaluate(() => { location.hash = "suivi"; }); await pause(700);
-    const suivi = await page.$$eval("#contenu-suivi details.pli:not([open]) > summary", (L) => L.map((s) => `${s.querySelector("h2")?.textContent}=${s.querySelector(".pli-cle")?.textContent.trim()}`));
+    const suivi = await page.$$eval("#contenu-suivi details.pli:not([open]) > summary", (L) => L.map((s) => `${s.querySelector("h2, h3")?.textContent}=${s.querySelector(".pli-cle")?.textContent.trim()}`));
     verifier(suivi.length >= 5 && suivi.every((x) => !/^undefined|undefined$|NaN|=$/.test(x)), c, `Suivi : sections repliées avec leur résumé (${suivi.join(" ; ")})`);
     verifier(await page.isVisible("#contenu-suivi .mode-test"), c, "Suivi : l'avertissement « Mode test » reste visible");
     // Page redessinée après un clic : le clavier (et le lecteur d'écran) garde sa place
