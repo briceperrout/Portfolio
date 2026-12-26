@@ -208,7 +208,7 @@ test("synchro : fusion stable (aucun aller-retour sans fin)", () => {
 test("fiches : chiffres et hébergement exacts, plus aucun compte Claude dans le mode d'emploi", () => {
   const texte = (id) => JSON.stringify(FICHES.find((f) => f.id === id));
   assert.ok(!/Claude|menu « Partager »/.test(texte("mode-emploi")));
-  assert.match(texte("a-propos"), /GitHub Pages/);
+  assert.match(texte("a-propos"), /hébergé par Render/);
   assert.match(texte("risques"), /Linxea Spirit 2 est assuré par Spirica/);
   assert.match(texte("livret-bancaire"), new RegExp(`imposés à ${enTaux(PFU)}`));
   for (const f of FICHES) for (const s of f.sections ?? []) for (const h of s.tableau?.entetes ?? []) assert.ok(h.trim(), `en-tête de tableau vide : ${f.id}`);
