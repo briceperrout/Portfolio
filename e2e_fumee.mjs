@@ -368,6 +368,23 @@ try {
     await ctx.close();
   }
 
+  // renvois vers une page : le nom affiché au niveau choisi (Débutant : « Ma situation », pas « Mon profil »)
+  {
+    const c = "noms des pages (debutant, 375 px)";
+    const { ctx, page } = await nouvellePage(browser, "debutant", c, { width: 375, height: 812 });
+    await page.goto(`${BASE}/#epargne-ideale`, { waitUntil: "load" });
+    await attendre(page, () => /argent offert/.test(document.querySelector("#ideale")?.textContent ?? ""));
+    for (const h of ["epargne-ideale", "fiche-per", "fiche-epargne-salariale", "fiche-residence", "fiche-livrets"]) {
+      await page.evaluate((x) => { location.hash = x; }, h); await pause(400);
+      const t = await page.evaluate(() => [...document.querySelectorAll('[id^="vue-"]')].find((v) => v.getClientRects().length)?.textContent ?? "");
+      const faux = t.match(/.{0,20}(«\s?(Mon profil|Trajectoire|Rééquilibrage|Retraite)\s?»|onglet (Trajectoire|Rééquilibrage|Retraite)).{0,10}/);
+      verifier(t.length > 300 && !faux, c, `${h} : renvoi vers une page qui a un autre nom (${faux?.[0] ?? `${t.length} caractères`})`);
+    }
+    verifier(/« ?Ma situation ?» \(au niveau Intermédiaire\)/.test((await page.textContent("#ideale")).replace(/\u00a0/g, " ")), c, "Épargne idéale : un réglage absent du niveau Débutant dit à quel niveau il se trouve");
+    await page.evaluate(() => { location.hash = "fiche-mode-emploi"; }); await pause(400);
+    verifier(/«\s?Mon profil\s?»/.test(await page.textContent("#contenu-fiches")), c, "le mode d'emploi garde les deux noms, puisqu'il les explique");
+    await ctx.close();
+  }
   // Accueil : première page, mêmes chiffres à tous les niveaux et que dans les autres onglets
   // nom du profil dès le premier affichage, et personne déjà à la retraite (72 ans, pension de 2 200 €) aux trois niveaux
   for (const niveau of NIVEAUX) {

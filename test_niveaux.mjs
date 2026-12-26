@@ -2,7 +2,7 @@
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { PLAN } from "./plan.js";
 import { analyser, GROUPES_PLACEMENTS, totalGroupe, repartirGroupe, repartirCapitalPrudent } from "./moteur.js";
-import { NIVEAUX, INFOS_NIVEAUX, MATRICE, COMPTES_AUTRES, LIBELLES_VUES, nomVue, nomCourt, libelleOnglet, suiteVue, rang, visible, reglagesAvancesActifs, niveauLePlusBas, texteAuNiveau } from "./niveaux.js";
+import { NIVEAUX, INFOS_NIVEAUX, MATRICE, COMPTES_AUTRES, LIBELLES_VUES, nomVue, nomCourt, libelleOnglet, suiteVue, rang, visible, reglagesAvancesActifs, niveauLePlusBas, texteAuNiveau, nomsAuNiveau } from "./niveaux.js";
 
 export const resultats = { ok: 0, echecs: [] };
 const verifier = (condition, message) => { if (condition) resultats.ok++; else resultats.echecs.push(message); };
@@ -34,6 +34,9 @@ verifier(NIVEAUX.every((n) => INFOS_NIVEAUX[n]?.nom && INFOS_NIVEAUX[n]?.descrip
   }
   verifier(dit("intermediaire", /bloc « Ton employeur »/).length === 1, "intermédiaire : consigne directe vers le bloc visible");
   egal(texteAuNiveau({ texte: "a" }, "debutant"), "a", "texteAuNiveau : sans variante, texte inchangé");
+  const renvoi = "Dans « Mon profil », puis « Trajectoire » (onglet Retraite, l'onglet « Rééquilibrage ») ; « Mon plan » et la retraite.";
+  egal(nomsAuNiveau(renvoi, "debutant"), "Dans « Ma situation », puis « Mon avenir » (onglet Ma retraite, l'onglet « Mon plan du mois ») ; « Mon plan » et la retraite.", "nomsAuNiveau : noms des pages du niveau Débutant");
+  egal([nomsAuNiveau(renvoi, "intermediaire"), nomsAuNiveau(renvoi, "avance")], [renvoi, renvoi], "nomsAuNiveau : texte inchangé aux autres niveaux");
 }
 
 // ---------------------------------------------------------------- cohérence MATRICE ↔ index.html

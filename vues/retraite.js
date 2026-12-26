@@ -352,7 +352,7 @@ function rendreRetraiteDebutant() {
   const lignePension = mode === "zero" ? "Retraite publique : non comptée (réglage prudent, modifiable en niveau Intermédiaire)."
     : R.pension > 0 && dejaRetraite() && mode === "auto" ? `Retraite publique : ${eur(R.pension)}/mois. ${NOTE_PENSION_TOUCHEE}`
     : R.pension > 0 ? `Retraite publique ${mode === "auto" ? "estimée" : "comptée (montant saisi en niveau Intermédiaire)"} : ${eur(R.pension)}/mois${desQuand(R)}.`
-    : "Retraite publique : pas encore estimée (indique ton salaire dans « Mon profil »). Pour l'instant, tes placements paient tout.";
+    : `Retraite publique : pas encore estimée (indique ton salaire dans « ${nomVue("profil", niveauCourant())} »). Pour l'instant, tes placements paient tout.`;
   const proba = R.probaDure, k = verdictRetraite(proba);
   const probaTxt = formulerChances(proba);
   const capR = reel(C[R.iR].financier, R.iR);

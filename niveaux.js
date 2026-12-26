@@ -53,6 +53,14 @@ export const LIBELLES_VUES = {
 const entree = (vue, niveau) => LIBELLES_VUES[vue]?.[NIVEAUX.includes(niveau) ? niveau : "avance"];
 /** Nom de la vue au niveau donné (« Mon plan du mois »). Vue inconnue : chaîne vide. */
 export const nomVue = (vue, niveau) => entree(vue, niveau)?.nom ?? "";
+/**
+ * Texte écrit avec les noms Avancé (« Mon profil », « Trajectoire »…, ou « onglet Trajectoire ») : mêmes renvois, avec les noms du niveau donné.
+ * @param {string} texte @param {string} niveau
+ */
+export const nomsAuNiveau = (texte, niveau) => ["profil", "reequilibrage", "trajectoire", "retraite"].reduce((t, vue) => {
+  const avant = nomVue(vue, "avance"), apres = nomVue(vue, niveau);
+  return avant === apres ? t : t.replace(new RegExp(`(«\\s?|onglet )${avant}(?![\\wÀ-ÿ])`, "g"), `$1${apres}`);
+}, texte);
 /** Libellé de l'onglet : numéroté pour les 4 étapes (« 2. Mon plan du mois »), sinon le nom seul. */
 export const libelleOnglet = (vue, niveau) => { const n = LIBELLES_VUES[vue]?.n; return n ? `${n}. ${nomVue(vue, niveau)}` : nomVue(vue, niveau); };
 /** Texte du bouton « Étape N : … → » (sans l'« Étape N : » ni la flèche). */

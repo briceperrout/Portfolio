@@ -358,6 +358,10 @@ details.autres-actions { margin-top: 12px; }
 details.autres-actions > summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: var(--t-m); }
 details.autres-actions > ol.a-faire { margin-top: 12px; }
 details.toutes-fiches > summary { cursor: pointer; color: var(--accent); font-size: var(--t-l); }
+details > summary.small, details.toutes-fiches > summary { list-style: none; cursor: pointer; }
+details > summary.small::-webkit-details-marker, details.toutes-fiches > summary::-webkit-details-marker { display: none; }
+details > summary.small::before, details.toutes-fiches > summary::before { content: ""; display: inline-block; vertical-align: 2px; width: 6px; height: 6px; margin: 0 9px 0 2px; border: solid var(--accent); border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+details[open] > summary.small::before, details.toutes-fiches[open] > summary::before { transform: rotate(45deg); }
 ul.familles { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 8px; font-size: var(--t-m); }
 ul.familles li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; align-items: baseline; }
 .compte-titre { display: flex; align-items: baseline; gap: 8px; }

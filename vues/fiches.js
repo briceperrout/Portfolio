@@ -1,7 +1,7 @@
 // Règle d'architecture : une vue exporte rendre<Nom>() et monter<Nom>() (écouteurs, appelée une seule fois par app.js
 // au démarrage) et n'a aucun effet de bord au niveau module. Elle importe ui/commun.js et les modules métier, et des
 // fonctions (jamais de const/let) d'app.js : import circulaire sûr car ces fonctions sont hissées.
-import { nomVue, texteAuNiveau } from "../niveaux.js";
+import { nomVue, nomsAuNiveau, texteAuNiveau } from "../niveaux.js";
 import { premierePhrase } from "../utilitaires.js";
 import { montrer, methode, ouvrirPli, suivrePlis, $, etat, echapper, GEOM, graduation, keur } from "../ui/commun.js";
 import { eur, pct, economieInteressement, capitalDe } from "../moteur.js";
@@ -131,7 +131,7 @@ function produitsIdeaux(res) {
   const cible = (envs) => res.reeq.comptes.filter((c) => envs.includes(c.enveloppe)).reduce((t, c) => t + c.cible, 0);
   const tmi = p.tmi !== "" && p.tmi != null ? Number(p.tmi) : null;
   const age = Number(p.age) || 30;
-  const L = [];
+  const L = [], masque = niveauCourant() === "debutant" ? " (au niveau Intermédiaire)" : ""; // « Ton employeur » et « Tes impôts » n'y sont pas affichés
 
   // 1. Le coussin de sécurité
   const lep = P.lep ?? 0;
@@ -158,8 +158,8 @@ function produitsIdeaux(res) {
   L.push({ etape: 2, id: "abondement", nom: "Épargne salariale avec abondement (PEE, PER d'entreprise)", fiche: "epargne-salariale", badge: "Si ton employeur le propose",
     pourquoi: "Le seul placement qui double ton argent le jour même : ton employeur ajoute jusqu'à 3 € pour chaque euro versé. Aucun autre produit ne rapporte autant.",
     chips: ["Jusqu'à +300 % immédiat", "Pas d'impôt sur le revenu", "Souvent 500 à 4 000 €/an offerts", "Bloqué 5 ans ou jusqu'à la retraite"],
-    ...(acces === "?" && SANS_EMPLOYEUR.includes(p.statutPro) ? { statut: "non", texte: "L'abondement vient d'un employeur. Si tu en as un, indique-le dans « Mon profil »." }
-      : acces === "?" ? { statut: "verifier", texte: "Demande à ton employeur s'il propose un PEE ou un PER d'entreprise avec abondement, puis indique-le dans « Mon profil »." }
+    ...(acces === "?" && SANS_EMPLOYEUR.includes(p.statutPro) ? { statut: "non", texte: `L'abondement vient d'un employeur. Si tu en as un, indique-le dans « Mon profil »${masque}.` }
+      : acces === "?" ? { statut: "verifier", texte: `Demande à ton employeur s'il propose un PEE ou un PER d'entreprise avec abondement, puis indique-le dans « Mon profil »${masque}.` }
       : acces === "non" ? { statut: "non", texte: "Ton employeur n'en propose pas. Si tu changes d'emploi, pose la question." }
       : !ab ? { statut: "verifier", texte: "Tu as un plan, mais pas d'abondement indiqué : vérifie le règlement du plan." }
       : ab.complet ? { statut: "fait", texte: `Tu touches tout l'abondement : ${eur(ab.abondementAn)} offerts par an.` }
@@ -182,7 +182,7 @@ function produitsIdeaux(res) {
     pourquoi: "L'État paie une partie de ton épargne : chaque versement baisse ton impôt de 30 à 45 %, et l'argent est investi en bourse jusqu'à la retraite (ou l'achat de ta résidence principale).",
     chips: ["−30 à −45 % d'impôt", "Investi en ETF", "Bloqué jusqu'à la retraite", "Plafond sur l'avis d'impôt"],
     ...(p.refusPER ? { statut: "non", texte: `Tu l'as écarté${per?.economiePossible > 0.5 ? ` : environ ${eur(per.economiePossible)} d'impôt par an laissés de côté` : ""}.` }
-      : tmi == null ? { statut: "verifier", texte: "Indique ta tranche d'imposition dans « Mon profil » pour savoir s'il vaut le coup." }
+      : tmi == null ? { statut: "verifier", texte: `Indique ta tranche d'imposition dans « Mon profil »${masque} pour savoir s'il vaut le coup.` }
       : per?.actif ? ((P.per ?? 0) > 0 ? { statut: "fait", texte: `Ouvert. Le plan y verse ${eur(per.mensuel)} par mois : environ ${eur(per.economie)} d'impôt en moins par an${per.exact ? "" : " (estimation à ta tranche)"}.` }
         : { statut: "afaire", texte: `À ouvrir : ${eur(per.mensuel)} par mois, environ ${eur(per.economie)} d'impôt en moins par an${per.exact ? "" : " (estimation à ta tranche)"}.` })
       : per?.raison === "pas-de-flux-bourse" ? { statut: "plustard", texte: `Intéressant pour toi : ${calcul} Mais pour l'instant toute ton épargne va à la sécurité ou à l'apport ; le plan commencera le PER ensuite.` }
@@ -235,7 +235,7 @@ function argentPerdu(res) {
 }
 export function rendreEpargneIdeale() {
   const res = etat.resultat, el = $("#ideale");
-  if (!res) { el.innerHTML = `<p class="note">Remplis d'abord « Mon profil ».</p>`; return; }
+  if (!res) { el.innerHTML = `<p class="note">Remplis d'abord « ${nomVue("profil", niveauCourant())} ».</p>`; return; }
   const L = produitsIdeaux(res);
   const concernes = L.filter((x) => x.statut !== "non" && x.statut !== "plustard");
   const faits = concernes.filter((x) => x.statut === "fait").length;
@@ -258,7 +258,7 @@ export function rendreEpargneIdeale() {
   const ouverts = new Set([...el.querySelectorAll("details.produit[open] h4")].map((h) => h.textContent)); // un nouveau rendu garde ce qui est ouvert
   const perdu = argentPerdu(res);
   const totalPerdu = perdu.reduce((t, x) => t + (x[1] ?? 0), 0);
-  el.innerHTML = `
+  el.innerHTML = nomsAuNiveau(`
     <p class="intro">Les placements à avoir, dans l'ordre où les remplir. Touche un nom pour le détail.</p>
     <section class="panneau">
       <div class="ideal-tete">
@@ -291,7 +291,7 @@ export function rendreEpargneIdeale() {
         <li>Mettre toute son épargne salariale en actions de sa propre entreprise.</li>
         <li>Laisser l'intéressement ou la participation partir par défaut sans choisir les fonds.</li>
       </ul>
-      <p class="small muted" style="margin:8px 0 0">Les taux et plafonds sont ceux de novembre 2026. Les détails, les cas particuliers et les sources sont dans chaque fiche.</p></section>`;
+      <p class="small muted" style="margin:8px 0 0">Les taux et plafonds sont ceux de novembre 2026. Les détails, les cas particuliers et les sources sont dans chaque fiche.</p></section>`, niveauCourant());
 }
 
 const HAUT_FICHES = ["frais", "lexique", "risques", "net-impot"];
@@ -438,7 +438,7 @@ export function rendreFiches() {
   }
   const res = etat.resultat;
   const L = (t) => texteLie(t, f.id);
-  $("#contenu-fiches").innerHTML = `<article class="fiche-detail">
+  const html = `<article class="fiche-detail">
     <a class="retour" href="#fiches">← Toutes les fiches</a>
     <h2 class="titre-fiche">${f.titre}</h2>
     <p class="accroche">${L(f.accroche)}</p>
@@ -451,6 +451,7 @@ export function rendreFiches() {
     ${f.attention?.length ? `<section class="vigilance"><h3>Points de vigilance</h3><ul class="points">${f.attention.map((p) => `<li>${L(p)}</li>`).join("")}</ul></section>` : ""}
     <p class="note">${f.guide || f.id === "lexique" ? `Mis à jour le ${verifie}.` : `Informations vérifiées le ${verifie}. Taux, plafonds et fiscalité évoluent : les revérifier avant d'agir. Les plateformes citées sont des exemples, pas des recommandations.`}${f.sources.length ? ` Sources : ${f.sources.map(([t, u]) => `<a href="${u}" target="_blank" rel="noopener">${echapper(t)}</a>`).join(" · ")}.` : ""}</p>
   </article>`;
+  $("#contenu-fiches").innerHTML = f.id === "mode-emploi" ? html : nomsAuNiveau(html, niveauCourant()); // le mode d'emploi explique les deux séries de noms
 }
 
 // Écouteurs des fiches, de l'épargne idéale (entreprises) et du simulateur de frais, attachés une seule fois au démarrage par app.js
