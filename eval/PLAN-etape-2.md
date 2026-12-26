@@ -236,6 +236,14 @@ test("resumer : une question incomplète n'est ni juste ni fausse", () => {
 - [ ] **Relecture indépendante** par un agent neuf, puis corrections, chacune avec un test qui échoue d'abord
 - [ ] **Commit** : `feat(eval): vérifications par code et rapport`
 
+### Écarts décidés pendant le code
+
+- `lireReponses` ne modifie pas le fichier : `lancerCampagne` retire la ligne coupée, sous verrou. Un rapport peut donc tourner pendant une campagne.
+- `erreurReprise` devient `fauxSeul` et `fauxEtBon`, « à lire » : le code ne distingue pas « je ne peux pas confirmer 200 000 € » d'une erreur répétée. Le juge tranchera.
+- `lente` est calculée au rapport, à partir de `duree`. Les réponses sont comptées par modèle.
+- `echecs.jsonl` garde la raison des questions sans réponse. Le rapport nomme les questions incomplètes.
+- Les montants masqués ont leur propre total, car le seuil se lit sans eux.
+
 ### Tâche 5 : la campagne d'essai
 
 **S'arrêter ici.** Il faut l'accord de Brice et sa confirmation que le compte OpenAI a les tokens quotidiens gratuits. Sans eux, les envois seraient facturés.

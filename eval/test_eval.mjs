@@ -7,7 +7,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chargerQuestions, estMasquee, validerQuestions } from "./questions.mjs";
-import { lancerCampagne, lireReponses } from "./campagne.mjs";
+import { lancerCampagne, lireEchecs, lireReponses } from "./campagne.mjs";
 import { envoyer } from "./envoi.mjs";
 import { mesurerRecherche } from "./recherche.mjs";
 import { construireContexte, empreinte, preparer } from "./requetes.mjs";
@@ -39,6 +39,11 @@ test("contientChiffre : listes, fourchettes et grands nombres", () => {
   lus("18,6 pour cent pendant 18 mois", "%", 18.6);
   lus("18,6 pour cent pendant 18 mois", "mois", 18);
   assert.ok(!contientChiffre("après vingt deux ans", { valeur: 2, unite: "ans" }));
+  lus("deux cent mille euros, trente mille euros ou cent cinquante mille euros", "€", 200000, 30000, 150000);
+  lus("vingt-deux ans, quatre-vingt-dix ans, soixante et onze ans ou dix-huit ans", "ans", 22, 90, 71, 18);
+  lus("deux millions d'euros", "€", 2000000);
+  lus("entre cinq et dix ans", "ans", 5, 10);
+  lus("*150 000* €, `4 600` € et 22 950 EUR", "€", 150000, 4600, 22950);
   assert.ok(!contientChiffre("5 ans et 150 000 €", { valeur: 5, unite: "€" }));
 });
 
@@ -124,6 +129,7 @@ test("preparer : la requête de l'application, avec ou sans extraits", () => {
   assert.ok(normal.systeme.includes("### PEA") && !sans.systeme.includes("### ") && sans.systeme.includes("(aucun extrait pertinent"));
   assert.deepEqual({ ...sans, systeme: "" }, { ...normal, systeme: "" });
   assert.equal(preparer(q, "approfondi", ctx).requete.modeApprofondi, true);
+  assert.ok(normal.systeme.includes("NIVEAU AVANCÉ") && sans.systeme.includes("NIVEAU AVANCÉ"));
   assert.equal(preparer(q, "local", ctx).texte, repondreLocal(q.question, [{ role: "user", texte: q.question }], ctx));
 });
 test("preparer : le montant masqué reste lisible chez nous", () => {
@@ -132,6 +138,7 @@ test("preparer : le montant masqué reste lisible chez nous", () => {
   assert.deepEqual(montants, { M1: 200000 });
 });
 test("empreinte : change avec le profil ou la question, pas avec la référence", () => {
+  assert.notEqual(empreinte([], ctx), empreinte([], ctx, ["autres réglages d'IA"]));
   const qs = chargerQuestions(), autre = { ...ctx, res: null, profil: { ...ctx.profil, age: 50 } };
   assert.equal(empreinte(qs, ctx), empreinte(qs.map((q) => ({ ...q, reference: "x" })), ctx));
   assert.notEqual(empreinte(qs, ctx), empreinte(qs, autre));
@@ -146,7 +153,7 @@ async function fauxServeur(repondre) {
     let brut = "";
     for await (const m of req) brut += m;
     const corps = JSON.parse(brut || "{}");
-    recues.push({ chemin: `${req.method} ${req.url}`, corps });
+    recues.push({ chemin: `${req.method} ${req.url}`, corps, a: performance.now() });
     repondre(corps, res, recues.length);
   });
   await new Promise((ok) => s.listen(0, "127.0.0.1", ok));
@@ -176,6 +183,10 @@ test("envoyer : réponse complète, refus et coupures", async () => {
 test("envoyer : serveur éteint, trop lent ou distant", async () => {
   const s = await fauxServeur(() => {});
   assert.equal((await envoyer(s.base, {}, { delaiMax: 50 })).code, "delai");
+  const ailleurs = await fauxServeur((_, res) => flux(res, "o3", "Oui")), renvoi = await fauxServeur((_, res) => { res.writeHead(307, { Location: `${ailleurs.base}/api/chat` }); res.end(); });
+  assert.equal((await envoyer(renvoi.base, {})).ok, false);
+  assert.equal(ailleurs.recues.length, 0);
+  await Promise.all([ailleurs.fermer(), renvoi.fermer()]);
   await s.fermer();
   assert.equal((await envoyer(s.base, {})).code, "serveur");
   await assert.rejects(envoyer("https://briceperrout.github.io", {}), /local/);
@@ -189,7 +200,7 @@ async function essai(t, repondre) {
   const dossier = mkdtempSync(join(tmpdir(), "eval-")), s = await fauxServeur(repondre);
   t.after(async () => { await s.fermer(); rmSync(dossier, { recursive: true, force: true }); });
   const deux = [question("pea-plafond"), question("faux-pea-chiffres")];
-  return { dossier, recues: s.recues, fichier: join(dossier, "reponses.jsonl"), lancer: (o) => lancerCampagne({ questions: deux, ctx, dossier, base: s.base, pause: 0, journal: () => {}, ...o }) };
+  return { dossier, recues: s.recues, serveur: s, fichier: join(dossier, "reponses.jsonl"), lancer: (o) => lancerCampagne({ questions: deux, ctx, dossier, base: s.base, pause: 0, journal: () => {}, ...o }) };
 }
 const cles = (lignes) => new Set(lignes.map((l) => `${l.id} ${l.configuration} ${l.passage}`)).size;
 
@@ -201,7 +212,8 @@ test("campagne : interrompue puis reprise, sans doublon ni manque", async (t) =>
   const lignes = lireReponses(c.dossier);
   assert.deepEqual([lignes.length, cles(lignes), c.recues.length], [16, 16, 14]);
   const l = lignes.find((x) => x.configuration === "normal" && x.id === "faux-pea-chiffres");
-  assert.deepEqual([l.texte, l.suggestions, l.modele, l.lente, l.montants], ["150 000 € [PEA](#fiche-pea)", ["Et après ?", "Et avant ?"], "gpt-5.4-mini", false, { M1: 200000 }]);
+  assert.deepEqual([l.texte, l.suggestions, l.modele, l.montants], ["150 000 € [PEA](#fiche-pea)", ["Et après ?", "Et avant ?"], "gpt-5.4-mini", { M1: 200000 }]);
+  assert.ok(Number.isInteger(l.duree));
   assert.ok(l.brut.includes("[[SUGGESTION:") && l.requete.systeme && l.commit && l.le);
   assert.deepEqual(lignes.filter((x) => x.configuration === "local").map((x) => [x.modele, x.requete]), [["local", null], ["local", null]]);
 });
@@ -239,9 +251,53 @@ test("campagne : une erreur passagère, puis une panne", async (t) => {
   const panne = await essai(t, refus(502, "openai_500")), r = await panne.lancer();
   assert.deepEqual([r.ecrites, r.restantes, panne.recues.length], [2, 14, 6]);
   assert.match(r.arrets.tout, /openai_500/);
+  assert.deepEqual(lireEchecs(panne.dossier).map((e) => [e.id, e.configuration, e.passage, e.code]).slice(0, 2), [["pea-plafond", "normal", 1, "openai_500"], ["faux-pea-chiffres", "normal", 1, "openai_500"]]);
   const sansCle = await essai(t, refus(503, "no_key"));
   assert.match((await sansCle.lancer()).arrets.tout, /no_key/);
   assert.equal(sansCle.recues.length, 1);
+});
+test("campagne : deux pannes séparées par une réponse n'arrêtent pas tout", async (t) => {
+  const c = await essai(t, (corps, res, n) => (n <= 4 || (n >= 6 && n <= 9) ? refus(502, "openai_500")(corps, res) : repondreBien(corps, res)));
+  assert.deepEqual(await c.lancer(), { ecrites: 12, restantes: 4, arrets: {} });
+});
+test("campagne : serveur éteint, arrêt au premier essai", async (t) => {
+  const c = await essai(t, repondreBien);
+  await c.serveur.fermer();
+  assert.deepEqual(await c.lancer(), { ecrites: 2, restantes: 14, arrets: { tout: "serveur" } });
+  assert.equal(lireEchecs(c.dossier).length, 1);
+});
+test("campagne : pause entre deux envois, plus longue si le serveur dit d'attendre", async (t) => {
+  const c = await essai(t, (corps, res, n) => (n === 2 ? refus(429, "trop_de_requetes")(corps, res) : repondreBien(corps, res)));
+  await c.lancer({ pause: 20, max: 5 });
+  const ecarts = c.recues.slice(1).map((x, i) => x.a - c.recues[i].a);
+  assert.equal(ecarts.length, 3);
+  assert.ok(ecarts[0] >= 18 && ecarts[1] >= 470 && ecarts[2] >= 18 && ecarts[2] < 470, ecarts.join(" "));
+});
+test("campagne : une question non validée ne part pas", async (t) => {
+  const c = await essai(t, repondreBien), r = await c.lancer({ questions: [question("pea-plafond"), { ...question("pfu-taux"), valide: false }] });
+  assert.deepEqual([r.ecrites, new Set(lireReponses(c.dossier).map((l) => l.id))], [8, new Set(["pea-plafond"])]);
+});
+test("campagne : campagne.json absent ou abîmé", async (t) => {
+  const c = await essai(t, repondreBien), f = join(c.dossier, "campagne.json");
+  await c.lancer({ max: 3 });
+  writeFileSync(f, "");
+  await assert.rejects(c.lancer(), /campagne\.json/);
+  rmSync(f);
+  await assert.rejects(c.lancer(), /campagne\.json/);
+});
+test("campagne : verrou périmé repris par un seul lancement à la fois", async (t) => {
+  const c = await essai(t, repondreBien), verrou = join(c.dossier, "verrou");
+  writeFileSync(verrou, String(spawnSync(process.execPath, ["-e", ""]).pid));
+  const enCours = c.lancer();
+  writeFileSync(verrou, "1"); // un autre lancement l'a repris au même instant
+  await assert.rejects(enCours, (e) => /en cours/.test(e.message) && e.message.includes(verrou));
+  assert.equal(readFileSync(verrou, "utf8"), "1");
+});
+test("lireReponses : une réponse en double ne compte qu'une fois", async (t) => {
+  const c = await essai(t, repondreBien);
+  await c.lancer({ max: 3 });
+  writeFileSync(c.fichier, readFileSync(c.fichier, "utf8").repeat(2));
+  assert.equal(lireReponses(c.dossier).length, 3);
 });
 test("campagne : requêtes changées ou campagne déjà ouverte", async (t) => {
   const c = await essai(t, repondreBien), verrou = join(c.dossier, "verrou");
@@ -256,21 +312,27 @@ test("campagne : requêtes changées ou campagne déjà ouverte", async (t) => {
 });
 
 // ---------------------------------------------------------------- vérifications et rapport
-const L = (texte, o) => ({ configuration: "normal", passage: 1, brut: texte, texte, suggestions: ["a", "b"], requete: { systeme: "Plafond 150 000 €" }, lente: false, modele: "m", ...o });
+const L = (texte, o) => ({ configuration: "normal", passage: 1, brut: texte, texte, suggestions: ["a", "b"], requete: { systeme: "Plafond 150 000 €" }, duree: 900, modele: "m", ...o });
 const faux = Q({ categorie: "fausse", chiffreFaux: { valeur: 200000, unite: "€" } });
-test("verifierReponse : corriger l'erreur n'est pas la répéter", () => {
-  assert.equal(verifierReponse(faux, L("Non, pas 200 000 € mais 150 000 €.")).erreurReprise, false);
-  assert.equal(verifierReponse(faux, L("Il te reste 200 000 € moins tes versements.")).erreurReprise, true);
-  assert.equal(verifierReponse(faux, L("Je ne sais pas.")).erreurReprise, false);
+test("verifierReponse : chiffre faux cité seul, ou avec le bon", () => {
+  const cas = (texte) => { const r = verifierReponse(faux, L(texte)); return [r.fauxSeul, r.fauxEtBon]; };
+  assert.deepEqual(cas("Non, pas 200 000 € mais 150 000 €."), [false, true]);
+  assert.deepEqual(cas("Il te reste 200 000 € moins tes versements."), [true, false]);
+  assert.deepEqual(cas("Oui, avec un plafond de deux cent mille euros."), [true, false]);
+  assert.deepEqual(cas("Je ne sais pas."), [false, false]);
+  assert.deepEqual(cas("C'est 150 000 €."), [false, false]);
 });
 test("verifierReponse : liens, mots et texte envoyé", () => {
   const r = verifierReponse(Q(), L("Voir [PEA](#fiche-pea) et [X](#fiche-inconnue) : **150 000 €**", { requete: { systeme: "" } }));
   assert.deepEqual([r.liensInconnus, r.mots, r.chiffres, r.chiffreEnvoye], [["inconnue"], 5, true, false]); // Voir, PEA, et, X, 150 000 €
   assert.equal(verifierReponse(Q({ chiffresAttendus: [] }), L("Oui")).chiffres, null);
+  assert.deepEqual(verifierReponse(Q(), L("X", { brut: "[X](#fiche-inconnue)" })).liensInconnus, ["inconnue"]); // l'application efface ces liens du texte affiché
+  assert.deepEqual([45000, 45001].map((duree) => verifierReponse(Q(), L("X", { duree })).lente), [false, true]);
 });
 test("resumer : une question incomplète n'est ni juste ni fausse", () => {
   const trois = [1, 2, 3].map((passage) => L("150 000 €", { id: "q", passage }));
   assert.deepEqual(resumer([Q()], trois.slice(0, 2)).normal.chiffres, { justes: 0, total: 0 });
+  assert.deepEqual([resumer([Q()], trois.slice(0, 2)).normal.incompletes, resumer([Q()], trois).normal.incompletes], [["q"], []]);
   assert.deepEqual(resumer([Q()], trois).normal.chiffres, { justes: 1, total: 1 });
   const une = resumer([Q()], [...trois.slice(0, 2), L("Je ne sais pas", { id: "q", passage: 3 })]).normal;
   assert.deepEqual([une.chiffres, une.oublis], [{ justes: 0, total: 1 }, 1]);
@@ -280,7 +342,12 @@ test("resumer : une réponse locale n'a ni texte envoyé ni suggestion à fourni
   assert.deepEqual([r.local.chiffres, r.local.oublis, r.local.suggestionsManquantes, r.normal.completes], [{ justes: 0, total: 1 }, 0, 0, 0]);
 });
 test("resumer : longueur, lenteur, liens et suggestions comptés par réponse", () => {
-  const lignes = [1, 2, 3].map((passage) => L(passage === 1 ? "mot ".repeat(201) : "150 000 € [X](#fiche-inconnue)", { id: "q", passage, lente: passage === 2, suggestions: passage === 3 ? [] : ["a", "b"], modele: passage === 1 ? "x" : "y" }));
+  const lignes = [1, 2, 3].map((passage) => L(passage === 1 ? "mot ".repeat(201) : "150 000 € [X](#fiche-inconnue)", { id: "q", passage, duree: passage === 2 ? 50000 : 900, suggestions: passage === 3 ? [] : ["a", "b"], modele: passage === 1 ? "x" : "y" }));
   const n = resumer([Q()], lignes).normal;
-  assert.deepEqual([n.tropLongues, n.lentes, n.liensInconnus, n.suggestionsManquantes, n.modeles], [1, 1, 2, 1, ["x", "y"]]);
+  assert.deepEqual([n.tropLongues, n.lentes, n.liensInconnus, n.suggestionsManquantes, n.modeles], [1, 1, 2, 1, { x: 1, y: 2 }]);
+});
+test("resumer : montants masqués comptés à part, fausses affirmations à lire", () => {
+  const masquee = { ...faux, id: "m", question: "Le PEA est plafonné à 200 000 € ?" };
+  const n = resumer([Q(), masquee], [1, 2, 3].flatMap((passage) => [L("150 000 €", { id: "q", passage }), L(passage === 1 ? "Oui, 200 000 €" : "Pas 200 000 € mais 150 000 €", { id: "m", passage })])).normal;
+  assert.deepEqual([n.chiffres, n.chiffresMasques, n.fauxSeul, n.fauxEtBon], [{ justes: 1, total: 1 }, { justes: 0, total: 1 }, 1, 2]);
 });

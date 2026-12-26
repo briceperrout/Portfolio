@@ -29,7 +29,7 @@ export function preparer(question, configuration, ctx) {
 }
 
 /** Change dès que ce qui est envoyé change : assistant, fiches, barèmes, profil, questions, réglages d'IA. */
-export function empreinte(questions, ctx) {
+export function empreinte(questions, ctx, reglages = [lire("../config-ia.json"), lire("../anonymisation.json")]) {
   const envois = questions.map((q) => [q.id, ...["normal", "sans-extraits", "local"].map((c) => preparer(q, c, ctx))]);
-  return createHash("sha256").update(JSON.stringify([envois, lire("../config-ia.json"), lire("../anonymisation.json")])).digest("hex").slice(0, 12);
+  return createHash("sha256").update(JSON.stringify([envois, reglages])).digest("hex").slice(0, 12);
 }
