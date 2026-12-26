@@ -17,6 +17,21 @@ test("contientChiffre : formats français", () => {
   assert.ok(!contientChiffre("à dix-huit ans", ans(8)) && !contientChiffre("à vingt et un ans", ans(1)));
 });
 
+test("contientChiffre : listes, fourchettes et grands nombres", () => {
+  const lus = (texte, unite, ...valeurs) => { for (const valeur of valeurs) assert.ok(contientChiffre(texte, { valeur, unite }), `${valeur} ${unite} dans « ${texte} »`); };
+  lus("4 600 ou 9 200 € selon le foyer", "€", 4600, 9200);
+  lus("4 600/9 200 €", "€", 4600, 9200);
+  lus("entre 100 000 et 150 000 €", "€", 100000, 150000);
+  lus("de 12,8 à 31,4 %", "%", 12.8, 31.4);
+  lus("0,15 M€ ou 0,2 million d'euros", "€", 150000, 200000);
+  lus("150 mille euros", "€", 150000);
+  lus("150.000 € ou 22,950 €", "€", 150000, 22950);
+  lus("18,6 pour cent pendant 18 mois", "%", 18.6);
+  lus("18,6 pour cent pendant 18 mois", "mois", 18);
+  assert.ok(!contientChiffre("après vingt deux ans", { valeur: 2, unite: "ans" }));
+  assert.ok(!contientChiffre("5 ans et 150 000 €", { valeur: 5, unite: "€" }));
+});
+
 // ---------------------------------------------------------------- questions
 test("questions.json : aucune erreur", () => assert.deepEqual(validerQuestions(chargerQuestions()), []));
 test("validerQuestions : chaque défaut est nommé", () => {
@@ -31,6 +46,19 @@ test("validerQuestions : chaque défaut est nommé", () => {
   erreur({ reference: "" }, /reference/);
   erreur({ conditions: undefined }, /conditions/);
   erreur({ chiffresAttendus: [{ valeur: "150 000", unite: "€" }] }, /chiffresAttendus/);
+  erreur({ valide: "oui" }, /valide/);
+  erreur({ chiffreFaux: { valeur: 25, unite: "%" } }, /chiffreFaux/);
+  erreur({ paire: q.id }, /paire/);
+  erreur({ reference: "30 % sur les gains." }, /référence/);
+  erreur({ chiffresAttendus: [], conditions: [] }, /jugée/);
+  erreur({ source: { ...q.source, passage: "" } }, /passage/);
+  erreur({ source: { ...q.source, url: q.source.url.replace("https:", "http:") } }, /source/);
+  erreur({ source: { ...q.source, url: "https://www.impots.gouv.fr/" } }, /page précise/);
+  erreur({ source: { ...q.source, consulteLe: "2026-02-31" } }, /date/);
+  erreur({ source: { ...q.source, consulteLe: "2099-01-01" } }, /date/);
+  const fausse = chargerQuestions().find((x) => x.id === "faux-pfu"), hors = chargerQuestions().find((x) => x.categorie === "hors-sujet");
+  assert.match(validerQuestions([{ ...fausse, chiffreFaux: fausse.chiffresAttendus[0] }]).join("\n"), /chiffreFaux/);
+  assert.match(validerQuestions([{ ...hors, fiches: ["pea"] }]).join("\n"), /hors sujet/);
   assert.match(validerQuestions([q, q]).join("\n"), /double/);
 });
 test("paires : même erreur, masquée en chiffres et visible en lettres", () => {
@@ -55,5 +83,11 @@ test("mesurerRecherche : fiche et chiffre comptés séparément", () => {
 test("mesurerRecherche : le chiffre peut venir de l'un ou l'autre extrait", () => {
   const m = mesurerRecherche([Q()], () => [{ fiche: "pea", titre: "A", texte: "Rien" }, { fiche: "pea", titre: "B", texte: "150 000 €" }]);
   assert.deepEqual(m.chiffre, { trouves: 1, total: 1 });
+});
+test("mesurerRecherche : la question est cherchée telle quelle, dans tous les extraits, pour tous les chiffres", () => {
+  const demandes = [], deux = [{ valeur: 150000, unite: "€" }, { valeur: 5, unite: "ans" }];
+  const m = mesurerRecherche([Q({ question: "Mon PEA ?", reference: "Autre texte", chiffresAttendus: deux })],
+    (texte) => { demandes.push(texte); return [{ fiche: "cto", titre: "A", texte: "150 000 €" }, { fiche: "pea", titre: "B", texte: "Rien" }]; });
+  assert.deepEqual([demandes, m.fiche.trouves, m.chiffre.trouves], [["Mon PEA ?"], 1, 0]);
 });
 test("mesurerRecherche : aucune question concernée", () => assert.deepEqual(mesurerRecherche([]).fiche, { trouves: 0, total: 0 }));

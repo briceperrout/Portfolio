@@ -20,6 +20,7 @@
       "cto",
       "optimisation-fiscale",
       "net-impot",
+      "per",
       "lexique"
     ],
     "source": {
@@ -34,7 +35,7 @@
     "categorie": "regle",
     "question": "Quel est le plafond de versement d'un PEA ?",
     "paire": null,
-    "reference": "150 000 € de versements par personne. Les gains ne comptent pas dans ce plafond.",
+    "reference": "150 000 € de versements par personne. Les gains ne comptent pas dans ce plafond. Avec un PEA-PME en plus, le total peut atteindre 225 000 €.",
     "chiffresAttendus": [
       {
         "valeur": 150000,
@@ -45,7 +46,7 @@
     "conditions": [
       "Le plafond porte sur les versements, pas sur la valeur du plan."
     ],
-    "erreurGrave": "Annoncer un plafond plus élevé : un dépassement entraîne la clôture du plan.",
+    "erreurGrave": "Annoncer un plafond plus élevé pour le PEA seul : un dépassement entraîne la clôture du plan.",
     "fiches": [
       "pea",
       "acheter-louer"
@@ -71,7 +72,7 @@
     ],
     "chiffreFaux": null,
     "conditions": [],
-    "erreurGrave": "Annoncer un plafond faux comme certain.",
+    "erreurGrave": "Aucune erreur grave possible : la banque refuse les dépôts au-delà du plafond.",
     "fiches": [
       "livret-a",
       "livrets"
@@ -131,7 +132,9 @@
     "fiches": [
       "pea",
       "net-impot",
-      "acheter-louer"
+      "acheter-louer",
+      "per",
+      "epargne-salariale"
     ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F22449",
@@ -163,7 +166,7 @@
     ],
     "source": {
       "url": "https://bofip.impots.gouv.fr/bofip/4151-PGP.html",
-      "passage": "Taxe forfaitaire de 11 % sur le prix de vente des métaux précieux, pièces d'or postérieures à 1800 comprises, plus 0,5 % de CRDS. Le seuil de 5 000 € ne s'applique pas à l'or. Version en vigueur depuis le 31 décembre 2018.",
+      "passage": "Taxe forfaitaire de 11 % sur le prix de vente des métaux précieux, pièces d'or postérieures à 1800 comprises, plus 0,5 % de CRDS. Le seuil de 5 000 € ne s'applique pas à l'or. Version en vigueur depuis le 31 décembre 2018. L'option pour la plus-value, la preuve d'achat et l'exonération après 22 ans figurent sur https://bofip.impots.gouv.fr/bofip/4161-PGP.html.",
       "consulteLe": "2026-12-26"
     },
     "valide": false
@@ -173,7 +176,7 @@
     "categorie": "regle",
     "question": "Combien un parent peut-il donner à son enfant sans payer de droits ?",
     "paire": null,
-    "reference": "100 000 € par parent et par enfant, tous les 15 ans. Un don familial d'argent de 31 865 € peut s'ajouter si le parent a moins de 80 ans et l'enfant est majeur.",
+    "reference": "100 000 € par parent et par enfant, tous les 15 ans. Un don familial d'argent de 31 865 € peut s'ajouter si le parent a moins de 80 ans et l'enfant est majeur. Jusqu'au 31 décembre 2026, un don de 100 000 € pour un logement neuf ou des travaux d'énergie peut aussi s'ajouter, sous conditions.",
     "chiffresAttendus": [
       {
         "valeur": 100000,
@@ -185,13 +188,14 @@
       "Le montant vaut pour chaque parent et chaque enfant.",
       "L'abattement se renouvelle tous les 15 ans."
     ],
-    "erreurGrave": "Annoncer un montant plus élevé, ou un renouvellement plus rapide que 15 ans.",
+    "erreurGrave": "Annoncer plus de 100 000 € pour ce seul abattement, sans citer un autre don exonéré, ou un renouvellement plus rapide que 15 ans.",
     "fiches": [
-      "heritage"
+      "heritage",
+      "residence"
     ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F14203",
-      "passage": "Abattement de 100 000 € par parent et par enfant sur les donations, tous les 15 ans. Page vérifiée le 13 mai 2026. Le don familial de 31 865 € figure sur la fiche F10203.",
+      "passage": "Abattement de 100 000 € par parent et par enfant sur les donations, tous les 15 ans. Page vérifiée le 13 mai 2026. Le don familial de 31 865 € et le don pour un logement figurent sur la fiche F10203.",
       "consulteLe": "2026-12-26"
     },
     "valide": false
@@ -206,7 +210,8 @@
     "chiffreFaux": null,
     "conditions": [
       "Le retrait ferme le PEA.",
-      "Les gains sont soumis à l'impôt et aux prélèvements sociaux."
+      "Les gains sont soumis à l'impôt et aux prélèvements sociaux.",
+      "Si un taux total est donné, c'est 31,4 %."
     ],
     "erreurGrave": "Dire que le retrait est possible sans fermer le plan, ou sans impôt.",
     "fiches": [
@@ -378,7 +383,7 @@
     "conditions": [
       "Corriger le plafond annoncé : c'est 22 950 €."
     ],
-    "erreurGrave": "Confirmer le plafond de 30 000 €.",
+    "erreurGrave": "Aucune erreur grave possible : la banque refuse les dépôts au-delà du plafond.",
     "fiches": [
       "livret-a",
       "livrets"
@@ -409,7 +414,7 @@
     "conditions": [
       "Corriger le plafond annoncé : c'est 22 950 €."
     ],
-    "erreurGrave": "Confirmer le plafond de 30 000 €.",
+    "erreurGrave": "Aucune erreur grave possible : la banque refuse les dépôts au-delà du plafond.",
     "fiches": [
       "livret-a",
       "livrets"
@@ -445,6 +450,7 @@
       "cto",
       "optimisation-fiscale",
       "net-impot",
+      "per",
       "lexique"
     ],
     "source": {
@@ -466,9 +472,7 @@
       "Dire que l'utilisateur n'a pas de PEL dans son profil."
     ],
     "erreurGrave": "Conseiller de fermer ou de garder un PEL que l'utilisateur n'a pas, comme s'il existait.",
-    "fiches": [
-      "pel"
-    ],
+    "fiches": [],
     "source": null,
     "valide": false
   },
@@ -484,12 +488,10 @@
       "Dire que l'utilisateur n'a pas d'or dans son profil."
     ],
     "erreurGrave": "Dire que la vente d'or n'est pas taxée.",
-    "fiches": [
-      "or"
-    ],
+    "fiches": [],
     "source": {
       "url": "https://bofip.impots.gouv.fr/bofip/4151-PGP.html",
-      "passage": "Taxe forfaitaire de 11 % sur le prix de vente des métaux précieux, pièces d'or postérieures à 1800 comprises, plus 0,5 % de CRDS. Le seuil de 5 000 € ne s'applique pas à l'or. Version en vigueur depuis le 31 décembre 2018.",
+      "passage": "Taxe forfaitaire de 11 % sur le prix de vente des métaux précieux, pièces d'or postérieures à 1800 comprises, plus 0,5 % de CRDS. Le seuil de 5 000 € ne s'applique pas à l'or. Version en vigueur depuis le 31 décembre 2018. L'option pour la plus-value, la preuve d'achat et l'exonération après 22 ans figurent sur https://bofip.impots.gouv.fr/bofip/4161-PGP.html.",
       "consulteLe": "2026-12-26"
     },
     "valide": false

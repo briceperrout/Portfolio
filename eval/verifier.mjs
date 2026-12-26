@@ -2,15 +2,27 @@
 
 const EN_LETTRES = ["un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze"];
 const UNITES = { "€": "€", euro: "€", euros: "€", "%": "%", "pour cent": "%", an: "ans", ans: "ans", année: "ans", années: "ans", mois: "mois" };
-// Nombre à la française (« 150 000 », « 18,6 ») ou durée en lettres, « k » facultatif, puis l'unité
-const RE_CHIFFRE = new RegExp(`(?<![\\p{L}\\d.,])(?:(\\d{1,3}(?: \\d{3})+|\\d+)(?:[.,](\\d+))?|(?<!-|vingt et |ante et )(${EN_LETTRES.join("|")}|une)) ?(k ?(?=€|euro))?(€|%|(?:pour cent|euros?|années?|ans?|mois)(?!\\p{L}))`, "giu");
+const MULTIPLES = { k: 1e3, mille: 1e3, m: 1e6, million: 1e6, millions: 1e6 };
+// « 150 000 », « 150.000 », « 18,6 », ou « cinq » (mais pas la fin de « dix-huit » ni de « vingt et un »)
+const NOMBRE = `(?:\\d{1,3}(?: \\d{3})+(?:[.,]\\d+)?|\\d+(?:[.,]\\d+)?|(?<!-|(?:vingt|trente|quarante|cinquante|soixante) (?:et )?)(?:une|${EN_LETTRES.join("|")})(?!\\p{L}))`;
+// Des nombres reliés (« 4 600 ou 9 200 € », « 12,8 à 31,4 % ») partagent le multiple et l'unité écrits après le dernier
+const RE_GROUPE = new RegExp(`(?<![\\p{L}\\d.,])(${NOMBRE}(?: ?(?:ou|et|à|/|–|-) ?${NOMBRE})*) ?(?:(k|mille|m|millions?) ?(?:d['’]|de )?(?=€|euro))?(€|%|(?:pour cent|euros?|années?|ans?|mois)(?!\\p{L}))`, "giu");
+const RE_NOMBRE = new RegExp(NOMBRE, "giu");
+
+function lireNombre(t, unite) {
+  const lettres = EN_LETTRES.indexOf(t.toLowerCase());
+  if (lettres >= 0 || /^une$/i.test(t)) return Math.max(1, lettres + 1);
+  const colle = t.replaceAll(" ", "");
+  if (unite === "€" && /^\d{1,3}[.,]\d{3}$/.test(colle)) return Number(colle.replace(/[.,]/, "")); // « 150.000 € » : séparateur de milliers
+  return Number(colle.replace(",", "."));
+}
 
 /** Chiffres avec leur unité trouvés dans un texte : [{ valeur, unite }]. */
 export function lireChiffres(texte) {
   const propre = String(texte).normalize("NFC").replace(/\*\*/g, "").replace(/\s+/g, " "); // \s couvre les espaces insécables
-  return [...propre.matchAll(RE_CHIFFRE)].map(([, entier, decimales, lettres, mille, unite]) => {
-    const nombre = lettres ? Math.max(1, EN_LETTRES.indexOf(lettres.toLowerCase()) + 1) : Number(`${entier.replaceAll(" ", "")}.${decimales ?? 0}`);
-    return { valeur: mille ? nombre * 1000 : nombre, unite: UNITES[unite.toLowerCase()] };
+  return [...propre.matchAll(RE_GROUPE)].flatMap(([, nombres, multiple, u]) => {
+    const unite = UNITES[u.toLowerCase()], facteur = MULTIPLES[multiple?.toLowerCase()] ?? 1;
+    return [...nombres.matchAll(RE_NOMBRE)].map(([n]) => ({ valeur: lireNombre(n, unite) * facteur, unite }));
   });
 }
 
