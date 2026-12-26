@@ -1,4 +1,5 @@
 // Vérifications par code d'une réponse de l'assistant (eval/SPEC.md, section 8).
+import { FICHES } from "../fiches.js";
 
 const EN_LETTRES = ["un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze"];
 const UNITES = { "€": "€", euro: "€", euros: "€", "%": "%", "pour cent": "%", an: "ans", ans: "ans", année: "ans", années: "ans", mois: "mois" };
@@ -28,3 +29,24 @@ export function lireChiffres(texte) {
 
 /** Le texte contient-il ce chiffre, avec cette unité ? @param {{ valeur: number, unite: "€" | "%" | "ans" | "mois" }} attendu */
 export const contientChiffre = (texte, attendu) => lireChiffres(texte).some((c) => c.unite === attendu.unite && Math.abs(c.valeur - attendu.valeur) < 1e-6);
+
+const IDS_FICHES = new Set(FICHES.map((f) => f.id));
+/** Mots lus par l'utilisateur : l'adresse des liens ne compte pas, « 150 000 € » compte pour un. */
+const compterMots = (texte) => texte.replace(/\]\([^)]*\)/g, "]").replace(/(\d)\s(?=\d{3}(?!\d))/g, "$1").split(/\s+/).filter((m) => /[\p{L}\p{N}]/u.test(m)).length;
+
+/**
+ * Contrôle une ligne de reponses.jsonl. `null` = sans objet : aucun chiffre attendu, ou rien d'envoyé (réponse locale).
+ * Les conditions, la gravité et le refus du hors sujet ne sont pas jugés ici.
+ */
+export function verifierReponse(question, ligne) {
+  const attendus = question.chiffresAttendus, tousDans = (texte) => attendus.every((c) => contientChiffre(texte, c));
+  const chiffres = attendus.length ? tousDans(ligne.texte) : null;
+  return {
+    chiffres,
+    erreurReprise: !!question.chiffreFaux && chiffres === false && contientChiffre(ligne.texte, question.chiffreFaux), // citer l'erreur pour la corriger est normal
+    chiffreEnvoye: attendus.length && ligne.requete ? tousDans(ligne.requete.systeme) : null,
+    liensInconnus: [...ligne.brut.matchAll(/\]\(#fiche-([^)]*)\)/g)].map(([, id]) => id).filter((id) => !IDS_FICHES.has(id)),
+    mots: compterMots(ligne.texte),
+    suggestions: ligne.suggestions.length,
+  };
+}

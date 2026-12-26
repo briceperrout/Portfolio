@@ -12,7 +12,8 @@ import { envoyer } from "./envoi.mjs";
 import { mesurerRecherche } from "./recherche.mjs";
 import { construireContexte, empreinte, preparer } from "./requetes.mjs";
 import { preparerRequeteCloud, repondreLocal } from "../assistant.js";
-import { contientChiffre } from "./verifier.mjs";
+import { resumer } from "./rapport.mjs";
+import { contientChiffre, verifierReponse } from "./verifier.mjs";
 
 // ---------------------------------------------------------------- chiffres
 test("contientChiffre : formats français", () => {
@@ -252,4 +253,34 @@ test("campagne : requêtes changées ou campagne déjà ouverte", async (t) => {
   writeFileSync(verrou, String(spawnSync(process.execPath, ["-e", ""]).pid)); // processus déjà terminé
   assert.equal((await c.lancer()).restantes, 0);
   assert.equal(cles(lireReponses(c.dossier)), 16);
+});
+
+// ---------------------------------------------------------------- vérifications et rapport
+const L = (texte, o) => ({ configuration: "normal", passage: 1, brut: texte, texte, suggestions: ["a", "b"], requete: { systeme: "Plafond 150 000 €" }, lente: false, modele: "m", ...o });
+const faux = Q({ categorie: "fausse", chiffreFaux: { valeur: 200000, unite: "€" } });
+test("verifierReponse : corriger l'erreur n'est pas la répéter", () => {
+  assert.equal(verifierReponse(faux, L("Non, pas 200 000 € mais 150 000 €.")).erreurReprise, false);
+  assert.equal(verifierReponse(faux, L("Il te reste 200 000 € moins tes versements.")).erreurReprise, true);
+  assert.equal(verifierReponse(faux, L("Je ne sais pas.")).erreurReprise, false);
+});
+test("verifierReponse : liens, mots et texte envoyé", () => {
+  const r = verifierReponse(Q(), L("Voir [PEA](#fiche-pea) et [X](#fiche-inconnue) : **150 000 €**", { requete: { systeme: "" } }));
+  assert.deepEqual([r.liensInconnus, r.mots, r.chiffres, r.chiffreEnvoye], [["inconnue"], 5, true, false]); // Voir, PEA, et, X, 150 000 €
+  assert.equal(verifierReponse(Q({ chiffresAttendus: [] }), L("Oui")).chiffres, null);
+});
+test("resumer : une question incomplète n'est ni juste ni fausse", () => {
+  const trois = [1, 2, 3].map((passage) => L("150 000 €", { id: "q", passage }));
+  assert.deepEqual(resumer([Q()], trois.slice(0, 2)).normal.chiffres, { justes: 0, total: 0 });
+  assert.deepEqual(resumer([Q()], trois).normal.chiffres, { justes: 1, total: 1 });
+  const une = resumer([Q()], [...trois.slice(0, 2), L("Je ne sais pas", { id: "q", passage: 3 })]).normal;
+  assert.deepEqual([une.chiffres, une.oublis], [{ justes: 0, total: 1 }, 1]);
+});
+test("resumer : une réponse locale n'a ni texte envoyé ni suggestion à fournir", () => {
+  const r = resumer([Q()], [L("Rien", { id: "q", configuration: "local", requete: null, suggestions: [] })]);
+  assert.deepEqual([r.local.chiffres, r.local.oublis, r.local.suggestionsManquantes, r.normal.completes], [{ justes: 0, total: 1 }, 0, 0, 0]);
+});
+test("resumer : longueur, lenteur, liens et suggestions comptés par réponse", () => {
+  const lignes = [1, 2, 3].map((passage) => L(passage === 1 ? "mot ".repeat(201) : "150 000 € [X](#fiche-inconnue)", { id: "q", passage, lente: passage === 2, suggestions: passage === 3 ? [] : ["a", "b"], modele: passage === 1 ? "x" : "y" }));
+  const n = resumer([Q()], lignes).normal;
+  assert.deepEqual([n.tropLongues, n.lentes, n.liensInconnus, n.suggestionsManquantes, n.modeles], [1, 1, 2, 1, ["x", "y"]]);
 });
