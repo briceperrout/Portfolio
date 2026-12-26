@@ -17,7 +17,7 @@ import { detecterAlertes } from "./alertes.js";
 import { creditsMensuelsDe } from "./credits.js";
 import { NIVEAUX, INFOS_NIVEAUX, visible, reglagesAvancesActifs, niveauLePlusBas, nomVue, nomCourt, libelleOnglet, suiteVue, texteAuNiveau, niveauAProposer } from "./niveaux.js";
 
-import { $, confirmer, suivreSauvegarde, ouvrirPli, poserCle, suivrePlis, methode, garderFocus, surveillerTableaux, clone, lire, ecrire, fusion, memo, cleProfilCourant, horsSauvegarde, keur, etat, echapper, DEPART_DEFAUT, PTZ_DEFAUT, SUCCESSION_DEFAUT, PROFIL_EXEMPLE, PROFIL_VIDE, proches, cle, docCourant, icone, changerIcone, GEOM, majGeometrie, graduation, repereAge, ORDRE, COULEUR, COULEUR_FAMILLE, TYPES_EV, validerProfil, migrerPlan, decrireCorrections, mettreDeCoteIllisibles, copiesIllisibles, verifierNombre, BORNES_PROFIL } from "./ui/commun.js";
+import { $, estAffiche, confirmer, suivreSauvegarde, ouvrirPli, poserCle, suivrePlis, methode, garderFocus, surveillerTableaux, collerPonctuation, clone, lire, ecrire, fusion, memo, cleProfilCourant, horsSauvegarde, keur, etat, echapper, DEPART_DEFAUT, PTZ_DEFAUT, SUCCESSION_DEFAUT, PROFIL_EXEMPLE, PROFIL_VIDE, proches, cle, docCourant, icone, changerIcone, GEOM, majGeometrie, graduation, repereAge, ORDRE, COULEUR, COULEUR_FAMILLE, TYPES_EV, validerProfil, migrerPlan, decrireCorrections, mettreDeCoteIllisibles, copiesIllisibles, verifierNombre, BORNES_PROFIL } from "./ui/commun.js";
 import { monterSaisie, lireSaisieNumerique, saisieNumerique, brutDe, uniteDe, bornesDe } from "./ui/saisie.js";
 import { monterDonnees, exporterDonnees, rendreEtatSauvegarde } from "./ui/donnees.js";
 import { donneesBrutes } from "./ui/secours.js";
@@ -569,6 +569,7 @@ let autresActionsOuvertes = false; // le <details> des autres actions reste ouve
 suivrePlis($("#resultats"));
 garderFocus($("#contenu"));
 surveillerTableaux($("#contenu"));
+collerPonctuation(document.body);
 // Lien d'évitement : l'adresse désigne la vue affichée, elle ne doit donc pas changer
 document.querySelector(".evitement").addEventListener("click", (e) => { e.preventDefault(); $("#contenu").focus(); });
 $("#resultats").addEventListener("toggle", (e) => { if (e.target.id === "res-autres-actions") autresActionsOuvertes = e.target.open; }, true);
@@ -1010,7 +1011,7 @@ function ouvrirMenu(ouvert, { focus = false } = {}) {
   document.querySelector("header.top").classList.toggle("ouvert", ouvert);
   document.documentElement.classList.toggle("tiroir-ouvert", ouvert); // la page derrière ne défile plus
   $("#btn-menu").setAttribute("aria-expanded", String(ouvert));
-  if (ouvert) [...document.querySelectorAll("#menu-entete a")].find((a) => a.checkVisibility())?.focus();
+  if (ouvert) [...document.querySelectorAll("#menu-entete a")].find(estAffiche)?.focus();
   else if (focus) $("#btn-menu").focus();
 }
 const menuOuvert = () => $("#btn-menu").getAttribute("aria-expanded") === "true";
@@ -1099,9 +1100,9 @@ document.addEventListener("niveau:change", () => { remplirProfil(); afficherAler
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-aller-niveau]"); if (!b) return;
   appliquerNiveau(b.dataset.allerNiveau);
-  if (!b.isConnected || b.checkVisibility()) return;
+  if (!b.isConnected || estAffiche(b)) return;
   // Le bloc du bouton est remplacé par le suivant : le clavier passe à son premier champ
-  const suite = [...document.querySelectorAll("#contenu :is(input, select, button, summary)")].find((x) => x.checkVisibility() && b.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING);
+  const suite = [...document.querySelectorAll("#contenu :is(input, select, button, summary)")].find((x) => estAffiche(x) && b.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING);
   /** @type {HTMLElement | undefined} */ (suite)?.focus();
 });
 $("#badge-avances-voir").addEventListener("click", () => {

@@ -13,7 +13,7 @@ import { impotBaremeIndexe, margeTranche } from "./fiscal.js";
 import { FICHES, PARCOURS_DEBUTANT } from "./fiches.js";
 import { objectifDepuisProjet, FAMILLES_ALLOCATION, grouperAllocation, GROUPES_PLACEMENTS, totalGroupe, groupePersonnalise, repartirGroupe, contratsApresRepartition, repartirCapitalPrudent } from "./moteur.js";
 import { HISTORIQUE } from "./historique.js";
-import { echapper, premierePhrase, decouperPiste, arrondiLisible, eurArrondi, eurEnviron, formulerChances, pourcentChances, AVERTISSEMENT } from "./utilitaires.js";
+import { echapper, coller, premierePhrase, decouperPiste, arrondiLisible, eurArrondi, eurEnviron, formulerChances, pourcentChances, AVERTISSEMENT } from "./utilitaires.js";
 import { lierTermes } from "./lexique.js";
 import { RE_MONTANT, contientMontant, masquerTexte } from "./discretion.js";
 import { DEVISES, DEVISES_COMPTES, TAUX_REFERENCE, TYPES_COMPTES_ETRANGERS, analyserTaux, tauxEffectifs, convertir, consoliderEtrangers, avecComptesEtrangers, expositionChange } from "./devises.js";
@@ -1350,6 +1350,12 @@ egal(libelleModele(undefined), "", "libellé absent");
   const duree = performance.now() - t0;
   verifier(duree < 500, `discrétion : 200 000 chiffres traités en ${Math.round(duree)} ms (< 500 ms)`);
 }
+
+// ---------------------------------------------------------------- utilitaires.js : ponctuation jamais seule en début de ligne
+egal(coller("Dans « Mon plan » : 30 % ou 5 € ? Oui !"), "Dans «\u00a0Mon plan\u00a0»\u00a0: 30\u00a0% ou 5\u00a0€\u00a0? Oui\u00a0!", "coller : guillemets, deux-points, pourcentage, euro, ponctuation double");
+egal([coller(" : suite"), coller("cadre « ")], ["\u00a0: suite", "cadre «\u00a0"], "coller : signe au bord d'un texte coupé par une balise");
+egal(coller("fin\n   » et  : deux"), "fin\n   » et  : deux", "coller : les suites d'espaces du code restent réductibles à l'affichage");
+egal(coller(coller("à 30 % :")), coller("à 30 % :"), "coller : le refaire ne change rien");
 
 // ---------------------------------------------------------------- utilitaires.js : échappement HTML et liens du lexique
 egal(echapper("<a href='x'>&\\\""), "&lt;a href=&#39;x&#39;&gt;&amp;\\&quot;", "echapper : & < > \" et apostrophe");

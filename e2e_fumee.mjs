@@ -647,7 +647,7 @@ try {
     ];
     for (const [nom, contenu] of REFUS) {
       const msg = await importer(nom, contenu);
-      verifier(/^Import impossible : .+\.$/.test(msg), c, `${nom} : refus expliqué (obtenu : « ${msg.slice(0, 120)} »)`);
+      verifier(/^Import impossible\s: .+\.$/.test(msg), c, `${nom} : refus expliqué (obtenu : « ${msg.slice(0, 120)} »)`);
     }
     // Fichier de l'app, mais profil et annexes mal formés : accepté, champs corrigés et signalés
     const piege = '{"app":"plan-patrimoine","version":2,"nom":"<img src=x onerror=alert(1)>","exporteLe":"pas une date",' +
@@ -656,7 +656,7 @@ try {
     const msg = await importer("piege.json", piege);
     verifier(/champs? invalides? y ser(a|ont) corrigés?/.test(msg), c, `fichier piégé : corrections annoncées avant import (obtenu : « ${msg.slice(0, 160)} »)`);
     verifier(!(await page.$("#msg-donnees img")), c, "fichier piégé : le nom du profil est échappé (aucune balise injectée)");
-    verifier(/Suivi est illisible : il sera ignoré/.test(msg), c, `fichier piégé : Suivi mal formé annoncé comme ignoré (obtenu : « ${msg.slice(0, 200)} »)`);
+    verifier(/Suivi est illisible\s: il sera ignoré/.test(msg), c, `fichier piégé : Suivi mal formé annoncé comme ignoré (obtenu : « ${msg.slice(0, 200)} »)`);
     if (await page.isVisible("#btn-import-ok")) {
       await page.click("#btn-import-ok");
       await pause(600);
@@ -791,7 +791,7 @@ try {
     for (const niveau of NIVEAUX) {
       const { ctx, page } = await nouvellePage(browser, niveau, `montants ${niveau}`);
       await page.goto(`${BASE}/#trajectoire`, { waitUntil: "load" });
-      const lire = () => (document.querySelector("#contenu-trajectoire")?.innerText.match(/\(retraite\) : patrimoine net ([^€]*€)/) ?? [])[1];
+      const lire = () => (document.querySelector("#contenu-trajectoire")?.innerText.match(/\(retraite\)\s: patrimoine net ([^€]*€)/) ?? [])[1];
       await attendre(page, lire);
       lus[niveau] = await page.evaluate(lire);
       await ctx.close();
@@ -977,6 +977,73 @@ try {
     verifier(claire === "#1d5c48" && (await teinte()) === "#0f1312", c, `bouton « Mode sombre » : barre du téléphone assortie (${claire} puis ${await teinte()})`);
     for (const h of ["accueil", "mon-profil", "reequilibrage", "trajectoire", "retraite", "epargne-ideale", "fiches", ...(niveau === "avance" ? ["transmission", "suivi", "mon-plan"] : [])]) {
       await page.evaluate((x) => { location.hash = x; }, h); await pause(700); await attendre(page, () => !document.querySelector('[aria-busy="true"]'), null, { timeout: 15000 }); await controlerAxe(page, `${c}, sombre, ${h}`);
+    }
+    await ctx.close();
+  }
+
+  // Ponctuation : aucun « » », « : » ou « % » seul en début de ligne, sur toutes les pages, sections dépliées
+  for (const niveau of ["debutant", "avance"]) {
+    const c = `ponctuation (${niveau}, 375 px)`;
+    const { ctx, page } = await nouvellePage(browser, niveau, c, { width: 375, height: 812 });
+    await page.goto(`${BASE}/`, { waitUntil: "load" });
+    await attendre(page, () => document.documentElement.dataset.demarre === "1"); await pause(500);
+    for (const h of ["accueil", "mon-profil", "reequilibrage", "trajectoire", "retraite", "epargne-ideale", "fiches", ...(niveau === "avance" ? ["transmission", "suivi", "mon-plan"] : [])]) {
+      await page.evaluate((x) => { location.hash = x; }, h); await pause(700); await attendre(page, () => !document.querySelector('[aria-busy="true"]'), null, { timeout: 15000 });
+      await page.evaluate(() => document.querySelectorAll("details").forEach((d) => { d.open = true; })); await pause(300);
+      const r = await page.evaluate(() => {
+        const coupes = [], w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), zone = document.createRange(); let vus = 0;
+        const haut = (n, i) => { zone.setStart(n, i); zone.setEnd(n, i + 1); return zone.getClientRects()[0]?.top; };
+        while (w.nextNode()) {
+          const n = w.currentNode, t = n.nodeValue;
+          if (!n.parentElement.checkVisibility() || n.parentElement.closest("script, style, option, textarea")) continue;
+          for (const m of t.matchAll(/«\s(?=\S)|\S\s(?=[»:;!?%€])/g)) {
+            vus++;
+            const a = haut(n, m.index), b = haut(n, m.index + 2);
+            if (b > a + 6) coupes.push(t.slice(Math.max(0, m.index - 20), m.index + 14).replace(/\s+/g, " "));
+          }
+        }
+        return { vus, coupes };
+      });
+      verifier(r.vus > 5 && !r.coupes.length, c, `${h} : signes seuls en début de ligne sur ${r.vus} (${r.coupes.length} : ${r.coupes.slice(0, 4).join(" | ")})`);
+      const large = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      verifier(large <= 0, c, `${h} : la page ne dépasse pas de l'écran (${large} px)`);
+    }
+    // Montants masqués puis affichés : les textes reviennent à l'identique
+    await page.evaluate(() => { location.hash = "accueil"; }); await pause(900);
+    const lire = () => page.evaluate(() => document.querySelector("#contenu").innerText), avant = await lire();
+    await page.evaluate(() => document.querySelector("#btn-discret").click()); await pause(500); const cache = await lire();
+    await page.evaluate(() => document.querySelector("#btn-discret").click()); await pause(900); const apres = await lire();
+    verifier(cache !== avant && !/\d[\d\s\u202f]*\s€/.test(cache) && apres === avant, c, "mode discrétion : montants masqués, puis textes rendus à l'identique");
+    await ctx.close();
+  }
+
+  // Navigateur sans checkVisibility (Safari 16.4 à 17.3) : menu, changement de niveau et retour du focus marchent sans erreur
+  {
+    const c = "Safari 16.4 à 17.3 (avancé, 375 px)";
+    const { ctx, page } = await nouvellePage(browser, "avance", c, { width: 375, height: 812 });
+    await ctx.addInitScript(() => { delete Element.prototype.checkVisibility; });
+    await page.goto(`${BASE}/`, { waitUntil: "load" });
+    await attendre(page, () => document.documentElement.dataset.demarre === "1"); await pause(500);
+    await page.click("#btn-menu"); await pause(300);
+    verifier(await page.evaluate(() => typeof Element.prototype.checkVisibility === "undefined" && !!document.activeElement.closest("#menu-entete")), c, "le menu s'ouvre sur son premier lien");
+    await page.keyboard.press("Escape"); await pause(200);
+    // Bloc redessiné pendant qu'on y est : le focus revient au même champ
+    await page.evaluate(() => { location.hash = "mon-profil"; }); await pause(800);
+    const suivi = await page.evaluate(async () => {
+      const e = document.querySelector("#p-salaire"), b = e.closest(".saisie"); e.focus();
+      b.replaceWith(b.cloneNode(true)); await new Promise((r) => setTimeout(r, 100));
+      return document.activeElement.id;
+    });
+    verifier(suivi === "p-salaire", c, `le focus revient au champ redessiné (obtenu : « ${suivi} »)`);
+    // Taille du texte des champs : sous 16 px, un iPhone agrandit la page dès qu'on touche le champ
+    for (const h of ["mon-profil", "reequilibrage", "trajectoire", "retraite", "transmission", "suivi", "mon-plan"]) {
+      await page.evaluate((x) => { location.hash = x; }, h); await pause(700);
+      await page.evaluate(() => document.querySelectorAll("details").forEach((d) => { d.open = true; })); await pause(200);
+      const [vus, petits] = await page.$$eval("input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=hidden]), select, textarea", (L) => {
+        const affiches = L.filter((e) => e.getClientRects().length);
+        return [affiches.length, affiches.filter((e) => parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => `${e.id || e.getAttribute("aria-label")} ${getComputedStyle(e).fontSize}`)];
+      });
+      verifier(vus > 0 && !petits.length, c, `${h} : ${vus} champs d'au moins 16 px sur téléphone (${petits.length} trop petits : ${petits.slice(0, 4).join(", ")})`);
     }
     await ctx.close();
   }
@@ -1282,7 +1349,7 @@ try {
     await page.keyboard.press("Alt+H");
     await pause(300);
     r = await lireChamp("#p-salaire", "salaireNetMensuel");
-    verifier(/0 €/.test(r.message), c, `discrétion : le message d'erreur n'est pas masqué (obtenu : « ${r.message} »)`);
+    verifier(/0\s€/.test(r.message), c, `discrétion : le message d'erreur n'est pas masqué (obtenu : « ${r.message} »)`);
     await page.keyboard.press("Alt+H");
     await pause(300);
     await page.fill("#p-salaire", "3000");

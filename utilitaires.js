@@ -47,6 +47,13 @@ const FORMAT_EUR_ARRONDI = new Intl.NumberFormat("fr-FR", { style: "currency", c
 export function eurArrondi(v) {
   return FORMAT_EUR_ARRONDI.format(arrondiLisible(v));
 }
+/**
+ * Espaces insécables de la typographie française : « » : ; ! ? % € » ne se retrouvent jamais seuls en début de ligne.
+ * Un seul espace à la fois : les suites d'espaces venues de la mise en forme du code restent réductibles.
+ * @param {string} texte
+ */
+export const coller = (texte) => texte.replace(/« (?=\S|$)/g, "«\u00a0").replace(/(^|\S) (?=[»:;!?%€])/g, "$1\u00a0");
+
 // Comme eurArrondi, précédé de « ≈ » sauf si l'arrondi vaut zéro (« ≈ 0 € » serait absurde).
 /** @param {number} v */
 export function eurEnviron(v) {

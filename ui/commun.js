@@ -4,12 +4,15 @@
 import { PLAN } from "../plan.js";
 import { PRELEVEMENTS, PFU } from "../fiscal.js";
 import { dureeCredit, DUREE_CREDIT_SUPPOSEE } from "../locatif.js";
+import { coller } from "../utilitaires.js";
 export { echapper } from "../utilitaires.js";
 
 // État global de l'application : rempli par app.js (Object.assign) une fois le profil par défaut connu.
 export const etat = {};
 
 export const $ = (s) => document.querySelector(s);
+/** L'élément est-il affiché ? checkVisibility n'existe qu'à partir de Safari 17.4. @param {Element} el */
+export const estAffiche = (el) => (el.checkVisibility ? el.checkVisibility() : el.getClientRects().length > 0);
 export const clone = (x) => JSON.parse(JSON.stringify(x));
 export const lire = (o, chemin) => chemin.split(".").reduce((a, k) => (a == null ? undefined : a[k]), o);
 export function ecrire(o, chemin, v) {
@@ -620,7 +623,8 @@ export function marquerChamp(el, message) {
   }
   el.setAttribute("aria-invalid", "true");
   m.hidden = false;
-  if (m.textContent !== message) m.textContent = message;
+  const texte = coller(message); // comme collerPonctuation, pour ne pas annoncer deux fois le même message
+  if (m.textContent !== texte) m.textContent = texte;
 }
 
 // Profils des proches : état partagé par app.js et les vues (Suivi, calendrier)
@@ -704,6 +708,24 @@ export function surveillerTableaux(racine) {
   window.addEventListener("resize", revoir);
   revoir();
 }
+// Le texte d'une <option> peut servir de valeur, celui d'un <textarea> est une saisie : on n'y touche pas
+const SANS_COLLER = "script, style, option, textarea, [contenteditable]";
+/** Ponctuation jamais seule en début de ligne, dans tout ce qui s'affiche sous cet élément, maintenant et à chaque rendu. @param {HTMLElement} racine */
+export function collerPonctuation(racine) {
+  const noeud = (n) => {
+    const v = n.nodeValue, c = coller(v);
+    if (c !== v && !n.parentElement?.closest(SANS_COLLER)) n.nodeValue = c;
+  };
+  const dans = (n) => {
+    if (n.nodeType === Node.TEXT_NODE) return noeud(n);
+    if (n.nodeType !== Node.ELEMENT_NODE) return;
+    const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) noeud(w.currentNode);
+  };
+  dans(racine);
+  new MutationObserver((ms) => { for (const m of ms) m.type === "characterData" ? noeud(m.target) : m.addedNodes.forEach(dans); })
+    .observe(racine, { childList: true, subtree: true, characterData: true });
+}
 /** Amène un élément à l'écran, en ouvrant les sections repliées qui le contiennent. */
 export function montrer(el) {
   for (let d = el?.closest("details"); d; d = d.parentElement?.closest("details")) d.open = true;
@@ -721,7 +743,7 @@ export function garderFocus(racine) {
     for (let p = el.parentElement; p && p !== racine; p = p.parentElement) parents.push(p);
     dernier = { el, id: el.id, pli: /** @type {HTMLElement | null} */ (el.closest("details.pli"))?.dataset.pli, parents };
   });
-  const essayer = (el) => { if (!el?.checkVisibility()) return false; el.focus({ preventScroll: true }); return document.activeElement === el; };
+  const essayer = (el) => { if (!el || !estAffiche(el)) return false; el.focus({ preventScroll: true }); return document.activeElement === el; };
   new MutationObserver(() => {
     if (!dernier || dernier.el.isConnected || document.activeElement !== document.body) return;
     const { id, pli, parents } = dernier; dernier = null;
@@ -729,7 +751,7 @@ export function garderFocus(racine) {
     if (pli && essayer(racine.querySelector(`details[data-pli="${CSS.escape(pli)}"] > summary`))) return;
     for (const p of parents) {
       if (!p.isConnected) continue;
-      const cible = [...p.querySelectorAll("summary, h2, h3, button, a[href], input, select")].find((x) => x.checkVisibility() && !x.closest("summary :is(h2, h3)"));
+      const cible = [...p.querySelectorAll("summary, h2, h3, button, a[href], input, select")].find((x) => estAffiche(x) && !x.closest("summary :is(h2, h3)"));
       if (!cible) continue;
       if (/^H[23]$/.test(cible.tagName)) /** @type {HTMLElement} */ (cible).tabIndex = -1;
       if (essayer(cible)) return;
