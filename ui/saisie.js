@@ -46,7 +46,31 @@ export function valeurSaisie(el) {
   const r = verifierNombre(brutDe(el), bornesDe(el), { vide: null });
   return r.ok ? r.valeur : null;
 }
+// Montants lisibles : hors saisie, « 25000 » s'affiche « 25 000 ». Le champ garde son nombre (type="number", bornes, clavier) ; la
+// version avec espaces est posée sur .saisie (data-lu) et dessinée par le CSS à la place du texte du champ. L'accès à `value` est
+// suivi champ par champ : un montant écrit par le code, sans événement, ne peut pas laisser un ancien nombre à l'écran.
+const valeurNative = () => /** @type {PropertyDescriptor} */ (Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value"));
+const lisible = (v) => (v !== "" && Math.abs(Number(v)) >= 1000 ? Number(v).toLocaleString("fr-FR", { maximumFractionDigits: 10 }) : "");
+const suivis = new WeakSet();
+function afficherLisible(el) {
+  const boite = el.closest(".saisie"), t = lisible(valeurNative().get.call(el));
+  if (!boite) return;
+  if (t) boite.dataset.lu = t; else delete boite.dataset.lu;
+}
+function suivreMontants(racine) {
+  for (const el of racine.querySelectorAll('.saisie > input[type="number"]')) {
+    if (suivis.has(el) || !uniteDe(el).includes("€")) continue;
+    suivis.add(el);
+    const natif = valeurNative();
+    Object.defineProperty(el, "value", { configurable: true, get() { return natif.get.call(this); }, set(v) { natif.set.call(this, v); afficherLisible(this); } });
+    if (/^\d{4,}$/.test(el.placeholder)) el.placeholder = lisible(el.placeholder);
+    afficherLisible(el);
+  }
+}
 export function monterSaisie() {
+  document.addEventListener("input", (e) => { if (e.target instanceof HTMLInputElement && suivis.has(e.target)) afficherLisible(e.target); }, true);
+  suivreMontants(document);
+  new MutationObserver((L) => { for (const m of L) for (const n of m.addedNodes) if (n instanceof Element) suivreMontants(n.parentElement ?? n); }).observe(document.body, { childList: true, subtree: true });
   document.addEventListener("input", garderSaisieNumerique, true);
   document.addEventListener("change", garderSaisieNumerique, true);
 }

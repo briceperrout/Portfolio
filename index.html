@@ -64,7 +64,7 @@
   @page { margin: 12mm; }
   body { background: #fff; font-size: 10.5pt; }
   .wrap { max-width: none; padding: 0; }
-  .barre-bas, .outils, nav.onglets, .bandeau-scenario, #cta-decouverte, #badge-avances, #selecteur-niveau, dialog.decouverte, .fs-saisie, header.top .ligne-actions, .barre-actions, .etape, button, .bouton, .ligne-actions button, #btn-discret, #btn-theme { display: none !important; }
+  .profil-resultat, input[type="range"], .barre-bas, .outils, nav.onglets, .bandeau-scenario, #cta-decouverte, #badge-avances, #selecteur-niveau, dialog.decouverte, .fs-saisie, header.top .ligne-actions, .barre-actions, .etape, button, .bouton, .ligne-actions button, #btn-discret, #btn-theme { display: none !important; }
   .panneau, .tuile, table, figure, svg { break-inside: avoid; }
   .panneau { box-shadow: none !important; border: 1px solid var(--line); }
   input, select, textarea { border: 0 !important; background: none !important; box-shadow: none !important; appearance: none; -webkit-appearance: none; }
@@ -136,6 +136,34 @@ nav.onglets a:focus-visible, button:focus-visible, input:focus-visible, select:f
 .saisie span { padding-right: 8px; color: var(--muted); font-size: var(--t-s); white-space: nowrap; }
 .saisie input:not([type="checkbox"]) { min-width: 60px; } td .saisie { min-width: 104px; } /* jamais trop étroit pour lire ce qu'on tape */
 .saisie input:disabled { color: var(--muted); }
+.saisie > input[type="number"] { appearance: textfield; } .saisie > input[type="number"]::-webkit-inner-spin-button { appearance: none; margin: 0; } /* sans flèches : montants alignés, plus de place */
+/* Montant avec espaces (ui/saisie.js) : dessiné à la place du nombre brut, sauf pendant la saisie ou en couleurs forcées */
+.saisie[data-lu]::before { content: attr(data-lu); content: attr(data-lu) / ""; order: 1; display: flex; justify-content: flex-end; width: 0; transform: translateX(-8px); white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
+.saisie[data-lu] > span { order: 2; }
+.saisie[data-lu]:has(> input:disabled)::before { color: var(--muted); }
+.saisie[data-lu]:focus-within::before { display: none; }
+.saisie[data-lu]:not(:focus-within) > input { color: transparent; }
+@media (forced-colors: active) { .saisie[data-lu]::before { display: none; } }
+/* Curseurs : toute la ligne, 44 px de haut pour le doigt */
+input[type="range"].curseur { width: 100%; height: 44px; margin: 0; accent-color: var(--accent); cursor: pointer; touch-action: pan-y; }
+.champ-curseur { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-items: baseline; }
+.champ-curseur label { font-size: var(--t-m); }
+.champ-curseur output { font: 700 var(--t-l)/1.2 var(--font-display); }
+.champ-curseur > :is(input, p) { grid-column: 1 / -1; }
+.champ-curseur p { margin: 0; }
+.curseur-bornes { display: flex; justify-content: space-between; margin-top: -6px !important; }
+#cur-epargne { margin: -6px 0; }
+/* Mon profil : le résultat reste en haut de l'écran pendant qu'on remplit */
+.profil-resultat { position: sticky; top: 8px; z-index: 5; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; margin-bottom: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); box-shadow: 0 -12px 0 var(--bg), 0 4px 14px rgb(0 0 0 / 0.08); }
+.profil-resultat a { display: grid; color: inherit; text-decoration: none; border-radius: 6px; }
+.profil-resultat a:hover b { color: var(--accent); }
+.profil-resultat a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.profil-resultat b { font: 700 var(--t-l)/1.25 var(--font-display); }
+.profil-resultat :is(span, small) { font-size: var(--t-s); line-height: 1.35; color: var(--muted); }
+.profil-resultat small.bouge { color: var(--fg); font-weight: 600; }
+#profil-resultat[aria-busy="true"] > * { opacity: 1; } /* reste net pendant le recalcul : il se lit en continu */
+.profil-resultat > p { grid-column: 1 / -1; margin: 0; }
+#profil :is(input, select, textarea, button, summary) { scroll-margin-top: 110px; }
 .saisie.auto { border-color: var(--accent); background: var(--accent-soft); }
 /* Saisie refusée ou incohérente (aria-invalid posé par app.js) : pas :invalid natif, qui marquerait 3 250 € avec step="100" */
 .saisie:has(> input[aria-invalid="true"]) { border-color: var(--warn); background: var(--warn-soft); box-shadow: 0 0 0 1px var(--warn); }
@@ -303,6 +331,7 @@ ul.echeances li:last-child { border-bottom: 0; }
 #profil .proches { border-bottom: 1px solid var(--line); margin-bottom: 16px; padding-bottom: 16px; }
 #profil .proches .champ { max-width: 520px; }
 .suite { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; margin-top: 16px; }
+#bloc-donnees, #bloc-synchro { margin-top: 16px; }
 .suite b { font-family: var(--font-display); font-size: var(--t-xl); margin-left: 6px; }
 a.bouton { display: inline-block; font-weight: 600; border-radius: 8px; padding: 8px 14px; text-decoration: none;
   border: 1px solid var(--line); background: var(--surface); color: var(--fg); white-space: nowrap; }
@@ -545,7 +574,7 @@ html:not([data-niveau="debutant"]) [data-seul="debutant"] { display: none !impor
 .evenement input[type="number"], textarea { border: 1px solid var(--bord-champ); border-radius: 8px; background: var(--bg); color: var(--fg); padding: 7px 8px; font: inherit; min-width: 0; }
 .evenement input:disabled { color: var(--muted); }
 @media (max-width: 640px) { .evenement { grid-template-columns: 1fr 1fr; } .evenement .ev-suppr { grid-column: 1 / -1; justify-self: start; } }
-html.discret input[type="number"]:not(:focus) { filter: blur(6px); }
+html.discret input[type="number"]:not(:focus), html.discret .saisie[data-lu]::before { filter: blur(6px); }
 html.discret .num { letter-spacing: 0.05em; }
 /* Assistant : bouton dans l'en-tête + panneau de discussion (les montants de ses réponses sont masqués par Alt + H comme le reste) */
 .assistant { position: fixed; right: 16px; bottom: 16px; z-index: 40; font-family: var(--font-body); }
@@ -897,6 +926,7 @@ details.methode { margin-top: 10px; }
       <p><b id="badge-avances-titre"></b><small id="badge-avances-liste"></small></p>
       <button type="button" class="lien" id="badge-avances-voir">Les voir</button>
     </div>
+    <div class="profil-resultat" id="profil-resultat" role="status" aria-label="Résultat avec ces réponses"></div>
     <form id="profil" autocomplete="off">
       <div class="panneau proches">
         <div class="champ"><label for="sel-profil"><b>Profil</b></label><select id="sel-profil"><option value="exemple:exemple">Exemple</option></select></div>
@@ -930,9 +960,10 @@ details.methode { margin-top: 10px; }
           </fieldset></div>
           <div class="panneau"><fieldset>
             <legend>Ton budget</legend>
-            <p class="note" style="margin:0">Salaire = épargne + dépenses : remplis deux des trois montants, le troisième se calcule. Si tu remplis les trois, l'écart éventuel s'affiche.</p>
+            <p class="note" style="margin:0">Remplis deux des trois montants : le troisième se calcule (salaire = épargne + dépenses).</p>
             <div class="champ"><label for="p-salaire" data-terme="net après impôt">Salaire net après impôt (versé sur ton compte)</label><div class="saisie" data-budget="salaireNetMensuel"><input id="p-salaire" type="number" min="0" step="100" data-p="salaireNetMensuel"><span>€/mois</span></div></div>
             <div class="champ"><label for="p-epargne">Épargne</label><div class="saisie" data-budget="epargneMensuelle"><input id="p-epargne" type="number" min="0" step="50" data-p="epargneMensuelle"><span>€/mois</span></div></div>
+            <input type="range" class="curseur" id="cur-epargne" min="0" max="3000" step="50" aria-label="Épargne par mois, au curseur">
             <div class="champ"><label for="p-depenses">Dépenses (loyer et crédits compris)</label><div class="saisie" data-budget="depensesMensuelles"><input id="p-depenses" type="number" min="0" step="50" data-p="depensesMensuelles"><span>€/mois</span></div></div>
             <div class="note" id="note-budget" role="status" hidden></div>
             <div class="champ" data-min="intermediaire"><label for="p-credits">Dont mensualités de crédits en cours (auto, conso…)</label><div class="saisie"><input id="p-credits" type="number" min="0" step="50" data-p="creditsMensuels"><span>€/mois</span></div></div>
@@ -1054,7 +1085,7 @@ details.methode { margin-top: 10px; }
         <div class="pile">
           <div class="panneau" data-seul="debutant" id="bloc-placements-debutant"><fieldset>
             <legend>Ton argent placé aujourd'hui</legend>
-            <p class="note" style="margin:0">Le total de chaque famille de comptes suffit : le détail est réparti pour toi, avec des hypothèses prudentes.</p>
+            <p class="note" style="margin:0">Le total par famille suffit : le détail est réparti pour toi, prudemment.</p>
             <div class="champs">
             <div class="ligne-pd" id="ligne-pd-livrets">
               <div class="champ"><label for="pd-livrets">Livrets (Livret A, LDDS…)</label><div class="saisie"><input id="pd-livrets" type="number" min="0" max="100000000" step="500" data-groupe="livrets"><span>€</span></div></div>
@@ -1190,7 +1221,7 @@ details.methode { margin-top: 10px; }
           </fieldset></details></div>
           <div class="panneau"><details class="pli" data-pli="p-retraite">
             <summary><h2 id="titre-p-retraite">Ta retraite</h2><span class="pli-cle" id="cle-p-retraite"></span></summary><fieldset aria-labelledby="titre-p-retraite">
-            <p class="note" style="margin:0">Ces hypothèses servent dès maintenant dans <span data-lib="trajectoire">Trajectoire</span> et <span data-lib="retraite">Retraite</span> : à la retraite, le plan se verse ce revenu sur tes placements.</p>
+            <p class="note" style="margin:0">Ces hypothèses servent dans <span data-lib="trajectoire">Trajectoire</span> et <span data-lib="retraite">Retraite</span> : le plan se verse ce revenu sur tes placements.</p>
             <div class="champ"><label for="r0-revenu" data-terme="retraite par capitalisation">Retraite convenable (après impôt, en euros d'aujourd'hui)</label><div class="saisie"><input id="r0-revenu" type="number" min="0" step="100" data-p="retraite.revenu" placeholder="2000"><span>€/mois</span></div></div>
             <div class="champ"><label for="r0-age">Âge où tu veux arrêter de travailler</label><div class="saisie"><input id="r0-age" type="number" min="18" max="64" step="1" data-p="retraite.ageDepart" placeholder="64"><span>ans</span></div></div>
             <div class="champ large" data-min="intermediaire"><label for="r0-mode">Retraite publique (Sécurité sociale et complémentaire)</label><select id="r0-mode" data-p="retraite.modePension"><option value="auto">Estimée automatiquement</option><option value="manuel">Montant que j'indique</option><option value="zero">Ne pas la compter (prudence)</option></select></div>
@@ -1215,12 +1246,12 @@ details.methode { margin-top: 10px; }
         </div>
       </div>
       <div class="panneau suite">
-        <span>Capital total <b class="num" id="total-capital-bas">0 €</b></span>
+        <span data-min="intermediaire">Capital total <b class="num" id="total-capital-bas">0 €</b></span>
         <a class="bouton principal" href="#reequilibrage">Étape 2 : <span data-lib-suite="reequilibrage">voir mon rééquilibrage</span> →</a>
       </div>
       <div class="panneau" id="bloc-donnees">
         <h2 style="margin:0 0 4px;font-size: var(--t-xl)">Tes données</h2>
-        <p class="note" style="margin:0 0 8px">Sauvegarde ton profil, tes relevés de suivi et tes scénarios dans un fichier (.json), pour les garder, changer de navigateur ou les transférer. Le fichier ne contient que des montants et des dates.</p>
+        <p class="note" style="margin:0 0 8px">Sauvegarde ton profil, tes relevés de suivi et tes scénarios dans un fichier (.json), pour les garder ou les transférer. Le fichier ne contient que des montants et des dates.</p>
         <div class="ligne-actions"><button type="button" id="btn-export-json">Exporter mes données (.json)</button><button type="button" id="btn-import-json">Importer un fichier…</button><button type="button" id="btn-partager" title="Copie un lien qui ouvre ce profil (sans prénom ni nom d'établissement) chez la personne qui le reçoit"><svg class="icone" aria-hidden="true"><use href="#i-lien"/></svg><span class="txt"> Partager ce profil</span></button><input type="file" id="fichier-import" accept="application/json,.json" hidden></div>
         <p id="etat-sauvegarde" class="small" style="margin:8px 0 0"></p>
         <div id="msg-donnees" class="small" style="margin-top:8px"></div>

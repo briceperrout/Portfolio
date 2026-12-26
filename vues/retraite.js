@@ -87,6 +87,31 @@ function blocDroitsSuccession(D, priorite) {
 }
 
 // Tirages Monte-Carlo dans le Worker : en attendant, le contenu précédent reste affiché, atténué, puis l'onglet se redessine
+// Âge de départ au curseur. Pendant le geste : âge et verdict suivent (aperçu, rien n'est enregistré) ; au relâchement, la page
+// se recalcule. Aucun rendu tant que le curseur est tenu : remplacer l'élément interromprait le geste.
+const curseurTenu = { oui: false };
+let minuteurApercu = null;
+const texteApercuAge = (age, R) => `À ${age} ans : <b>${VERDICT_RETRAITE[verdictRetraite(R.probaDure)].toLowerCase()}</b>, ${formulerChances(R.probaDure)}.`;
+function curseurAge(libelle, min, max, age, R) {
+  if (!(max > min)) return "";
+  return `<div class="champ-curseur"><label for="r-age">${libelle}</label><output for="r-age" id="r-age-txt">${age} ans</output>
+        <input type="range" class="curseur" id="r-age" min="${min}" max="${max}" step="1" value="${age}" aria-valuetext="${age} ans">
+        <p class="note curseur-bornes" aria-hidden="true"><span>${min} ans</span><span>${max} ans max</span></p>
+        <p class="note" id="r-age-apercu" role="status">${R ? texteApercuAge(R.age, R) : ""}</p></div>`;
+}
+function apercuAge(age) {
+  $("#r-age-txt").textContent = `${age} ans`; $("#r-age").setAttribute("aria-valuetext", `${age} ans`);
+  clearTimeout(minuteurApercu);
+  minuteurApercu = setTimeout(async () => {
+    const legal = etat.brouillon.hypotheses.ageRetraite ?? 64;
+    const p = normaliserProfil({ ...etat.profil, retraite: { ...(etat.profil.retraite ?? {}), ageDepart: age >= legal ? null : age } });
+    try {
+      const r = await calculer("retraite-apercu", JSON.stringify([etat.brouillon, p]), { fn: "projeter", args: [etat.brouillon, p, { inclureAchat: true, legere: true }] });
+      const el = $("#r-age-apercu");
+      if (el && r?.retraite && Number($("#r-age")?.value) === age) el.innerHTML = texteApercuAge(age, r.retraite);
+    } catch (e) { if (e.message !== "annulé") console.error(e); }
+  }, 80);
+}
 function attendreProjectionRetraite(legere) {
   const el = $("#contenu-retraite");
   marquerCalculEnCours(el, "Calcul des scénarios de marché en cours…");
@@ -100,6 +125,7 @@ function attendreProjectionRetraite(legere) {
 }
 
 export function rendreRetraite() {
+  if (curseurTenu.oui) return; // rendu relancé au relâchement
   if (niveauCourant() === "debutant") { rendreRetraiteDebutant(); return; }
   const plan = etat.brouillon, H = plan.hypotheses;
   const r = projectionEnCache(true);
@@ -113,13 +139,12 @@ export function rendreRetraite() {
   const iDernier = Math.max(0, (R?.iR ?? 0) - 1);
   const dernierSalaire = C[iDernier]?.salaire ? C[iDernier].salaire / Math.pow(1 + (H.inflation ?? 0) / 100, iDernier) : 0;
   const repere = dernierSalaire > 0 ? `Repère : on vise souvent 70 à 80 % de son dernier salaire. Le tien serait d'environ ${eur(dernierSalaire)} par mois (en euros d'aujourd'hui) à ${C[iDernier].age} ans, soit ${eur(Math.round(dernierSalaire * 0.7 / 50) * 50)} à ${eur(Math.round(dernierSalaire * 0.8 / 50) * 50)} par mois.` : "";
-  const optionsAge = Array.from({ length: Math.max(0, ageLegal - ageAuj + 1) }, (_, k) => ageAuj + k).map((a) => `<option value="${a}" ${a === ageDepart ? "selected" : ""}>${a} ans${a === ageLegal ? " max" : ""}</option>`).join("");
   const aLoyers = !!((etat.profil.proprietaire && etat.profil.logement?.usage === "loue") || etat.profil.projetLocatif?.actif);
   const saisie = `<section class="panneau" id="ret-hypotheses" data-min="intermediaire"><h2>Tes hypothèses</h2>
     <div class="champs" style="max-width:600px;margin-top:10px">
       <div class="champ"><label for="r-revenu"><b>Une retraite convenable pour toi</b>, par mois, après impôt, en euros d'aujourd'hui</label><div class="saisie"><input id="r-revenu" type="number" min="0" max="1000000" step="100" value="${p0.retraite?.revenu ?? ""}" placeholder="${plan.retraite?.revenuMensuelDefaut ?? 2000}"><span>€/mois</span></div></div>
       ${repere ? `<p class="note" style="margin:-4px 0 0">${repere}</p>` : ""}
-      ${optionsAge ? `<div class="champ"><label for="r-age">Âge où tu arrêtes de travailler</label><select id="r-age">${optionsAge}</select></div>` : ""}
+      ${curseurAge("Âge où tu arrêtes de travailler", ageAuj, ageLegal, ageDepart, R)}
       <div class="champ large"><label for="r-mode">Retraite publique</label><select id="r-mode">${[["auto", "Estimée automatiquement"], ["manuel", "Montant que j'indique"], ["zero", "Ne pas la compter (prudence)"]].map(([v, l]) => `<option value="${v}" ${(etat.profil.retraite?.modePension ?? "auto") === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
       <div class="champ"><label for="r-pension">Retraite publique comptée (nette après impôt, en euros d'aujourd'hui)</label><div class="saisie"><input id="r-pension" type="number" min="0" max="1000000" step="10" value="${p0.retraite?.pension ?? ""}" placeholder="0" ${(etat.profil.retraite?.modePension ?? "auto") === "manuel" ? "" : "disabled"}><span>€/mois</span></div></div>
       <p class="note" style="margin:-4px 0 0">${(etat.profil.retraite?.modePension ?? "auto") === "auto" ? `Calculée pour un arrêt à ${ageDepart} ans${(Number(p0.retraite?.pension) || 0) > 0 ? `, versée à partir de ${R?.agePension ?? ageLegal} ans` : ""} : elle change toute seule quand tu changes l'âge d'arrêt (moins de trimestres = retraite plus basse). Détail plus bas, dans « Estimer ta retraite publique ».` : (Number(p0.retraite?.pension) || 0) > 0 ? `Versée à partir de ${R?.agePension ?? ageLegal} ans.` : "Aucune retraite publique comptée : tout vient de tes placements."}</p>
@@ -305,10 +330,9 @@ function rendreRetraiteDebutant() {
   const R = r.retraite, C = r.central;
   const p0 = normaliserProfil(etat.profil);
   const ageAuj = Math.ceil(p0.age ?? 0), ageLegal = H.ageRetraite ?? 64, ageDepart = R?.age ?? ageLegal;
-  const optionsAge = Array.from({ length: Math.max(0, ageLegal - ageAuj + 1) }, (_, k) => ageAuj + k).map((a) => `<option value="${a}" ${a === ageDepart ? "selected" : ""}>${a} ans${a === ageLegal ? " max" : ""}</option>`).join("");
   const reglages = `<section class="panneau" id="ret-simple" data-seul="debutant"><h2>Change l'âge ou le revenu</h2>
     <div class="champs" style="max-width:600px;margin-top:10px">
-      ${optionsAge ? `<div class="champ"><label for="r-age">Âge où tu veux arrêter de travailler</label><select id="r-age">${optionsAge}</select></div>` : ""}
+      ${curseurAge("Âge où tu veux arrêter de travailler", ageAuj, ageLegal, ageDepart, R)}
       <div class="champ"><label for="r-revenu">Revenu voulu par mois, après impôt, en euros d'aujourd'hui</label><div class="saisie"><input id="r-revenu" type="number" min="0" max="1000000" step="100" value="${p0.retraite?.revenu ?? ""}" placeholder="${plan.retraite?.revenuMensuelDefaut ?? 2000}"><span>€/mois</span></div></div>
     </div>
   </section>`;
@@ -496,7 +520,7 @@ export function monterRetraite() {
     rendreRetraite();
   });
   $("#vue-retraite").addEventListener("change", (e) => {
-    if (e.target.id === "r-age") choisirAgeDepart(Number(e.target.value));
+    if (e.target.id === "r-age") { const age = Number(e.target.value); programmerRendu(() => choisirAgeDepart(age), 250); }
     if (e.target.id === "r-mode" || e.target.id === "r-loyers" || e.target.id === "r-priorite") {
       etat.profil.retraite ??= {};
       if (e.target.id === "r-mode") etat.profil.retraite.modePension = e.target.value;
@@ -505,7 +529,14 @@ export function monterRetraite() {
       memo.set("profil-v2", etat.profil); syncRetraite0(); planifierSauvegardeProfil(); rendreRetraite(); planifierTrajectoire();
     }
   });
+  $("#vue-retraite").addEventListener("pointerdown", (e) => { if (e.target.id === "r-age") curseurTenu.oui = true; });
+  for (const fin of ["pointerup", "pointercancel"]) document.addEventListener(fin, () => {
+    if (!curseurTenu.oui) return;
+    curseurTenu.oui = false;
+    programmerRendu(rendreRetraite, 250); // remplacé par celui de « change » si l'âge a changé
+  });
   $("#vue-retraite").addEventListener("input", (e) => {
+    if (e.target.id === "r-age") { apercuAge(Number(e.target.value)); return; }
     if (e.target.id !== "r-revenu" && e.target.id !== "r-pension") return;
     const v = lireSaisieNumerique(e.target, { chemin: e.target.id === "r-revenu" ? "retraite.revenu" : "retraite.pension", vide: null });
     if (v === undefined) return; // refusée : message sous le champ, profil inchangé

@@ -4,7 +4,7 @@ import { texteAuNiveau } from "../niveaux.js";
 import { $, etat, echapper, proches, docCourant, COULEUR_FAMILLE } from "../ui/commun.js";
 import { eur, pct, dureeTexte, grouperAllocation } from "../moteur.js";
 import { eurEnviron, formulerChances, decouperPiste } from "../utilitaires.js";
-import { projectionEnCache, obtenirProjection } from "./projection-commune.js";
+import { projectionEnCache, obtenirProjection, chiffresAvenir } from "./projection-commune.js";
 import { verdictRetraite, VERDICT_RETRAITE } from "./retraite.js";
 import { resumeAchat } from "./trajectoire.js";
 import { suiviCourant } from "./suivi.js";
@@ -79,13 +79,9 @@ function ligneAchat(res) {
 function lignesAvenir(res, r) {
   const L = etat.profil.projetRP?.actif ? [ligneAchat(res)] : [];
   if (!r) return [...L, '<p class="calcul-en-cours">Calcul de ton avenir en cours…</p>'].join("");
-  const H = etat.brouillon.hypotheses, C = r.central, R = r.retraite;
-  const reel = (v, i) => v / Math.pow(1 + (H.inflation ?? 0) / 100, i);
-  const iR = R?.iR ?? (H.ageRetraite ?? 64) - C[0].age;
-  const i = iR > 0 && iR < C.length ? iR : C.length - 1; // déjà à la retraite : fin de la projection
-  const placements = reel(C[i].financier, i), total = reel(C[i].net, i);
-  L.push(ligne("#trajectoire", `Tes placements à ${C[i].age} ans`, eurEnviron(placements), Math.abs(total - placements) > 500 ? `et ${eurEnviron(total)} en comptant l'immobilier, crédits déduits` : "en suivant le plan"));
-  if (R) L.push(ligne("#retraite", iR > 0 ? `Ta retraite à ${R.age} ans` : "Ta retraite", VERDICT_RETRAITE[verdictRetraite(R.probaDure)], `${eur(R.revenu)} par mois jusqu'à ${R.ageFin} ans : ${formulerChances(R.probaDure)}`));
+  const { age, placements, total, retraite: R, futur } = chiffresAvenir(r);
+  L.push(ligne("#trajectoire", `Tes placements à ${age} ans`, eurEnviron(placements), Math.abs(total - placements) > 500 ? `et ${eurEnviron(total)} en comptant l'immobilier, crédits déduits` : "en suivant le plan"));
+  if (R) L.push(ligne("#retraite", futur ? `Ta retraite à ${R.age} ans` : "Ta retraite", VERDICT_RETRAITE[verdictRetraite(R.probaDure)], `${eur(R.revenu)} par mois jusqu'à ${R.ageFin} ans : ${formulerChances(R.probaDure)}`));
   return L.join("");
 }
 

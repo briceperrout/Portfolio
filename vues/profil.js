@@ -19,6 +19,9 @@ import { majCtaDecouverte } from "../ui/decouverte.js";
 import { planifierSauvegardeProfil } from "../ui/proches.js";
 import { monterImportReleve, libelleCompte } from "../ui/import-releve.js";
 import { planifierTrajectoire } from "../vues/trajectoire.js";
+import { projectionEnCache, obtenirProjection, chiffresAvenir } from "./projection-commune.js";
+import { verdictRetraite, VERDICT_RETRAITE } from "./retraite.js";
+import { arrondiLisible, eurArrondi, eurEnviron, pourcentChances } from "../utilitaires.js";
 import { titreFiche, lienFiche, profilPourMoteur, texteTauxLoyers, planifierEndettement, normaliserProfil, rendreResultats, cadre, comparerPERPEA, rendreEvenements, majAideFrais } from "../app.js";
 // ---------------------------------------------------------------- profil
 export function rendreChoixEtablissements() {
@@ -303,7 +306,7 @@ function ligneCredit(c) {
   const type = nd("select", { "data-cr": "type", "aria-label": "Type de crédit" });
   for (const [id, nom] of Object.entries(TYPES_CREDIT)) { const o = nd("option", { value: id }); o.textContent = nom; type.append(o); }
   type.value = c.type in TYPES_CREDIT ? c.type : "autre";
-  const nombreChamp = (cle, etiquette, attrs, valeur) => { const i = nd("input", { type: "number", min: "0", max: String(bornesDuChemin(`credits[0].${cle}`)?.max ?? BORNES_PROFIL.capitalMax), "data-cr": cle, ...attrs }); i.value = valeur != null && valeur !== "" && valeur !== 0 ? valeur : ""; return champCredit(etiquette, i); };
+  const nombreChamp = (cle, etiquette, { unite, ...attrs }, valeur) => { const i = nd("input", { type: "number", min: "0", max: String(bornesDuChemin(`credits[0].${cle}`)?.max ?? BORNES_PROFIL.capitalMax), "data-cr": cle, ...attrs }); i.value = valeur != null && valeur !== "" && valeur !== 0 ? valeur : ""; return champCredit(etiquette, nd("span", { class: "saisie" }, i, nd("span", {}, unite))); };
   const libelle = nd("input", { type: "text", maxlength: "60", "data-cr": "libelle", placeholder: "Libellé (facultatif)", "aria-label": "Libellé du crédit" });
   libelle.value = c.libelle ?? "";
   const fin = nd("input", { type: "month", "data-cr": "finCredit", "aria-label": "Date de fin du crédit" });
@@ -315,11 +318,11 @@ function ligneCredit(c) {
   suppr.textContent = "Supprimer";
   ligne.append(
     champCredit("Type", type), champCredit("Libellé", libelle),
-    nombreChamp("capitalRestant", "Capital restant dû (€)", { step: "100" }, c.capitalRestant),
-    nombreChamp("taux", "Taux annuel (%)", { step: "0.05", max: "30" }, c.taux),
+    nombreChamp("capitalRestant", "Capital restant dû", { step: "100", unite: "€" }, c.capitalRestant),
+    nombreChamp("taux", "Taux annuel", { step: "0.05", max: "30", unite: "%" }, c.taux),
     champCredit("Fin du crédit", fin),
-    nombreChamp("mensualite", "Mensualité hors assurance (€, facultatif)", { step: "10", placeholder: "calculée" }, c.mensualite),
-    nombreChamp("assuranceMensuelle", "Assurance (€/mois)", { step: "1" }, c.assuranceMensuelle),
+    nombreChamp("mensualite", "Mensualité hors assurance (facultatif)", { step: "10", placeholder: "calculée", unite: "€/mois" }, c.mensualite),
+    nombreChamp("assuranceMensuelle", "Assurance", { step: "1", unite: "€/mois" }, c.assuranceMensuelle),
     lVariable,
   );
   if (c.type === "immo") {
@@ -576,7 +579,7 @@ function majEstimations() {
   for (const base of BASES_EST) {
     const lieu = etat.profil[base] ?? {};
     const out = $(`#est-${base}`); if (!out) continue;
-    if (!lieu.departement) { out.innerHTML = '<span class="muted small">Choisis un département ou tape directement la commune, puis le type et la surface.</span>'; if (base === "projetRP") fixerLoyerEstime(null); continue; }
+    if (!lieu.departement) { out.innerHTML = '<span class="muted small">Choisis la commune, puis le type et la surface.</span>'; if (base === "projetRP") fixerLoyerEstime(null); continue; }
     const d = prixCharges();
     if (!d) {
       out.innerHTML = '<span class="muted small">Chargement des prix…</span>';
@@ -890,6 +893,40 @@ function majVisibiliteProfil() {
   $("#p-futur-age").disabled = $("#p-futur-cap").disabled = $("#p-futur-sal").disabled = $("#p-futur-ep").disabled = !p.futur?.actif;
   $("#ligne-rp-h").hidden = !rp || !p.projetRP?.imperatif; // la durée ne sert qu'à un achat impératif : sinon on masque le champ (la valeur reste dans le profil)
 }
+// Curseur d'épargne : de 0 aux revenus du foyer. Ses bornes ne bougent pas pendant qu'on le tient.
+function majCurseurEpargne() {
+  const c = $("#cur-epargne"), b = lireBudget("toi"), v = Number(b.epargneMensuelle) || 0;
+  if (document.activeElement !== c) c.max = String(Math.ceil(Math.max((Number(b.salaireNetMensuel) || 0) + (Number(b.conjoint) || 0), v, 1000) / 50) * 50);
+  if (Number(c.value) !== v) c.value = String(v);
+  c.setAttribute("aria-valuetext", `${eur(v)} par mois`);
+}
+// Résultat sous les yeux pendant la saisie : placements à la retraite et verdict, comparés à l'arrivée sur la page
+let minuteurResultat = null, jetonResultat = 0;
+let depart = { de: null, placements: 0 }; // profil et montant affichés en arrivant
+export function planifierResultatProfil(delai = 200) {
+  clearTimeout(minuteurResultat);
+  if (!$("#vue-profil").hidden) minuteurResultat = setTimeout(rendreResultatProfil, delai);
+}
+export function ouvrirResultatProfil() { depart = { de: null, placements: 0 }; planifierResultatProfil(0); }
+function rendreResultatProfil() {
+  const el = $("#profil-resultat"), res = etat.resultat, moi = ++jetonResultat;
+  const ecrireSi = (html) => { el.removeAttribute("aria-busy"); if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; } };
+  if (!res || (!(res.capital > 0) && !(res.profil.epargneMensuelle > 0))) { ecrireSi("<p>Indique ton épargne ou tes placements : le résultat s'affichera ici.</p>"); return; }
+  const afficher = (r) => {
+    const { age, placements, retraite: R, futur } = chiffresAvenir(r);
+    if (depart.de !== etat.profil) depart = { de: etat.profil, placements };
+    const d = placements - depart.placements, bouge = arrondiLisible(placements) !== arrondiLisible(depart.placements) && arrondiLisible(Math.abs(d)) > 0;
+    ecrireSi(`<a href="#trajectoire"><span>Placements à ${age} ans</span><b class="num">${eurEnviron(placements)}</b><small${bouge ? ' class="bouge"' : ""}>${bouge ? `${eurArrondi(Math.abs(d))} de ${d > 0 ? "plus" : "moins"}` : "euros d'aujourd'hui"}</small></a>`
+      + (R ? `<a href="#retraite"><span>${futur ? `Ta retraite à ${R.age} ans` : "Ta retraite"}</span><b>${VERDICT_RETRAITE[verdictRetraite(R.probaDure)]}</b><small>à ${pourcentChances(R.probaDure)}</small></a>` : ""));
+  };
+  const deja = projectionEnCache(true, { legere: true });
+  if (deja) { afficher(deja); return; }
+  if (el.children.length) el.setAttribute("aria-busy", "true"); else ecrireSi("<p>Calcul du résultat…</p>");
+  obtenirProjection(true, { legere: true }).then((r) => { if (moi === jetonResultat) afficher(r); }).catch((e) => {
+    if (e.message === "annulé" || moi !== jetonResultat) return;
+    console.error(e); ecrireSi("<p>Résultat impossible à calculer pour ce profil.</p>");
+  });
+}
 export function apresSaisieProfil() {
   memo.set("profil-v2", etat.profil);
   afficherEtatsProfil();
@@ -903,6 +940,7 @@ export function apresSaisieProfil() {
 // Formulaire Profil : bornes max du schéma posées sur les champs data-p (index.html ne porte que les min), erreurs de saisie
 // en cours, puis règles croisées (incoherencesProfil : avertissements, la valeur reste enregistrée)
 function afficherEtatsProfil() {
+  majCurseurEpargne();
   const incoherences = new Map();
   for (const i of incoherencesProfil(etat.profil)) incoherences.set(i.chemin, [...(incoherences.get(i.chemin) ?? []), i.message]);
   document.querySelectorAll('#profil input[type="number"]').forEach((el) => {
@@ -935,7 +973,7 @@ export function majAideRetraite0() {
   if ($("#r0-or")) { $("#r0-or").checked = !!etat.profil.retraite?.vendreOr; }
   const legal = plan.hypotheses?.ageRetraite ?? 64, dep = Math.min(legal, Number(rr.ageDepart) || legal), x = rr.pensionParAge?.[dep];
   if (mode === "auto") {
-    el.innerHTML = x ? `En arrêtant à <b>${dep} ans</b> : environ <b>${eur(x.pension)}</b> par mois après impôt, versés à partir de ${x.agePension} ans (${x.trimestres} trimestres sur ${x.requis} pour le taux plein${x.decote ? `, décote de ${x.decote} trimestres` : ""}). Le montant se recalcule quand tu changes l'âge d'arrêt : arrêter plus tôt, c'est moins de trimestres et une retraite plus basse.${rr.pensionParAge?.[legal] && dep < legal ? ` À ${legal} ans, ce serait ${eur(rr.pensionParAge[legal].pension)}.` : ""} Estimation pour un salarié du privé${etat.profil.foyer?.actif ? ", pour toi seul (pas celle de ton conjoint)" : ""}. <a class="lien-fiche" href="#retraite">Le détail dans l'onglet 4</a>` : "Indique ton âge et ton salaire pour estimer ta retraite publique.";
+    el.innerHTML = x ? `En arrêtant à <b>${dep} ans</b> : environ <b>${eur(x.pension)}</b> par mois après impôt, versés à partir de ${x.agePension} ans (${x.trimestres} trimestres sur ${x.requis} pour le taux plein${x.decote ? `, décote de ${x.decote} trimestres` : ""}). Arrêter plus tôt, c'est moins de trimestres et une retraite plus basse.${rr.pensionParAge?.[legal] && dep < legal ? ` À ${legal} ans, ce serait ${eur(rr.pensionParAge[legal].pension)}.` : ""} Estimation pour un salarié du privé${etat.profil.foyer?.actif ? ", pour toi seul (pas celle de ton conjoint)" : ""}. <a class="lien-fiche" href="#retraite">Le détail dans l'onglet 4</a>` : "Indique ton âge et ton salaire pour estimer ta retraite publique.";
     return;
   }
   let est = null; try { est = estimerPensionProfil(); } catch { /* profil incomplet */ }
@@ -1154,5 +1192,13 @@ export function monterProfil() {
     planifierTrajectoire();
     planifierSauvegardeProfil();
   });
+  // Curseur d'épargne : même chemin qu'une saisie au clavier, au plus une fois par image affichée
+  let imageCurseur = 0;
+  $("#cur-epargne").addEventListener("input", (e) => {
+    e.stopPropagation();
+    cancelAnimationFrame(imageCurseur);
+    imageCurseur = requestAnimationFrame(() => { const el = $("#p-epargne"); el.value = e.target.value; el.dispatchEvent(new Event("input", { bubbles: true })); });
+  });
+  $("#cur-epargne").addEventListener("blur", majCurseurEpargne);
   $("#profil").addEventListener("submit", (e) => e.preventDefault());
 }

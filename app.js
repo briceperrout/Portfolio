@@ -24,7 +24,7 @@ import { donneesBrutes } from "./ui/secours.js";
 import { monterSynchro, demarrerSynchro } from "./ui/synchro.js";
 import { monterDecouverte, profilEstVierge, ouvrirDecouverte, exempleAffiche } from "./ui/decouverte.js";
 import { monterProches, profilModifie, chargerDansFormulaire, planifierSauvegardeProfil, sauverProfilCourant, rendreEtatProfil, rendreProches, brancherProches, nouvelId } from "./ui/proches.js";
-import { majClesProfil, plisProfilAuNiveau, monterProfil, rendreChoixEtablissements, rendreChoixProfil, rendreChampsPlacements, rendreArbitrageCredit, rendreScpi, blocExpositionChange, remplirProfil, apresSaisieProfil, majAideRetraite0, rendreEquilibre } from "./vues/profil.js";
+import { planifierResultatProfil, ouvrirResultatProfil, majClesProfil, plisProfilAuNiveau, monterProfil, rendreChoixEtablissements, rendreChoixProfil, rendreChampsPlacements, rendreArbitrageCredit, rendreScpi, blocExpositionChange, remplirProfil, apresSaisieProfil, majAideRetraite0, rendreEquilibre } from "./vues/profil.js";
 import { rendreTransmission, monterTransmission } from "./vues/transmission.js";
 import { rendreSuivi, monterSuivi, suiviCourant, ouvrirSuivi } from "./vues/suivi.js";
 import { rendreFiches, rendreEpargneIdeale, monterFiches } from "./vues/fiches.js";
@@ -613,6 +613,7 @@ export function rendreResultats() {
   rendreEquilibre();
   majClesProfil();
   if (!$("#vue-accueil").hidden) rendreAccueil();
+  planifierResultatProfil();
   if (!$("#vue-ideale").hidden) rendreEpargneIdeale();
   const etranger = sim.futur ? 0 : consoliderEtrangers(etat.profil, tauxEffectifs(etat.profil, etat.tauxDuJour).taux).totalEUR;
   $("#total-capital").textContent = eur(res.capital);
@@ -1524,6 +1525,7 @@ export function rendreVue() {
   $("#titre-vue").textContent = nomVue(vue, niveauCourant()); // titre de la page sur téléphone, à la place du nom de l'app
   document.documentElement.dataset.vue = vue;
   if (vue === "accueil") rendreAccueil();
+  if (vue === "profil" && avant !== "vue-profil") ouvrirResultatProfil();
   if (vue === "trajectoire") rendreTrajectoire();
   if (vue === "retraite") rendreRetraite();
   if (vue === "transmission") rendreTransmission();

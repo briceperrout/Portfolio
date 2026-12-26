@@ -886,6 +886,78 @@ try {
     await ctx.close();
   }
 
+  // Saisie agréable : montants lisibles hors saisie, curseurs, résultat visible pendant qu'on remplit le profil
+  for (const [niveau, largeur] of [["debutant", 375], ["avance", 375], ["avance", 1280]]) {
+    const c = `saisie agréable (${niveau}, ${largeur} px)`;
+    const { ctx, page } = await nouvellePage(browser, niveau, c, { width: largeur, height: 812 });
+    await page.goto(`${BASE}/#mon-profil`, { waitUntil: "load" });
+    await attendre(page, () => document.documentElement.dataset.demarre === "1"); await pause(600);
+    const lu = (sel) => page.evaluate((s) => { const e = document.querySelector(s), b = getComputedStyle(e.closest(".saisie"), "::before"); return b.display === "none" ? "" : b.content.split(" / ")[0].replace(/["\s\u202f\u00a0]/g, (x) => (x === '"' ? "" : " ")).replace("none", ""); }, sel);
+    // Montant affiché avec espaces et montant du champ : toujours le même nombre, sur toutes les pages
+    const ecarts = () => page.evaluate(() => [...document.querySelectorAll('.saisie > input[type="number"]')].filter((e) => e.checkVisibility() && e !== document.activeElement && e.closest(".saisie").querySelector(":scope > span")?.textContent.includes("€")).flatMap((e) => {
+      const t = getComputedStyle(e.closest(".saisie"), "::before").content, n = t === "none" || t === "normal" ? null : Number(t.split('"')[1].replace(/\s/g, "").replace(",", "."));
+      return (Math.abs(Number(e.value)) >= 1000 ? n === Number(e.value) : n === null) ? [] : [`${e.id || e.getAttribute("aria-label")} : ${e.value} affiché ${t}`]; }));
+    verifier((await lu("#p-salaire")) === "3 200" && (await page.inputValue("#p-salaire")) === "3200", c, `salaire lisible (« ${await lu("#p-salaire")} »)`);
+    await page.focus("#p-salaire");
+    verifier((await lu("#p-salaire")) === "" && await page.evaluate(() => getComputedStyle(document.querySelector("#p-salaire")).color !== "rgba(0, 0, 0, 0)"), c, "pendant la saisie, le champ montre ce qu'on tape");
+    await page.fill("#p-salaire", "4200"); await page.press("#p-salaire", "Tab"); await pause(300);
+    verifier((await lu("#p-salaire")) === "4 200" && (await lu("#p-depenses")) === "3 200", c, `montant calculé remis à jour (« ${await lu("#p-depenses")} »)`);
+    // Résultat sous les yeux : bandeau collé en haut, qui bouge quand l'épargne change
+    const bandeau = page.locator("#profil-resultat"), texte = async () => (await bandeau.innerText({ timeout: 3000 }).catch(() => "")).replace(/\s+/g, " ");
+    await page.locator("#profil-resultat b.num").waitFor({ timeout: 6000 }).catch(() => {}); await pause(700);
+    const avant = await texte();
+    verifier(/Placements à \d+ ans ≈ [\d ]+€/.test(avant) && /Elle/.test(avant), c, `résultat affiché sur le profil (« ${avant} »)`);
+    // Curseur d'épargne : relié au champ dans les deux sens
+    const curseur = page.locator("#cur-epargne");
+    if (await curseur.count()) {
+      verifier((await curseur.inputValue()) === "1000" && Number(await curseur.getAttribute("max")) >= 4200, c, `curseur d'épargne à sa place (${await curseur.inputValue()} sur ${await curseur.getAttribute("max")})`);
+      await curseur.focus(); await page.keyboard.press("ArrowRight"); await pause(200);
+      verifier((await page.inputValue("#p-epargne")) === "1050", c, `flèche droite : 50 € de plus (${await page.inputValue("#p-epargne")})`);
+      await curseur.fill("2000"); await pause(200);
+      verifier((await page.inputValue("#p-epargne")) === "2000" && (await lu("#p-epargne")) === "2 000" && (await page.inputValue("#p-depenses")) === "2200", c, `le curseur remplit l'épargne et ajuste les dépenses (${await page.inputValue("#p-depenses")})`);
+      verifier(await page.evaluate(() => { const B = document.querySelector("#profil-resultat"), avait = B.getAttribute("aria-busy"); B.setAttribute("aria-busy", "true"); const o = Math.min(...[...B.children].map((e) => Number(getComputedStyle(e).opacity))); if (!avait) B.removeAttribute("aria-busy"); return o === 1; }), c, "le bandeau reste net pendant le recalcul");
+      await attendre(page, () => /de plus/.test(document.querySelector("#profil-resultat").innerText), null, { timeout: 8000 }).catch(() => {});
+      verifier(/€ de plus/.test(await texte()), c, `le résultat suit le curseur (« ${await texte()} »)`);
+      await page.fill("#p-epargne", "500"); await pause(200);
+      verifier((await curseur.inputValue()) === "500", c, "le champ déplace le curseur");
+    } else verifier(false, c, "curseur d'épargne");
+    await page.evaluate(() => scrollTo(0, 1600)); await pause(200);
+    const b = await bandeau.boundingBox({ timeout: 2000 }).catch(() => null);
+    verifier(b && b.y >= 0 && b.y <= 12 && b.height <= 90, c, `le résultat reste visible en descendant (${b ? `${Math.round(b.y)} px, haut de ${Math.round(b.height)}` : "absent"})`);
+    verifier(await page.evaluate(() => { const B = document.querySelector("#profil-resultat"), e = [...document.querySelectorAll("#profil input")].filter((x) => x.checkVisibility() && x.getBoundingClientRect().top + scrollY < 1500).at(-1); if (!B || !e) return false; e.focus(); e.scrollIntoView({ block: "start" }); return e.getBoundingClientRect().top >= B.getBoundingClientRect().bottom - 1; }), c, "le bandeau ne recouvre pas le champ en cours de saisie");
+    await page.evaluate(() => document.activeElement.blur());
+    const faux = await ecarts();
+    for (const h of ["trajectoire", "retraite", "reequilibrage", ...(niveau === "avance" ? ["suivi", "transmission", "mon-plan"] : [])]) { await page.evaluate((x) => { location.hash = x; }, h); await pause(900); faux.push(...(await ecarts()).map((x) => `${h}, ${x}`)); }
+    verifier(!faux.length, c, `montants affichés différents du champ : ${faux.slice(0, 4).join(" ; ")}`);
+    await page.evaluate(() => document.documentElement.classList.add("discret"));
+    await page.evaluate(() => { location.hash = "mon-profil"; }); await pause(500);
+    verifier(await page.evaluate(() => getComputedStyle(document.querySelector("#p-salaire").closest(".saisie"), "::before").filter.includes("blur")), c, "mode discrétion : montant avec espaces masqué lui aussi");
+    await page.evaluate(() => document.documentElement.classList.remove("discret"));
+    await controlerAxe(page, `${c}, profil`);
+    // Âge de départ : curseur, aperçu pendant le geste, page recalculée quand on relâche
+    await page.evaluate(() => { location.hash = "retraite"; });
+    const age = page.locator('#r-age[type="range"]'); await age.waitFor({ timeout: 6000 }).catch(() => {}); await pause(500);
+    if (await age.count()) {
+      const geste = await page.evaluate(async () => {
+        const e = document.querySelector("#r-age"); e.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+        e.value = "50"; e.dispatchEvent(new Event("input", { bubbles: true }));
+        const t = document.querySelector("#r-age-txt").textContent;
+        for (let k = 0; k < 60 && !/À 50 ans/.test(document.querySelector("#r-age-apercu")?.textContent); k++) await new Promise((r) => setTimeout(r, 100));
+        const r = { t, apercu: document.querySelector("#r-age-apercu")?.textContent, meme: e.isConnected, profil: JSON.parse(localStorage.getItem("profil-v2") ?? "{}").retraite?.ageDepart ?? null };
+        e.value = "64"; e.dispatchEvent(new Event("input", { bubbles: true })); document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true })); return r;
+      });
+      verifier(/50 ans/.test(geste.t) && /À 50 ans.*[Ee]lle/.test(geste.apercu) && geste.meme && geste.profil !== 50, c, `aperçu pendant le geste, profil inchangé (${JSON.stringify(geste)})`);
+      await age.focus(); for (let k = 0; k < 4; k++) await page.keyboard.press("ArrowLeft");
+      await attendre(page, () => /arrêt à 60 ans|nécessaire à 60 ans/.test(document.querySelector("#contenu-retraite").innerText) && !document.querySelector("#contenu-retraite").getAttribute("aria-busy"), null, { timeout: 15000 }).catch(() => {}); await pause(300);
+      const apres = await page.evaluate(() => ({ v: document.querySelector("#r-age")?.value, focus: document.activeElement?.id, p: JSON.parse(localStorage.getItem("profil-v2")).retraite?.ageDepart, dit: document.querySelector("#r-age")?.getAttribute("aria-valuetext") }));
+      verifier(apres.v === "60" && apres.p === 60 && apres.focus === "r-age" && apres.dit === "60 ans", c, `quatre flèches : départ à 60 ans, le curseur garde la main (${JSON.stringify(apres)})`);
+    } else verifier(false, c, "curseur d'âge de départ");
+    verifier(await page.evaluate(() => [...document.querySelectorAll('input[type="range"]')].filter((e) => e.checkVisibility()).every((e) => e.offsetHeight >= 40)), c, "curseurs assez hauts pour le doigt");
+    verifier(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), c, "pas de débordement");
+    await controlerAxe(page, `${c}, retraite`);
+    await ctx.close();
+  }
+
   // Toutes les pages : en-tête court, une ligne d'introduction, la réponse en haut, texte de 14 px au moins, méthode repliée
   for (const [niveau, largeur] of [["debutant", 375], ["avance", 375], ["avance", 1280]]) {
     const c = `pages claires (${niveau}, ${largeur} px)`;

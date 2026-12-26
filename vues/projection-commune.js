@@ -109,5 +109,14 @@ export function blocObjectifs(r, attrs = "") {
   </section>`;
 }
 
+// Les deux chiffres de l'avenir, en euros d'aujourd'hui : placements à la retraite (ou en fin de projection) et retraite simulée
+export function chiffresAvenir(r) {
+  const H = etat.brouillon.hypotheses, C = r.central, R = r.retraite;
+  const reel = (v, i) => v / Math.pow(1 + (H.inflation ?? 0) / 100, i);
+  const iR = R?.iR ?? (H.ageRetraite ?? 64) - C[0].age;
+  const i = iR > 0 && iR < C.length ? iR : C.length - 1; // déjà à la retraite : fin de la projection
+  return { age: C[i].age, placements: reel(C[i].financier, i), total: reel(C[i].net, i), retraite: R, futur: iR > 0 };
+}
+
 // Clé des données de la projection pour l'état actuel (lue par le calcul fiscal de la vue Trajectoire)
 export function cleProjectionActuelle(inclureAchat = true) { return cleProjection(inclureAchat); }
