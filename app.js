@@ -8,7 +8,7 @@ import { echeancesProfil, echeancesGenerales } from "./calendrier.js";
 import { genererRecapHTML, encoderProfilPartage, decoderProfilPartage } from "./recap.js";
 import { FICHES as CONTENU_FICHES } from "./fiches.js";
 import { lierTermes } from "./lexique.js";
-import { estimerPension } from "./pension.js";
+import { pensionAutomatique } from "./pension.js";
 import { decomposerSalaire, foyerFiscal, PRELEVEMENTS, PFU, alerteMillesime, enTaux, MILLESIME, FISCALITE } from "./fiscal.js";
 import { endettementBancaire, simulerIndependant } from "./moteur.js";
 import { monterAssistant } from "./assistant.js";
@@ -236,18 +236,7 @@ export function normaliserProfil(source) {
   if (mode === "zero") { rr.pension = 0; rr.pensionParAge = null; }
   else if (mode === "auto") {
     rr.pension = 0; rr.pensionParAge = null;
-    if (Number(p.salaireNetMensuel) > 0 && Number(p.age) > 0) {
-      try {
-        const plan = etat.brouillon, legal = plan.hypotheses?.ageRetraite ?? 64, parAge = {};
-        for (let a = Math.ceil(Number(p.age)); a <= legal; a++) {
-          const est = estimerPension(plan, p, { ageDebut: rr.ageDebutCarriere, trimestresDeja: rr.trimestresDeja, ageArret: a, ageDemande: rr.ageDemande, trimestresEnfants: rr.trimestresEnfants });
-          parAge[a] = { pension: Math.round(est.demande.apres / 10) * 10, agePension: Math.ceil(est.demande.age), trimestres: est.trimestres, requis: est.regles.trimestres, decote: est.demande.decote };
-        }
-        rr.pensionParAge = parAge;
-        const x = parAge[Math.min(legal, Math.round(Number(rr.ageDepart) || legal))] ?? parAge[legal];
-        if (x) { rr.pension = x.pension; rr.agePension = x.agePension; }
-      } catch (e) { /* profil incomplet */ }
-    }
+    try { Object.assign(rr, pensionAutomatique(etat.brouillon, p)); } catch { /* profil incomplet */ }
   }
   return p;
 }

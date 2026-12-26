@@ -87,7 +87,7 @@ export function derive(plan, profil, aujourdhui = new Date(), analyse = null) {
   if (pts(bas) <= -0.5) morceaux.push(`${libelle(plan, bas.enveloppe)} ${signe(pts(bas))}`);
   const sansVente = (reeq.aDeplacer ?? 0) <= 0.5 && !Object.keys(reeq.mois1?.retraits ?? {}).length;
   const duree = reeq.moisEquilibre != null
-    ? ` Équilibre retrouvé en ~${reeq.moisEquilibre} mois${sansVente ? " en orientant vos prochains versements, sans rien vendre" : " avec les versements et les arbitrages du plan"}.`
+    ? ` Équilibre retrouvé en ~${reeq.moisEquilibre} mois${sansVente ? " en orientant tes prochains versements, sans rien vendre" : " avec les versements et les arbitrages du plan"}.`
     : "";
   // Un compte surpondéré qui ne peut pas être réduit (bloqué) rend l'écart plus durable : alerte, avec l'explication du moteur
   const bloque = haut.statut === "garder" && pts(haut) / 100 >= SEUIL_DERIVE;
@@ -96,7 +96,7 @@ export function derive(plan, profil, aujourdhui = new Date(), analyse = null) {
     cle: `derive:${moisCle(aujourdhui)}`,
     niveau: bloque ? "alerte" : "action",
     min: "intermediaire",
-    titre: "Votre répartition s'écarte de la cible",
+    titre: "Ta répartition s'écarte de la cible",
     texte: `${morceaux.join(", ")}.${duree}${bloque && haut.texte ? ` ${libelle(plan, haut.enveloppe)} : ${haut.texte}.` : ""}`.trim(),
     vue: "reequilibrage",
   }];
@@ -119,8 +119,8 @@ export function av70(profil) {
       fiche: FICHE_AV,
     });
   };
-  regarder(Number(profil?.age), "av70", `Vous avez environ ${Math.round(Number(profil?.age))} ans.`);
-  if (profil?.foyer?.actif && profil.conjoint?.age != null) regarder(Number(profil.conjoint.age), "av70-conjoint", `Votre conjoint a environ ${Math.round(Number(profil.conjoint.age))} ans.`);
+  regarder(Number(profil?.age), "av70", `Tu as environ ${Math.round(Number(profil?.age))} ans.`);
+  if (profil?.foyer?.actif && profil.conjoint?.age != null) regarder(Number(profil.conjoint.age), "av70-conjoint", `Ton conjoint a environ ${Math.round(Number(profil.conjoint.age))} ans.`);
   return out;
 }
 
@@ -172,7 +172,7 @@ export function bilanMensuel(releves, reference, aujourdhui = new Date()) {
   if (p) {
     const ecart = der.total - p.c;
     const signe = ecart >= 0 ? "+" : "−";
-    ecartTexte = `Au dernier relevé (${moisEnLettres(der.date)}), vous étiez à ${eur(der.total)} pour ${eur(p.c)} prévus par le plan : écart de ${signe}${eur(Math.abs(ecart))} (${signe}${pct(Math.abs((100 * ecart) / (p.c || 1)))}). `;
+    ecartTexte = `Au dernier relevé (${moisEnLettres(der.date)}), tu étais à ${eur(der.total)} pour ${eur(p.c)} prévus par le plan : écart de ${signe}${eur(Math.abs(ecart))} (${signe}${pct(Math.abs((100 * ecart) / (p.c || 1)))}). `;
   }
   return [{
     id: "bilan-mensuel",
@@ -225,8 +225,8 @@ export function creditCouteux(plan, profil, aujourdhui = new Date()) {
     cle: `credit:${c.id}`,
     niveau: "action",
     min: "intermediaire",
-    titre: "Un crédit coûte plus que votre épargne",
-    texte: `Votre crédit ${nom} à ${taux} % coûte plus que votre épargne sans risque : rembourser ${eur(montant)} par anticipation économiserait environ ${eur(a.gainCertain)} d'intérêts, indemnité comprise. Vos livrets dépassent la réserve de précaution du plan. Simulation indicative.`,
+    titre: "Un crédit coûte plus que ton épargne",
+    texte: `Ton crédit ${nom} à ${taux} % coûte plus que ton épargne sans risque : rembourser ${eur(montant)} par anticipation économiserait environ ${eur(a.gainCertain)} d'intérêts, indemnité comprise. Vos livrets dépassent la réserve de précaution du plan. Simulation indicative.`,
     vue: "mon-profil",
     fiche: "remboursement-anticipe",
   }];

@@ -61,7 +61,7 @@ export function genererRecapHTML({ plan, nom, profil, res, proj, echeances, fich
   if (proj) {
     const H = plan.hypotheses, Cc = proj.central, E = proj.eventail;
     const reel = (v, i) => eur(v / Math.pow(1 + (H.inflation ?? 0) / 100, i)); // mêmes euros que l'écran : inflation déduite
-    const iR = Math.max(0, Math.min(Cc.length - 1, (H.ageRetraite ?? 64) - Cc[0].age)), iF = Cc.length - 1;
+    const iF = Cc.length - 1, iR = proj.retraite?.commencee ? iF : Math.max(0, Math.min(iF, (H.ageRetraite ?? 64) - Cc[0].age));
     const idx = [...new Set(Cc.map((p, i) => i).filter((i) => i === 0 || Cc[i].age % 5 === 0 || i === iR || i === iF))];
     trajectoire = `<section><h2>Trajectoire du patrimoine</h2>
       <p class="note">Le plan est réappliqué chaque année. Rendements moyens du plan pour le scénario central ; ${proj.simulations} scénarios tirés au hasard pour la fourchette (8 sur 10 entre pessimiste et optimiste). Montants en euros d'aujourd'hui (inflation déduite).</p>

@@ -125,7 +125,7 @@ export function estimerPension(plan, profilSaisi, { ageDebut, trimestresDeja = n
     if (ind.dividendesBruts > 0) alertes.push("Les dividendes n'ouvrent aucun droit à la retraite.");
     if (forme === "microBnc") alertes.push("Professions libérales réglementées (CIPAV) non modélisées : estimation sur la base SSI.");
     if (forme?.startsWith("micro")) alertes.push("Trimestres micro estimés sur le revenu après abattement (l'URSSAF applique des seuils de chiffre d'affaires).");
-    alertes.push("Carrière entière supposée sous le statut actuel ; saisissez vos trimestres déjà validés pour affiner.");
+    alertes.push("Carrière entière supposée sous le statut actuel ; saisis tes trimestres déjà validés pour affiner.");
   }
   return {
     regime: ssi ? "ssi" : "general", libelleComplementaire: ssi ? "RCI" : "Agirc-Arrco", trimestresParAn,
@@ -134,6 +134,31 @@ export function estimerPension(plan, profilSaisi, { ageDebut, trimestresDeja = n
     annees: annees.length, auLegal: calcul(regles.ageLegal), aTauxPlein: calcul(R.ageTauxPlein ?? 67),
     demande: calcul(ageDemandeEffectif),
   };
+}
+
+/**
+ * Retraite publique comptée automatiquement (mode « auto ») : { pension, agePension, pensionParAge }, en euros nets par mois.
+ * - Retraité : le revenu saisi est sa pension, déjà versée ; celle du conjoint s'ajoute s'il a l'âge légal.
+ * - Sinon : estimation pour chaque âge d'arrêt possible (moins de trimestres = décote) ; au-delà de l'âge légal, pour un arrêt maintenant.
+ */
+export function pensionAutomatique(plan, p) {
+  const rr = p.retraite ?? {}, age = Math.ceil(Number(p.age) || 0), legal = plan.hypotheses?.ageRetraite ?? 64;
+  const salaire = Math.max(0, Number(p.salaireNetMensuel) || 0);
+  const vide = { pension: 0, agePension: rr.agePension, pensionParAge: null };
+  if (!(age > 0)) return vide;
+  if (p.statutPro === "retraite") {
+    const seul = !p.foyer?.actif || (p.foyer.statut === "concubin" && p.foyer.vue === "moi");
+    const conjoint = !seul && Number(p.conjoint?.age) >= legal ? Math.max(0, Number(p.conjoint.salaireNetMensuel) || 0) : 0;
+    return { pension: salaire + conjoint, agePension: age, pensionParAge: null };
+  }
+  if (!(salaire > 0)) return vide;
+  const pensionParAge = {}, dernier = Math.max(age, legal);
+  for (let a = age; a <= dernier; a++) {
+    const est = estimerPension(plan, p, { ageDebut: rr.ageDebutCarriere, trimestresDeja: rr.trimestresDeja, ageArret: a, ageDemande: rr.ageDemande, trimestresEnfants: rr.trimestresEnfants });
+    pensionParAge[a] = { pension: Math.round(est.demande.apres / 10) * 10, agePension: Math.ceil(est.demande.age), trimestres: est.trimestres, requis: est.regles.trimestres, decote: est.demande.decote };
+  }
+  const x = pensionParAge[Math.min(dernier, Math.round(Number(rr.ageDepart) || dernier))] ?? pensionParAge[dernier];
+  return { pension: x.pension, agePension: x.agePension, pensionParAge };
 }
 
 // =====================================================================

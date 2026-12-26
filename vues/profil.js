@@ -744,7 +744,7 @@ function majSituation() {
   $("#titre-budget-conjoint").textContent = concubin ? `Budget de ${nom}` : `Salaire de ${nom}`;
   $("#c-salaire").closest(".champ").querySelector("label").textContent = "Son salaire net après impôt";
   const lab = (id, t) => { const l = $(id)?.closest(".champ")?.querySelector("label"); if (l) l.firstChild.textContent = t; };
-  lab("#p-salaire", s === "seul" ? "Salaire net après impôt (versé sur ton compte)" : "Ton salaire net après impôt");
+  lab("#p-salaire", p.statutPro === "retraite" ? "Ta pension nette après impôt" : s === "seul" ? "Salaire net après impôt (versé sur ton compte)" : "Ton salaire net après impôt");
   lab("#p-epargne", marie ? "Épargne du couple (les deux salaires)" : concubin ? "Ton épargne" : "Épargne");
   lab("#p-depenses", marie ? "Dépenses du couple (loyer et crédits compris)" : concubin ? "Tes dépenses (ta part du loyer et des crédits comprise)" : "Dépenses (loyer et crédits compris)");
   const vueFoyer = concubin && p.foyer?.vue !== "moi";
@@ -972,6 +972,14 @@ export function majAideRetraite0() {
   if ($("#r0-loyers")) { $("#r0-loyers").checked = etat.profil.retraite?.compterLoyers !== false; $("#r0-loyers").closest("label").hidden = !(etat.profil.proprietaire && etat.profil.logement?.usage === "loue") && !etat.profil.projetLocatif?.actif; }
   if ($("#r0-or")) { $("#r0-or").checked = !!etat.profil.retraite?.vendreOr; }
   const legal = plan.hypotheses?.ageRetraite ?? 64, dep = Math.min(legal, Number(rr.ageDepart) || legal), x = rr.pensionParAge?.[dep];
+  // Retraité : plus d'âge d'arrêt à choisir, et sa pension est le revenu saisi
+  const retraite = etat.profil.statutPro === "retraite", champAge = $("#r0-age")?.closest(".champ");
+  if (champAge) champAge.hidden = retraite;
+  if ($("#r0-revenu")) $("#r0-revenu").placeholder = String(retraite && Number(etat.profil.depensesMensuelles) > 0 ? Math.round(etat.profil.depensesMensuelles) : plan.retraite?.revenuMensuelDefaut ?? 2000);
+  if (retraite && mode === "auto") {
+    el.innerHTML = pension > 0 ? `Tu es à la retraite : le revenu indiqué dans « Ton budget » (${eur(pension)} par mois) est compté comme ta pension.` : "Tu es à la retraite : indique ta pension dans « Ton budget », à la place du salaire.";
+    return;
+  }
   if (mode === "auto") {
     el.innerHTML = x ? `En arrêtant à <b>${dep} ans</b> : environ <b>${eur(x.pension)}</b> par mois après impôt, versés à partir de ${x.agePension} ans (${x.trimestres} trimestres sur ${x.requis} pour le taux plein${x.decote ? `, décote de ${x.decote} trimestres` : ""}). Arrêter plus tôt, c'est moins de trimestres et une retraite plus basse.${rr.pensionParAge?.[legal] && dep < legal ? ` À ${legal} ans, ce serait ${eur(rr.pensionParAge[legal].pension)}.` : ""} Estimation pour un salarié du privé${etat.profil.foyer?.actif ? ", pour toi seul (pas celle de ton conjoint)" : ""}. <a class="lien-fiche" href="#retraite">Le détail dans l'onglet 4</a>` : "Indique ton âge et ton salaire pour estimer ta retraite publique.";
     return;

@@ -100,7 +100,7 @@ export function resumeAchat(res) {
 // « Mon avenir en 3 chiffres » (niveau Débutant) : tout vient du scénario central, sans tirages au hasard
 function avenirEnTroisChiffres(r, defl, iR) {
   const C = r.central, H = etat.brouillon.hypotheses, R = r.retraite;
-  const ageR = R?.age ?? C[iR].age;
+  const ageR = R?.commencee ? C[iR].age : R?.age ?? C[iR].age;
   const net = C[iR].net * defl(iR);
   const L = libertePatrimoine(r, H, etat.resultat?.alloc ?? {});
   let libre = "pas de calcul possible", libreSous = "", phraseLibre = "";
@@ -108,7 +108,7 @@ function avenirEnTroisChiffres(r, defl, iR) {
   else if (L) {
     libre = L.fire ? (L.fire.age <= C[0].age ? "déjà atteinte" : `à ${L.fire.age} ans`) : `pas avant ${ageR} ans`;
     libreSous = `capital de ${keur(L.objectif)} (25 × tes besoins annuels)`;
-    phraseLibre = L.fire ? "" : `Ton capital ne suffirait pas à vivre de tes placements avant ${ageR} ans : il faut continuer d'épargner.`;
+    phraseLibre = L.fire ? "" : `Ton capital ne suffirait pas à vivre de tes placements avant ${ageR} ans : ${R?.commencee ? "ils complètent ta retraite publique." : "il faut continuer d'épargner."}`;
   }
   let tuile3, phrase3;
   if (etat.profil.projetRP?.actif) {
@@ -123,7 +123,7 @@ function avenirEnTroisChiffres(r, defl, iR) {
     tuile3 = ["Épargne de précaution", mois == null ? "dépenses à renseigner" : `${(Math.round(mois * 10) / 10).toLocaleString("fr-FR")} mois de dépenses`, "en livrets, avant d'investir"];
     phrase3 = mois == null ? "" : mois < 3 ? "Ton épargne de précaution couvre moins de 3 mois de dépenses : c'est la première priorité." : mois < 6 ? "Ton épargne de précaution couvre déjà plusieurs mois de dépenses : c'est solide." : "Ton épargne de précaution couvre 6 mois de dépenses ou plus : tu es à l'abri des imprévus.";
   }
-  const tuiles = [[`Ton patrimoine à la retraite`, `${eurEnviron(net)}`, `à ${ageR} ans : ${eurEnviron(C[iR].financier * defl(iR))} de placements${Math.abs(C[iR].net - C[iR].financier) > 500 ? ` et ${eurEnviron((C[iR].net - C[iR].financier) * defl(iR))} d'immobilier, crédits déduits` : ""}`], ["Liberté financière", libre, libreSous], tuile3];
+  const tuiles = [[R?.commencee ? `Ton patrimoine à ${ageR} ans` : "Ton patrimoine à la retraite", `${eurEnviron(net)}`, `à ${ageR} ans : ${eurEnviron(C[iR].financier * defl(iR))} de placements${Math.abs(C[iR].net - C[iR].financier) > 500 ? ` et ${eurEnviron((C[iR].net - C[iR].financier) * defl(iR))} d'immobilier, crédits déduits` : ""}`], ["Liberté financière", libre, libreSous], tuile3];
   const phrase = `En suivant ton plan, avec des rendements moyens, en euros d'aujourd'hui. ${phraseLibre} ${phrase3}`.replace(/\s+/g, " ").trim();
   return `<section class="panneau" id="tr-avenir" data-seul="debutant"><h2>Mon avenir en 3 chiffres</h2>
     <div class="tuiles" style="grid-template-columns:repeat(2,minmax(0,1fr))">${tuiles.map(([k, v, sous], i) => `<div class="tuile${i ? "" : " cle"}"><span>${k}</span><b class="num">${v}</b>${sous ? `<span class="small muted">${sous}</span>` : ""}</div>`).join("")}</div>
@@ -161,9 +161,9 @@ export function rendreTrajectoire() {
   const reel = montantsReels();
   const defl = (i) => (reel ? Math.pow(1 + (H.inflation ?? 0) / 100, -i) : 1);
   const C = r.central, E = r.eventail;
-  const iR = Math.max(0, Math.min(C.length - 1, (H.ageRetraite ?? 64) - C[0].age));
   const iF = C.length - 1;
-  const iRet = Math.max(0, Math.min(C.length - 1, (r.retraite?.age ?? H.ageRetraite ?? 64) - C[0].age));
+  const iR = r.retraite?.commencee ? iF : Math.max(0, Math.min(iF, (H.ageRetraite ?? 64) - C[0].age)); // déjà à la retraite : fin de la projection
+  const iRet = r.retraite?.commencee ? iF : Math.max(0, Math.min(C.length - 1, (r.retraite?.age ?? H.ageRetraite ?? 64) - C[0].age));
   const unite = reel ? "en euros d'aujourd'hui" : "en euros de l'époque";
 
   const tuiles = siNiveau("intermediaire", () => `<div class="tuiles quatre" id="tr-tuiles" data-min="intermediaire">${[
@@ -200,7 +200,7 @@ export function rendreTrajectoire() {
       <td class="m"><b>${i === 0 ? "—" : pourcentChances(E[i].probaGain)}</b></td></tr>`;
     }).join("");
     return `<section class="panneau" id="tr-rapporte" data-min="intermediaire">${ouvrirPli("tr-rapporte", `Ce que rapporte ton épargne`, `Chances d'avoir gagné à ${C[iRet].age} ans : ${pourcentChances(E[iRet].probaGain)}`)}
-      ${(() => { const RR = r.retraite; return RR ? `<p class="verdict ok" style="margin:4px 0 8px"><b>Hypothèses retraite utilisées :</b> arrêt de travail à ${RR.age} ans, puis ${eur(RR.revenu)} par mois (après impôt, en euros d'aujourd'hui) pris sur tes placements${RR.pension > 0 ? `, moins ${eur(RR.pension)} de retraite publique à partir de ${RR.agePension} ans` : ", sans retraite publique comptée"}. <a class="lien-fiche" href="#mon-profil">Modifier dans « Mon profil », bloc « Ta retraite »</a></p>` : ""; })()}
+      ${(() => { const RR = r.retraite; return RR ? `<p class="verdict ok" style="margin:4px 0 8px"><b>Hypothèses retraite utilisées :</b> ${RR.commencee ? "retraite déjà commencée," : `arrêt de travail à ${RR.age} ans, puis`} ${eur(RR.revenu)} par mois (après impôt, en euros d'aujourd'hui) pris sur tes placements${RR.pension > 0 ? `, moins ${eur(RR.pension)} de retraite publique${RR.commencee ? "" : ` à partir de ${RR.agePension} ans`}` : ", sans retraite publique comptée"}. <a class="lien-fiche" href="#mon-profil">Modifier dans « Mon profil », bloc « Ta retraite »</a></p>` : ""; })()}
       <p class="note" style="margin:4px 0 8px">« Argent mis » : ton capital de départ, plus toute l'épargne versée jusqu'à cet âge${r.achat ? ", moins l'apport sorti pour l'achat" : ""}. Sous chaque montant, le gain ou la perte par rapport à cet argent mis. Pessimiste : 1 scénario sur 10 fait moins bien ; optimiste : 1 sur 10 fait mieux ; médiane : la moitié fait mieux, la moitié moins bien ; central : rendements moyens chaque année. Placements seulement, avant impôts.</p>
       <div class="table-wrap"><table class="col-fixe"><thead><tr><th>Âge</th><th class="m">Argent mis</th><th class="m">Pessimiste</th><th class="m">Médiane</th><th class="m">Optimiste</th><th class="m">Central</th><th class="m">Chances d'avoir gagné</th></tr></thead><tbody>${lignesGains}</tbody></table></div>
       <p class="note" style="margin:8px 0 0">« Chances d'avoir gagné » : part des ${r.simulations} scénarios où les placements valent plus que l'argent mis à cet âge. Ces chances ne montent pas toujours avec l'âge : l'épargne des dernières années n'a pas encore eu le temps de rapporter, et un krach juste avant la date regardée suffit à faire repasser quelques scénarios sous l'argent mis. Après ${H.ageRetraite ?? 64} ans, l'argent mis diminue des revenus que tu te verses.</p>
@@ -234,7 +234,7 @@ export function rendreTrajectoire() {
     <section class="panneau" id="tr-trajectoire"><h2>Trajectoire du patrimoine</h2>
       ${tuiles}
       <div style="margin-top:10px">${graphiqueTrajectoire(C, defl, r, iRet)}</div>
-      <p class="small" style="margin:6px 0 0" id="tr-ligne-retraite">À ${C[iRet].age} ans (retraite) : patrimoine net <b class="num">${eur(C[iRet].net * defl(iRet))}</b>, dont ${eur(C[iRet].financier * defl(iRet))} de placements. Glisse sur le graphique pour lire chaque âge.</p>
+      <p class="small" style="margin:6px 0 0" id="tr-ligne-retraite">À ${C[iRet].age} ans${r.retraite?.commencee ? "" : " (retraite)"} : patrimoine net <b class="num">${eur(C[iRet].net * defl(iRet))}</b>, dont ${eur(C[iRet].financier * defl(iRet))} de placements. Glisse sur le graphique pour lire chaque âge.</p>
       ${infoAchat}${infoPER}
       ${methode(`${etat.profil.foyer?.actif ? "Foyer : les âges affichés sont l'âge de référence du couple. " : ""}Chaque année, le plan est réappliqué : paliers, âge, protection de l'apport. L'épargne suit le salaire (${normaliserProfil(etat.profil).salaireDans10Ans > 0 ? "selon ton salaire espéré dans 10 ans, puis ta carrière" : `carrière « ${echapper((carriereDe(plan, etat.profil).libelle ?? "").split(" :")[0])} »`}) et s'arrête à ${r.retraite?.age ?? H.ageRetraite} ans. Montants ${unite}.`)}
     </section>
@@ -365,8 +365,9 @@ function afficherFiscal(out, base, r, h) {
     [`Placements après impôts à ${base.central[iF].age} ans`, reel(net(base, iF), iF), reel(net(r, iF), iF), ""],
   ];
   const pctD = pourcentChances;
-  const dF = tuiles[0][2] - tuiles[0][1];
-  poserCle("bloc-fiscal", Math.abs(dF) < 0.5 ? "Aucun effet à ton départ" : `Écart à ${base.central[iR].age} ans : ${dF < 0 ? "−" : "+"}${eur(Math.abs(dF))}`);
+  if (R0.commencee) tuiles.shift(); // déjà à la retraite : aujourd'hui, rien n'a encore changé
+  const T0 = tuiles[R0.commencee ? 1 : 0], dF = T0[2] - T0[1];
+  poserCle("bloc-fiscal", Math.abs(dF) < 0.5 ? (R0.commencee ? "Aucun effet" : "Aucun effet à ton départ") : `Écart à ${base.central[R0.commencee ? iF : iR].age} ans : ${dF < 0 ? "−" : "+"}${eur(Math.abs(dF))}`);
   const taux = comparerTaux(plan, h, tauxGains(plan, profilPourMoteur(), "scpi")).filter((l) => Math.abs(l.apres - l.avant) > 0.05 || l.avant > 0);
   const sens = cacheFiscal.sens ?? [];
   const pire = sens[0];
@@ -530,10 +531,11 @@ const cleSens = () => {
   const l = [...cacheSensibilite.s.leviers].sort((a, b) => Math.max(Math.abs(b.bas.ecart), Math.abs(b.haut.ecart)) - Math.max(Math.abs(a.bas.ecart), Math.abs(a.haut.ecart)))[0];
   return `${l.libelle} : jusqu'à ${keur(Math.max(Math.abs(l.bas.ecart), Math.abs(l.haut.ecart)))} d'écart`;
 };
+const dejaCommencee = () => !!projectionCourante(achatInclus(), { central: true })?.retraite?.commencee;
 function enteteSensibilite() {
   const E = ECARTS_SENSIBILITE;
   return `${ouvrirPli("tr-sensibilite", "Qu'est-ce qui pèse le plus sur ta retraite ?", cleSens())}
-    <p class="note" style="margin:4px 0 8px">Chaque levier est déplacé seul, le reste ne bouge pas : rendement de tous tes placements ±${E.rendement} point par an, inflation ±${E.inflation} point, épargne mensuelle ±${Math.round(E.epargne * 100)} %, départ ${E.age} an plus tôt ou plus tard. On mesure tes placements à l'âge de départ (scénario central, en euros d'aujourd'hui). Le levier du haut est celui qui compte le plus.</p>`;
+    <p class="note" style="margin:4px 0 8px">Chaque levier est déplacé seul, le reste ne bouge pas : rendement de tous tes placements ±${E.rendement} point par an, inflation ±${E.inflation} point, épargne mensuelle ±${Math.round(E.epargne * 100)} %${dejaCommencee() ? "" : `, départ ${E.age} an plus tôt ou plus tard`}. On mesure tes placements ${dejaCommencee() ? "en fin de projection" : "à l'âge de départ"} (scénario central, en euros d'aujourd'hui). Le levier du haut est celui qui compte le plus.</p>`;
 }
 const panneauSensibilite = (corps) => `${enteteSensibilite()}${corps}</details>`;
 function rendreSensibilite() {
@@ -564,7 +566,7 @@ function tornade(s) {
   const m = Math.max(1, ...s.leviers.flatMap((l) => [Math.abs(l.bas.ecart), Math.abs(l.haut.ecart)]));
   const cx = gauche + (W - gauche - droite) / 2, demi = (W - gauche - droite) / 2 - 56; // place pour les étiquettes
   const lx = (v) => cx + (v / m) * demi;
-  let svg = `<svg class="graphe" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Effet de chaque levier sur tes placements à l'âge de départ ; détail dans le tableau qui suit">`;
+  let svg = `<svg class="graphe" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Effet de chaque levier sur tes placements à ${s.age} ans ; détail dans le tableau qui suit">`;
   svg += `<text x="${cx}" y="${haut - 12}" text-anchor="middle">Base : ${keur(s.base)}</text>`;
   s.leviers.forEach((l, k) => {
     const y0 = haut + k * pas;

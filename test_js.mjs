@@ -8,7 +8,7 @@ import { CONSIGNE_VOCALE, CONSIGNES_NIVEAU, DELAI_SILENCE_MS, choisirVoixFr, dec
 
 import { PLAN } from "./plan.js";
 import { echeancesProfil } from "./calendrier.js";
-import { planifierRetraits, impotsAuDeces, STRATEGIES_DECUMULATION } from "./pension.js";
+import { planifierRetraits, impotsAuDeces, pensionAutomatique, STRATEGIES_DECUMULATION } from "./pension.js";
 import { impotBaremeIndexe, margeTranche } from "./fiscal.js";
 import { FICHES, PARCOURS_DEBUTANT } from "./fiches.js";
 import { objectifDepuisProjet, FAMILLES_ALLOCATION, grouperAllocation, GROUPES_PLACEMENTS, totalGroupe, groupePersonnalise, repartirGroupe, contratsApresRepartition, repartirCapitalPrudent } from "./moteur.js";
@@ -1361,6 +1361,46 @@ egal(coller(coller("à 30 % :")), coller("à 30 % :"), "coller : le refaire ne c
 egal(echapper("<a href='x'>&\\\""), "&lt;a href=&#39;x&#39;&gt;&amp;\\&quot;", "echapper : & < > \" et apostrophe");
 for (const [libelle, texte] of [["forme brute", "Les frais d'entrée sont variables."], ["forme échappée", echapper("Les frais d'entrée sont variables.")]]) {
   verifier(/<a class="terme"[^>]*>frais d(?:'|&#39;)entrée<\/a>/.test(lierTermes(texte)), `lierTermes lie « frais d'entrée » (${libelle})`);
+}
+
+// ---------------------------------------------------------------- personnes déjà à la retraite, ou au-delà de l'âge légal
+{
+  const retraite = (age, extra = {}) => ({ ...structuredClone(PROFIL_VIDE), age, statutPro: "retraite", salaireNetMensuel: 2200, epargneMensuelle: 200, depensesMensuelles: 2000,
+    placements: { livretA: 20000, assuranceVie: 100000, pea: 80000 }, pea: { ouvert: true, dateOuverture: "2010-01", versements: 50000 }, assuranceVie: { ouverte: true, dateOuverture: "2008-01" }, ...extra });
+  const avecPension = (p) => ({ ...p, retraite: { ...(p.retraite ?? {}), ...pensionAutomatique(PLAN, p) } });
+  const auto = pensionAutomatique(PLAN, retraite(72));
+  egal([auto.pension, auto.agePension], [2200, 72], "retraité : le revenu saisi est la pension, versée dès maintenant");
+  egal(pensionAutomatique(PLAN, retraite(72, { foyer: { actif: true, statut: "marie" }, conjoint: { ...PROFIL_VIDE.conjoint, age: 70, salaireNetMensuel: 1300 } })).pension, 3500, "couple retraité : les deux pensions comptent");
+  egal(pensionAutomatique(PLAN, retraite(72, { foyer: { actif: true, statut: "marie" }, conjoint: { ...PROFIL_VIDE.conjoint, age: 58, salaireNetMensuel: 1300 } })).pension, 2200, "conjoint encore en activité : son salaire n'est pas une pension");
+  egal(pensionAutomatique(PLAN, retraite(72, { salaireNetMensuel: 0 })).pension, 0, "retraité sans revenu saisi : 0 €");
+  for (const age of [60, 64, 65, 72, 85, 94, 100]) {
+    const r = projeterCentral(PLAN, avecPension(retraite(age)));
+    verifier(r.retraite?.iR === 0 && r.retraite.age === age && r.retraite.commencee === true, `retraité de ${age} ans : la retraite commence aujourd'hui`);
+    verifier(r.retraite?.ageFin >= Math.max(94, age + 5), `retraité de ${age} ans : au moins 5 ans de projection`);
+    egal(r.retraite?.revenu, 2000, `retraité de ${age} ans : le revenu visé est celui de ses dépenses`);
+    verifier(r.central.at(-1).financier > r.central[0].financier, `retraité de ${age} ans : pension supérieure aux dépenses, le capital n'est pas vidé`);
+  }
+  const p72 = avecPension(retraite(72));
+  verifier(projeterCentral(PLAN, p72).central[0].epargne === 200, "retraité : il continue d'épargner ce que sa pension laisse");
+  egal(projeterCentral(PLAN, avecPension(retraite(72, { depensesMensuelles: 2600 }))).central[0].epargne, 0, "retraité qui puise dans son capital : aucune épargne en plus");
+  verifier(projeterCentral(PLAN, avecPension(retraite(72, { depensesMensuelles: 2600 }))).central[0].retraitNet === 400, "retraité : seul le manque est pris sur les placements");
+  // Actif au-delà de l'âge légal : la retraite commence maintenant, avec une pension estimée
+  const actif67 = retraite(67, { statutPro: "stable" }), a67 = pensionAutomatique(PLAN, actif67);
+  verifier(a67.pension > 0 && a67.pension < 2200 && a67.agePension === 67, "actif de 67 ans : pension estimée pour un départ maintenant");
+  verifier(projeterCentral(PLAN, avecPension(actif67)).retraite?.iR === 0, "actif de 67 ans : la projection de retraite existe");
+  // Inchangé avant l'âge légal
+  const actif40 = retraite(40, { statutPro: "stable" });
+  egal(projeterCentral(PLAN, avecPension(actif40)).retraite.revenu, PLAN.retraite.revenuMensuelDefaut, "actif : revenu visé par défaut inchangé");
+  egal([projeterCentral(PLAN, avecPension(actif40)).retraite.commencee, projeterCentral(PLAN, avecPension(actif40)).retraite.age], [false, 64], "actif de 40 ans : départ à 64 ans, inchangé");
+  const s72 = sensibilite(PLAN, p72);
+  verifier(!s72.leviers.some((l) => l.cle === "age"), "retraité : l'âge de départ n'est plus un levier");
+  verifier(s72.age === 94 && Math.abs(s72.leviers.find((l) => l.cle === "rendement").haut.ecart) > 1000, "retraité : l'effet des leviers se mesure en fin de projection, pas aujourd'hui");
+  egal(sensibilite(PLAN, avecPension(retraite(40, { statutPro: "stable" }))).age, 64, "actif : les leviers se mesurent à l'âge de départ");
+  const depasse = (p) => incoherencesProfil(p).some((i) => i.chemin === "depensesMensuelles");
+  verifier(!depasse(retraite(72, { depensesMensuelles: 2600 })), "retraité : dépenser plus que sa pension n'est pas une incohérence");
+  verifier(depasse(retraite(40, { statutPro: "stable", depensesMensuelles: 2600 })), "actif : la même situation reste signalée");
+  egal(profilDepuisDecouverte(PLAN, { age: 72, salaireNetMensuel: 2000, epargneMensuelle: 100, capital: 50000, objectif: "epargne" }, PROFIL_VIDE).statutPro, "retraite", "découverte à 72 ans : profil retraité");
+  egal(profilDepuisDecouverte(PLAN, { age: 60, salaireNetMensuel: 2000, epargneMensuelle: 100, capital: 50000, objectif: "epargne" }, PROFIL_VIDE).statutPro, "stable", "découverte à 60 ans : inchangé");
 }
 
 // ---------------------------------------------------------------- ui/commun.js : validerProfil (schéma du profil, fonction pure)

@@ -67,7 +67,7 @@ const I = "intermediaire", A = "avance";
 export const MATRICE = {
   profil: {
     // « Toi »
-    "p-situation": I, "p-risque": I, "p-statut-pro": I,
+    "p-situation": I, "p-risque": I,
     // « Ton activité d'indépendant » (bloc entier) et résidence fiscale
     "bloc-independant": A, "p-pays": A, "ligne-impot-pays": A,
     // « Ton budget »

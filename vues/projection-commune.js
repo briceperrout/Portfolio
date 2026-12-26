@@ -97,9 +97,9 @@ export function blocObjectifs(r, attrs = "") {
   const items = [];
   if (r.achat) items.push([`Acheter ta résidence principale (${eur(r.achat.prix)}) à ${r.achat.age} ans`, 1 - r.achatsRates / n]);
   if (R) {
-    items.push([`À ${R.age} ans, avoir plus que tout l'argent que tu as mis`, E[R.iR].probaGain]);
-    items.push([`Arrêter de travailler à ${R.age} ans et te verser ${eur(R.revenu)} par mois jusqu'à ${R.ageFin} ans sans être à court`, R.probaDure]);
-    items.push([`Transmettre à ${R.ageFin} ans au moins le capital que tu avais à ${R.age} ans`, R.probaTransmet]);
+    if (!R.commencee) items.push([`À ${R.age} ans, avoir plus que tout l'argent que tu as mis`, E[R.iR].probaGain]);
+    items.push([`${R.commencee ? "Te verser" : `Arrêter de travailler à ${R.age} ans et te verser`} ${eur(R.revenu)} par mois jusqu'à ${R.ageFin} ans sans être à court`, R.probaDure]);
+    items.push([`Transmettre à ${R.ageFin} ans au moins le capital que tu ${R.commencee ? "as aujourd'hui" : `avais à ${R.age} ans`}`, R.probaTransmet]);
   }
   if (!items.length) return "";
   const niveau = (p) => (p >= 0.9 ? ["Très probable", "var(--s3)"] : p >= 0.7 ? ["Probable", "var(--s4)"] : p >= 0.5 ? ["Incertain", "var(--s2)"] : ["Peu probable", "var(--s2)"]);

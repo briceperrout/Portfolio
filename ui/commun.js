@@ -548,7 +548,8 @@ export function incoherencesProfil(p) {
     if (ep > revenus + 0.5) ajouter("epargneMensuelle", foyer === "marie"
       ? "L'épargne du couple dépasse vos deux salaires réunis : baisse l'épargne ou vérifie les salaires."
       : "Ton épargne dépasse ton salaire : baisse l'épargne ou corrige le salaire.");
-    if (dep > revenus + 0.5) ajouter("depensesMensuelles", foyer === "marie"
+    // Un retraité puise normalement dans son capital : le calcul le prévoit
+    if (dep > revenus + 0.5 && p.statutPro !== "retraite") ajouter("depensesMensuelles", foyer === "marie"
       ? "Les dépenses du couple dépassent vos deux salaires réunis : le plan suppose que vous ne puisez pas dans l'épargne chaque mois. Vérifie les montants."
       : "Tes dépenses dépassent ton salaire : le plan suppose que tu ne puises pas dans ton épargne chaque mois. Vérifie les deux montants.");
     if (foyer === "concubin") {

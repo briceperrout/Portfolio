@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Plan Patrimoine</title>
-<meta name="description" content="Simulateur patrimonial, fiscal, immobilier et retraite pour les épargnants français. Local-first : vos données restent dans votre navigateur.">
+<meta name="description" content="Simulateur patrimonial, fiscal, immobilier et retraite pour les épargnants français. Tes données restent dans ton navigateur.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#1d5c48" media="(prefers-color-scheme: light)">
@@ -962,7 +962,7 @@ details.methode { margin-top: 10px; }
             <div class="champ" data-min="intermediaire"><label for="p-risque">Profil de risque</label><select id="p-risque" data-p="profilRisque"></select></div>
             <p class="note" id="aide-risque" data-min="intermediaire" style="margin:-4px 0 0"></p>
             <p class="conseil" id="conseil-risque" data-min="intermediaire"></p>
-            <div class="champ large" data-min="intermediaire"><label for="p-statut-pro">Situation professionnelle</label><select id="p-statut-pro" data-p="statutPro"><option value="">À préciser</option><option value="stable">CDI, fonctionnaire</option><option value="precaire">CDD, intérim</option><option value="independant">Indépendant</option><option value="etudiant">Étudiant</option><option value="retraite">Retraité</option></select></div>
+            <div class="champ large"><label for="p-statut-pro">Situation professionnelle</label><select id="p-statut-pro" data-p="statutPro"><option value="">À préciser</option><option value="stable">CDI, fonctionnaire</option><option value="precaire">CDD, intérim</option><option value="independant">Indépendant</option><option value="etudiant">Étudiant</option><option value="retraite">Retraité</option></select></div>
             <fieldset id="bloc-independant" data-min="avance" class="champs" hidden>
               <legend class="note" style="padding:0">Ton activité d'indépendant</legend>
               <div class="champ"><label for="p-ind-forme">Forme d'exercice</label><select id="p-ind-forme" data-p="independant.forme"><option value="">À préciser</option><option value="microBnc">Micro BNC (profession libérale)</option><option value="microBicServices">Micro BIC prestations de services</option><option value="microBicVente">Micro BIC vente de marchandises</option><option value="sasu">SASU (président assimilé salarié)</option><option value="eurl">EURL à l'IS (gérant majoritaire TNS)</option></select></div>
@@ -979,7 +979,7 @@ details.methode { margin-top: 10px; }
           </fieldset></div>
           <div class="panneau"><fieldset>
             <legend>Ton budget</legend>
-            <p class="note" style="margin:0">Remplis deux des trois montants : le troisième se calcule (salaire = épargne + dépenses).</p>
+            <p class="note" style="margin:0">Remplis deux des trois montants : le troisième se calcule (revenu = épargne + dépenses).</p>
             <div class="champ"><label for="p-salaire" data-terme="net après impôt">Salaire net après impôt (versé sur ton compte)</label><div class="saisie" data-budget="salaireNetMensuel"><input id="p-salaire" type="number" min="0" step="100" data-p="salaireNetMensuel"><span>€/mois</span></div></div>
             <div class="champ"><label for="p-epargne">Épargne</label><div class="saisie" data-budget="epargneMensuelle"><input id="p-epargne" type="number" min="0" step="50" data-p="epargneMensuelle"><span>€/mois</span></div></div>
             <input type="range" class="curseur" id="cur-epargne" min="0" max="3000" step="50" aria-label="Épargne par mois, au curseur">

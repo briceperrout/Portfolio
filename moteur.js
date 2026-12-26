@@ -200,6 +200,8 @@ export function profilDepuisDecouverte(plan, r, profilVide, aujourdhui = new Dat
   const capital = Math.max(0, Number(r.capital) || 0);
   const depenses = Math.max(0, salaire - epargne);
   Object.assign(p, { age: Math.round(Number(r.age) || 30), salaireNetMensuel: salaire, epargneMensuelle: epargne, depensesMensuelles: depenses, statutPro: "stable", pays: "FR", profilRisque: "prudent" });
+  // Au-delà de l'âge du taux plein, le revenu indiqué est en général une pension (statut modifiable dans « Mon profil »)
+  if (p.age >= (plan.retraitePublique?.ageTauxPlein ?? 67)) p.statutPro = "retraite";
   // Capital : l'épargne de précaution du profil Prudent sur les livrets, le reste en PEA (plafond de versements 150 000 €, puis compte-titres)
   p.placements = repartirCapitalPrudent(plan, capital, depenses, p.profilRisque);
   const pea = p.placements.pea;
