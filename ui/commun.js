@@ -11,8 +11,11 @@ export { echapper } from "../utilitaires.js";
 export const etat = {};
 
 export const $ = (s) => document.querySelector(s);
-/** L'élément est-il affiché ? checkVisibility n'existe qu'à partir de Safari 17.4. @param {Element} el */
-export const estAffiche = (el) => (el.checkVisibility ? el.checkVisibility() : el.getClientRects().length > 0);
+/**
+ * L'élément est-il affiché ? Deux réponses à croiser : dans une section repliée, Chrome donne encore une place à ses éléments, et
+ * Safari 18 les dit visibles (il leur donnerait même le focus). checkVisibility n'existe qu'à partir de Safari 17.4. @param {Element} el
+ */
+export const estAffiche = (el) => el.getClientRects().length > 0 && (!el.checkVisibility || el.checkVisibility());
 export const clone = (x) => JSON.parse(JSON.stringify(x));
 export const lire = (o, chemin) => chemin.split(".").reduce((a, k) => (a == null ? undefined : a[k]), o);
 export function ecrire(o, chemin, v) {

@@ -1,6 +1,7 @@
 // Test de fumée navigateur (Playwright + axe-core). Lancement :
 //   BASE_URL=http://localhost:8090 node e2e_fumee.mjs
-// Variables : PLAYWRIGHT_MODULE (chemin du module), AXE_CORE (chemin de axe.min.js), E2E_CHANNEL (ex. "chrome"), BASE_URL.
+// Variables : PLAYWRIGHT_MODULE (chemin du module), AXE_CORE (chemin de axe.min.js), E2E_CHANNEL (ex. "chrome"), BASE_URL,
+// E2E_MOTEUR=webkit (moteur de Safari, téléphone simulé sur les petits écrans ; sinon Chromium).
 // Playwright et axe-core sont installés hors du dépôt (aucun package.json ni node_modules suivi) ; à défaut d'AXE_CORE,
 // axe-core est cherché à côté du dépôt (CI : npm install --no-save) puis à côté de PLAYWRIGHT_MODULE.
 // Le nom ne commence pas par « test_ » : « node --test test_*.mjs » n'en dépend pas.
@@ -8,7 +9,8 @@ import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || "playwright");
+const { chromium, webkit } = await import(process.env.PLAYWRIGHT_MODULE || "playwright");
+const WEBKIT = process.env.E2E_MOTEUR === "webkit";
 const BASE = (process.env.BASE_URL || "http://localhost:8090").replace(/\/$/, "");
 const NIVEAUX = ["debutant", "intermediaire", "avance"];
 const echecs = [];
@@ -33,7 +35,7 @@ function verifier(cond, contexte, message) {
 
 // `stockage` : clés localStorage injectées avant le chargement (valeurs sérialisées en JSON, comme memo.set)
 async function nouvellePage(browser, niveau, contexte, viewport, stockage = {}) {
-  const ctx = await browser.newContext(viewport ? { viewport } : {});
+  const ctx = await browser.newContext(viewport ? { viewport, ...(WEBKIT && viewport.width < 700 ? { isMobile: true, hasTouch: true } : {}) } : {});
   await ctx.addInitScript(([n, s]) => {
     try {
       localStorage.setItem("niveau", JSON.stringify(n));
@@ -44,16 +46,26 @@ async function nouvellePage(browser, niveau, contexte, viewport, stockage = {}) 
     } catch {}
   }, [niveau, stockage]);
   const page = await ctx.newPage();
-  page.on("pageerror", (e) => echecs.push(`[${contexte}] erreur de page : ${e.message}`));
+  // WebKit signale le calcul en arrière-plan coupé par la page qu'on quitte. Oublié seulement si un rechargement ou une fermeture suit
+  // dans la seconde : sur une page qui reste ouverte, c'est une vraie panne.
+  const coupures = [];
+  const signaler = (texte) => {
+    const m = `[${contexte}] ${texte}`; echecs.push(m);
+    if (WEBKIT && /Importing a module script failed|due to access control checks/.test(texte)) coupures.push({ m, t: Date.now() });
+  };
+  const oublier = () => { for (const { m, t } of coupures.splice(0)) if (Date.now() - t < 1000) echecs.splice(echecs.indexOf(m), 1); };
+  page.on("domcontentloaded", oublier); page.on("close", oublier);
+  page.on("pageerror", (e) => signaler(`erreur de page : ${e.message}`));
   page.on("console", (m) => {
     if (m.type() !== "error") return;
     const url = m.location()?.url ?? "";
     if (estApi(url) || /\/api\//.test(m.text())) return;
     if (/Failed to load resource/.test(m.text()) && !url) return; // sans URL : déjà couvert par les événements réseau
-    echecs.push(`[${contexte}] console.error : ${m.text()}`);
+    signaler(`console.error : ${m.text()}`);
   });
   page.on("response", (r) => { if (r.status() >= 400 && !estApi(r.url())) echecs.push(`[${contexte}] HTTP ${r.status()} ${r.url()}`); });
-  page.on("requestfailed", (rq) => { if (!estApi(rq.url())) echecs.push(`[${contexte}] requête échouée ${rq.url()} (${rq.failure()?.errorText})`); });
+  // WebKit signale « annulée » une requête interrompue par la fin d'un calcul en arrière-plan : ce n'est pas un échec
+  page.on("requestfailed", (rq) => { if (!estApi(rq.url()) && !(WEBKIT && /annul|cancel/i.test(rq.failure()?.errorText ?? ""))) echecs.push(`[${contexte}] requête échouée ${rq.url()} (${rq.failure()?.errorText})`); });
   return { ctx, page };
 }
 
@@ -90,6 +102,8 @@ const violationsAxe = new Map();
 async function controlerAxe(page, contexte) {
   if (!AXE_SOURCE) return;
   if (!(await page.evaluate(() => typeof window.axe === "object"))) await page.evaluate(AXE_SOURCE); // évalué par le protocole : la CSP ne s'applique pas
+  // Un fondu en cours fausse les contrastes : attendre la fin des animations (1 s au plus)
+  await page.evaluate(() => Promise.race([Promise.allSettled(document.getAnimations().map((a) => a.finished)), new Promise((f) => setTimeout(f, 1000))]).then(() => {}));
   const violations = await page.evaluate(async (tags) => {
     const r = await window.axe.run(document, { runOnly: { type: "tag", values: tags }, resultTypes: ["violations"] });
     return r.violations.map((v) => ({ id: v.id, impact: v.impact, aide: v.help, cibles: v.nodes.map((n) => n.target.join(" ")) }));
@@ -161,7 +175,7 @@ async function verifierCharte(page, vue, ctx) {
     const tailles = new Set(), marche = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     while (marche.nextNode()) { const e = marche.currentNode.parentElement; if (marche.currentNode.data.trim() && e.checkVisibility()) tailles.add(parseFloat(getComputedStyle(e).fontSize)); }
     const vides = [...document.querySelectorAll("svg.icone")].filter((i) => i.checkVisibility() && !i.querySelector("use").getBBox().width).length;
-    const coupes = [...document.querySelectorAll(`${v} select`)].filter((e) => e.checkVisibility()).filter((e) => { const c = document.createElement("canvas").getContext("2d"), g = getComputedStyle(e); c.font = `${g.fontWeight} ${g.fontSize} ${g.fontFamily}`; return c.measureText(e.selectedOptions[0]?.text ?? "").width > e.clientWidth - parseFloat(g.paddingLeft) - 20; }).map((e) => e.id || e.dataset.p || e.className);
+    const coupes = [...document.querySelectorAll(`${v} select`)].filter((e) => e.checkVisibility() && e.clientWidth).filter((e) => { const c = document.createElement("canvas").getContext("2d"), g = getComputedStyle(e); c.font = `${g.fontWeight} ${g.fontSize} ${g.fontFamily}`; return c.measureText(e.selectedOptions[0]?.text ?? "").width > e.clientWidth - parseFloat(g.paddingLeft) - 20; }).map((e) => e.id || e.dataset.p || e.className);
     return { coupes, hors: [...tailles].filter((t) => ![12, 14, 15, 16, 18, 22, 28, 36].includes(t)), icones: document.querySelectorAll("svg.icone").length, vides, debord: document.documentElement.scrollWidth - innerWidth };
   }, vue);
   verifier(!r.hors.length, ctx, `${vue} : tailles de texte hors charte (${r.hors.join(", ")} px)`);
@@ -223,7 +237,7 @@ async function estimerParis(page, attente = 15000) {
   return { est: (await page.innerText("#est-projetRP")).trim(), dvf75 };
 }
 
-const browser = await chromium.launch({ channel: process.env.E2E_CHANNEL || undefined });
+const browser = await (WEBKIT ? webkit.launch() : chromium.launch({ channel: process.env.E2E_CHANNEL || undefined }));
 try {
   for (const niveau of NIVEAUX) {
     const c = `niveau ${niveau}`;
@@ -582,21 +596,22 @@ try {
   }
   // Lien d'évitement : premier arrêt au clavier, il mène au contenu sans changer de vue
   {
-    const c = "lien d'évitement";
+    const c = "lien d'évitement", tab = WEBKIT ? "Alt+Tab" : "Tab"; // Safari : Option+Tab passe aussi par les liens
     const { ctx, page } = await nouvellePage(browser, "avance", c);
     await page.goto(`${BASE}/#reequilibrage`, { waitUntil: "load" });
     await attendre(page, () => document.documentElement.dataset.demarre === "1");
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(tab);
     verifier(await page.evaluate(() => document.activeElement.textContent.trim()) === "Aller au contenu", c, "premier élément atteint avec Tab");
     await page.keyboard.press("Enter");
     verifier(await page.evaluate(() => document.activeElement.id === "contenu" && location.hash === "#reequilibrage" && !document.getElementById("vue-reequilibrage").hidden), c, "le focus passe au contenu, la vue reste la même");
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(tab);
     verifier(await page.evaluate(() => !!document.activeElement.closest("#contenu section")), c, "l'arrêt suivant est dans la vue");
     await ctx.close();
   }
 
   // Hors ligne : après un premier chargement (service worker actif, Paris consulté), l'app redémarre et calcule sans réseau
-  {
+  // (pas dans WebKit : la coupure simulée par Playwright y bloque aussi le service worker)
+  if (!WEBKIT) {
     const c = "hors-ligne";
     const { ctx, page } = await nouvellePage(browser, "avance", c);
     await page.goto(`${BASE}/`, { waitUntil: "load" });
@@ -890,9 +905,16 @@ try {
   for (const [niveau, largeur] of [["debutant", 375], ["avance", 375], ["avance", 1280]]) {
     const c = `finitions (${niveau}, ${largeur} px)`;
     const { ctx, page } = await nouvellePage(browser, niveau, c, { width: largeur, height: 812 });
-    const cdp = await ctx.newCDPSession(page), mobile = largeur < 700;
-    if (mobile) await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
-    const doigt = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+    const cdp = WEBKIT ? null : await ctx.newCDPSession(page), mobile = largeur < 700;
+    if (mobile && cdp) await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+    // WebKit n'a pas de geste tactile réel ici : mêmes événements, envoyés à l'élément sous le doigt
+    const doigt = (type, x, y) => !cdp ? page.evaluate(([t, X, Y]) => {
+      const d = (window.doigtTest ??= {}); if (X != null) { d.x = X; d.y = Y; }
+      if (t === "touchStart") d.el = document.elementFromPoint(d.x, d.y);
+      const o = { bubbles: true, cancelable: true, composed: true, clientX: d.x, clientY: d.y, pointerType: "touch", pointerId: 7, isPrimary: true };
+      for (const n of { touchStart: ["pointerover", "pointerdown"], touchMove: ["pointermove"], touchEnd: ["pointerup", "pointerout"] }[t]) d.el?.dispatchEvent(new PointerEvent(n, o));
+      if (t === "touchEnd") d.el?.dispatchEvent(new MouseEvent("click", o));
+    }, [type, x ?? null, y ?? null]) : cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
     await page.goto(`${BASE}/`, { waitUntil: "load" });
     await attendre(page, () => document.documentElement.dataset.demarre === "1"); await pause(500);
     if (mobile) {
@@ -926,9 +948,11 @@ try {
       const h2 = await page.evaluate(() => { const r = [...document.querySelectorAll("#vue-trajectoire h2")].find((e) => e.checkVisibility() && e.getBoundingClientRect().top > 60 && e.getBoundingClientRect().bottom < 700)?.getBoundingClientRect(); return r ? { x: r.left + 5, y: r.top + 5 } : { x: 5, y: 120 }; });
       await doigt("touchStart", h2.x, h2.y); await doigt("touchEnd"); await pause(150);
       const apres = await bulle(); verifier(!apres.v && !apres.trait, c, "toucher ailleurs efface la valeur");
-      const g2 = await cadrer(), s0 = await page.evaluate(() => scrollY); await pause(200);
-      await cdp.send("Input.synthesizeScrollGesture", { x: g2.x + g2.l / 2, y: g2.y + g2.h / 2, yDistance: -200, speed: 1200, gestureSourceType: "touch" }); await pause(300);
-      const s1 = await page.evaluate(() => scrollY); verifier(s1 - s0 > 100 && !(await bulle()).v, c, `glisser vers le haut sur le graphique fait défiler la page (${Math.round(s1 - s0)} px)`);
+      if (cdp) {
+        const g2 = await cadrer(), s0 = await page.evaluate(() => scrollY); await pause(200);
+        await cdp.send("Input.synthesizeScrollGesture", { x: g2.x + g2.l / 2, y: g2.y + g2.h / 2, yDistance: -200, speed: 1200, gestureSourceType: "touch" }); await pause(300);
+        const s1 = await page.evaluate(() => scrollY); verifier(s1 - s0 > 100 && !(await bulle()).v, c, `glisser vers le haut sur le graphique fait défiler la page (${Math.round(s1 - s0)} px)`);
+      }
       // Page tout en haut quand le graphique y est visible : aucun défilement n'aide à effacer la bulle
       let g3 = await cadrer(); if (niveau === "debutant") g3 = await page.evaluate((s) => { scrollTo(0, 0); const r = document.querySelector(s).getBoundingClientRect(); return { x: r.left, y: r.top - r.height / 2 + 60, l: r.width, h: r.height }; }, sel);
       await pause(200); await doigt("touchStart", g3.x + g3.l / 2, g3.y + g3.h / 2); await doigt("touchEnd"); await pause(100);
@@ -1005,6 +1029,11 @@ try {
         return { vus, coupes };
       });
       verifier(r.vus > 5 && !r.coupes.length, c, `${h} : signes seuls en début de ligne sur ${r.vus} (${r.coupes.length} : ${r.coupes.slice(0, 4).join(" | ")})`);
+      const coupees = await page.$$eval("select", (L) => L.filter((e) => e.getClientRects().length).filter((e) => {
+        const crayon = document.createElement("canvas").getContext("2d"), g = getComputedStyle(e); crayon.font = `${g.fontWeight} ${g.fontSize} ${g.fontFamily}`;
+        return crayon.measureText(e.selectedOptions[0]?.text ?? "").width > e.clientWidth - 28;
+      }).map((e) => e.id || e.className));
+      verifier(!coupees.length, c, `${h} : listes dont le choix affiché est coupé (${coupees.join(", ")})`);
       const large = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       verifier(large <= 0, c, `${h} : la page ne dépasse pas de l'écran (${large} px)`);
     }
@@ -1018,14 +1047,14 @@ try {
   }
 
   // Navigateur sans checkVisibility (Safari 16.4 à 17.3) : menu, changement de niveau et retour du focus marchent sans erreur
-  {
-    const c = "Safari 16.4 à 17.3 (avancé, 375 px)";
+  for (const ancien of [true, false]) {
+    const c = `Safari ${ancien ? "16.4 à 17.3" : "récent"} (avancé, 375 px)`;
     const { ctx, page } = await nouvellePage(browser, "avance", c, { width: 375, height: 812 });
-    await ctx.addInitScript(() => { delete Element.prototype.checkVisibility; });
+    if (ancien) await ctx.addInitScript(() => { delete Element.prototype.checkVisibility; });
     await page.goto(`${BASE}/`, { waitUntil: "load" });
     await attendre(page, () => document.documentElement.dataset.demarre === "1"); await pause(500);
     await page.click("#btn-menu"); await pause(300);
-    verifier(await page.evaluate(() => typeof Element.prototype.checkVisibility === "undefined" && !!document.activeElement.closest("#menu-entete")), c, "le menu s'ouvre sur son premier lien");
+    verifier(await page.evaluate((a) => (typeof Element.prototype.checkVisibility === "undefined") === a && !!document.activeElement.closest("#menu-entete"), ancien), c, "le menu s'ouvre sur son premier lien");
     await page.keyboard.press("Escape"); await pause(200);
     // Bloc redessiné pendant qu'on y est : le focus revient au même champ
     await page.evaluate(() => { location.hash = "mon-profil"; }); await pause(800);
@@ -1035,9 +1064,17 @@ try {
       return document.activeElement.id;
     });
     verifier(suivi === "p-salaire", c, `le focus revient au champ redessiné (obtenu : « ${suivi} »)`);
+    // Section repliée : ses champs ne comptent pas comme affichés (Safari 18 répond l'inverse, et leur donnerait le focus)
+    const plie = await page.evaluate(async () => {
+      const { estAffiche } = await import("./ui/commun.js"), d = document.createElement("details");
+      d.innerHTML = "<summary>Titre</summary><button>Dedans</button>"; document.querySelector("#contenu").append(d);
+      const b = d.querySelector("button"), ferme = estAffiche(b), titre = estAffiche(d.firstChild); d.open = true;
+      const r = [ferme, titre, estAffiche(b)].join(); d.remove(); return r;
+    });
+    if (WEBKIT || !ancien) verifier(plie === "false,true,true", c, `champ d'une section repliée : caché, puis affiché une fois ouverte (${plie})`);
     // Taille du texte des champs : sous 16 px, un iPhone agrandit la page dès qu'on touche le champ
     for (const h of ["mon-profil", "reequilibrage", "trajectoire", "retraite", "transmission", "suivi", "mon-plan"]) {
-      await page.evaluate((x) => { location.hash = x; }, h); await pause(700);
+      await page.evaluate((x) => { location.hash = x; }, h); await pause(700); await attendre(page, () => !document.querySelector('[aria-busy="true"]'), null, { timeout: 15000 });
       await page.evaluate(() => document.querySelectorAll("details").forEach((d) => { d.open = true; })); await pause(200);
       const [vus, petits] = await page.$$eval("input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=hidden]), select, textarea", (L) => {
         const affiches = L.filter((e) => e.getClientRects().length);
@@ -1104,7 +1141,7 @@ try {
         const e = document.querySelector("#r-age"); e.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
         e.value = "50"; e.dispatchEvent(new Event("input", { bubbles: true }));
         const t = document.querySelector("#r-age-txt").textContent;
-        for (let k = 0; k < 60 && !/À 50 ans/.test(document.querySelector("#r-age-apercu")?.textContent); k++) await new Promise((r) => setTimeout(r, 100));
+        for (let k = 0; k < 150 && !/À 50 ans/.test(document.querySelector("#r-age-apercu")?.textContent); k++) await new Promise((r) => setTimeout(r, 100));
         const r = { t, apercu: document.querySelector("#r-age-apercu")?.textContent, meme: e.isConnected, profil: JSON.parse(localStorage.getItem("profil-v2") ?? "{}").retraite?.ageDepart ?? null };
         e.value = "64"; e.dispatchEvent(new Event("input", { bubbles: true })); document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true })); return r;
       });

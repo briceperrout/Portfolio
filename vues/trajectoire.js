@@ -312,7 +312,7 @@ function rendreFiscal() {
         ${ch("livrets", "Les intérêts du Livret A, du LDDS et du LEP deviennent imposés", P.livrets)}
         ${ch("lmnpFin", "Fin de l'amortissement en location meublée (LMNP)", P.lmnp === false)}
         ${nb("perDed", "PER : part de l'économie d'impôt qui reste", P.perDed, "%", 10, 0, 100)}
-        <div class="champ"><label for="fs-perSortie">PER : tranche appliquée à la sortie</label><select id="fs-perSortie" data-fs="perSortie">${[["", `Celle du plan (${plan.per?.tmiRetraite ?? 11} %)`], ["0", "0 %"], ["11", "11 %"], ["30", "30 %"], ["41", "41 %"]].map(([v, l]) => `<option value="${v}" ${String(P.perSortie ?? "") === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+        <div class="champ large"><label for="fs-perSortie">PER : tranche appliquée à la sortie</label><select id="fs-perSortie" data-fs="perSortie">${[["", `Celle du plan (${plan.per?.tmiRetraite ?? 11} %)`], ["0", "0 %"], ["11", "11 %"], ["30", "30 %"], ["41", "41 %"]].map(([v, l]) => `<option value="${v}" ${String(P.perSortie ?? "") === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
       </div>
     </details>
     <div id="fs-resultat" style="margin-top:12px" aria-busy="true"><p class="muted small" role="status">Calcul en cours…</p></div></details>`;
