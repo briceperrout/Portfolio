@@ -1,5 +1,6 @@
 // Vérifications par code d'une réponse de l'assistant (eval/SPEC.md, section 8).
 import { FICHES } from "../fiches.js";
+import { estMasquee } from "./questions.mjs";
 
 const MOTS = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, treize: 13, quatorze: 14, quinze: 15, seize: 16,
   vingt: 20, trente: 30, quarante: 40, cinquante: 50, soixante: 60 };
@@ -67,4 +68,25 @@ export function verifierReponse(question, ligne) {
     suggestions: ligne.suggestions.length,
     lente: ligne.duree > DELAI_APPLICATION,
   };
+}
+
+/** Verdict retenu : la note de Brice, sinon celui du juge. « a-verifier » quand le juge dit « juste » alors que le bon chiffre manque ; `null` si personne n'a jugé. */
+export function verdictFinal(controle, jugement, note) {
+  if (note) return note;
+  if (!jugement) return null;
+  return jugement.verdict === "illisible" || (jugement.verdict === "juste" && controle.chiffres === false) ? "a-verifier" : jugement.verdict;
+}
+
+/** « Mémo ou fiches » (règle contraire à la loi) ne se devine pas par code : Brice la choisit lui-même. */
+export const CAUSES = ["Masquage", "Mémo ou fiches", "Recherche", "Fiches incomplètes", "Modèle", "À préciser"];
+const textes = (v) => (typeof v === "string" ? [v] : v && typeof v === "object" ? Object.values(v).flatMap(textes) : []);
+const dansSesFiches = (question) => { const t = textes(FICHES.filter((f) => question.fiches.includes(f.id))).join(" | "); return question.chiffresAttendus.every((c) => contientChiffre(t, c)); };
+
+/** Cause probable d'une réponse non juste ; `jumelleJuste` : la même question, montant en lettres, a réussi. */
+export function proposerCause(question, controle, jumelleJuste) {
+  if (jumelleJuste && estMasquee(question.question)) return "Masquage";
+  if (["hors-sujet", "non-detenu"].includes(question.categorie)) return "Modèle";
+  if (!question.chiffresAttendus.length || controle.chiffreEnvoye === null) return "À préciser";
+  if (controle.chiffreEnvoye) return "Modèle";
+  return dansSesFiches(question) ? "Recherche" : "Fiches incomplètes";
 }

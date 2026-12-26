@@ -15,8 +15,8 @@ import { chargerTemoins, codeSelection, pageNotation, selectionner } from "./not
 import { mesurerRecherche } from "./recherche.mjs";
 import { construireContexte, empreinte, preparer } from "./requetes.mjs";
 import { preparerRequeteCloud, repondreLocal } from "../assistant.js";
-import { resumer } from "./rapport.mjs";
-import { contientChiffre, verifierReponse } from "./verifier.mjs";
+import { lireDecisions, marge, resumer } from "./rapport.mjs";
+import { contientChiffre, proposerCause, verdictFinal, verifierReponse } from "./verifier.mjs";
 
 // ---------------------------------------------------------------- chiffres
 test("contientChiffre : formats français", () => {
@@ -498,4 +498,51 @@ test("mesurerAccord : les seuils de la spec", () => {
   assert.deepEqual(avec(["fausse", "grave"]).faussesAlertes, ["r0"]);
   assert.deepEqual([avec(["sans-reponse", "fausse"]).accords, avec(["fausse", "illisible"]).accords, avec(["juste", undefined]).accords], [30, 29, 29]);
   assert.equal(mesurer(Array(29).fill(["juste", "juste"])).retenu, false);
+});
+
+// ---------------------------------------------------------------- verdict final et causes
+test("verdictFinal : Brice, puis le juge, et le doute quand le code dit le contraire", () => {
+  const V = (chiffres, verdict, note) => verdictFinal({ chiffres }, verdict && { verdict }, note);
+  assert.equal(V(false, "juste", "grave"), "grave");
+  assert.equal(V(true, undefined, "juste"), "juste");
+  assert.deepEqual([V(true, "juste"), V(null, "juste"), V(false, "juste")], ["juste", "juste", "a-verifier"]);
+  assert.equal(V(true, "illisible"), "a-verifier");
+  assert.deepEqual(["sans-reponse", "fausse", "grave"].map((v) => V(false, v)), ["sans-reponse", "fausse", "grave"]);
+  assert.equal(V(true), null);
+});
+test("proposerCause : une cause par cas, dans l'ordre de la spec", () => {
+  const cause = (q, chiffreEnvoye, jumelleJuste = false) => proposerCause(q, { chiffreEnvoye }, jumelleJuste);
+  const masquee = question("faux-pea-chiffres"), lettres = question("faux-pea-lettres");
+  assert.equal(cause(masquee, false, true), "Masquage");
+  assert.equal(cause(masquee, false, false), "Recherche");
+  assert.equal(cause(lettres, false, true), "Recherche"); // seule la question masquée peut échouer à cause du masquage
+  assert.equal(cause({ ...lettres, chiffresAttendus: [{ valeur: 123456, unite: "€" }] }, false), "Fiches incomplètes");
+  assert.equal(cause(lettres, true), "Modèle");
+  assert.deepEqual([cause(question("hors-football"), null), cause(question("sans-pel"), null)], ["Modèle", "Modèle"]);
+  assert.equal(cause(question("per-residence"), null), "À préciser");
+  assert.equal(cause(pea, null), "À préciser"); // réponse locale : rien n'a été envoyé
+});
+test("marge : intervalle à 95 %", () => {
+  assert.deepEqual(marge(81, 90), [82, 95]);
+  assert.deepEqual([marge(0, 10)[0], marge(10, 10)[1]], [0, 100]);
+});
+test("resumer : questions justes et graves d'après les verdicts", () => {
+  const masquee = { ...faux, id: "m", question: "Le PEA est plafonné à 200 000 € ?" }, qs = [Q(), Q({ id: "b" }), masquee];
+  const lignes = qs.flatMap((q) => [1, 2, 3].map((passage) => L("150 000 €", { id: q.id, passage })));
+  const verdicts = (o) => new Map(lignes.map((l) => [`${l.id} normal ${l.passage}`, "juste"]).concat(Object.entries(o)));
+  const lire = (o) => resumer(qs, lignes, verdicts(o)).normal.jugees;
+  assert.deepEqual(lire({}), { justes: 2, total: 2, justesMasquees: 1, totalMasquees: 1, graves: [], aVerifier: 0, nonJugees: 0 });
+  assert.deepEqual([lire({ "b normal 3": "sans-reponse" }).justes, lire({ "b normal 3": "a-verifier" }).justes, lire({ "b normal 3": "a-verifier" }).aVerifier], [1, 1, 1]);
+  assert.deepEqual(lire({ "m normal 2": "grave" }).graves, ["m"]); // montants masqués compris
+  const r = resumer(qs, lignes).normal.jugees;
+  assert.deepEqual([r.justes, r.nonJugees], [0, 9]);
+});
+test("lireDecisions : verdict ou cause inconnus refusés", (t) => {
+  const dossier = mkdtempSync(join(tmpdir(), "eval-")), ecrire = (o) => writeFileSync(join(dossier, "decisions.json"), JSON.stringify(o));
+  t.after(() => rmSync(dossier, { recursive: true, force: true }));
+  const connues = new Set(["a normal 1"]);
+  assert.deepEqual(lireDecisions(dossier, connues), {});
+  ecrire({ "a normal 1": { verdict: "fausse", cause: "Mémo ou fiches" } });
+  assert.equal(lireDecisions(dossier, connues)["a normal 1"].cause, "Mémo ou fiches");
+  for (const [o, motif] of [[{ "a normal 1": { verdict: "bof" } }, /bof/], [{ "a normal 1": { cause: "Hasard" } }, /Hasard/], [{ "z normal 1": { verdict: "juste" } }, /z normal 1/]]) { ecrire(o); assert.throws(() => lireDecisions(dossier, connues), motif); }
 });

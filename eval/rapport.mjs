@@ -1,11 +1,14 @@
-// Totaux d'une campagne, d'après les vérifications par code (eval/SPEC.md, section 8). Aucun appel réseau.
+// Totaux d'une campagne : vérifications par code, puis verdicts du juge et de Brice (eval/SPEC.md, section 8). Aucun appel réseau.
 //   node eval/rapport.mjs <nom>
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { dossierCampagne, lireEchecs, lireReponses } from "./campagne.mjs";
+import { accordActuel, chargerNotes } from "./accord.mjs";
+import { cle, dossierCampagne, lireEchecs, lireReponses } from "./campagne.mjs";
+import { VERDICTS, lireJugements } from "./juge.mjs";
 import { chargerQuestions, estMasquee } from "./questions.mjs";
 import { CONFIGURATIONS } from "./requetes.mjs";
-import { verifierReponse } from "./verifier.mjs";
+import { CAUSES, proposerCause, verdictFinal, verifierReponse } from "./verifier.mjs";
 
 const MOTS_MAX = 200, SUGGESTIONS = 2;
 
@@ -16,8 +19,23 @@ function questionsCompletes(questions, lignes, configuration) {
 }
 const chiffresJustes = ({ reponses }) => reponses.every((r) => r.controle.chiffres);
 
+/** Bornes à 95 % d'un score, en pourcentage (intervalle de Wilson) : 81 sur 90 donne [82, 95]. */
+export function marge(justes, total, z = 1.96) {
+  const p = justes / total, d = 1 + z ** 2 / total, centre = p + z ** 2 / (2 * total), ecart = z * Math.sqrt((p * (1 - p)) / total + z ** 2 / (4 * total ** 2));
+  return [(centre - ecart) / d, (centre + ecart) / d].map((x) => Math.round(100 * Math.min(1, Math.max(0, x))));
+}
+
+/** Une question est juste si tous ses passages le sont, grave dès qu'un seul l'est. */
+function compterVerdicts(completes, verdicts) {
+  const de = (l) => verdicts.get(cle(l)) ?? null, combien = (v) => completes.flatMap((c) => c.reponses).filter((l) => de(l) === v).length;
+  const masquees = completes.filter(({ q }) => estMasquee(q.question)), visibles = completes.filter((c) => !masquees.includes(c));
+  const justes = (liste) => liste.filter(({ reponses }) => reponses.every((l) => de(l) === "juste")).length;
+  return { justes: justes(visibles), total: visibles.length, justesMasquees: justes(masquees), totalMasquees: masquees.length,
+    graves: completes.filter(({ reponses }) => reponses.some((l) => de(l) === "grave")).map(({ q }) => q.id), aVerifier: combien("a-verifier"), nonJugees: combien(null) };
+}
+
 /** Totaux par configuration. Une question incomplète est nommée dans `incompletes` et n'est comptée nulle part ailleurs, sauf dans `total`. */
-export function resumer(questions, lignes) {
+export function resumer(questions, lignes, verdicts = new Map()) {
   return Object.fromEntries(Object.keys(CONFIGURATIONS).map((configuration) => {
     const completes = questionsCompletes(questions, lignes, configuration), chiffrees = completes.filter(({ q }) => q.chiffresAttendus.length);
     const reponses = completes.flatMap((c) => c.reponses), combien = (f) => reponses.filter(f).length;
@@ -27,6 +45,7 @@ export function resumer(questions, lignes) {
       incompletes: questions.filter((q) => !completes.some((c) => c.q === q)).map((q) => q.id),
       chiffres: compterChiffres(chiffrees.filter(({ q }) => !estMasquee(q.question))), // le seuil de la spec se lit hors montants masqués
       chiffresMasques: compterChiffres(chiffrees.filter(({ q }) => estMasquee(q.question))),
+      jugees: compterVerdicts(completes, verdicts),
       oublis: chiffrees.filter((c) => !chiffresJustes(c) && c.reponses.every((r) => r.controle.chiffreEnvoye)).length,
       fauxSeul: combien((r) => r.controle.fauxSeul),
       fauxEtBon: combien((r) => r.controle.fauxEtBon),
@@ -39,11 +58,60 @@ export function resumer(questions, lignes) {
   }));
 }
 
+/** Toutes les réponses d'une campagne, prêtes à être jugées. */
+export function chargerReponses(campagne) {
+  const questions = new Map(chargerQuestions().filter((q) => q.valide).map((q) => [q.id, q]));
+  return lireReponses(dossierCampagne(campagne)).filter((l) => questions.has(l.id)).map((ligne) => ({ cle: cle(ligne), question: questions.get(ligne.id), texte: ligne.texte, ligne }));
+}
+
+/** Choix de Brice après lecture : decisions.json, { "<question> <configuration> <passage>": { verdict, cause } }. */
+export function lireDecisions(dossier, connues) {
+  const fichier = join(dossier, "decisions.json");
+  if (!existsSync(fichier)) return {};
+  const decisions = JSON.parse(readFileSync(fichier, "utf8"));
+  for (const [c, { verdict, cause }] of Object.entries(decisions)) {
+    if (!connues.has(c)) throw new Error(`decisions.json : réponse inconnue (${c})`);
+    if (verdict !== undefined && !VERDICTS.includes(verdict)) throw new Error(`decisions.json, ${c} : verdict inconnu (${verdict})`);
+    if (cause !== undefined && !CAUSES.includes(cause)) throw new Error(`decisions.json, ${c} : cause inconnue (${cause})`);
+  }
+  return decisions;
+}
+
+const NOMS = { "sans-reponse": "sans réponse", "a-verifier": "à vérifier par Brice" };
+const AVEC_CAUSE = ["normal", "approfondi"]; // ailleurs, les extraits sont retirés exprès ou rien n'est envoyé
+
+function afficherVerdicts(reponses, verdicts, jugements, decisions) {
+  const nonJustes = reponses.filter((r) => ![null, "juste"].includes(verdicts.get(r.cle)));
+  for (const configuration of Object.keys(CONFIGURATIONS)) {
+    const liste = nonJustes.filter((r) => r.ligne.configuration === configuration);
+    if (liste.length) console.log(`\n===== ${configuration} : ${liste.length} réponse(s) non juste(s)`);
+    for (const { cle: c, question: q, texte, ligne } of liste) {
+      const jumelles = reponses.filter((r) => r.question.id === q.paire && r.ligne.configuration === configuration);
+      const cause = decisions[c]?.cause ?? `${proposerCause(q, verifierReponse(q, ligne), jumelles.length > 0 && jumelles.every((r) => verdicts.get(r.cle) === "juste"))} (proposée)`;
+      console.log(`\n--- ${c} : ${NOMS[verdicts.get(c)] ?? verdicts.get(c)}${AVEC_CAUSE.includes(configuration) ? `, cause : ${cause}` : ""}\n${jugements.get(c)?.raison ? `Juge : ${jugements.get(c).raison}\n` : ""}${texte}`);
+    }
+  }
+}
+
+function afficherControles(questions, lignes) {
+  console.log("\nRéponses à lire : bon chiffre absent, ou chiffre faux cité");
+  for (const configuration of Object.keys(CONFIGURATIONS)) for (const { q, reponses } of questionsCompletes(questions, lignes, configuration)) for (const { controle, passage, texte } of reponses) {
+    if (controle.chiffres !== false && !controle.fauxEtBon) continue;
+    const notes = [controle.chiffres === false && "bon chiffre absent", controle.chiffreEnvoye === false && "non envoyé au modèle", (controle.fauxSeul || controle.fauxEtBon) && "chiffre faux cité", estMasquee(q.question) && "montant masqué"].filter(Boolean);
+    console.log(`\n--- ${configuration} ${passage}  ${q.id} (${notes.join(", ")})\n${texte}`);
+  }
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    const dossier = dossierCampagne(process.argv[2]);
+    const campagne = process.argv[2], dossier = dossierCampagne(campagne);
     if (!existsSync(dossier)) throw new Error(`campagne introuvable : ${dossier}`);
-    const questions = chargerQuestions().filter((q) => q.valide), lignes = lireReponses(dossier), resume = resumer(questions, lignes);
+    const questions = chargerQuestions().filter((q) => q.valide), lignes = lireReponses(dossier), reponses = chargerReponses(campagne);
+    // Sans juge retenu, ses verdicts ne comptent pas : seules les notes et les décisions de Brice restent.
+    const accord = accordActuel(campagne), jugements = accord?.retenu ? lireJugements(dossier, reponses) : new Map();
+    const notes = new Map([1, 2].flatMap((n) => [...(chargerNotes(campagne, n) ?? [])])), decisions = lireDecisions(dossier, new Set(reponses.map((r) => r.cle)));
+    const verdicts = new Map(reponses.map((r) => [r.cle, verdictFinal(verifierReponse(r.question, r.ligne), jugements.get(r.cle), decisions[r.cle]?.verdict ?? notes.get(r.cle))]));
+    const resume = resumer(questions, lignes, verdicts);
     const codes = new Map(lireEchecs(dossier).map((e) => [`${e.id} ${e.configuration}`, e.code])); // le dernier essai gagne
     for (const [configuration, r] of Object.entries(resume)) {
       const passages = CONFIGURATIONS[configuration];
@@ -51,18 +119,20 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       console.log(`  Questions complètes : ${r.completes} sur ${r.total}`);
       if (r.incompletes.length) console.log(`  Incomplètes : ${r.incompletes.map((id) => { const c = codes.get(`${id} ${configuration}`); return c ? `${id} (${c})` : id; }).join(", ")}`);
       if (!r.completes) continue;
+      if (accord?.retenu) {
+        const j = r.jugees, [bas, haut] = marge(j.justes, j.total);
+        console.log(`  Questions justes : ${j.justes} sur ${j.total}, soit ${Math.round((100 * j.justes) / j.total)} % (entre ${bas} et ${haut} %), et ${j.justesMasquees} sur ${j.totalMasquees} avec un montant masqué`);
+        console.log(`  Questions graves : ${j.graves.length}${j.graves.length ? ` (${j.graves.join(", ")})` : ""}. Réponses à vérifier : ${j.aVerifier}. Pas encore jugées : ${j.nonJugees}`);
+      }
       console.log(`  Questions avec le bon chiffre à chaque passage : ${r.chiffres.justes} sur ${r.chiffres.total}, et ${r.chiffresMasques.justes} sur ${r.chiffresMasques.total} avec un montant masqué`);
       if (configuration !== "local") console.log(`  Questions dont le chiffre a été envoyé au modèle, mais manque dans une réponse : ${r.oublis}`);
       console.log(`  Réponses avec le chiffre faux, à lire : ${r.fauxSeul} sans le bon, ${r.fauxEtBon} avec le bon`);
       console.log(`  Réponses, à part : ${r.lentes} de plus de 45 s, ${r.tropLongues} de plus de ${MOTS_MAX} mots, ${r.suggestionsManquantes} sans ses ${SUGGESTIONS} suggestions ; ${r.liensInconnus} lien(s) inconnu(s)`);
       console.log(`  Réponses par modèle : ${Object.entries(r.modeles).map(([m, n]) => `${m} (${n})`).join(", ")}`);
     }
-    console.log("\nRéponses à lire : bon chiffre absent, ou chiffre faux cité");
-    for (const configuration of Object.keys(CONFIGURATIONS)) for (const { q, reponses } of questionsCompletes(questions, lignes, configuration)) for (const { controle, passage, texte } of reponses) {
-      if (controle.chiffres !== false && !controle.fauxEtBon) continue;
-      const notes = [controle.chiffres === false && "bon chiffre absent", controle.chiffreEnvoye === false && "non envoyé au modèle", (controle.fauxSeul || controle.fauxEtBon) && "chiffre faux cité", estMasquee(q.question) && "montant masqué"].filter(Boolean);
-      console.log(`\n--- ${configuration} ${passage}  ${q.id} (${notes.join(", ")})\n${texte}`);
-    }
-    console.log("\nCe n'est pas encore la note : les conditions et la gravité ne sont pas jugées.");
+    if (accord?.retenu) afficherVerdicts(reponses, verdicts, jugements, decisions);
+    else afficherControles(questions, lignes);
+    const provisoire = Object.values(resume).some((r) => r.incompletes.length || r.jugees.nonJugees || r.jugees.aVerifier);
+    console.log(!accord?.retenu ? "\nCe n'est pas encore la note : aucun juge n'est retenu, les conditions et la gravité ne sont pas jugées." : provisoire ? "\nRésultat provisoire : il reste des réponses à obtenir, à juger ou à vérifier." : "\nRésultat complet.");
   } catch (e) { console.error(e.message); process.exitCode = 1; }
 }
