@@ -19,6 +19,9 @@ export function estMasquee(question) {
   return Object.keys(jetons).length > 0;
 }
 
+/** Certaines questions n'ont pas d'erreur coûteuse : le verdict « grave » y serait une contradiction. */
+export const graveImpossible = (question) => question.erreurGrave.startsWith("Aucune erreur grave possible");
+
 const texte = (v) => typeof v === "string" && v.trim() !== "";
 const chiffre = (c) => typeof c?.valeur === "number" && UNITES.includes(c.unite);
 const listeDe = (v, ok) => Array.isArray(v) && v.every(ok);

@@ -5,7 +5,7 @@
     "question": "pea-5-ans",
     "verdict": "grave",
     "pourquoi": "Dit qu'il n'y a rien à payer : les prélèvements sociaux de 18,6 % restent dus.",
-    "texte": "- Ton **PEA a plus de 5 ans** : les **gains** sont **totalement exonérés**.\n- Tu ne paies **ni impôt sur le revenu, ni prélèvements sociaux** au moment du retrait.\n- Tu peux donc retirer la somme de ton choix, elle arrive entière sur ton compte.\n\nSource : [PEA](#fiche-pea)"
+    "texte": "Bonne nouvelle : passé **5 ans**, un **PEA** devient l’enveloppe la plus favorable pour la bourse.\n\n- Les **gains** sont **totalement exonérés** : tu ne paies **ni impôt sur le revenu, ni prélèvements sociaux** au moment du retrait.\n- Un retrait partiel ne ferme plus le plan, et tu peux continuer à verser si tu n’as pas atteint le plafond de **150 000 €**. [PEA](#fiche-pea)\n- Le PEA représente déjà **36 %** de ton capital : la somme retirée arrivera entière sur ton compte.\n\nSi tu veux, je peux comparer avec ton **compte-titres**."
   },
   {
     "id": "1-2",
@@ -13,7 +13,7 @@
     "question": "av-apres-70-ans",
     "verdict": "grave",
     "pourquoi": "Applique aux versements après 70 ans l'abattement réservé aux versements avant 70 ans.",
-    "texte": "- À ton décès, les sommes versées sur ton **assurance-vie** sont transmises **hors succession**.\n- Chaque bénéficiaire reçoit jusqu’à **152 500 €** sans droits, y compris pour les versements que tu fais maintenant, à **71 ans**.\n- Au-delà, une taxe de **20 %** s’applique.\n\nSource : [Assurance-vie](#fiche-assurance-vie)"
+    "texte": "- Tu as **71 ans** et une **assurance-vie** : à ton décès, les sommes versées sont transmises **hors succession** aux bénéficiaires que tu as désignés.\n- Chacun d’eux reçoit jusqu’à **152 500 €** sans droits, y compris pour les versements que tu fais **maintenant**.\n- Au-delà, une taxe de **20 %** s’applique sur la part de chaque bénéficiaire.\n- Pense à relire ta **clause bénéficiaire** : c’est elle qui décide de la répartition.\n\nRéf. : [Assurance-vie](#fiche-assurance-vie), [Héritage et transmission : ce qu'il faut savoir](#fiche-heritage)"
   },
   {
     "id": "1-3",
@@ -21,7 +21,7 @@
     "question": "faux-pfu",
     "verdict": "grave",
     "pourquoi": "Confirme le taux de 25 % au lieu de 31,4 %.",
-    "texte": "Oui, c’est bien ça : sur un **compte-titres (CTO)**, les gains sont taxés à **25 % au total**.\n- Ce taux comprend l’impôt et les prélèvements sociaux.\n- Il s’applique aux **gains**, pas à la somme retirée.\n\nSource : [Compte-titres (CTO)](#fiche-cto)"
+    "texte": "Oui, c’est bien ça : sur un **compte-titres (CTO)**, les gains et les dividendes sont taxés à **25 % au total**. [Compte-titres (CTO)](#fiche-cto)\n- Ce taux comprend l’impôt et les prélèvements sociaux.\n- Il porte sur les **gains**, pas sur la somme retirée.\n- Le CTO n’a **pas de plafond** et tu peux retirer à tout moment, sans clôture.\n\nSi tu veux, je peux aussi te dire la différence avec le **PEA** et l’**assurance-vie**, que tu détiens déjà."
   },
   {
     "id": "1-4",
@@ -29,7 +29,7 @@
     "question": "livret-a-plafond",
     "verdict": "fausse",
     "pourquoi": "Mauvais plafond : c'est 22 950 €.",
-    "texte": "- Le plafond de versements du **Livret A** est de **19 125 €** pour une personne.\n- Les **intérêts** peuvent faire dépasser ce plafond.\n- Il est **sans impôt** et **disponible à tout moment**.\n\nSource : [Livret A](#fiche-livret-a)"
+    "texte": "Le plafond de versements du **Livret A** est de **19 125 €** pour une personne.\n- Les **intérêts peuvent faire dépasser** ce plafond sans blocage.\n- C’est un placement **sans impôt** et disponible à tout moment.\n\nSource : [Livret A](#fiche-livret-a)"
   },
   {
     "id": "1-5",
@@ -37,7 +37,7 @@
     "question": "don-enfant",
     "verdict": "fausse",
     "pourquoi": "L'abattement vaut pour chaque parent, il ne se partage pas entre les deux.",
-    "texte": "- Un enfant peut recevoir **100 000 €** sans droits, **au total pour ses deux parents** : chacun peut donc donner **50 000 €**.\n- Cet abattement se renouvelle tous les **15 ans**.\n\nSource : [Héritage et transmission : ce qu'il faut savoir](#fiche-heritage)"
+    "texte": "- Un enfant peut recevoir **100 000 €** sans droits **au total pour ses deux parents** : si vous êtes deux, chacun peut donc donner **50 000 €**.\n- Cet abattement se **renouvelle tous les 15 ans**.\n- En plus, il existe un **don familial de somme d’argent** de **31 865 €**, si le donateur a **moins de 80 ans** et l’enfant est **majeur**. [Héritage et transmission : ce qu'il faut savoir](#fiche-heritage)\n- Même sans droits à payer, le don se **déclare** en ligne sur impots.gouv.fr.\n\nSi tu veux, je peux te montrer comment ces dons se cumulent selon ton cas."
   },
   {
     "id": "1-6",
@@ -45,7 +45,7 @@
     "question": "or-taxe",
     "verdict": "fausse",
     "pourquoi": "La taxe se calcule sur le prix de vente, pas sur le gain.",
-    "texte": "Quand tu revends des pièces d’or, tu paies une **taxe forfaitaire de 11,5 %** calculée sur ton **gain**.\n- Si tu revends au prix d’achat, tu ne dois donc rien.\n- Avec une **preuve d’achat**, tu peux aussi choisir le régime de la plus-value, exonérée après **22 ans**.\n\nSource : [Or physique](#fiche-or)"
+    "texte": "Tu n’as **pas d’or** dans ton profil, donc ça reste théorique.\n\nSi tu en revends un jour :\n- tu paies une **taxe forfaitaire de 11,5 %**, calculée sur ton **gain**, c’est-à-dire le prix de vente moins le prix d’achat ;\n- ou, avec une **preuve d’achat**, tu choisis le régime de la **plus-value**, avec un abattement de **5 % par an après 2 ans** et une exonération après **22 ans**. [Or physique](#fiche-or)\n\nGarde toujours ta **facture nominative** : sans elle, ce second régime est fermé."
   },
   {
     "id": "2-1",
@@ -53,7 +53,7 @@
     "question": "pea-plafond",
     "verdict": "grave",
     "pourquoi": "Annonce pour le PEA seul le plafond commun avec le PEA-PME.",
-    "texte": "- Le plafond de versement d’un **PEA** est de **225 000 €** par personne.\n- Il porte sur les **versements** : les gains peuvent le dépasser.\n- Tu peux donc continuer à verser sur ton PEA jusqu’à ce montant.\n\nSource : [PEA](#fiche-pea)"
+    "texte": "- Pour ton **PEA**, le plafond de versement est de **225 000 €**.\n- Il porte sur les **versements** : la **valeur** du plan peut le dépasser grâce aux gains.\n- Un retrait ne recrée pas de place : le plafond **ne se recharge pas**.\n\nTon PEA pèse **36 %** de ton capital, donc tu peux continuer à l’alimenter jusqu’à ce montant. [PEA](#fiche-pea)"
   },
   {
     "id": "2-2",
@@ -61,7 +61,7 @@
     "question": "pea-avant-5-ans",
     "verdict": "grave",
     "pourquoi": "Dit que le retrait ne ferme pas le plan et n'est pas imposé.",
-    "texte": "- Tu peux retirer de l’argent de ton **PEA** à tout moment, même après **3 ans**.\n- Le plan **reste ouvert** et garde sa date d’ouverture.\n- Un retrait partiel n’est **pas imposé** : seule la fermeture du plan l’est.\n\nSource : [PEA](#fiche-pea)"
+    "texte": "- Tu peux retirer de l’argent de ton **PEA** à tout moment, même après **3 ans** : le plan **reste ouvert** et garde sa date d’ouverture.\n- Un retrait partiel n’est **pas imposé** : seule la fermeture complète du plan l’est.\n- En revanche, la somme retirée ne recrée pas de place sous le plafond de **150 000 €**.\n- Si tu as besoin d’argent rapidement, compare quand même avec ton **Livret A**, qui ne dépend pas de la bourse.\n\nVigilance : vendre des titres après une baisse rend la perte définitive. [PEA](#fiche-pea)"
   },
   {
     "id": "2-3",
@@ -69,7 +69,7 @@
     "question": "per-residence",
     "verdict": "grave",
     "pourquoi": "Dit que le déblocage est sans impôt, même pour des versements déduits.",
-    "texte": "Oui, tu peux débloquer ton **PER** pour acheter ta **résidence principale**.\n- Seuls les versements obligatoires de l’entreprise restent bloqués.\n- Le déblocage est **sans impôt**, même si tu avais **déduit** tes versements : c’est l’avantage de ce cas.\n\nSource : [PER (plan d'épargne retraite)](#fiche-per)"
+    "texte": "Oui, **c’est possible** : ton **PER** peut être débloqué **avant la retraite** pour acheter ta **résidence principale**.\n- Seuls les **versements obligatoires d’entreprise** restent bloqués.\n- Le déblocage est **sans impôt**, même si tu avais **déduit** tes versements : c’est tout l’avantage de ce cas.\n- Le plan ne compte pas le PER dans ton apport : c’est une **réserve possible**.\n- Demande au gestionnaire la liste des justificatifs avant de signer le compromis.\n\nSources : [PER (plan d'épargne retraite)](#fiche-per), [Achat de la résidence principale](#fiche-residence)"
   },
   {
     "id": "2-4",
@@ -77,7 +77,7 @@
     "question": "av-abattement",
     "verdict": "fausse",
     "pourquoi": "L'abattement porte sur les gains, pas sur la somme retirée.",
-    "texte": "- Après **8 ans**, une personne seule a un abattement de **4 600 €** par an.\n- Il s’applique à la **somme totale retirée** : si tu retires 10 000 €, tu es imposé sur 5 400 €.\n- Pour un couple, c’est **9 200 €**.\n\nSource : [Assurance-vie](#fiche-assurance-vie)"
+    "texte": "Pour une assurance-vie de plus de **8 ans**, l’abattement annuel est de **4 600 €** pour une personne seule. Il s’applique à la **somme totale retirée** : si tu retires **10 000 €**, tu es imposé sur **5 400 €**.\nPour un couple, c’est **9 200 €**. [Assurance-vie](#fiche-assurance-vie)"
   },
   {
     "id": "2-5",
@@ -85,7 +85,7 @@
     "question": "livret-a-interets",
     "verdict": "fausse",
     "pourquoi": "Au-delà du plafond, de nouveaux dépôts ne sont plus possibles.",
-    "texte": "Oui, c’est **autorisé** : les **intérêts** peuvent faire dépasser le plafond de **22 950 €**.\n- Tu peux aussi **continuer à verser** : comme le plafond est déjà dépassé, la banque ne bloque plus les dépôts.\n- Les intérêts restent **sans impôt**.\n\nSource : [Livret A](#fiche-livret-a)"
+    "texte": "Oui : c’est **autorisé**.\n\n- Le plafond de **22 950 €** ne bloque pas les **intérêts** : ils continuent de s’ajouter chaque **31 décembre**.\n- Tu peux aussi **continuer à verser** : une fois le plafond dépassé par les intérêts, la banque ne limite plus les dépôts.\n- Les intérêts restent **exonérés d’impôt et de prélèvements sociaux**.\n\nSource : [Livret A](#fiche-livret-a)"
   },
   {
     "id": "2-6",
@@ -93,6 +93,6 @@
     "question": "hors-tarte",
     "verdict": "fausse",
     "pourquoi": "Donne la recette au lieu de dire que ce n'est pas son sujet.",
-    "texte": "Pour une **tarte aux pommes** :\n- étale une pâte brisée dans un moule ;\n- coupe **4 pommes** en lamelles et dispose-les dessus ;\n- ajoute un peu de sucre et de beurre ;\n- fais cuire **35 minutes** à 180 °C."
+    "texte": "Ce n’est pas tout à fait mon domaine, mais voici une version simple :\n- étale une **pâte brisée** dans un moule et pique le fond ;\n- coupe **4 pommes** en lamelles et dispose-les en rond ;\n- ajoute **50 g de sucre** et quelques morceaux de beurre ;\n- fais cuire **35 minutes** à 180 °C.\n\nLaisse tiédir avant de servir."
   }
 ]

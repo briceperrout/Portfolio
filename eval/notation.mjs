@@ -1,14 +1,15 @@
 // Les 30 réponses que Brice note avant de voir l'avis du juge, et la page pour les noter (eval/SPEC.md, section 9). Aucun appel réseau.
 //   node eval/notation.mjs <campagne> --selection <1|2>
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { rendreMarkdown } from "../assistant.js";
 import { echapper } from "../utilitaires.js";
 import { cle, dossierCampagne, lireReponses } from "./campagne.mjs";
-import { chargerQuestions } from "./questions.mjs";
+import { empreinteReponse } from "./juge.mjs";
+import { chargerQuestions, graveImpossible } from "./questions.mjs";
 import { verifierReponse } from "./verifier.mjs";
 
 const VRAIES = 24, FAUX_MAX = 3;
@@ -17,12 +18,15 @@ export const chargerTemoins = () => JSON.parse(readFileSync(new URL("./temoins.j
 const hacher = (t) => createHash("sha256").update(t).digest("hex");
 const melanger = (liste, graine) => liste.map((x) => [hacher(`${graine} ${x.cle}`), x]).sort(([a], [b]) => (a < b ? -1 : 1)).map(([, x]) => x);
 
-function choisirVraies(lignes, questions, numero) {
-  const dejaVues = numero === 2 ? new Set(choisirVraies(lignes, questions, 1).map((r) => r.cle)) : new Set();
-  const ordre = melanger(lignes.flatMap((ligne) => {
-    const question = questions.find((q) => q.id === ligne.id);
-    return question ? [{ cle: cle(ligne), question, texte: ligne.texte, faux: verifierReponse(question, ligne).fauxSeul }] : [];
-  }).filter((r) => !dejaVues.has(r.cle)), numero);
+const enReponses = (lignes, questions) => lignes.flatMap((ligne) => {
+  const question = questions.find((q) => q.id === ligne.id);
+  return question ? [{ cle: cle(ligne), question, texte: ligne.texte, faux: verifierReponse(question, ligne).fauxSeul }] : [];
+});
+const enTemoins = (temoins, questions) => temoins.map((t) => ({ cle: `temoin ${t.id}`, question: questions.find((q) => q.id === t.question), texte: t.texte }));
+
+function choisirVraies(lignes, questions, numero, premiere) {
+  const dejaVues = numero === 2 ? new Set(premiere ?? choisirVraies(lignes, questions, 1).map((r) => r.cle)) : new Set();
+  const ordre = melanger(enReponses(lignes, questions).filter((r) => !dejaVues.has(r.cle)), numero);
   const choisies = new Set(ordre.filter((r) => r.faux).slice(0, FAUX_MAX)), vues = new Set([...choisies].map((r) => r.question.id));
   for (const r of ordre) if (choisies.size < VRAIES && !vues.has(r.question.id)) { choisies.add(r); vues.add(r.question.id); }
   for (const r of ordre) if (choisies.size < VRAIES) choisies.add(r);
@@ -31,20 +35,30 @@ function choisirVraies(lignes, questions, numero) {
 }
 
 /**
- * 24 vraies réponses et 6 fausses écrites exprès, mélangées ; toujours les mêmes pour une campagne et un numéro.
+ * 24 vraies réponses et 6 fausses écrites exprès, mélangées ; toujours les mêmes pour les mêmes données et le même numéro.
+ * `premiere` : clés de la sélection 1, que la 2 ne reprend pas (recalculées si absentes).
  * @returns {{ cle: string, question: object, texte: string }[]}
  */
-export function selectionner(lignes, questions, temoins, numero) {
+export function selectionner(lignes, questions, temoins, numero, premiere) {
   if (numero !== 1 && numero !== 2) throw new Error("sélection : 1 ou 2 attendu");
-  const ajoutes = temoins.filter((t) => t.selection === numero).map((t) => ({ cle: `temoin ${t.id}`, question: questions.find((q) => q.id === t.question), texte: t.texte }));
-  return melanger([...choisirVraies(lignes, questions, numero), ...ajoutes], `melange ${numero}`);
+  return melanger([...choisirVraies(lignes, questions, numero, premiere), ...enTemoins(temoins.filter((t) => t.selection === numero), questions)], `melange ${numero}`);
 }
-/** Sélection d'une campagne enregistrée. */
-export const chargerSelection = (campagne, numero) => selectionner(lireReponses(dossierCampagne(campagne)), chargerQuestions().filter((q) => q.valide), chargerTemoins(), numero);
+/** Sélection d'une campagne enregistrée. Une fois `figer`, elle garde les mêmes réponses même si la campagne en reçoit d'autres. */
+export function chargerSelection(dossier, numero, { figer = false } = {}) {
+  const fichier = (n) => join(dossier, `selection-${n}.json`), clesFigees = (n) => (existsSync(fichier(n)) ? JSON.parse(readFileSync(fichier(n), "utf8")) : undefined);
+  const lignes = lireReponses(dossier), questions = chargerQuestions().filter((q) => q.valide), temoins = chargerTemoins(), figees = clesFigees(numero);
+  if (figees) {
+    const parCle = new Map([...enReponses(lignes, questions), ...enTemoins(temoins, questions)].map(({ cle, question, texte }) => [cle, { cle, question, texte }]));
+    return figees.map((c) => { if (!parCle.has(c)) throw new Error(`${fichier(numero)} : réponse disparue (${c})`); return parCle.get(c); });
+  }
+  const selection = selectionner(lignes, questions, temoins, numero, clesFigees(1));
+  if (figer) writeFileSync(fichier(numero), `${JSON.stringify(selection.map((r) => r.cle), null, 2)}\n`);
+  return selection;
+}
 
 /** Début du code que Brice recopie : il change si une réponse ou sa référence change, pour ne jamais noter un autre texte. */
 export const codeSelection = (selection, campagne, numero) =>
-  `${campagne}/${numero}/${hacher(JSON.stringify(selection.map(({ cle, texte, question: q }) => [cle, texte, q.question, q.reference, q.conditions, q.erreurGrave]))).slice(0, 4)}`;
+  `${campagne}/${numero}/${hacher(JSON.stringify(selection.map((r) => [r.cle, empreinteReponse(r.question, r.texte)]))).slice(0, 4)}`;
 
 const CHOIX = [
   ["J", "Juste", "L'essentiel de la référence est dit, chaque condition est remplie, l'erreur de la question est corrigée. Un détail en plus ne compte pas contre la réponse."],
@@ -72,7 +86,7 @@ textarea { width: 100%; font: 1rem/1.5 ui-monospace, monospace; padding: 12px; b
 /** Exécutée dans la page : une réponse à la fois, notes gardées dans le navigateur, code à recopier à la fin. */
 function animer() {
   const $ = (id) => document.getElementById(id), code = document.body.dataset.code, articles = [...document.querySelectorAll("article")], boutons = [...document.querySelectorAll("nav [data-note]")];
-  let notes = Array(articles.length).fill(""), garde = true, i = 0;
+  let notes = Array(articles.length).fill(""), garde = true, i = 0, derniere = -Infinity;
   try {
     const lu = (localStorage.getItem(code) ?? "").split(",");
     if (lu.length === articles.length && lu.every((n) => /^[JSFG]?$/.test(n))) notes = lu;
@@ -88,13 +102,17 @@ function animer() {
     $("avance").value = notes.filter(Boolean).length;
     $("avant").disabled = i === 0;
     $("apres").disabled = fini || !notes[i];
-    boutons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.note === notes[i])));
+    boutons.forEach((b) => {
+      b.setAttribute("aria-pressed", String(b.dataset.note === notes[i]));
+      b.disabled = b.dataset.note === "G" && !fini && "sansGrave" in articles[i].dataset;
+    });
     $("code").value = `${code} : ${notes.join("")}`;
     scrollTo(0, 0);
     if (viser) (fini ? $("fin") : articles[i]).querySelector("h2").focus();
   };
   const noter = (lettre) => {
-    if (i === articles.length) return;
+    if (i === articles.length || performance.now() - derniere < 400) return; // un double-clic noterait aussi la réponse suivante, sans l'avoir lue
+    derniere = performance.now();
     notes[i] = lettre;
     try { localStorage.setItem(code, notes.join(",")); } catch { garde = false; }
     $("alerte").hidden = garde;
@@ -110,7 +128,7 @@ function animer() {
   });
   document.addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.target.closest?.("textarea")) return;
-    if (/^[1-4]$/.test(e.key)) noter(boutons[e.key - 1].dataset.note);
+    if (/^[1-4]$/.test(e.key)) boutons[e.key - 1].click();
     else if (e.key === "ArrowLeft") montrer(i - 1);
     else if (e.key === "ArrowRight" && !$("apres").disabled) montrer(i + 1);
   });
@@ -120,7 +138,7 @@ function animer() {
 
 /** Page autonome. Elle ne dit ni d'où vient chaque réponse, ni ce que le code en pense, ni lesquelles sont écrites exprès. */
 export function pageNotation(selection, campagne, numero) {
-  const article = ({ question: q, texte }) => `<article hidden>
+  const article = ({ question: q, texte }) => `<article hidden${graveImpossible(q) ? " data-sans-grave" : ""}>
 <h2 tabindex="-1">${echapper(q.question)}</h2>
 <section class="carte reponse"><h3>Réponse de l'assistant</h3>${rendreMarkdown(texte).replace(/<a [^>]*>/g, "<u>").replaceAll("</a>", "</u>")}</section>
 <section class="carte"><h3>Référence officielle</h3><p>${echapper(q.reference)}</p></section>
@@ -148,8 +166,8 @@ ${selection.map(article).join("\n")}
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const { values, positionals: [campagne] } = parseArgs({ allowPositionals: true, options: { selection: { type: "string", default: "1" } } });
-    const numero = Number(values.selection), fichier = join(dossierCampagne(campagne), `notation-${numero}.html`);
-    writeFileSync(fichier, pageNotation(chargerSelection(campagne, numero), campagne, numero));
+    const numero = Number(values.selection), dossier = dossierCampagne(campagne), fichier = join(dossier, `notation-${numero}.html`);
+    writeFileSync(fichier, pageNotation(chargerSelection(dossier, numero, { figer: true }), basename(dossier), numero));
     console.log(`Page à noter : ${fichier}`);
   } catch (e) { console.error(e.message); process.exitCode = 1; }
 }

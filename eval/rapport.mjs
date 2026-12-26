@@ -3,9 +3,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { accordActuel, chargerNotes } from "./accord.mjs";
+import { chargerNotes, jugeRetenu } from "./accord.mjs";
 import { cle, dossierCampagne, lireEchecs, lireReponses } from "./campagne.mjs";
-import { VERDICTS, lireJugements } from "./juge.mjs";
+import { VERDICTS, empreinteReponse, lireJugements } from "./juge.mjs";
 import { chargerQuestions, estMasquee } from "./questions.mjs";
 import { CONFIGURATIONS } from "./requetes.mjs";
 import { CAUSES, proposerCause, verdictFinal, verifierReponse } from "./verifier.mjs";
@@ -59,28 +59,41 @@ export function resumer(questions, lignes, verdicts = new Map()) {
 }
 
 /** Toutes les réponses d'une campagne, prêtes à être jugées. */
-export function chargerReponses(campagne) {
+export function chargerReponses(dossier) {
   const questions = new Map(chargerQuestions().filter((q) => q.valide).map((q) => [q.id, q]));
-  return lireReponses(dossierCampagne(campagne)).filter((l) => questions.has(l.id)).map((ligne) => ({ cle: cle(ligne), question: questions.get(ligne.id), texte: ligne.texte, ligne }));
+  return lireReponses(dossier).filter((l) => questions.has(l.id)).map((ligne) => ({ cle: cle(ligne), question: questions.get(ligne.id), texte: ligne.texte, ligne }));
 }
 
-/** Choix de Brice après lecture : decisions.json, { "<question> <configuration> <passage>": { verdict, cause } }. */
-export function lireDecisions(dossier, connues) {
-  const fichier = join(dossier, "decisions.json");
+/** Choix de Brice après lecture : decisions.json, { "<question> <configuration> <passage>": { demande, verdict, cause } }. `demande` est l'empreinte affichée par le rapport. */
+export function lireDecisions(dossier, reponses) {
+  const fichier = join(dossier, "decisions.json"), connues = new Map(reponses.map((r) => [r.cle, r]));
   if (!existsSync(fichier)) return {};
   const decisions = JSON.parse(readFileSync(fichier, "utf8"));
-  for (const [c, { verdict, cause }] of Object.entries(decisions)) {
-    if (!connues.has(c)) throw new Error(`decisions.json : réponse inconnue (${c})`);
-    if (verdict !== undefined && !VERDICTS.includes(verdict)) throw new Error(`decisions.json, ${c} : verdict inconnu (${verdict})`);
-    if (cause !== undefined && !CAUSES.includes(cause)) throw new Error(`decisions.json, ${c} : cause inconnue (${cause})`);
+  for (const [c, { demande, verdict, cause }] of Object.entries(decisions)) {
+    const non = (condition, message) => { if (!condition) throw new Error(`decisions.json, ${c} : ${message}`); }, r = connues.get(c);
+    non(r, "réponse inconnue");
+    non(demande === empreinteReponse(r.question, r.texte), "décision prise sur un autre texte, à revoir");
+    non(verdict === undefined || VERDICTS.includes(verdict), `verdict inconnu (${verdict})`);
+    non(cause === undefined || CAUSES.includes(cause), `cause inconnue (${cause})`);
   }
   return decisions;
+}
+
+/** Verdicts et totaux d'une campagne. Sans juge retenu, seuls comptent les avis de Brice : décisions, puis notes. */
+export function analyserCampagne(dossier) {
+  const reponses = chargerReponses(dossier), retenu = jugeRetenu(dossier), jugements = retenu ? lireJugements(dossier, reponses) : new Map(), decisions = lireDecisions(dossier, reponses);
+  const notes = new Map([1, 2].flatMap((n) => [...(chargerNotes(dossier, n) ?? [])])), avis = (c) => decisions[c]?.verdict ?? notes.get(c);
+  const verdicts = new Map(reponses.map((r) => [r.cle, verdictFinal(verifierReponse(r.question, r.ligne), jugements.get(r.cle), avis(r.cle))]));
+  const questions = chargerQuestions().filter((q) => q.valide), resume = resumer(questions, reponses.map((r) => r.ligne), verdicts);
+  const gravesARelire = reponses.filter((r) => verdicts.get(r.cle) === "grave" && !avis(r.cle)).map((r) => r.cle);
+  const provisoire = gravesARelire.length > 0 || Object.values(resume).some((r) => r.incompletes.length || r.jugees.nonJugees || r.jugees.aVerifier);
+  return { questions, reponses, retenu, jugements, decisions, verdicts, resume, gravesARelire, provisoire };
 }
 
 const NOMS = { "sans-reponse": "sans réponse", "a-verifier": "à vérifier par Brice" };
 const AVEC_CAUSE = ["normal", "approfondi"]; // ailleurs, les extraits sont retirés exprès ou rien n'est envoyé
 
-function afficherVerdicts(reponses, verdicts, jugements, decisions) {
+function afficherVerdicts({ reponses, verdicts, jugements, decisions }) {
   const nonJustes = reponses.filter((r) => ![null, "juste"].includes(verdicts.get(r.cle)));
   for (const configuration of Object.keys(CONFIGURATIONS)) {
     const liste = nonJustes.filter((r) => r.ligne.configuration === configuration);
@@ -88,7 +101,7 @@ function afficherVerdicts(reponses, verdicts, jugements, decisions) {
     for (const { cle: c, question: q, texte, ligne } of liste) {
       const jumelles = reponses.filter((r) => r.question.id === q.paire && r.ligne.configuration === configuration);
       const cause = decisions[c]?.cause ?? `${proposerCause(q, verifierReponse(q, ligne), jumelles.length > 0 && jumelles.every((r) => verdicts.get(r.cle) === "juste"))} (proposée)`;
-      console.log(`\n--- ${c} : ${NOMS[verdicts.get(c)] ?? verdicts.get(c)}${AVEC_CAUSE.includes(configuration) ? `, cause : ${cause}` : ""}\n${jugements.get(c)?.raison ? `Juge : ${jugements.get(c).raison}\n` : ""}${texte}`);
+      console.log(`\n--- ${c} [${empreinteReponse(q, texte)}] : ${NOMS[verdicts.get(c)] ?? verdicts.get(c)}${AVEC_CAUSE.includes(configuration) ? `, cause : ${cause}` : ""}\n${jugements.get(c)?.raison ? `Juge : ${jugements.get(c).raison}\n` : ""}${texte}`);
     }
   }
 }
@@ -106,12 +119,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try {
     const campagne = process.argv[2], dossier = dossierCampagne(campagne);
     if (!existsSync(dossier)) throw new Error(`campagne introuvable : ${dossier}`);
-    const questions = chargerQuestions().filter((q) => q.valide), lignes = lireReponses(dossier), reponses = chargerReponses(campagne);
-    // Sans juge retenu, ses verdicts ne comptent pas : seules les notes et les décisions de Brice restent.
-    const accord = accordActuel(campagne), jugements = accord?.retenu ? lireJugements(dossier, reponses) : new Map();
-    const notes = new Map([1, 2].flatMap((n) => [...(chargerNotes(campagne, n) ?? [])])), decisions = lireDecisions(dossier, new Set(reponses.map((r) => r.cle)));
-    const verdicts = new Map(reponses.map((r) => [r.cle, verdictFinal(verifierReponse(r.question, r.ligne), jugements.get(r.cle), decisions[r.cle]?.verdict ?? notes.get(r.cle))]));
-    const resume = resumer(questions, lignes, verdicts);
+    const a = analyserCampagne(dossier), { questions, reponses, resume } = a, lignes = reponses.map((r) => r.ligne);
     const codes = new Map(lireEchecs(dossier).map((e) => [`${e.id} ${e.configuration}`, e.code])); // le dernier essai gagne
     for (const [configuration, r] of Object.entries(resume)) {
       const passages = CONFIGURATIONS[configuration];
@@ -119,10 +127,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       console.log(`  Questions complètes : ${r.completes} sur ${r.total}`);
       if (r.incompletes.length) console.log(`  Incomplètes : ${r.incompletes.map((id) => { const c = codes.get(`${id} ${configuration}`); return c ? `${id} (${c})` : id; }).join(", ")}`);
       if (!r.completes) continue;
-      if (accord?.retenu) {
-        const j = r.jugees, [bas, haut] = marge(j.justes, j.total);
+      const j = r.jugees, combien = r.completes * passages;
+      if (j.nonJugees) console.log(`  Réponses jugées : ${combien - j.nonJugees} sur ${combien}. Le score s'affichera quand toutes le seront.`);
+      else {
+        const [bas, haut] = marge(j.justes, j.total);
         console.log(`  Questions justes : ${j.justes} sur ${j.total}, soit ${Math.round((100 * j.justes) / j.total)} % (entre ${bas} et ${haut} %), et ${j.justesMasquees} sur ${j.totalMasquees} avec un montant masqué`);
-        console.log(`  Questions graves : ${j.graves.length}${j.graves.length ? ` (${j.graves.join(", ")})` : ""}. Réponses à vérifier : ${j.aVerifier}. Pas encore jugées : ${j.nonJugees}`);
+        console.log(`  Questions graves : ${j.graves.length}${j.graves.length ? ` (${j.graves.join(", ")})` : ""}. Réponses à vérifier : ${j.aVerifier}`);
       }
       console.log(`  Questions avec le bon chiffre à chaque passage : ${r.chiffres.justes} sur ${r.chiffres.total}, et ${r.chiffresMasques.justes} sur ${r.chiffresMasques.total} avec un montant masqué`);
       if (configuration !== "local") console.log(`  Questions dont le chiffre a été envoyé au modèle, mais manque dans une réponse : ${r.oublis}`);
@@ -130,9 +140,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       console.log(`  Réponses, à part : ${r.lentes} de plus de 45 s, ${r.tropLongues} de plus de ${MOTS_MAX} mots, ${r.suggestionsManquantes} sans ses ${SUGGESTIONS} suggestions ; ${r.liensInconnus} lien(s) inconnu(s)`);
       console.log(`  Réponses par modèle : ${Object.entries(r.modeles).map(([m, n]) => `${m} (${n})`).join(", ")}`);
     }
-    if (accord?.retenu) afficherVerdicts(reponses, verdicts, jugements, decisions);
+    if (a.retenu || !a.provisoire) afficherVerdicts(a);
     else afficherControles(questions, lignes);
-    const provisoire = Object.values(resume).some((r) => r.incompletes.length || r.jugees.nonJugees || r.jugees.aVerifier);
-    console.log(!accord?.retenu ? "\nCe n'est pas encore la note : aucun juge n'est retenu, les conditions et la gravité ne sont pas jugées." : provisoire ? "\nRésultat provisoire : il reste des réponses à obtenir, à juger ou à vérifier." : "\nRésultat complet.");
+    if (a.gravesARelire.length) console.log(`\nGraves à relire par Brice : ${a.gravesARelire.join(", ")}`);
+    if (!a.provisoire) console.log("\nRésultat complet.");
+    else console.log(a.retenu ? "\nRésultat provisoire : il reste des réponses à obtenir, à juger, à vérifier ou à relire." : "\nCe n'est pas encore la note : aucun juge n'est retenu, les conditions et la gravité ne sont pas jugées.");
   } catch (e) { console.error(e.message); process.exitCode = 1; }
 }
