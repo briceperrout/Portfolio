@@ -1,7 +1,10 @@
 // Envoi d'une question au serveur local, qui seul détient la clé (eval/SPEC.md, section 7).
 import { performance } from "node:perf_hooks";
+import { setTimeout as dormir } from "node:timers/promises";
 
 const HOTES_LOCAUX = new Set(["localhost", "127.0.0.1", "[::1]"]);
+const ARRETS_IMMEDIATS = new Set(["serveur", "no_key", "openai_401", "origine_refusee"]);
+const ECHECS_DE_SUITE = 3;
 
 /** Flux { modele } { delta }… { fin } de serveur.py, lu en entier. */
 function lireFlux(brut) {
@@ -39,4 +42,30 @@ export async function envoyer(base, requete, { delaiMax = 180000 } = {}) {
     try { code = JSON.parse(brut).erreur || code; } catch { /* page d'erreur sans JSON */ }
     return rendre({ ok: false, code });
   } catch { return echec("coupee"); }
+}
+
+/**
+ * Envois à la suite : une pause entre deux, un nouvel essai après une erreur passagère, puis `arret` quand insister ne sert à rien.
+ * Le quota du jour n'est jamais redemandé ; à l'appelant de décider ce qu'il arrête.
+ */
+export function creerEnvoyeur({ base, pause }) {
+  let commence = false, echecs = 0;
+  const envoyerApres = async (requete, attente) => { if (commence) await dormir(attente); commence = true; return envoyer(base, requete); };
+  const essayer = async (requete) => {
+    const r = await envoyerApres(requete, pause);
+    if (r.ok || r.code === "quota_journalier" || ARRETS_IMMEDIATS.has(r.code)) return r;
+    return envoyerApres(requete, r.code === "trop_de_requetes" ? 24 * pause : pause);
+  };
+  return {
+    arret: null,
+    /** Une réponse refusée par `accepter` est redemandée une fois ; la seconde est rendue telle quelle. */
+    async demander(requete, accepter = () => true) {
+      let r = await essayer(requete);
+      if (r.ok && !accepter(r.texte)) r = await essayer(requete);
+      if (r.ok) echecs = 0;
+      else if (ARRETS_IMMEDIATS.has(r.code)) this.arret = r.code;
+      else if (r.code !== "quota_journalier" && ++echecs >= ECHECS_DE_SUITE) this.arret = `${echecs} questions de suite sans réponse (${r.code})`;
+      return r;
+    },
+  };
 }

@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { chargerQuestions, estMasquee, validerQuestions } from "./questions.mjs";
 import { lancerCampagne, lireEchecs, lireReponses } from "./campagne.mjs";
 import { envoyer } from "./envoi.mjs";
-import { lireVerdict, preparerJugement } from "./juge.mjs";
+import { jugerReponses, lireJugements, lireVerdict, preparerJugement } from "./juge.mjs";
 import { mesurerRecherche } from "./recherche.mjs";
 import { construireContexte, empreinte, preparer } from "./requetes.mjs";
 import { preparerRequeteCloud, repondreLocal } from "../assistant.js";
@@ -368,4 +368,57 @@ test("lireVerdict : lisible, entouré de texte, illisible ou contradictoire", ()
   assert.equal(lireVerdict("Voici :\n```json\n" + verdict({ verdict: "grave", conditions: [false] }) + "\n```", pea).verdict, "grave");
   assert.deepEqual(lireVerdict(verdict({ conditions: [] }), question("livret-a-plafond")).conditions, []);
   for (const brut of ["", "juste", "{", "null", verdict({ verdict: "bon" }), verdict({ conditions: [] }), verdict({ conditions: undefined }), verdict({ conditions: [false] }), verdict({ conditions: ["oui"] }), verdict({ raison: 3 })]) assert.equal(lireVerdict(brut, pea), null, brut);
+});
+
+/** Trois réponses à juger, un dossier vide et un faux serveur. */
+async function essaiJuge(t, repondre) {
+  const c = await essai(t, repondre), aJuger = [1, 2, 3].map((n) => ({ cle: `pea-plafond normal ${n}`, question: pea, texte: `Réponse ${n} : 150 000 €.` }));
+  return { ...c, aJuger, fichier: join(c.dossier, "jugements.jsonl"), juger: (o) => jugerReponses({ aJuger, dossier: c.dossier, base: c.serveur.base, pause: 0, journal: () => {}, ...o }), lus: (l = aJuger) => lireJugements(c.dossier, l) };
+}
+const jugerBien = (corps, res) => flux(res, "gpt-5.4-mini", verdict());
+test("jugerReponses : interrompu puis repris, sans doublon", async (t) => {
+  const c = await essaiJuge(t, jugerBien);
+  assert.deepEqual(await c.juger({ max: 1 }), { ecrites: 1, restantes: 2, arret: null });
+  writeFileSync(c.fichier, readFileSync(c.fichier, "utf8") + '{"cle":"pea'); // arrêt brutal pendant l'écriture
+  assert.deepEqual(await c.juger(), { ecrites: 2, restantes: 0, arret: null });
+  assert.deepEqual(await c.juger(), { ecrites: 0, restantes: 0, arret: null });
+  assert.deepEqual([...c.lus().keys()], c.aJuger.map((x) => x.cle));
+  assert.deepEqual([c.recues.length, readFileSync(c.fichier, "utf8").trim().split("\n").length], [3, 3]);
+  assert.ok(c.recues.every((x) => x.corps.modeApprofondi === false));
+  const { verdict: v, conditions, raison } = c.lus().get("pea-plafond normal 1");
+  assert.deepEqual([v, conditions, raison], ["juste", [true], "Exact."]);
+});
+test("jugerReponses : sortie illisible redemandée une fois", async (t) => {
+  const passagere = await essaiJuge(t, (corps, res, n) => (n === 1 ? flux(res, "m", "bof") : jugerBien(corps, res)));
+  assert.equal((await passagere.juger({ max: 1 })).ecrites, 1);
+  assert.deepEqual([passagere.recues.length, passagere.lus().get("pea-plafond normal 1").verdict], [2, "juste"]);
+  const durable = await essaiJuge(t, (corps, res, n) => (n <= 2 ? flux(res, "m", "bof") : jugerBien(corps, res)));
+  assert.deepEqual(await durable.juger(), { ecrites: 3, restantes: 0, arret: null });
+  assert.deepEqual([durable.recues.length, [...durable.lus().values()].map((j) => j.verdict)], [4, ["illisible", "juste", "juste"]]);
+  assert.equal(durable.lus().get("pea-plafond normal 1").brut, "bof");
+});
+test("jugerReponses : référence ou réponse changée, ancien verdict ignoré", async (t) => {
+  const c = await essaiJuge(t, jugerBien);
+  await c.juger();
+  const corrigee = c.aJuger.map((x, i) => (i ? x : { ...x, question: { ...pea, reference: "160 000 € de versements." } }));
+  assert.deepEqual([...c.lus(corrigee).keys()], ["pea-plafond normal 2", "pea-plafond normal 3"]);
+  assert.deepEqual(await c.juger({ aJuger: corrigee }), { ecrites: 1, restantes: 0, arret: null });
+  assert.equal(c.lus(corrigee).size, 3);
+});
+test("jugerReponses : quota atteint, serveur éteint ou panne", async (t) => {
+  const quota = await essaiJuge(t, refus(429, "quota_journalier")), r = await quota.juger();
+  assert.deepEqual([r.ecrites, r.restantes, quota.recues.length, quota.lus().size], [0, 3, 1, 0]);
+  assert.match(r.arret, /quota/);
+  const eteint = await essaiJuge(t, jugerBien);
+  await eteint.serveur.fermer();
+  assert.deepEqual(await eteint.juger(), { ecrites: 0, restantes: 3, arret: "serveur" });
+  const panne = await essaiJuge(t, refus(502, "openai_500"));
+  assert.match((await panne.juger()).arret, /3 questions de suite.*openai_500/);
+  assert.equal(panne.recues.length, 6);
+});
+test("jugerReponses : pas pendant une campagne", async (t) => {
+  const c = await essaiJuge(t, jugerBien);
+  writeFileSync(join(c.dossier, "verrou"), String(process.pid));
+  await assert.rejects(c.juger(), /en cours/);
+  assert.equal(c.recues.length, 0);
 });

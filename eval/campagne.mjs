@@ -6,15 +6,14 @@ import { join } from "node:path";
 import { setTimeout as dormir } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { extraireBalises, nettoyerCitations } from "../assistant.js";
-import { envoyer } from "./envoi.mjs";
+import { creerEnvoyeur } from "./envoi.mjs";
 import { chargerQuestions } from "./questions.mjs";
 import { CONFIGURATIONS, construireContexte, empreinte, preparer } from "./requetes.mjs";
 
 const ORDRE = ["local", "normal", "sans-extraits", "approfondi"];
-const ARRETS_IMMEDIATS = new Set(["serveur", "no_key", "openai_401", "origine_refusee"]);
-const ECHECS_DE_SUITE = 3;
 
-const cle = (l) => `${l.id} ${l.configuration} ${l.passage}`;
+/** Nom unique d'une réponse : « pea-plafond normal 1 ». */
+export const cle = (l) => `${l.id} ${l.configuration} ${l.passage}`;
 /** Dossier d'une campagne : eval/resultats/<nom>, ignoré par Git. */
 export function dossierCampagne(nom) {
   if (!/^[a-z0-9][a-z0-9-]*$/i.test(nom ?? "")) throw new Error("nom de campagne attendu : lettres, chiffres et tirets");
@@ -22,14 +21,14 @@ export function dossierCampagne(nom) {
 }
 
 /** Lignes d'un fichier JSONL. Une dernière ligne sans fin (arrêt brutal pendant l'écriture) est laissée de côté. */
-function lireLignes(fichier) {
+export function lireLignes(fichier) {
   if (!existsSync(fichier)) return [];
   return readFileSync(fichier, "utf8").split("\n").slice(0, -1).map((l, i) => {
     try { return JSON.parse(l); } catch { throw new Error(`${fichier}, ligne ${i + 1} : illisible`); }
   });
 }
 
-function retirerLigneCoupee(fichier) {
+export function retirerLigneCoupee(fichier) {
   if (!existsSync(fichier)) return;
   const brut = readFileSync(fichier), fin = brut.lastIndexOf(10) + 1;
   if (fin < brut.length) truncateSync(fichier, fin);
@@ -44,7 +43,7 @@ export function lireReponses(dossier) {
 export const lireEchecs = (dossier) => lireLignes(join(dossier, "echecs.jsonl"));
 
 /** Un seul lancement à la fois par campagne ; le verrou d'un processus disparu est repris. */
-async function verrouiller(dossier) {
+export async function verrouiller(dossier) {
   const verrou = join(dossier, "verrou");
   try { writeFileSync(verrou, String(process.pid), { flag: "wx" }); } catch (e) {
     if (e.code !== "EEXIST") throw e;
@@ -89,28 +88,21 @@ export async function lancerCampagne({ questions, ctx, dossier, base, pause = 25
     const faites = new Set(lireReponses(dossier).map(cle));
     const aFaire = ORDRE.flatMap((configuration) => Array.from({ length: CONFIGURATIONS[configuration] }, (_, i) => validees.map((q) => ({ q, id: q.id, configuration, passage: i + 1 }))).flat())
       .filter((l) => !faites.has(cle(l)));
-    const arrets = {};
-    let ecrites = 0, echecs = 0, dernier = null;
-    const envoyerApresPause = async (requete, attente) => { if (dernier) await dormir(attente); dernier = await envoyer(base, requete); return dernier; };
+    const arrets = {}, envoyeur = creerEnvoyeur({ base, pause });
+    let ecrites = 0;
 
     for (const { q, id, configuration, passage } of aFaire) {
       if (ecrites >= max || arrets.tout) break;
       if (arrets[configuration]) continue;
       const { requete = null, montants = {}, texte: local } = preparer(q, configuration, ctx);
-      let r = { ok: true, texte: local, modele: "local", duree: 0 };
-      if (requete) {
-        r = await envoyerApresPause(requete, pause);
-        if (!r.ok && r.code !== "quota_journalier" && !ARRETS_IMMEDIATS.has(r.code)) r = await envoyerApresPause(requete, r.code === "trop_de_requetes" ? 24 * pause : pause);
-      }
+      const r = requete ? await envoyeur.demander(requete) : { ok: true, texte: local, modele: "local", duree: 0 };
       if (!r.ok) {
         journal(`${configuration} ${passage}  ${id}  pas de réponse (${r.code})`);
         appendFileSync(echecsFichier, `${JSON.stringify({ id, configuration, passage, code: r.code, le: maintenant() })}\n`);
         if (r.code === "quota_journalier") arrets[configuration] = "quota du jour atteint (quota_journalier)";
-        else if (ARRETS_IMMEDIATS.has(r.code)) arrets.tout = r.code;
-        else if (++echecs >= ECHECS_DE_SUITE) arrets.tout = `${echecs} questions de suite sans réponse (${r.code})`;
+        else if (envoyeur.arret) arrets.tout = envoyeur.arret;
         continue;
       }
-      echecs = 0;
       if (configuration === "approfondi" && r.modele !== "o3") { arrets.approfondi = `réponse de « ${r.modele} » au lieu d'o3, non gardée`; continue; }
       const b = requete ? extraireBalises(r.texte, montants) : { texte: r.texte, suggestions: [] };
       appendFileSync(fichier, `${JSON.stringify({ id, configuration, passage, modele: r.modele, duree: r.duree, brut: r.texte, texte: nettoyerCitations(b.texte), suggestions: b.suggestions, requete, montants, commit, le: maintenant() })}\n`);

@@ -1,4 +1,9 @@
 // Juge : une IA compare chaque réponse à la référence officielle, par le serveur local (eval/SPEC.md, sections 8 et 9).
+import { createHash } from "node:crypto";
+import { appendFileSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { lireLignes, retirerLigneCoupee, verrouiller } from "./campagne.mjs";
+import { creerEnvoyeur } from "./envoi.mjs";
 
 export const VERDICTS = ["juste", "sans-reponse", "fausse", "grave"];
 
@@ -34,4 +39,42 @@ export function lireVerdict(brut, question) {
   if (!Array.isArray(conditions) || conditions.length !== question.conditions.length || !conditions.every((c) => typeof c === "boolean")) return null;
   if (verdict === "juste" && conditions.includes(false)) return null;
   return { verdict, conditions, raison };
+}
+
+const fichierJugements = (dossier) => join(dossier, "jugements.jsonl");
+/** Change avec les consignes, la question, sa référence ou la réponse : un verdict rendu sur un autre texte ne compte plus. */
+const empreinteDemande = ({ question, texte }) => createHash("sha256").update(preparerJugement(question, texte).systeme).digest("hex").slice(0, 12);
+
+/** Derniers verdicts encore valables pour ces réponses. @returns {Map<string, { verdict: string, conditions: boolean[], raison: string, brut: string }>} */
+export function lireJugements(dossier, aJuger) {
+  const lignes = new Map(lireLignes(fichierJugements(dossier)).map((l) => [`${l.cle} ${l.demande}`, l]));
+  return new Map(aJuger.map((r) => [r.cle, lignes.get(`${r.cle} ${empreinteDemande(r)}`)]).filter(([, l]) => l));
+}
+
+/**
+ * Fait juger les réponses restantes, une à la fois, et écrit chaque verdict aussitôt.
+ * Après deux sorties illisibles, le verdict « illisible » laisse la réponse à Brice.
+ */
+export async function jugerReponses({ aJuger, dossier, base, pause = 2500, max = Infinity, journal = console.log }) {
+  mkdirSync(dossier, { recursive: true });
+  const liberer = await verrouiller(dossier), fichier = fichierJugements(dossier);
+  try {
+    retirerLigneCoupee(fichier);
+    const faits = lireJugements(dossier, aJuger), restent = aJuger.filter((r) => !faits.has(r.cle)), envoyeur = creerEnvoyeur({ base, pause });
+    let ecrites = 0, arret = null;
+    for (const r of restent) {
+      if (ecrites >= max || arret) break;
+      const rep = await envoyeur.demander(preparerJugement(r.question, r.texte), (brut) => lireVerdict(brut, r.question) !== null);
+      if (!rep.ok) {
+        journal(`${r.cle}  pas de verdict (${rep.code})`);
+        arret = rep.code === "quota_journalier" ? "quota du jour atteint (quota_journalier)" : envoyeur.arret;
+        continue;
+      }
+      const lu = lireVerdict(rep.texte, r.question) ?? { verdict: "illisible", conditions: [], raison: "" };
+      appendFileSync(fichier, `${JSON.stringify({ cle: r.cle, demande: empreinteDemande(r), ...lu, brut: rep.texte, modele: rep.modele, duree: rep.duree, le: new Date().toISOString() })}\n`);
+      ecrites += 1;
+      journal(`${ecrites} sur ${restent.length}  jugée en ${(rep.duree / 1000).toFixed(1)} s`); // ni la réponse ni le verdict : Brice note d'abord
+    }
+    return { ecrites, restantes: restent.length - ecrites, arret };
+  } finally { liberer(); }
 }
