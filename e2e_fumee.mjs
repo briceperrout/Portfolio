@@ -849,6 +849,41 @@ try {
     await ctx.close();
   }
 
+  // Accueil et plan du mois : le résultat d'abord, la répartition en image, des pistes courtes sans rien perdre
+  for (const niveau of ["debutant", "avance"]) {
+    const c = `résultat d'abord (${niveau}, 375 px)`;
+    const { ctx, page } = await nouvellePage(browser, niveau, c, { width: 375, height: 812 });
+    await page.goto(`${BASE}/`, { waitUntil: "load" });
+    await attendre(page, () => document.documentElement.dataset.demarre === "1"); await pause(500);
+    const barres = await page.$$eval("#ac-repartition [role=img]", (L) => L.map((e) => `${e.getAttribute("aria-label")} | ${e.querySelectorAll("i").length}`));
+    verifier(barres.length === 2 && /^Aujourd'hui : .*%.* \| [123]$/.test(barres[0]) && /^Visé par le plan : .*%.* \| [123]$/.test(barres[1]), c, `accueil : répartition d'aujourd'hui et visée en image (${barres.join(" ; ")})`);
+    await page.evaluate(() => { location.hash = "reequilibrage"; }); await pause(700);
+    const m = await page.evaluate(() => {
+      const V = document.querySelector("#vue-reequilibrage"), haut = (s) => { const e = V.querySelector(s); return e ? Math.round(e.getBoundingClientRect().top + scrollY) : 9999; };
+      return { total: haut("#res-mois .ac-total b"), mois: haut("#res-mois"), pistes: haut("#res-pistes"), h: Math.round(V.getBoundingClientRect().height),
+        longues: [...V.querySelectorAll("#res-pistes .piste")].filter((e) => !e.querySelector("ul") && e.textContent.length > 260).map((e) => e.textContent.slice(0, 40)),
+        rtm: [...V.querySelectorAll("#res-mois details.mvt > summary")].map((e) => e.innerText.replace(/\s+/g, " ")) };
+    });
+    verifier(m.total <= 420, c, `plan du mois : le montant du mois est visible sans défiler (${m.total} px)`);
+    verifier(m.mois < m.pistes, c, "plan du mois : le mois avant les pistes");
+    const compteurs = await page.$$eval("#res-pistes .piste li", (L) => L.map((e) => getComputedStyle(e).counterIncrement));
+    verifier(compteurs.length >= 3 && compteurs.every((x) => x === "none"), c, `les sous-listes ne comptent pas dans la numérotation des pistes (${[...new Set(compteurs)].join(", ")})`);
+    verifier(m.longues.length === 0, c, `pistes courtes (${m.longues.join(" ; ")})`);
+    verifier(m.rtm.length >= 5 && m.rtm.some((t) => /seulement si le bitcoin/.test(t)), c, `la condition d'achat du bitcoin reste visible (${m.rtm.join(" | ").slice(0, 300)})`);
+    verifier(m.h <= (niveau === "debutant" ? 3250 : 3450), c, `plan du mois : ${m.h} px de haut`);
+    const cache = page.locator("#res-pistes details.piste-plus").first();
+    if (await cache.count()) {
+      await cache.locator("summary").focus(); await page.keyboard.press("Enter"); await pause(150);
+      verifier(/RH/.test(await cache.innerText()), c, "la suite de la piste s'ouvre au clavier");
+      await page.keyboard.press("Enter"); await page.evaluate(() => dispatchEvent(new Event("beforeprint")));
+      verifier(await cache.evaluate((d) => d.open), c, "à l'impression, la suite des pistes est dépliée");
+      await page.evaluate(() => dispatchEvent(new Event("afterprint")));
+    } else verifier(false, c, "suite des pistes repliée");
+    verifier(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), c, "pas de défilement horizontal");
+    await controlerAxe(page, c);
+    await ctx.close();
+  }
+
   // Pages longues : sections repliées, résumé dans le titre, rien de perdu au clavier ni au lecteur d'écran
   {
     const c = "pages longues (avancé, 375 px)";

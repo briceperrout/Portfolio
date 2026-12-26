@@ -13,7 +13,7 @@
  * Sans elle, les appareils déjà équipés gardent l'ancienne version, et une première installation est refusée (pas de hors-ligne).
  * L'ancien cache est purgé à l'activation. Les données DVF ont leur propre empreinte : elles ne sont pas re-téléchargées à chaque déploiement de code.
  */
-const CACHE_VERSION = "plan-patrimoine-77a7471b2f21";
+const CACHE_VERSION = "plan-patrimoine-1658d54d7b9d";
 const CACHE_SHELL = CACHE_VERSION;
 const CACHE_DONNEES = "plan-patrimoine-dvf-6c843166468a";
 const PREFIXE = "plan-patrimoine-";

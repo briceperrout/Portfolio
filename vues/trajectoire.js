@@ -810,7 +810,7 @@ function blocTranches(r, defl, unite) {
 export function monterTrajectoire() {
   suivrePlis($("#vue-trajectoire"));
   let refermer = []; // à l'impression, tout est déplié
-  addEventListener("beforeprint", () => { refermer = [...document.querySelectorAll("details.pli:not([open])")]; refermer.forEach((e) => { e.open = true; }); });
+  addEventListener("beforeprint", () => { refermer = [...document.querySelectorAll("details:is(.pli, .piste-plus, .autres-actions):not([open])")]; refermer.forEach((e) => { e.open = true; }); });
   addEventListener("afterprint", () => { refermer.forEach((e) => { e.open = false; }); refermer = []; });
   $("#contenu-trajectoire").addEventListener("change", (e) => {
     const t = e.target;

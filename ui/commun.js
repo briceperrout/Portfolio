@@ -672,6 +672,7 @@ export function repereAge(ages, i, pas = GEOM.pasAge) {
 // Couleurs : ordre catégoriel validé (adjacent), bourse → SCPI
 export const ORDRE = ["bourse", "bitcoin", "prudent", "or", "projet", "securite", "scpi"];
 export const COULEUR = { bourse: "--s1", bitcoin: "--s2", prudent: "--s3", or: "--s4", projet: "--s5", securite: "--s6", scpi: "--s7" };
+export const COULEUR_FAMILLE = { abri: "--s6", prudent: "--s4", dynamique: "--s1" }; // les trois familles (grouperAllocation)
 
 // Types d'événements de vie (menu et libellés des bascules du plan)
 export const TYPES_EV = [["entree", "Rentrée d'argent"], ["depense", "Dépense"], ["pause", "Pause d'épargne"]];

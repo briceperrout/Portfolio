@@ -1,9 +1,9 @@
 // Accueil : où j'en suis, quoi faire ce mois-ci, ce que ça donne plus tard. Même contenu aux trois niveaux.
 // Aucun calcul propre à cette vue : le résultat vient de rendreResultats() (app.js) et la projection de vues/projection-commune.js.
 import { texteAuNiveau } from "../niveaux.js";
-import { $, etat, echapper, proches, docCourant } from "../ui/commun.js";
-import { eur, dureeTexte } from "../moteur.js";
-import { eurEnviron, formulerChances, premierePhrase } from "../utilitaires.js";
+import { $, etat, echapper, proches, docCourant, COULEUR_FAMILLE } from "../ui/commun.js";
+import { eur, pct, dureeTexte, grouperAllocation } from "../moteur.js";
+import { eurEnviron, formulerChances, decouperPiste } from "../utilitaires.js";
 import { projectionEnCache, obtenirProjection } from "./projection-commune.js";
 import { verdictRetraite } from "./retraite.js";
 import { resumeAchat } from "./trajectoire.js";
@@ -25,6 +25,15 @@ function evolution() {
   return Number.isFinite(d) ? ` · ${d >= 0 ? "+" : "−"}${eur(Math.abs(d))} entre tes deux derniers relevés` : "";
 }
 
+// Deux barres superposées : où est l'argent aujourd'hui, et où le plan le place, en trois familles
+function blocRepartition(res) {
+  if (!(res.capital > 0)) return "";
+  const A = grouperAllocation(res.actuel), V = grouperAllocation(res.alloc);
+  const barre = (nom, F) => `<div class="ac-barre"><span>${nom}</span><div class="barre" role="img" aria-label="${nom} : ${F.filter((f) => f.part >= 0.5).map((f) => `${f.libelle} ${pct(Math.round(f.part))}`).join(", ")}">${F.filter((f) => f.part >= 0.5).map((f) => `<i style="flex-grow:${f.part.toFixed(2)};background:var(${COULEUR_FAMILLE[f.id]})"></i>`).join("")}</div></div>`;
+  return `<div id="ac-repartition">${barre("Aujourd'hui", A)}${barre("Visé par le plan", V)}
+    <ul class="ac-legende">${A.map((f, i) => (f.part >= 0.5 || V[i].part >= 0.5 ? `<li><span class="pastille" style="background:var(${COULEUR_FAMILLE[f.id]})"></span>${f.libelle} <b class="num">${pct(Math.round(f.part))} → ${pct(Math.round(V[i].part))}</b></li>` : "")).join("")}</ul></div>`;
+}
+
 function blocSituation(res, vide) {
   if (vide) return `<section class="panneau ac-hero" id="ac-situation"><h2>Où j'en suis</h2>
     <p style="margin:6px 0 12px">Ton profil est encore vide. Indique ce que tu as placé et ce que tu épargnes pour voir ton plan.</p>
@@ -36,11 +45,13 @@ function blocSituation(res, vide) {
     : eq == null ? "Ta répartition est loin du plan : il faudrait plus de 10 ans pour l'atteindre."
     : `Ta répartition rejoindra celle du plan dans environ ${dureeTexte(eq)}.`;
   const nom = proches.courant.col === "exemple" ? "Exemple" : docCourant()?.nom ?? "Profil";
-  return `<section class="panneau ac-hero" id="ac-situation"><h2>Où j'en suis</h2>
+  return `<section class="panneau ac-hero" id="ac-situation"><div><h2>Où j'en suis</h2>
     <p class="ac-total"><b class="num">${eur(res.capital)}</b><span>placés aujourd'hui${evolution()}</span></p>
     <p class="ac-etat">${position}</p>
-    <p class="note">${echapper(nom)} · ${p.agePrincipal ?? p.age} ans · ${eur(p.epargneMensuelle)} d'épargne par mois <a class="lien-fiche" href="#mon-profil">Modifier</a></p></section>`;
+    <p class="note">${echapper(nom)} · ${p.agePrincipal ?? p.age} ans · ${eur(p.epargneMensuelle)} d'épargne par mois <a class="lien-fiche" href="#mon-profil">Modifier</a></p></div>${blocRepartition(res)}</section>`;
 }
+
+const texteCourt = (c) => { const d = decouperPiste(texteAuNiveau(c, niveauCourant())); return `${d.titre ? `<b>${echapper(d.titre)}</b><br>` : ""}${echapper(d.phrase || d.points.join(" ; "))}`; };
 
 function blocMois(res) {
   const M = [...res.mouvements].sort((a, b) => (ORDRE_SENS[a.sens] ?? 3) - (ORDRE_SENS[b.sens] ?? 3) || b.montant - a.montant);
@@ -51,7 +62,7 @@ function blocMois(res) {
   return `<section class="panneau" id="ac-mois"><h2>Ce mois-ci</h2>
     <p class="note" style="margin:2px 0 8px">Un exemple calculé par le plan, à adapter : ${eur(res.profil.epargneMensuelle)} d'épargne${repris > 0.5 ? ` et ${eur(repris)} repris sur d'autres comptes` : ""}.</p>
     ${M.length ? `<ul class="ac-liste">${M.slice(0, MAX_MOUVEMENTS).map((m) => `<li><span>${echapper(libelleMouvement(m))}</span><b class="num">${SIGNE[m.sens] ?? ""}${eur(m.montant)}</b></li>`).join("")}</ul>` : '<p class="muted" style="margin:0">Aucun mouvement ce mois-ci.</p>'}
-    ${pistes.length ? `<div class="ac-piste"><span class="note">À étudier en premier</span><p>${echapper(premierePhrase(texteAuNiveau(pistes[0], niveauCourant())))}</p></div>` : ""}
+    ${pistes.length ? `<div class="ac-piste"><span class="note">À étudier en premier</span><p>${texteCourt(pistes[0])}</p></div>` : ""}
     <a class="bouton principal" href="#reequilibrage">Voir ${suite ? "tout " : ""}le plan du mois</a>
     ${suite ? `<p class="note" style="margin:8px 0 0">${suite}</p>` : ""}</section>`;
 }

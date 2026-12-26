@@ -13,7 +13,7 @@ import { impotBaremeIndexe, margeTranche } from "./fiscal.js";
 import { FICHES, PARCOURS_DEBUTANT } from "./fiches.js";
 import { objectifDepuisProjet, FAMILLES_ALLOCATION, grouperAllocation, GROUPES_PLACEMENTS, totalGroupe, groupePersonnalise, repartirGroupe, contratsApresRepartition, repartirCapitalPrudent } from "./moteur.js";
 import { HISTORIQUE } from "./historique.js";
-import { echapper, premierePhrase, arrondiLisible, eurArrondi, eurEnviron, formulerChances, pourcentChances, AVERTISSEMENT } from "./utilitaires.js";
+import { echapper, premierePhrase, decouperPiste, arrondiLisible, eurArrondi, eurEnviron, formulerChances, pourcentChances, AVERTISSEMENT } from "./utilitaires.js";
 import { lierTermes } from "./lexique.js";
 import { RE_MONTANT, contientMontant, masquerTexte } from "./discretion.js";
 import { DEVISES, DEVISES_COMPTES, TAUX_REFERENCE, TYPES_COMPTES_ETRANGERS, analyserTaux, tauxEffectifs, convertir, consoliderEtrangers, avecComptesEtrangers, expositionChange } from "./devises.js";
@@ -1751,6 +1751,23 @@ for (const [libelle, texte] of [["forme brute", "Les frais d'entrée sont variab
   const don = (date) => texteDonFamilial(20000, new Date(date));
   verifier(/20[ \u00a0\u202f]000/.test(don("2026-12-31T12:00:00")) && /logement neuf/.test(don("2026-12-31T12:00:00")), "don : exonération du logement neuf annoncée jusqu'au 31 décembre 2026");
   verifier(!/logement neuf|2026/.test(don("2027-01-01T00:30:00")) && /31[ \u00a0\u202f]865/.test(don("2027-01-01T00:30:00")), "don : plus annoncée à partir du 1er janvier 2027");
+}
+
+// ---------------------------------------------------------------- pistes à étudier : une phrase d'abord, le reste à la demande, aucun mot perdu
+{
+  const mots = (t) => t.toLowerCase().replace(/[\s:;.]+/g, " ").trim();
+  const recoller = (d) => [d.titre, d.phrase, d.points.join(" ; "), d.reste].filter(Boolean).join(" ");
+  const es = decouperPiste("Épargne salariale : vérifie si ton entreprise propose un PEE. C'est souvent le meilleur placement. Demande aux RH.");
+  egal(es, { titre: "Épargne salariale", phrase: "Vérifie si ton entreprise propose un PEE.", points: [], reste: "C'est souvent le meilleur placement. Demande aux RH." }, "piste : titre, phrase, reste");
+  egal(decouperPiste("Comptes à réduire sur 4 ans : Livret A (−5 544 €) ; LDDS (−12 000 €) ; PEL (−1 €).").points, ["Livret A (−5 544 €)", "LDDS (−12 000 €)", "PEL (−1 €)"], "piste : une énumération devient une liste");
+  egal(decouperPiste("Continue comme ça."), { titre: "", phrase: "Continue comme ça.", points: [], reste: "" }, "piste sans titre");
+  egal(decouperPiste("Compare (frais : courtage) les offres.").titre, "", "piste : deux-points entre parenthèses, pas un titre");
+  for (const [nom, p] of [["exemple", PROFIL_EXEMPLE], ["PEE", { ...PROFIL_EXEMPLE, age: 55, eligibleLEP: true, abondement: { actif: true, taux: 100, plafond: 1000, acces: "pee" } }]])
+    for (const c of analyser(PLAN, { ...p, capital: capitalDe(p) }).consignes.filter((x) => x.niveau === "action")) {
+      const d = decouperPiste(c.texte);
+      verifier(mots(recoller(d)) === mots(c.texte), `piste (${nom}) : aucun mot perdu (« ${c.texte.slice(0, 50)} »)`);
+      verifier(d.titre.length <= 60 && (d.points.length > 0 || d.phrase.length <= 190), `piste (${nom}) : début court (${d.phrase.length} caractères, « ${d.phrase.slice(0, 40)} »)`);
+    }
 }
 
 // ---------------------------------------------------------------- suivi des sauvegardes et stockage durable

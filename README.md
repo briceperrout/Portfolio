@@ -109,7 +109,7 @@ Côté Worker, le quota OpenAI est strict. Le Durable Object `QuotaIA` réserve 
 chaque appel puis régularise au réel. S'y ajoutent une limite de débit par réseau et un budget journalier
 par empreinte salée du réseau.
 
-Enfin, les tests : 4 001 vérifications automatisées (3 927 en JavaScript sur 12 suites, 74 en Python),
+Enfin, les tests : 4 044 vérifications automatisées (3 970 en JavaScript sur 12 suites, 74 en Python),
 plus un test de fumée dans un vrai navigateur (Playwright et axe-core : onglets par niveau, hors-ligne,
 import piégé, mobile en 375 px). Mesurée par `node --test --experimental-test-coverage`, la couverture
 atteint environ 92 % des lignes (15 692 sur 17 041, tests et outils exclus) sur les modules que les

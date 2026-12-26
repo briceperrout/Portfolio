@@ -1,5 +1,6 @@
 import { PLAN } from "./plan.js";
 import { DEVISES, NOM_DEVISE, devisesParDefaut, tauxEffectifs, consoliderEtrangers, avecComptesEtrangers } from "./devises.js";
+import { decouperPiste } from "./utilitaires.js";
 import { analyser, grouperAllocation, eur, pct, pretTauxZero, profilRisque, dureeTexte, diagnosticAchat, normaliserFoyer } from "./moteur.js";
 import { mensualitePret, psLoyers } from "./locatif.js";
 import { achatPourProjection, comparaisonAchatLocation, projeter, situationFuture } from "./projection.js";
@@ -16,7 +17,7 @@ import { detecterAlertes } from "./alertes.js";
 import { creditsMensuelsDe } from "./credits.js";
 import { NIVEAUX, INFOS_NIVEAUX, visible, reglagesAvancesActifs, niveauLePlusBas, nomVue, nomCourt, libelleOnglet, suiteVue, texteAuNiveau, niveauAProposer } from "./niveaux.js";
 
-import { $, suivreSauvegarde, ouvrirPli, poserCle, suivrePlis, garderFocus, surveillerTableaux, clone, lire, ecrire, fusion, memo, cleProfilCourant, horsSauvegarde, keur, etat, echapper, DEPART_DEFAUT, PTZ_DEFAUT, SUCCESSION_DEFAUT, PROFIL_EXEMPLE, PROFIL_VIDE, proches, cle, docCourant, icone, changerIcone, GEOM, majGeometrie, graduation, repereAge, ORDRE, COULEUR, TYPES_EV, validerProfil, migrerPlan, decrireCorrections, mettreDeCoteIllisibles, copiesIllisibles, verifierNombre, BORNES_PROFIL } from "./ui/commun.js";
+import { $, suivreSauvegarde, ouvrirPli, poserCle, suivrePlis, garderFocus, surveillerTableaux, clone, lire, ecrire, fusion, memo, cleProfilCourant, horsSauvegarde, keur, etat, echapper, DEPART_DEFAUT, PTZ_DEFAUT, SUCCESSION_DEFAUT, PROFIL_EXEMPLE, PROFIL_VIDE, proches, cle, docCourant, icone, changerIcone, GEOM, majGeometrie, graduation, repereAge, ORDRE, COULEUR, COULEUR_FAMILLE, TYPES_EV, validerProfil, migrerPlan, decrireCorrections, mettreDeCoteIllisibles, copiesIllisibles, verifierNombre, BORNES_PROFIL } from "./ui/commun.js";
 import { monterSaisie, lireSaisieNumerique, saisieNumerique, brutDe, uniteDe, bornesDe } from "./ui/saisie.js";
 import { monterDonnees, exporterDonnees, rendreEtatSauvegarde } from "./ui/donnees.js";
 import { donneesBrutes } from "./ui/secours.js";
@@ -574,7 +575,6 @@ $("#resultats").addEventListener("toggle", (e) => { if (e.target.id === "res-aut
 
 // Version débutant de « Répartition cible » : 3 familles (regroupement d'affichage, res.alloc n'est pas modifié)
 function blocFamilles(res) {
-  const COULEUR_FAMILLE = { abri: "--s6", prudent: "--s4", dynamique: "--s1" };
   const DETAIL = { abri: "disponible tout de suite, sans risque de perte (livrets, apport de ton projet)", prudent: "évolue peu (assurance-vie, obligations, or)", dynamique: "fait grandir ton capital sur le long terme, avec des hauts et des bas (bourse, bitcoin, immobilier SCPI)" };
   const F = grouperAllocation(res.alloc).filter((f) => f.montant > 0.5);
   const parId = Object.fromEntries(F.map((f) => [f.id, f]));
@@ -630,28 +630,44 @@ export function rendreResultats() {
   const ordreMvt = (m) => (m.sens === "versement" ? 1 : 0); // opérations ponctuelles d'abord, versements ensuite (tri stable)
   const mouvementsTries = [...res.mouvements].sort((a, b) => ordreMvt(a) - ordreMvt(b));
   const aRetraits = mouvementsTries.some((m) => m.sens === "retrait");
-  const idxVersement = mouvementsTries.findIndex((m) => m.sens === "versement");
-  const mvts = mouvementsTries.map((m, i) => (aRetraits && i === idxVersement ? '<tr><td class="muted small" colspan="2">Puis verser :</td></tr>' : "") + `<tr><td>${texteLie(libelleMouvement(m))}${m.note ? `<div class="note">${texteLie(texteAuNiveau({ texte: m.note, horsNiveau: m.horsNiveau }, niveau))}</div>` : ""}${blocPourquoi(m.pourquoi)}</td>
-    <td class="m"><span class="${m.sens === "retrait" ? "ecart-moins" : m.sens === "versement" ? "ecart-plus" : "muted"}">${m.sens === "retrait" ? "−" : m.sens === "versement" ? "+" : "⇄ "}${eur(m.montant)}</span></td></tr>`).join("");
+  const verseMax = Math.max(1, ...res.mouvements.filter((m) => m.sens === "versement").map((m) => m.montant));
+  // Une ligne par mouvement : le compte, la condition éventuelle et le montant ; toucher la ligne ouvre l'explication
+  const ligneMvt = (m) => {
+    const verse = m.sens === "versement", note = m.note ? texteAuNiveau({ texte: m.note, horsNiveau: m.horsNiveau }, niveau) : "", fiche = plan.enveloppes[m.enveloppe]?.fiche;
+    const tete = `<span class="mvt-nom">${echapper(verse ? env(m.enveloppe) : libelleMouvement(m))}</span><b class="num mvt-montant ${m.sens === "retrait" ? "ecart-moins" : verse ? "ecart-plus" : ""}">${m.sens === "retrait" ? "−" : verse ? "+" : "⇄ "}${eur(m.montant)}</b>`
+      + (note ? `<span class="mvt-note">${echapper(note)}</span>` : "") + (verse ? `<span class="mvt-part" aria-hidden="true"><i style="width:${((100 * m.montant) / verseMax).toFixed(1)}%"></i></span>` : "");
+    const detail = contenuPourquoi(m.pourquoi) + (fiche && FICHES[fiche] ? `<p class="fiche">${lienFiche(fiche)}</p>` : "");
+    return `<li>${detail ? `<details class="mvt"><summary>${tete}</summary><div class="mvt-detail">${detail}</div></details>` : `<div class="mvt">${tete}</div>`}</li>`;
+  };
+  const groupeMvts = (titreGroupe, L) => (L.length ? `<h3 class="mvts-titre">${titreGroupe}</h3><ul class="mvts">${L.map(ligneMvt).join("")}</ul>` : "");
+  const versements = mouvementsTries.filter((m) => m.sens === "versement"), deplacements = mouvementsTries.filter((m) => m.sens !== "versement");
+  const mvts = groupeMvts("D'abord, déplacer", deplacements) + groupeMvts(deplacements.length ? "Puis, verser sur" : "Verser sur", versements);
   const sommeMvt = (sens) => res.mouvements.filter((m) => m.sens === sens).reduce((s, m) => s + m.montant, 0);
   const bilanMvts = (() => {
-    if (!aRetraits) return "";
+    if (!aRetraits) return `${eur(res.profil.epargneMensuelle)} d'épargne du mois.`;
     const E = res.profil.epargneMensuelle, R = sommeMvt("retrait"), V = sommeMvt("versement");
     return Math.abs(V - (E + R)) <= 1
-      ? `Tu verses <b>${eur(V)}</b> : tes ${eur(E)} d'épargne du mois et ${eur(R)} retirés ou vendus.`
+      ? `${eur(E)} d'épargne du mois et ${eur(R)} retirés ou vendus.`
       : `Épargne du mois ${eur(E)} · retraits et ventes ${eur(R)} · versements ${eur(V)}.`;
   })();
   const boutonNiveau = (c) => { const n = niveauAProposer(c, niveau); return n ? ` <button type="button" class="lien" data-aller-niveau="${n}">Passer en ${INFOS_NIVEAUX[n].nom}</button>` : ""; };
   const item = (c) => `<li><span>${texteLie(texteAuNiveau(c, niveau))}${boutonNiveau(c)}</span>${blocPourquoi(c.pourquoi)}${c.fiche && FICHES[c.fiche] ? `<span class="fiche small">${lienFiche(c.fiche, `Fiche ${FICHES[c.fiche].replace(/ \(.*\)$/, "")}`)}</span>` : ""}</li>`;
+  // Piste : une phrase d'abord ; la suite, le « pourquoi » et le changement de niveau sont dans « En savoir plus »
+  const piste = (c) => {
+    const d = decouperPiste(texteAuNiveau(c, niveau)), plus = (d.reste ? `<p>${texteLie(d.reste)}</p>` : "") + boutonNiveau(c) + contenuPourquoi(c.pourquoi);
+    return `<li><div class="piste">${d.titre ? `<b class="piste-titre">${texteLie(d.titre)}</b>` : ""}${d.phrase ? `<span>${texteLie(d.phrase)}</span>` : ""}${d.points.length ? `<ul>${d.points.map((x) => `<li>${texteLie(x)}</li>`).join("")}</ul>` : ""}</div>`
+      + (plus ? `<details class="pourquoi piste-plus"><summary>En savoir plus</summary>${plus}</details>` : "")
+      + (c.fiche && FICHES[c.fiche] ? `<span class="fiche small">${lienFiche(c.fiche, `Fiche ${FICHES[c.fiche].replace(/ \(.*\)$/, "")}`)}</span>` : "") + "</li>";
+  };
   const parNiveau = (n) => res.consignes.filter((c) => c.niveau === n);
   const aFaire = parNiveau("action"), alertes = parNiveau("alerte"), infos = parNiveau("info");
   const titre = (t, n) => `<h2 class="compte-titre">${t} <span class="compteur">${n}</span></h2>`;
   // Débutant : les 3 premières actions (déjà triées par importance), les autres dans un <details>
-  const liste = (L, debut = 0) => `<ol class="a-faire"${debut ? ` style="counter-reset: af ${debut}"` : ""}>${L.map(item).join("")}</ol>`;
+  const liste = (L, debut = 0) => `<ol class="a-faire"${debut ? ` style="counter-reset: af ${debut}"` : ""}>${L.map(piste).join("")}</ol>`;
   const reste = aFaire.length - ACTIONS_DEBUTANT;
   const aFaireHTML = !aFaire.length ? '<p class="muted small" style="margin:10px 0 0">Rien à faire de particulier : continue les versements du mois.</p>'
     : reste > 0
-      ? `${liste(aFaire.slice(0, ACTIONS_DEBUTANT))}<details class="autres-actions" id="res-autres-actions"${autresActionsOuvertes ? " open" : ""}><summary>${reste > 1 ? `Voir les ${reste} autres actions` : "Voir l'autre action"}</summary>${liste(aFaire.slice(ACTIONS_DEBUTANT), ACTIONS_DEBUTANT)}</details>`
+      ? `${liste(aFaire.slice(0, ACTIONS_DEBUTANT))}<details class="autres-actions" id="res-autres-actions"${autresActionsOuvertes ? " open" : ""}><summary>${reste > 1 ? `Voir les ${reste} autres pistes` : "Voir l'autre piste"}</summary>${liste(aFaire.slice(ACTIONS_DEBUTANT), ACTIONS_DEBUTANT)}</details>`
       : liste(aFaire);
 
   const nomProfil = proches.courant.col === "exemple" ? "Exemple" : docCourant()?.nom ?? "";
@@ -667,28 +683,30 @@ export function rendreResultats() {
     + siNiveau("intermediaire", () => `<section class="panneau" id="res-infos" data-min="intermediaire">${infosReplies ? ouvrirPli("res-infos", "Bon à savoir", `${infos.length} point${infos.length > 1 ? "s" : ""}`) : titre("Bon à savoir", infos.length)}
           ${infos.length ? `<ul class="infos">${infos.map(item).join("")}</ul>` : '<p class="muted small" style="margin:10px 0 0">Rien de plus à signaler.</p>'}${infosReplies ? "</details>" : ""}</section>`);
   $("#resultats").innerHTML = `
-    <div class="etape" style="margin:0"><p><b>Étape 2 sur 4.</b> Ce que le plan propose pour ce profil : d'abord les pistes à étudier, dans l'ordre, puis les versements du mois${deb ? "" : " et le montant visé sur chaque compte"}.</p></div>
-    ${exempleAffiche() ? `<div class="cta-decouverte" id="res-exemple"><p><b>Ceci est un profil d'exemple, pas le tien.</b> Les montants et les pistes ci-dessous sont ceux de l'exemple.</p><button type="button" class="principal" id="btn-exemple-decouverte">Mon plan en 5 questions</button></div>` : ""}
+    <div class="etape" style="margin:0"><p><b>Étape 2 sur 4.</b> Ton mois d'abord, puis les pistes à étudier.</p></div>
+    ${exempleAffiche() ? `<div class="cta-decouverte" id="res-exemple"><p><b>Ceci est un profil d'exemple, pas le tien.</b></p><button type="button" class="principal" id="btn-exemple-decouverte">Mon plan en 5 questions</button></div>` : ""}
     ${bandeauFutur}
-    <div class="panneau entete-res">
-      <div class="qui-res"><b>${echapper(nomProfil || "Profil")}</b><span class="small muted">${p.agePrincipal ?? p.age} ans · ${eur(res.capital)} placés · ${eur(p.epargneMensuelle)} d'épargne par mois<span id="res-profil-risque" data-min="intermediaire"> · profil ${echapper(profilRisque(plan, p).libelle ?? "")}</span></span></div>
-      <div class="ligne-actions"><a class="bouton" href="#mon-profil">Modifier mon profil</a><button type="button" id="btn-recap">Télécharger le récapitulatif</button></div>
-      ${recapMessage ? `<p class="small muted" style="margin:0;flex-basis:100%">${echapper(recapMessage)}</p>` : ""}
-    </div>
     <div class="grille-res${colDroite ? "" : " une-colonne"}">
       <div class="pile">
-        <section class="panneau">${titre("À étudier", aFaire.length)}
-          <p class="note" style="margin:4px 0 0">Des pistes calculées par les règles du plan, de la plus importante à la moins urgente. Ce ne sont pas des recommandations personnalisées : à toi de décider. Les mots soulignés en pointillé mènent à leur fiche.</p>
-          ${aFaireHTML}</section>
-        <section class="panneau"><h2>Ce mois-ci · exemple de répartition de ${eur(p.epargneMensuelle)} d'épargne</h2>
-          <p class="note" style="margin:4px 0 0">Une répartition possible, calculée par le plan pour rapprocher chaque compte de sa cible. À adapter à ta situation.</p>
-          <div class="table-wrap" style="margin-top:8px"><table><tbody>${mvts || '<tr><td class="muted">Aucun mouvement ce mois-ci.</td></tr>'}</tbody></table></div>${bilanMvts ? `<p class="note" id="res-bilan-mvts" style="margin:8px 0 0">${bilanMvts}</p>` : ""}</section>
+        <section class="panneau" id="res-mois"><h2>Ce mois-ci</h2>
+          ${versements.length ? `<p class="ac-total"><b class="num">${eur(sommeMvt("versement"))}</b><span>à placer</span></p>` : ""}
+          <p class="note" style="margin:2px 0 0">${bilanMvts ? `<span id="res-bilan-mvts">${bilanMvts}</span> ` : ""}Exemple calculé par le plan pour rapprocher chaque compte de sa cible : à adapter à ta situation.</p>
+          ${mvts || '<p class="muted" style="margin:10px 0 0">Aucun mouvement ce mois-ci.</p>'}</section>
+        <section class="panneau" id="res-pistes">${titre("À étudier", aFaire.length)}
+          <p class="note" style="margin:4px 0 0">Calculées par les règles du plan, de la plus importante à la moins urgente. Ce ne sont pas des recommandations personnalisées : à toi de décider.</p>
+          ${aFaireHTML}
+          ${aFaire.length ? '<p class="note" style="margin:8px 0 0">Les mots soulignés en pointillé mènent à leur fiche.</p>' : ""}</section>
+        <section class="panneau" id="res-repartition"><h2>Répartition cible</h2><p class="note" style="margin:4px 0 0">${deb ? "Comment le plan répartit ton capital en trois familles : l'argent à l'abri pour les imprévus et tes projets, une part prudente qui bouge peu, et une part dynamique pour le long terme." : "Comment le plan répartit ton capital entre les grandes familles de placements."}</p>${deb ? blocFamilles(res) : blocAllocation(res)}</section>
         ${siNiveau("intermediaire", () => `<section class="panneau" id="res-montants" data-min="intermediaire">${ouvrirPli("res-montants", "Montant visé sur chaque compte", toutOk ? "À l'équilibre" : eq == null ? "Plus de 10 ans" : eq <= 1 ? "Équilibre ce mois-ci" : `Équilibre dans ${dureeTexte(eq)}`)}<p class="note" style="margin:4px 0 8px">${eqTexte} L'argent déjà placé reste sur son compte quand le plan l'autorise ; l'épargne du mois comble les manques et les excédents sont déplacés petit à petit.</p>
           ${rythme ? `<div id="res-rythme" data-min="avance">${rythme}</div>` : ""}
           <div class="table-wrap"><table class="table-cartes"><thead><tr><th>Compte</th><th class="m">Actuel</th><th class="m">Cible</th><th class="m">Écart</th></tr></thead><tbody>${comptes}</tbody></table></div></details></section>`)}
-        <section class="panneau" id="res-repartition"><h2>Répartition cible</h2><p class="note" style="margin:4px 0 0">${deb ? "Comment le plan répartit ton capital en trois familles : l'argent à l'abri pour les imprévus et tes projets, une part prudente qui bouge peu, et une part dynamique pour le long terme." : "Comment le plan répartit ton capital entre les grandes familles de placements."}</p>${deb ? blocFamilles(res) : blocAllocation(res)}</section>
         ${siNiveau("avance", () => blocExpositionChange())}
         ${deb ? ligneBourseDebutant : siNiveau("intermediaire", () => blocPocheBourse(res))}
+        <div class="panneau entete-res">
+          <div class="qui-res"><b>${echapper(nomProfil || "Profil")}</b><span class="small muted">${p.agePrincipal ?? p.age} ans · ${eur(res.capital)} placés · ${eur(p.epargneMensuelle)} d'épargne par mois<span id="res-profil-risque" data-min="intermediaire"> · profil ${echapper(profilRisque(plan, p).libelle ?? "")}</span></span></div>
+          <div class="ligne-actions"><a class="bouton" href="#mon-profil">Modifier mon profil</a><button type="button" id="btn-recap">Télécharger le récapitulatif</button></div>
+          ${recapMessage ? `<p class="small muted" style="margin:0;flex-basis:100%">${echapper(recapMessage)}</p>` : ""}
+        </div>
         <div class="etape" style="margin:0"><a class="bouton" href="#mon-profil">← ${nomVue("profil", niveauCourant())}</a><a class="bouton principal" href="#trajectoire">Étape 3 : ${suiteVue("trajectoire", niveauCourant())} →</a></div>
       </div>
       ${colDroite ? `<div class="pile">${colDroite}</div>` : ""}
@@ -700,7 +718,8 @@ export function rendreResultats() {
 
 // « Pourquoi ? » sous une action du plan : la règle pour tous, les chiffres, le calcul et la source dès Intermédiaire.
 // Les montants passent par eur() : le mode discrétion les masque comme le reste de la vue.
-function blocPourquoi(P) {
+function blocPourquoi(P) { const c = contenuPourquoi(P); return c && `<details class="pourquoi"><summary>Pourquoi ?</summary>${c}</details>`; }
+function contenuPourquoi(P) {
   if (!P?.regle) return "";
   const valeur = (x) => (x.format === "eur" ? eur(x.valeur) : x.format === "pct" ? pct(x.valeur) : x.format === "mois" ? dureeTexte(x.valeur) : String(x.valeur));
   const S = P.source ?? {};
@@ -709,7 +728,7 @@ function blocPourquoi(P) {
     + `<ul>${P.entrees.map((x) => `<li>${echapper(x.libelle)} : <b>${echapper(valeur(x))}</b></li>`).join("")}</ul>`
     + `<p class="pourquoi-calcul"><b>Calcul :</b> ${echapper(P.calcul)}</p>`
     + (source ? `<p class="muted">Source : ${source}</p>` : "") + "</div>");
-  return `<details class="pourquoi"><summary>Pourquoi ?</summary><p>${texteLie(P.regle)}</p>${detail}</details>`;
+  return `<p>${texteLie(P.regle)}</p>${detail}`;
 }
 
 // Rythme du rééquilibrage : automatique (selon les montants) ou choisi

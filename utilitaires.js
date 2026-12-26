@@ -14,6 +14,19 @@ export function premierePhrase(t) {
   }
   return t;
 }
+/**
+ * Une piste à étudier, découpée pour l'affichage : titre (avant « : »), première phrase, énumération éventuelle, et le reste.
+ * Le texte n'est pas modifié (sauf la majuscule de la première phrase) : tout reste affichable.
+ * @param {string} texte
+ */
+export function decouperPiste(texte) {
+  const debut = premierePhrase(texte), reste = texte.slice(debut.length).trim();
+  const i = debut.indexOf(" : "), tete = i > 0 ? debut.slice(0, i) : "";
+  const titre = tete && tete.length <= 60 && tete.split("(").length === tete.split(")").length ? tete : "";
+  const corps = titre ? debut.slice(i + 3) : debut;
+  const L = corps.split(" ; "), points = L.length >= 3 ? L.map((x) => x.replace(/\.$/, "")) : [];
+  return { titre, phrase: points.length ? "" : corps.charAt(0).toUpperCase() + corps.slice(1), points, reste };
+}
 /** @param {string} s */
 export function echapperRegex(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
