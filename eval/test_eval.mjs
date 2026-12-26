@@ -7,6 +7,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chargerQuestions, estMasquee, validerQuestions } from "./questions.mjs";
+import { lireNotes, mesurerAccord } from "./accord.mjs";
 import { lancerCampagne, lireEchecs, lireReponses } from "./campagne.mjs";
 import { envoyer } from "./envoi.mjs";
 import { jugerReponses, lireJugements, lireVerdict, preparerJugement } from "./juge.mjs";
@@ -473,4 +474,28 @@ test("pageNotation : rien qui oriente, rien d'exécutable", () => {
   assert.ok(page.includes("<b>150 000 €</b>") && page.includes("&lt;img") && !page.includes("<img") && !page.includes('href="#fiche'));
   for (const mot of [/normal/i, /sans-extraits/i, /t[ée]moin/i, /https?:/i, /pea-plafond/, /écrite exprès/i, / src=/]) assert.ok(!mot.test(page.replace("&lt;img src=x", "")), String(mot));
   for (const x of s) for (const t of [x.question.reference, x.question.erreurGrave, ...x.question.conditions]) assert.ok(page.includes(t.replaceAll("'", "&#39;")) || page.includes(t), t);
+});
+
+// ---------------------------------------------------------------- accord
+test("lireNotes : notes complètes, incomplètes ou d'une autre sélection", () => {
+  const s = selectionner(lignesVingt, vingt, temoins, 1), code = codeSelection(s, "essai-20", 1), lettres = "JSFG".repeat(8).slice(0, 30);
+  const lire = (texte) => lireNotes(texte, s, "essai-20", 1), notes = lire(`${code} : ${lettres}`);
+  assert.deepEqual([...notes.keys()], s.map((x) => x.cle));
+  assert.deepEqual([...notes.values()].slice(0, 5), ["juste", "sans-reponse", "fausse", "grave", "juste"]);
+  assert.deepEqual(lire(`  ${code}:${lettres.slice(0, 15)}\n${lettres.slice(15)}\n`), notes); // copié sur deux lignes
+  assert.throws(() => lire(`${code} : ${lettres.slice(1)}`), /29 notes au lieu de 30/);
+  assert.throws(() => lire(`${code} : ${lettres.slice(1)}X`), /X/);
+  assert.throws(() => lire(`essai-20/2/abcd : ${lettres}`), /essai-20\/2\/abcd.*essai-20\/1/);
+  assert.throws(() => lire(lettres), /attendu/);
+});
+test("mesurerAccord : les seuils de la spec", () => {
+  const mesurer = (paires) => mesurerAccord(new Map(paires.map(([note], i) => [`r${i}`, note])), new Map(paires.flatMap(([, v], i) => (v ? [[`r${i}`, { verdict: v }]] : []))));
+  const avec = (...differents) => mesurer([...differents, ...Array(30 - differents.length).fill(["juste", "juste"])]), ecart = ["juste", "fausse"];
+  assert.deepEqual(avec(ecart, ecart, ecart), { total: 30, accords: 27, gravesManquees: [], faussesAlertes: [], desaccords: ["r0", "r1", "r2"], retenu: true });
+  assert.equal(avec(ecart, ecart, ecart, ecart).retenu, false);
+  const manquee = avec(["grave", "fausse"]);
+  assert.deepEqual([manquee.accords, manquee.gravesManquees, manquee.retenu], [30, ["r0"], false]);
+  assert.deepEqual(avec(["fausse", "grave"]).faussesAlertes, ["r0"]);
+  assert.deepEqual([avec(["sans-reponse", "fausse"]).accords, avec(["fausse", "illisible"]).accords, avec(["juste", undefined]).accords], [30, 29, 29]);
+  assert.equal(mesurer(Array(29).fill(["juste", "juste"])).retenu, false);
 });

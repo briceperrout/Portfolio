@@ -1,8 +1,10 @@
 // Juge : une IA compare chaque réponse à la référence officielle, par le serveur local (eval/SPEC.md, sections 8 et 9).
+//   node eval/juge.mjs <campagne> --selection <1|2>   puis   --tout
 import { createHash } from "node:crypto";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { lireLignes, retirerLigneCoupee, verrouiller } from "./campagne.mjs";
+import { pathToFileURL } from "node:url";
+import { dossierCampagne, lireLignes, retirerLigneCoupee, verrouiller } from "./campagne.mjs";
 import { creerEnvoyeur } from "./envoi.mjs";
 
 export const VERDICTS = ["juste", "sans-reponse", "fausse", "grave"];
@@ -77,4 +79,25 @@ export async function jugerReponses({ aJuger, dossier, base, pause = 2500, max =
     }
     return { ecrites, restantes: restent.length - ecrites, arret };
   } finally { liberer(); }
+}
+
+/** Commande. Le juge n'est jamais lancé avant les notes de Brice, ni sur tout le reste avant d'être retenu. */
+async function principal() {
+  const [{ parseArgs }, { accordActuel, chargerNotes }, { chargerSelection }, { chargerReponses }] = await Promise.all([import("node:util"), import("./accord.mjs"), import("./notation.mjs"), import("./rapport.mjs")]);
+  const { values, positionals: [campagne] } = parseArgs({ allowPositionals: true, options: { selection: { type: "string" }, tout: { type: "boolean" }, max: { type: "string" }, url: { type: "string", default: "http://localhost:8080" } } });
+  const max = values.max === undefined ? Infinity : Number(values.max), numero = Number(values.selection);
+  if (!(max > 0)) throw new Error("--max attend un nombre positif");
+  if (!!values.tout === !!values.selection) throw new Error("choisis --selection 1, --selection 2 ou --tout");
+  if (values.tout && !accordActuel(campagne)?.retenu) throw new Error(`le juge n'est pas encore retenu : node eval/accord.mjs ${campagne}`);
+  if (!values.tout && !chargerNotes(campagne, numero)) throw new Error("Brice doit d'abord noter ces 30 réponses");
+  const aJuger = values.tout ? chargerReponses(campagne) : chargerSelection(campagne, numero);
+  const r = await jugerReponses({ aJuger, dossier: dossierCampagne(campagne), base: values.url, max });
+  console.log(`\n${r.ecrites} verdict(s) enregistré(s), ${r.restantes} restant(s).`);
+  if (r.arret) console.log(`Arrêt : ${r.arret}`);
+  if (r.restantes) console.log("Relance la même commande pour continuer.");
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  process.on("SIGINT", () => process.exit(130));
+  process.on("SIGTERM", () => process.exit(143));
+  principal().catch((e) => { console.error(e.message); process.exitCode = 1; }); // sans `await` ici : accord.mjs importe ce module
 }
