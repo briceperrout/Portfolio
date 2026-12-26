@@ -384,6 +384,9 @@ try {
     verifier(!/Tu arrêtes de travailler|arrêter de travailler|à partir de \d+ ans|partir plus tard|undefined|NaN/i.test(ret), c, `aucun départ futur proposé (${ret.match(/.{30}(arrêt\w* de travailler|à partir de \d+ ans|partir plus tard).{20}/i)?.[0] ?? ""})`);
     const avenir = await vue("#trajectoire", () => !!document.querySelector("#tr-ligne-retraite"));
     verifier(/À 94 ans :/.test(avenir) && !/à la retraite\b.*≈|\(retraite\)/.test(avenir), c, "Trajectoire : repère en fin de projection, pas à un départ passé");
+    verifier(!/milliers de scénarios/.test(ret) && /\b500 scénarios\b/.test(ret), c, "Retraite : le nombre de scénarios annoncé est celui du calcul");
+    const ideale = await vue("#epargne-ideale", () => /argent offert/.test(document.querySelector("#ideale")?.innerText ?? ""));
+    verifier(!/Demande à ton employeur|auprès de ton employeur/.test(ideale), c, "Épargne idéale : rien à demander à un employeur");
     await vue("#mon-profil", () => !!document.querySelector("#p-statut-pro")?.checkVisibility());
     verifier(await page.isVisible("#p-statut-pro") && /pension/i.test(await page.textContent('label[for="p-salaire"]')), c, "Mon profil : la situation « Retraité » se règle à tous les niveaux et le salaire devient la pension");
     verifier(!(await page.locator("#r0-age").isVisible()), c, "Mon profil : plus d'âge de départ à choisir");
@@ -1472,6 +1475,7 @@ try {
     verifier(r.invalide === "true" && /18/.test(r.message), c, `âge 4 en quittant le champ : message (obtenu : « ${r.message} »)`);
     // Réglages du plan : aucune valeur par défaut hors de ses bornes
     const horsBornes = await page.$$eval('#reglages input[type="number"]', (els) => els.filter((e) => e.validity.rangeUnderflow || e.validity.rangeOverflow).map((e) => `${e.id}=${e.value} [${e.min}, ${e.max}]`));
+    verifier(await page.getAttribute('[data-chemin="hypotheses.simulations"]', "max") === "2000", c, "Réglages : pas plus de scénarios que le calcul n'en tire");
     verifier(horsBornes.length === 0, c, `Réglages : valeurs par défaut hors bornes : ${horsBornes.join(", ")}`);
     await ctx.close();
   }

@@ -833,12 +833,13 @@ function centralEtRetraite(planSaisi, profilSaisi, { inclureAchat = true, prolon
   return { profil, PR, plan, achat, per, iR, retraite, central, decumulation };
 }
 
+export const SIMULATIONS_MAX = 2000; // au-delà, le calcul serait trop long sur un téléphone
 // `legere` (niveau Débutant) : mêmes tirages (même graine, même nombre) donc même probaDure, mais sans l'éventail
 // ni le détail « après impôts » ni la recherche des revenus possibles ; `eventail` vaut alors null.
 // `tirages` : nombre de scénarios imposé (recherches rapides ; sans lui, celui du plan).
 export function projeter(planSaisi, profilSaisi, { inclureAchat = true, prolonger = true, analyseRetraite = true, fiscF = null, legere = false, tirages = null } = {}) {
   const { profil, PR, plan, achat, per, iR, retraite, central, decumulation } = centralEtRetraite(planSaisi, profilSaisi, { inclureAchat, prolonger, fiscF });
-  const n = Math.max(50, Math.min(2000, tirages ?? plan.hypotheses.simulations ?? 500));
+  const n = Math.max(50, Math.min(SIMULATIONS_MAX, tirages ?? plan.hypotheses.simulations ?? 500));
   const gauss = generateur(20261111);
   const correl = preparerCorrelations(plan.hypotheses);
   const chemins = [];

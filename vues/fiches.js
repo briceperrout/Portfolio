@@ -124,6 +124,7 @@ function blocDansTonPlanCommun(f, res) {
 // Les placements à avoir, dans l'ordre où les remplir, et où tu en es pour chacun.
 // statut : fait | afaire | verifier | non (pas pour toi) | plustard
 const PASTILLES = { fait: "C'est fait", afaire: "À faire", verifier: "À vérifier", non: "Pas pour toi", plustard: "Plus tard" };
+const SANS_EMPLOYEUR = ["independant", "etudiant", "retraite"]; // abondement : rien à demander
 function produitsIdeaux(res) {
   const plan = etat.brouillon, p = normaliserProfil(etat.profil), P = p.placements ?? {};
   const H = plan.hypotheses ?? {}, A = p.abondement ?? {}, acces = A.acces ?? "?";
@@ -157,7 +158,8 @@ function produitsIdeaux(res) {
   L.push({ etape: 2, id: "abondement", nom: "Épargne salariale avec abondement (PEE, PER d'entreprise)", fiche: "epargne-salariale", badge: "Si ton employeur le propose",
     pourquoi: "Le seul placement qui double ton argent le jour même : ton employeur ajoute jusqu'à 3 € pour chaque euro versé. Aucun autre produit ne rapporte autant.",
     chips: ["Jusqu'à +300 % immédiat", "Pas d'impôt sur le revenu", "Souvent 500 à 4 000 €/an offerts", "Bloqué 5 ans ou jusqu'à la retraite"],
-    ...(acces === "?" ? { statut: "verifier", texte: "Demande à ton employeur s'il propose un PEE ou un PER d'entreprise avec abondement, puis indique-le dans « Mon profil »." }
+    ...(acces === "?" && SANS_EMPLOYEUR.includes(p.statutPro) ? { statut: "non", texte: "L'abondement vient d'un employeur. Si tu en as un, indique-le dans « Mon profil »." }
+      : acces === "?" ? { statut: "verifier", texte: "Demande à ton employeur s'il propose un PEE ou un PER d'entreprise avec abondement, puis indique-le dans « Mon profil »." }
       : acces === "non" ? { statut: "non", texte: "Ton employeur n'en propose pas. Si tu changes d'emploi, pose la question." }
       : !ab ? { statut: "verifier", texte: "Tu as un plan, mais pas d'abondement indiqué : vérifie le règlement du plan." }
       : ab.complet ? { statut: "fait", texte: `Tu touches tout l'abondement : ${eur(ab.abondementAn)} offerts par an.` }
@@ -223,7 +225,7 @@ function argentPerdu(res) {
   const out = [], tmi = Number(p.tmi) || 0;
   const ab = res.abondement;
   if (ab && !ab.complet) out.push(["Abondement non touché", ab.plafond - ab.abondementAn, "epargne-salariale"]);
-  if ((A.acces ?? "?") === "?" && !["independant", "etudiant", "retraite"].includes(p.statutPro)) out.push(["Abondement possible, à vérifier auprès de ton employeur", null, "epargne-salariale"]);
+  if ((A.acces ?? "?") === "?" && !SANS_EMPLOYEUR.includes(p.statutPro)) out.push(["Abondement possible, à vérifier auprès de ton employeur", null, "epargne-salariale"]);
   if (p.refusPER && res.per?.economiePossible > 0.5) out.push(["Impôt non économisé (PER écarté)", res.per.economiePossible, "per"]);
   if (p.eligibleLEP && (P.lep ?? 0) < 9999) out.push([`LEP pas rempli (${enTaux(TAUX_LIVRETS.lep)} au lieu de ${enTaux(TAUX_LIVRETS.livretA)})`, ((PLAFONDS.lep - (P.lep ?? 0)) * (TAUX_LIVRETS.lep - TAUX_LIVRETS.livretA)) / 100, "lep"]);
   const inter = Number(A.interessement) || 0;
@@ -446,7 +448,7 @@ export function rendreFiches() {
     <section><h3>L'essentiel</h3><dl class="essentiel">${f.essentiel.map(([k, v]) => `<div><dt>${k}</dt><dd>${L(v)}</dd></div>`).join("")}</dl></section>
     ${f.sections.map((sec) => `<section><h3>${sec.titre}</h3>${sec.special === "entreprises" ? blocEntreprises() : sec.special === "top3" ? blocTop3(f) : sec.special === "primes" ? blocPrimes() : sec.special === "simulateurFrais" ? blocSimulateurFrais() : ""}${sec.points ? `<${sec.ordonne ? "ol" : "ul"} class="points">${sec.points.map((p) => `<li>${L(p)}</li>`).join("")}</${sec.ordonne ? "ol" : "ul"}>` : ""}${sec.tableau ? `<div class="table-wrap"><table class="tableau-fiche"><thead><tr>${sec.tableau.entetes.map((h) => `<th>${echapper(h)}</th>`).join("")}</tr></thead><tbody>${sec.tableau.lignes.map((l) => `<tr>${l.map((c, i) => `<td${i === 0 ? ' class="fort"' : ""}>${L(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : ""}</section>`).join("")}
     ${f.etapes?.length ? `<section><h3>Étapes</h3><ol class="points">${f.etapes.map((p) => `<li>${L(p)}</li>`).join("")}</ol></section>` : ""}
-    ${f.attention?.length ? `<section class="vigilance"><h3>Points de vigilance</h3><ul class="points">${f.attention.map((p) => `<li>${L(p)}</li>`).join("")}</ul></details></section>` : ""}
+    ${f.attention?.length ? `<section class="vigilance"><h3>Points de vigilance</h3><ul class="points">${f.attention.map((p) => `<li>${L(p)}</li>`).join("")}</ul></section>` : ""}
     <p class="note">${f.guide || f.id === "lexique" ? `Mis à jour le ${verifie}.` : `Informations vérifiées le ${verifie}. Taux, plafonds et fiscalité évoluent : les revérifier avant d'agir. Les plateformes citées sont des exemples, pas des recommandations.`}${f.sources.length ? ` Sources : ${f.sources.map(([t, u]) => `<a href="${u}" target="_blank" rel="noopener">${echapper(t)}</a>`).join(" · ")}.` : ""}</p>
   </article>`;
 }

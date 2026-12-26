@@ -362,7 +362,7 @@ function rendreRetraiteDebutant() {
   const ecart = nec == null ? "" : capR >= nec
     ? (k === "tenable" ? "" : ` Avec des rendements moyens, ton capital suffirait ; mais quelques mauvaises années de bourse au mauvais moment suffisent à le vider : c'est ce qui rend le résultat ${k === "fragile" ? "fragile" : "risqué"}.`)
     : ` Il manque environ ${eurArrondi(nec - capR)} pour tenir avec des rendements moyens.`;
-  const verdict = `<p class="verdict ${k === "tenable" ? "ok" : "ko"}" id="ret-verdict">Avec ${eur(R.revenu)} par mois (en euros d'aujourd'hui), il y a ${probaTxt} que ton argent dure jusqu'à ${R.ageFin} ans, sur des milliers de scénarios de bourse simulés, bons et mauvais.${k === "tenable" ? "" : " Plus ce chiffre est bas, plus tu risques de manquer d'argent."}${ecart}</p>`;
+  const verdict = `<p class="verdict ${k === "tenable" ? "ok" : "ko"}" id="ret-verdict">Avec ${eur(R.revenu)} par mois (en euros d'aujourd'hui), il y a ${probaTxt} que ton argent dure jusqu'à ${R.ageFin} ans, sur ${r.simulations} scénarios de bourse simulés, bons et mauvais.${k === "tenable" ? "" : " Plus ce chiffre est bas, plus tu risques de manquer d'argent."}${ecart}</p>`;
   let suggestion = "";
   if (k !== "tenable") {
     const memoire = suggestionRetraite.cle === cle ? suggestionRetraite.res : null;

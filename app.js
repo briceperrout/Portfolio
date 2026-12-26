@@ -3,7 +3,7 @@ import { DEVISES, NOM_DEVISE, devisesParDefaut, tauxEffectifs, consoliderEtrange
 import { decouperPiste, libelleMouvement as mouvementEnPhrase } from "./utilitaires.js";
 import { analyser, grouperAllocation, eur, pct, pretTauxZero, profilRisque, dureeTexte, diagnosticAchat, normaliserFoyer } from "./moteur.js";
 import { mensualitePret, psLoyers } from "./locatif.js";
-import { achatPourProjection, comparaisonAchatLocation, projeter, situationFuture } from "./projection.js";
+import { SIMULATIONS_MAX, achatPourProjection, comparaisonAchatLocation, projeter, situationFuture } from "./projection.js";
 import { echeancesProfil, echeancesGenerales } from "./calendrier.js";
 import { genererRecapHTML, encoderProfilPartage, decoderProfilPartage } from "./recap.js";
 import { FICHES as CONTENU_FICHES } from "./fiches.js";
@@ -1365,7 +1365,7 @@ const BORNES_UNITE = {
 };
 const BORNES_REGLAGES = [
   [/^hypotheses\.rendements\./, -50, 100], [/^hypotheses\.volatilites\./, 0, 200], [/^hypotheses\.inflation$/, -5, 30],
-  [/^hypotheses\.simulations$/, 100, 5000], [/^profilsRisque\.\w+\.decalageAge$/, -20, 20],
+  [/^hypotheses\.simulations$/, 100, SIMULATIONS_MAX], [/^profilsRisque\.\w+\.decalageAge$/, -20, 20],
   [/age[A-Z]\w*$|\.phases\.\d+\.0$/, 18, 120], // âges (fin de projection, âge légal, fin de prêt, fin d'une phase de carrière…)
   [/^calendrier\.moisRevue$/, 1, 12], [/^calendrier\.frequenceReleveMois$|^reequilibrage\.duree(Max)?Mois$/, 1, 120],
   [/^achatRP\.dureeMaxAnnees$/, 1, 40], [/^bitcoin\.validiteRecordMois$/, 1, 60], [/^per\.tmi/, 0, 45], [/^residence\.pays\./, 0, 100], [/^apport\.protection\./, 0, 60],
