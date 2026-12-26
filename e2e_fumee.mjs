@@ -969,9 +969,19 @@ try {
       await doigt("touchStart", h2.x, h2.y); await doigt("touchEnd"); await pause(150);
       const apres = await bulle(); verifier(!apres.v && !apres.trait, c, "toucher ailleurs efface la valeur");
       if (cdp) {
-        const g2 = await cadrer(), s0 = await page.evaluate(() => scrollY); await pause(200);
-        await cdp.send("Input.synthesizeScrollGesture", { x: g2.x + g2.l / 2, y: g2.y + g2.h / 2, yDistance: -200, speed: 1200, gestureSourceType: "touch" }); await pause(300);
-        const s1 = await page.evaluate(() => scrollY); verifier(s1 - s0 > 100 && !(await bulle()).v, c, `glisser vers le haut sur le graphique fait défiler la page (${Math.round(s1 - s0)} px)`);
+        // Deux gestes possibles : celui du navigateur, puis des événements tactiles bruts si le premier ne bouge rien (Chromium sans écran de la CI).
+        // Les deux passent par touch-action : si le graphique bloquait le défilement, aucun ne ferait bouger la page.
+        const glisserHaut = async (x, y) => {
+          const s0 = await page.evaluate(() => scrollY), ecart = async () => { await pause(300); return Math.round(await page.evaluate(() => scrollY) - s0); };
+          if (!process.env.E2E_GESTE_BRUT) await cdp.send("Input.synthesizeScrollGesture", { x, y, yDistance: -200, speed: 1200, gestureSourceType: "touch" });
+          const d = await ecart(); if (d > 100) return d;
+          await doigt("touchStart", x, y); for (let k = 1; k <= 12; k++) { await doigt("touchMove", x, y - 20 * k); await pause(16); } await doigt("touchEnd");
+          return ecart();
+        };
+        const g2 = await cadrer(); await pause(200);
+        const px = await glisserHaut(g2.x + g2.l / 2, g2.y + g2.h / 2), sansBulle = !(await bulle()).v;
+        const temoin = px > 100 ? "" : `, ${await (async () => { await page.evaluate(() => scrollTo(0, 0)); return glisserHaut(20, 420); })()} px hors du graphique`;
+        verifier(px > 100 && sansBulle, c, `glisser vers le haut sur le graphique fait défiler la page (${px} px${temoin})`);
       }
       // Page tout en haut quand le graphique y est visible : aucun défilement n'aide à effacer la bulle
       let g3 = await cadrer(); if (niveau === "debutant") g3 = await page.evaluate((s) => { scrollTo(0, 0); const r = document.querySelector(s).getBoundingClientRect(); return { x: r.left, y: r.top - r.height / 2 + 60, l: r.width, h: r.height }; }, sel);
