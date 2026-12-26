@@ -1,8 +1,13 @@
 // Tests de l'évaluation de l'assistant (eval/SPEC.md). Aucun appel d'IA : les envois visent un faux serveur local. node --test eval/test_eval.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { chargerQuestions, estMasquee, validerQuestions } from "./questions.mjs";
+import { lancerCampagne, lireReponses } from "./campagne.mjs";
 import { envoyer } from "./envoi.mjs";
 import { mesurerRecherche } from "./recherche.mjs";
 import { construireContexte, empreinte, preparer } from "./requetes.mjs";
@@ -173,4 +178,78 @@ test("envoyer : serveur éteint, trop lent ou distant", async () => {
   await s.fermer();
   assert.equal((await envoyer(s.base, {})).code, "serveur");
   await assert.rejects(envoyer("https://briceperrout.github.io", {}), /local/);
+});
+
+// ---------------------------------------------------------------- campagne
+const MODELE = (corps) => (corps.modeApprofondi ? "o3" : "gpt-5.4-mini");
+const repondreBien = (corps, res) => flux(res, MODELE(corps), "150 000 € [PEA](#fiche-pea)\n[[SUGGESTION:Et après ?]]\n[[SUGGESTION:Et avant ?]]");
+/** Dossier vide, faux serveur et 2 questions : 16 réponses attendues, dont 14 par le serveur. */
+async function essai(t, repondre) {
+  const dossier = mkdtempSync(join(tmpdir(), "eval-")), s = await fauxServeur(repondre);
+  t.after(async () => { await s.fermer(); rmSync(dossier, { recursive: true, force: true }); });
+  const deux = [question("pea-plafond"), question("faux-pea-chiffres")];
+  return { dossier, recues: s.recues, fichier: join(dossier, "reponses.jsonl"), lancer: (o) => lancerCampagne({ questions: deux, ctx, dossier, base: s.base, pause: 0, journal: () => {}, ...o }) };
+}
+const cles = (lignes) => new Set(lignes.map((l) => `${l.id} ${l.configuration} ${l.passage}`)).size;
+
+test("campagne : interrompue puis reprise, sans doublon ni manque", async (t) => {
+  const c = await essai(t, repondreBien);
+  assert.deepEqual(await c.lancer({ max: 5 }), { ecrites: 5, restantes: 11, arrets: {} });
+  assert.deepEqual(await c.lancer(), { ecrites: 11, restantes: 0, arrets: {} });
+  assert.deepEqual(await c.lancer(), { ecrites: 0, restantes: 0, arrets: {} });
+  const lignes = lireReponses(c.dossier);
+  assert.deepEqual([lignes.length, cles(lignes), c.recues.length], [16, 16, 14]);
+  const l = lignes.find((x) => x.configuration === "normal" && x.id === "faux-pea-chiffres");
+  assert.deepEqual([l.texte, l.suggestions, l.modele, l.lente, l.montants], ["150 000 € [PEA](#fiche-pea)", ["Et après ?", "Et avant ?"], "gpt-5.4-mini", false, { M1: 200000 }]);
+  assert.ok(l.brut.includes("[[SUGGESTION:") && l.requete.systeme && l.commit && l.le);
+  assert.deepEqual(lignes.filter((x) => x.configuration === "local").map((x) => [x.modele, x.requete]), [["local", null], ["local", null]]);
+});
+test("campagne : ligne coupée par un arrêt brutal", async (t) => {
+  const c = await essai(t, repondreBien);
+  await c.lancer({ max: 6 });
+  writeFileSync(c.fichier, readFileSync(c.fichier).subarray(0, -20));
+  assert.equal(lireReponses(c.dossier).length, 5);
+  await c.lancer();
+  const lignes = lireReponses(c.dossier);
+  assert.deepEqual([lignes.length, cles(lignes)], [16, 16]);
+});
+test("campagne : une ligne abîmée au milieu est signalée, pas ignorée", async (t) => {
+  const c = await essai(t, repondreBien);
+  await c.lancer({ max: 3 });
+  writeFileSync(c.fichier, readFileSync(c.fichier, "utf8").replace(/^\{/, ""));
+  await assert.rejects(c.lancer(), /ligne 1/);
+});
+test("campagne : o3 remplacé par le modèle rapide", async (t) => {
+  const repli = "gpt-5.4-mini (raisonnement élevé · quota o3 préservé)";
+  const c = await essai(t, (corps, res) => flux(res, corps.modeApprofondi ? repli : "gpt-5.4-mini", "Oui, 150 000 €"));
+  const r = await c.lancer(), lignes = lireReponses(c.dossier);
+  assert.deepEqual([r.ecrites, r.restantes, Object.keys(r.arrets)], [14, 2, ["approfondi"]]);
+  assert.ok(r.arrets.approfondi.includes(repli));
+  assert.deepEqual([lignes.filter((l) => l.configuration === "approfondi").length, c.recues.filter((x) => x.corps.modeApprofondi).length], [0, 1]);
+});
+test("campagne : quota rapide atteint", async (t) => {
+  const c = await essai(t, refus(429, "quota_journalier")), r = await c.lancer();
+  assert.deepEqual([r.ecrites, r.restantes, Object.keys(r.arrets), c.recues.length], [2, 14, ["normal", "sans-extraits", "approfondi"], 3]);
+});
+test("campagne : une erreur passagère, puis une panne", async (t) => {
+  const passagere = await essai(t, (corps, res, n) => (n === 1 ? refus(502, "openai_500")(corps, res) : repondreBien(corps, res)));
+  assert.equal((await passagere.lancer()).restantes, 0);
+  assert.deepEqual([cles(lireReponses(passagere.dossier)), passagere.recues.length], [16, 15]);
+  const panne = await essai(t, refus(502, "openai_500")), r = await panne.lancer();
+  assert.deepEqual([r.ecrites, r.restantes, panne.recues.length], [2, 14, 6]);
+  assert.match(r.arrets.tout, /openai_500/);
+  const sansCle = await essai(t, refus(503, "no_key"));
+  assert.match((await sansCle.lancer()).arrets.tout, /no_key/);
+  assert.equal(sansCle.recues.length, 1);
+});
+test("campagne : requêtes changées ou campagne déjà ouverte", async (t) => {
+  const c = await essai(t, repondreBien), verrou = join(c.dossier, "verrou");
+  await c.lancer({ max: 4 });
+  await assert.rejects(c.lancer({ ctx: { ...ctx, res: null, profil: { ...ctx.profil, age: 50 } } }), /empreinte/);
+  writeFileSync(verrou, String(process.pid));
+  await assert.rejects(c.lancer(), /en cours/);
+  assert.equal(lireReponses(c.dossier).length, 4);
+  writeFileSync(verrou, String(spawnSync(process.execPath, ["-e", ""]).pid)); // processus déjà terminé
+  assert.equal((await c.lancer()).restantes, 0);
+  assert.equal(cles(lireReponses(c.dossier)), 16);
 });
