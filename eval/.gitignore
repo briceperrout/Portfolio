@@ -1,2 +1,5 @@
-# Le dépôt ignore tous les .json (sauvegardes personnelles) : seules les questions de l'évaluation sont suivies
+# Le dépôt ignore tous les .json (sauvegardes personnelles) : seuls les questions et le profil fictif sont suivis
 !questions.json
+!profil.json
+# Réponses brutes des campagnes
+resultats/

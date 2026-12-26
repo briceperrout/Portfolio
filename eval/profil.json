@@ -1,0 +1,149 @@
+{
+  "age": 41,
+  "salaireNetMensuel": 3200,
+  "epargneMensuelle": 1000,
+  "depensesMensuelles": 2200,
+  "tmi": "30",
+  "pays": "FR",
+  "statutPro": "stable",
+  "eligibleLEP": false,
+  "creditsMensuels": 0,
+  "credits": [],
+  "comptesEtrangers": [],
+  "tauxChange": {},
+  "scpiDetail": {
+    "partEtrangere": 0,
+    "impotEtranger": 0,
+    "delaiJouissanceMois": null
+  },
+  "futur": {
+    "actif": false,
+    "age": 40,
+    "capital": null,
+    "salaire": null,
+    "epargne": null
+  },
+  "proprietaire": false,
+  "loyerMensuel": 900,
+  "placements": {
+    "livretA": 15000,
+    "ldds": 0,
+    "livretBancaire": 0,
+    "assuranceVie": 20000,
+    "assuranceVieUC": 0,
+    "pea": 30000,
+    "cto": 10000,
+    "orPhysique": 0,
+    "plateformeCrypto": 0,
+    "coldWallet": 0,
+    "scpi": 0,
+    "per": 8000,
+    "pel": 0
+  },
+  "pea": {
+    "ouvert": true,
+    "dateOuverture": "2023-03",
+    "versements": 26000,
+    "etablissement": "Banque traditionnelle"
+  },
+  "assuranceVie": {
+    "ouverte": true,
+    "dateOuverture": "2019-06",
+    "type": "Banque traditionnelle"
+  },
+  "projetRP": {
+    "actif": false,
+    "prix": 320000,
+    "type": "ancien",
+    "imperatif": false,
+    "horizonAnnees": 3,
+    "aideFamiliale": 0,
+    "ageChoisi": null,
+    "departement": "",
+    "commune": "",
+    "typeLogement": "appartement",
+    "surface": null,
+    "ptz": {
+      "actif": false,
+      "zone": "B1",
+      "tranche": 2,
+      "typeOperation": "collectifNeuf",
+      "personnes": null,
+      "travauxPctCout": 0
+    },
+    "loyerEquivalent": null,
+    "chargesCoproMensuelles": null
+  },
+  "salaireDans10Ans": null,
+  "rythmeReequilibrage": "",
+  "avPartEuros": 100,
+  "logement": {
+    "usage": "rp",
+    "origine": "achat",
+    "part": 100,
+    "valeur": null,
+    "creditRestant": 0,
+    "tauxCredit": 1.3,
+    "assuranceCredit": 0,
+    "finCredit": null,
+    "departement": "",
+    "commune": "",
+    "typeLogement": "appartement",
+    "surface": null
+  },
+  "abondement": {
+    "acces": "?",
+    "actif": false,
+    "plan": "pereco",
+    "taux": null,
+    "plafond": null,
+    "interessement": null,
+    "placer": true,
+    "surInteressement": false
+  },
+  "independant": {
+    "forme": "",
+    "ca": 0,
+    "resultat": 0,
+    "remunerationNette": 0,
+    "capital": 0,
+    "distribution": 100,
+    "vl": false
+  },
+  "foyer": {
+    "actif": false,
+    "statut": "marie"
+  },
+  "conjoint": {
+    "prenom": "",
+    "age": 31,
+    "salaireNetMensuel": 2400,
+    "pea": {
+      "ouvert": false,
+      "versements": 0,
+      "etablissement": ""
+    }
+  },
+  "succession": {
+    "union": "mariage",
+    "regime": "communaute_legale",
+    "optionConjoint": "auto",
+    "donationDernierVivant": false,
+    "enfantsNonCommuns": 0,
+    "testament": false,
+    "enfantMineurAuFoyer": false,
+    "biensPropres": 0,
+    "patrimoineConjointPropre": 0,
+    "clauseAV": "conjoint_puis_enfants",
+    "quotiteAssuranceEmprunteur": 100,
+    "donationAnterieure": {
+      "annee": null,
+      "montantParEnfant": 0
+    },
+    "projetDonation": {
+      "valeur": 0,
+      "croissance": 3,
+      "annees": 15
+    }
+  }
+}

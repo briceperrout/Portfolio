@@ -3,6 +3,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { chargerQuestions, estMasquee, validerQuestions } from "./questions.mjs";
 import { mesurerRecherche } from "./recherche.mjs";
+import { construireContexte, empreinte, preparer } from "./requetes.mjs";
+import { preparerRequeteCloud, repondreLocal } from "../assistant.js";
 import { contientChiffre } from "./verifier.mjs";
 
 // ---------------------------------------------------------------- chiffres
@@ -98,4 +100,32 @@ test("recherche : pas de recul sur les questions validées", () => {
   const validees = chargerQuestions().filter((q) => q.valide), { trouves, total } = mesurerRecherche(validees).fiche;
   assert.ok(total >= 16, `${total} question(s) validée(s) avec une fiche attendue`);
   assert.ok(trouves / total >= PLANCHER_FICHES, `bonne fiche trouvée : ${trouves} sur ${total}`);
+});
+
+// ---------------------------------------------------------------- profil et requêtes
+const ctx = construireContexte(), question = (id) => chargerQuestions().find((q) => q.id === id);
+test("profil fictif : comptes attendus, ni PEL ni or", () => {
+  const p = ctx.profil.placements;
+  for (const k of ["livretA", "assuranceVie", "pea", "cto", "per"]) assert.ok(p[k] > 0, k);
+  assert.ok(!p.pel && !p.orPhysique);
+  assert.throws(() => construireContexte({ age: "abc" }), /profil/);
+});
+test("preparer : la requête de l'application, avec ou sans extraits", () => {
+  const q = question("pea-plafond"), normal = preparer(q, "normal", ctx).requete, sans = preparer(q, "sans-extraits", ctx).requete;
+  assert.deepEqual(normal, preparerRequeteCloud(q.question, [{ role: "user", texte: q.question }], ctx).requete);
+  assert.ok(normal.systeme.includes("### PEA") && !sans.systeme.includes("### ") && sans.systeme.includes("(aucun extrait pertinent"));
+  assert.deepEqual({ ...sans, systeme: "" }, { ...normal, systeme: "" });
+  assert.equal(preparer(q, "approfondi", ctx).requete.modeApprofondi, true);
+  assert.equal(preparer(q, "local", ctx).texte, repondreLocal(q.question, [{ role: "user", texte: q.question }], ctx));
+});
+test("preparer : le montant masqué reste lisible chez nous", () => {
+  const { requete, montants } = preparer(question("faux-pea-chiffres"), "normal", ctx);
+  assert.ok(requete.messages[0].content.includes("{M1}") && !JSON.stringify(requete.messages).includes("200 000"));
+  assert.deepEqual(montants, { M1: 200000 });
+});
+test("empreinte : change avec le profil ou la question, pas avec la référence", () => {
+  const qs = chargerQuestions(), autre = { ...ctx, res: null, profil: { ...ctx.profil, age: 50 } };
+  assert.equal(empreinte(qs, ctx), empreinte(qs.map((q) => ({ ...q, reference: "x" })), ctx));
+  assert.notEqual(empreinte(qs, ctx), empreinte(qs, autre));
+  assert.notEqual(empreinte(qs, ctx), empreinte([{ ...qs[0], question: "Autre ?" }, ...qs.slice(1)], ctx));
 });
