@@ -1,7 +1,7 @@
 // Règle d'architecture : une vue exporte rendre<Nom>() et monter<Nom>() (écouteurs, appelée une seule fois par app.js
 // au démarrage) et n'a aucun effet de bord au niveau module. Elle importe ui/commun.js et les modules métier, et des
 // fonctions (jamais de const/let) d'app.js : import circulaire sûr car ces fonctions sont hissées.
-import { $, clone, fusion, memo, etat, echapper, keur, proches, cle, docCourant, GEOM, graduation, PROFIL_VIDE, PROFIL_EXEMPLE } from "../ui/commun.js";
+import { $, ouvrirPli, suivrePlis, clone, fusion, memo, etat, echapper, keur, proches, cle, docCourant, GEOM, graduation, PROFIL_VIDE, PROFIL_EXEMPLE } from "../ui/commun.js";
 import { referenceSuivi, moisEntre, prevuA } from "../projection.js";
 import { releveDepuisImport, lireReleveColle, eur, pct, COMPTES_PRU, analyser, comparerReleve, etatReleve, calculerPRU } from "../moteur.js";
 import { nomVue, texteAuNiveau } from "../niveaux.js";
@@ -50,13 +50,13 @@ function blocCalendrier() {
   const choix = proches.auteur && proches.liste.length + proches.situations.length > 0
     ? `<label for="cal-vue" class="small">Afficher</label><select id="cal-vue" style="width:auto"><option value="profil" ${calendrier.vue === "profil" ? "selected" : ""}>Ce profil</option><option value="tous" ${calendrier.vue === "tous" ? "selected" : ""}>Tous mes proches</option></select>` : "";
   const exporter = `<button type="button" id="cal-export">Exporter pour un agenda (CSV)</button>`;
-  return `<section class="panneau"><h2>Prochaines échéances</h2>
+  return `<section class="panneau">${ouvrirPli("suivi-echeances", "Prochaines échéances", ev.length ? `Prochaine : ${quand(ev[0])}` : "Aucune", "h2")}
     <p class="note" style="margin:4px 0 10px">Dates clés des ${etat.brouillon.calendrier?.horizonAnnees ?? 15} prochaines années. « Vers » : date estimée à partir de l'âge.</p>
     ${choix || exporter ? `<div class="ligne-actions" style="margin-bottom:8px">${choix}${exporter}</div>` : ""}
     ${calendrier.message ? `<p class="small" style="margin:0 0 8px">${echapper(calendrier.message)}</p>` : ""}
     ${liste || '<p class="muted small">Aucune échéance à venir.</p>'}
     ${ev.length > 8 ? `<button type="button" class="lien" id="cal-tout">${calendrier.complet ? "Afficher moins" : `Voir les ${ev.length} échéances`}</button>` : ""}
-  </section>`;
+  </details></section>`;
 }
 
 // ---------------------------------------------------------------- suivi dans le temps
@@ -350,18 +350,18 @@ export function rendreSuivi() {
     <td class="m"><div class="saisie"><input type="number" min="0" max="100000000" step="10" data-releve="${id}" value="${Number(montants[id]) || 0}" aria-label="Solde ${echapper(env(id))}"><span>€</span></div></td></tr>`).join("");
 
   let html = `<div class="etape" style="margin:0"><p><b>Le suivi, chaque mois.</b> Tu recopies le solde de chaque compte ; le site compare au plan et te dit quoi verser le mois suivant.</p></div>
-  <section class="panneau"><h2>Comment ça marche</h2>
+  <section class="panneau">${ouvrirPli("suivi-mode", "Comment ça marche", "En 3 étapes", "h2")}
     <ol class="mode">
       <li>Une fois par mois (ou par trimestre), ouvre l'appli de chaque banque et recopie le solde de chaque compte dans « Noter un relevé » ci-dessous.</li>
       <li>Le site met à jour tes montants dans « Mon profil » et recalcule les versements du mois suivant pour continuer le ${lierTermes("rééquilibrage")}.</li>
       <li>Les graphiques montrent si ton patrimoine avance comme prévu, et comment chaque famille de comptes évolue.</li>
     </ol>
-    ${test ? `<p class="small" style="margin:12px 0 0"><span class="mode-test">Mode test</span> ${exemple
+  </details></section>
+  <section class="panneau"><h2>Noter un relevé · ${echapper(nom)}</h2>
+    ${test ? `<p class="small" style="margin:4px 0 10px"><span class="mode-test">Mode test</span> ${exemple
       ? "Profil « Exemple » : 12 mois de relevés fictifs sont déjà notés. Modifie les montants, note un relevé, supprime-en : rien n'est enregistré."
       : "Ces relevés ne sont pas enregistrés (profil non enregistré ou accès en lecture seule) : ils disparaîtront en quittant la page."}
       ${exemple ? `<button type="button" class="lien" id="btn-exemple-reset">Recommencer l'exemple</button>` : ""}</p>` : ""}
-  </section>
-  <section class="panneau"><h2>Noter un relevé · ${echapper(nom)}</h2>
     <p class="small" style="margin:4px 0 6px">${(() => {
       const er = etatReleve(releves, plan.calendrier?.frequenceReleveMois ?? 3, moisCourant());
       if (!er.dernier) return '<span class="niveau info">Premier relevé</span> Il servira de point de départ pour comparer au plan.';
@@ -382,10 +382,10 @@ export function rendreSuivi() {
     </details>
     <div id="releve-apercu" aria-live="polite">${htmlApercuReleve()}</div>
     <div class="ligne-actions" style="margin-top:10px">
-      <button type="button" class="principal" id="btn-releve">Noter ce relevé</button>
+      <button type="button" class="principal" id="btn-releve"${messageSuivi ? ' aria-describedby="suivi-message"' : ""}>Noter ce relevé</button>
       <button type="button" class="lien" id="releve-tous">${tousLesComptes ? "Masquer les comptes vides" : "Afficher tous les comptes"}</button>
     </div>
-    ${messageSuivi ? `<p class="small" style="margin:8px 0 0">${echapper(messageSuivi)}</p>` : ""}
+    ${messageSuivi ? `<p class="small" id="suivi-message" style="margin:8px 0 0">${echapper(messageSuivi)}</p>` : ""}
   </section>`;
 
   html += `<div id="suivi-mois-prochain">${htmlMoisProchain()}</div>`;
@@ -426,11 +426,11 @@ export function rendreSuivi() {
         <td class="m">${c.verse == null ? '<span class="muted" title="Il faut un fichier avec les versements cumulés, ou au moins deux relevés">inconnu</span>' : `${eur(c.verse)}${c.estime ? ' <span class="small muted">estimé</span>' : ""}`}</td>
         <td class="m">${fmtPV(c.pv)}</td><td class="m">${fmtPct(c.pvPct)}</td></tr>`).join("");
       const T = pruRes.total;
-      html += `<section class="panneau"><h2>Prix de revient et plus-values latentes</h2>
+      html += `<section class="panneau">${ouvrirPli("suivi-pru", "Prix de revient et plus-values latentes", T?.pv != null ? `${T.pv >= 0 ? "+" : "−"}${eur(Math.abs(T.pv))}` : "À compléter", "h2")}
         <p class="note" style="margin:4px 0 8px">Part de ton argent versé (le capital) et gains ou pertes non réalisés sur tes comptes de bourse et d'assurance-vie.</p>
         <div class="table-wrap"><table class="col-fixe"><thead><tr><th>Compte</th><th class="m">Valeur actuelle</th><th class="m">Capital versé</th><th class="m">Plus-value latente</th><th class="m">%</th></tr></thead><tbody>${lignesPRU}</tbody>
         ${T ? `<tfoot><tr><td><b>Total${T.complet ? "" : " (comptes connus)"}</b></td><td class="m">${eur(T.solde)}</td><td class="m">${eur(T.verse)}</td><td class="m"><b>${fmtPV(T.pv)}</b></td><td class="m">${fmtPct(T.pvPct)}</td></tr></tfoot>` : ""}</table></div>
-        <p class="note" style="margin:8px 0 0">Le capital versé est celui de ton fichier (colonne « versements cumulés ») quand il existe. Sinon il est <b>estimé</b> : solde du premier relevé, plus les versements prévus par le plan depuis. Importe un fichier avec les versements cumulés pour un chiffre exact. Gains avant impôt et prélèvements sociaux.</p></section>`;
+        <p class="note" style="margin:8px 0 0">Le capital versé est celui de ton fichier (colonne « versements cumulés ») quand il existe. Sinon il est <b>estimé</b> : solde du premier relevé, plus les versements prévus par le plan depuis. Importe un fichier avec les versements cumulés pour un chiffre exact. Gains avant impôt et prélèvements sociaux.</p></details></section>`;
     }
 
     // Évolution par compte
@@ -442,11 +442,11 @@ export function rendreSuivi() {
       return `<tr><td><span class="pastille" style="background:var(${familleDe(id).couleur})"></span>${lienFiche(plan.enveloppes[id].fiche, env(id)) || echapper(env(id))}</td>
         ${avant ? `<td class="m">${eur(a)}</td>` : ""}<td class="m">${eur(v)}</td>${avant ? `<td class="m">${fmt(v - a)}</td>` : ""}<td class="m">${eur(c)}</td><td class="m">${fmt(c - v)}</td></tr>`;
     }).join("");
-    html += `<section class="panneau"><h2>Évolution compte par compte</h2>
+    html += `<section class="panneau">${ouvrirPli("suivi-comptes", "Évolution compte par compte", avant ? `${der.total >= avant.total ? "+" : "−"}${eur(Math.abs(der.total - avant.total))} depuis ${libMois(avant.date)}` : `${idsTable.length} compte${idsTable.length > 1 ? "s" : ""}`, "h2")}
       <p class="note" style="margin:4px 0 8px">Chaque barre est un relevé, découpée par famille de comptes. Survole une barre pour le détail.</p>
       ${graphiqueComptes(releves)}
       <div class="table-wrap" style="margin-top:12px"><table class="col-fixe"><thead><tr><th>Compte</th>${avant ? `<th class="m">${libMois(avant.date)}</th>` : ""}<th class="m">${libMois(der.date)}</th>${avant ? '<th class="m">Variation</th>' : ""}<th class="m">Cible du plan</th><th class="m">Reste à faire</th></tr></thead><tbody>${lignesComptes}</tbody></table></div>
-      <p class="note" style="margin:8px 0 0">« Reste à faire » : ce qu'il manque (+) ou ce qu'il y a en trop (−) sur chaque compte par rapport à la cible d'aujourd'hui. L'épargne des prochains mois le comble petit à petit.</p></section>`;
+      <p class="note" style="margin:8px 0 0">« Reste à faire » : ce qu'il manque (+) ou ce qu'il y a en trop (−) sur chaque compte par rapport à la cible d'aujourd'hui. L'épargne des prochains mois le comble petit à petit.</p></details></section>`;
 
     const lignes = releves.slice().reverse().map((r) => {
       const q = prevuA(ref, moisEntre(ref.date, r.date));
@@ -455,11 +455,11 @@ export function rendreSuivi() {
         <td class="m">${e == null ? "—" : `<span class="${e >= 0 ? "ecart-plus" : "ecart-moins"}">${e >= 0 ? "+" : "−"}${eur(Math.abs(e))}</span>`}</td>
         <td class="m"><button type="button" class="lien" data-suppr-releve="${r.date}" aria-label="Supprimer le relevé de ${libMois(r.date)}">Supprimer</button></td></tr>`;
     }).join("");
-    html += `<section class="panneau"><h2>Tous les relevés</h2>
+    html += `<section class="panneau">${ouvrirPli("suivi-releves", "Tous les relevés", `${releves.length} relevé${releves.length > 1 ? "s" : ""}`, "h2")}
         <div class="table-wrap" style="margin-top:8px"><table class="col-fixe"><thead><tr><th>Mois</th><th class="m">Total réel</th><th class="m">Prévu</th><th class="m">Écart</th><th><span class="sr">Action</span></th></tr></thead><tbody>${lignes}</tbody></table></div>
         <p class="note" style="margin:10px 0 0">La prévision part du relevé de ${libMois(ref.date)}, avec le plan de l'époque. Après un changement de plan ou un gros événement (achat, héritage), recale-la sur le dernier relevé.
         <button type="button" class="lien" id="btn-recaler">Recaler la prévision sur le dernier relevé</button></p>
-      </section>`;
+      </details></section>`;
   } else {
     html += `<section class="panneau"><p class="muted" style="margin:0">Aucun relevé pour l'instant. Le premier relevé fixe le point de départ de la prévision ; les suivants montrent si ton patrimoine avance comme prévu.</p></section>`;
   }
@@ -473,6 +473,7 @@ export function ouvrirSuivi() { messageSuivi = ""; rendreSuivi(); }
 
 // Écouteurs de l'onglet Suivi (relevés, fichier déposé, calendrier), attachés une seule fois au démarrage par app.js
 export function monterSuivi() {
+  suivrePlis($("#contenu-suivi"));
   $("#contenu-suivi").addEventListener("change", (e) => { if (e.target.id === "cal-vue") { calendrier.vue = e.target.value; calendrier.message = ""; rendreSuivi(); } });
   $("#contenu-suivi").addEventListener("click", async (e) => {
     if (e.target.id === "cal-tout") { calendrier.complet = !calendrier.complet; rendreSuivi(); }

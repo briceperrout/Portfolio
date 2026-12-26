@@ -16,7 +16,7 @@ import { detecterAlertes } from "./alertes.js";
 import { creditsMensuelsDe } from "./credits.js";
 import { NIVEAUX, INFOS_NIVEAUX, visible, reglagesAvancesActifs, niveauLePlusBas, nomVue, nomCourt, libelleOnglet, suiteVue, texteAuNiveau, niveauAProposer } from "./niveaux.js";
 
-import { $, suivreSauvegarde, ouvrirPli, poserCle, suivrePlis, surveillerTableaux, clone, lire, ecrire, fusion, memo, cleProfilCourant, horsSauvegarde, keur, etat, echapper, DEPART_DEFAUT, PTZ_DEFAUT, SUCCESSION_DEFAUT, PROFIL_EXEMPLE, PROFIL_VIDE, proches, cle, docCourant, icone, changerIcone, GEOM, majGeometrie, graduation, repereAge, ORDRE, COULEUR, TYPES_EV, validerProfil, migrerPlan, decrireCorrections, mettreDeCoteIllisibles, copiesIllisibles, verifierNombre, BORNES_PROFIL } from "./ui/commun.js";
+import { $, suivreSauvegarde, ouvrirPli, poserCle, suivrePlis, garderFocus, surveillerTableaux, clone, lire, ecrire, fusion, memo, cleProfilCourant, horsSauvegarde, keur, etat, echapper, DEPART_DEFAUT, PTZ_DEFAUT, SUCCESSION_DEFAUT, PROFIL_EXEMPLE, PROFIL_VIDE, proches, cle, docCourant, icone, changerIcone, GEOM, majGeometrie, graduation, repereAge, ORDRE, COULEUR, TYPES_EV, validerProfil, migrerPlan, decrireCorrections, mettreDeCoteIllisibles, copiesIllisibles, verifierNombre, BORNES_PROFIL } from "./ui/commun.js";
 import { monterSaisie, lireSaisieNumerique, saisieNumerique, brutDe, uniteDe, bornesDe } from "./ui/saisie.js";
 import { monterDonnees, exporterDonnees, rendreEtatSauvegarde } from "./ui/donnees.js";
 import { donneesBrutes } from "./ui/secours.js";
@@ -566,6 +566,7 @@ const ACTIONS_DEBUTANT = 3; // actions affichées d'emblée en débutant
 let niveauPlis = null;
 let autresActionsOuvertes = false; // le <details> des autres actions reste ouvert d'un rendu à l'autre
 suivrePlis($("#resultats"));
+garderFocus($("#contenu"));
 surveillerTableaux($("#contenu"));
 // Lien d'évitement : l'adresse désigne la vue affichée, elle ne doit donc pas changer
 document.querySelector(".evitement").addEventListener("click", (e) => { e.preventDefault(); $("#contenu").focus(); });
@@ -1026,7 +1027,14 @@ $("#selecteur-niveau").addEventListener("keydown", (e) => {
 });
 // Les champs masqués (détail des comptes, regroupement débutant) doivent être à jour dès qu'un niveau les révèle
 document.addEventListener("niveau:change", () => { remplirProfil(); afficherAlertes(); });
-document.addEventListener("click", (e) => { const b = e.target.closest("[data-aller-niveau]"); if (b) appliquerNiveau(b.dataset.allerNiveau); });
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-aller-niveau]"); if (!b) return;
+  appliquerNiveau(b.dataset.allerNiveau);
+  if (!b.isConnected || b.checkVisibility()) return;
+  // Le bloc du bouton est remplacé par le suivant : le clavier passe à son premier champ
+  const suite = [...document.querySelectorAll("#contenu :is(input, select, button, summary)")].find((x) => x.checkVisibility() && b.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING);
+  /** @type {HTMLElement | undefined} */ (suite)?.focus();
+});
 $("#badge-avances-voir").addEventListener("click", () => {
   appliquerNiveau($("#badge-avances").dataset.niveauCible || "avance");
   if (location.hash.split("?")[0] !== "#mon-profil") location.hash = "#mon-profil"; else window.scrollTo(0, 0);
@@ -1131,8 +1139,11 @@ monterDecouverte(); // parcours Découverte (ui/decouverte.js), posé à cet end
 monterSuivi(); // écouteurs de la vue Suivi et du calendrier (vues/suivi.js), attachés à cet endroit comme avant le découpage
 
 // ---------------------------------------------------------------- réglages du plan
+// cle : le réglage principal du groupe, affiché dans le titre de la section repliée
+const nb = (x) => (Number.isFinite(x) ? x.toLocaleString("fr-FR", { maximumFractionDigits: 2 }) : "—");
 const GROUPES = [
-  { titre: "Épargne de sécurité", aide: "Montant retenu : le plus grand des trois critères, puis limité par le plafond. Laisser vide pour ignorer.", champs: [
+  { id: "securite", titre: "Épargne de sécurité", cle: (p) => [p.securite.moisDepenses ? `${p.securite.moisDepenses} mois de dépenses` : "", `${eur(p.securite.minimum ?? 0)} au moins`].filter(Boolean).join(", "),
+    aide: "Montant retenu : le plus grand des trois critères, puis limité par le plafond. Laisser vide pour ignorer.", champs: [
     { c: "securite.minimum", l: "Minimum", u: "€" },
     { c: "securite.pourcentCapital", l: "Part du capital", u: "%" },
     { c: "securite.moisDepenses", l: "Mois de dépenses", u: "mois", vide: true },
@@ -1141,10 +1152,12 @@ const GROUPES = [
     { c: "securite.moisDepensesSelonStatut.independant", l: "Indépendant : au moins", u: "mois" },
     { c: "securite.moisDepensesSelonStatut.precaire", l: "CDD, intérim : au moins", u: "mois" },
   ] },
-  { titre: "Profils de risque", aide: "Chaque proche choisit son profil dans « Mon profil ». Part prudente : % du capital placé d'emblée en assurance-vie et obligations. Décalage : années ajoutées à l'âge de départ de la prudence (négatif = plus tôt). Coefficients appliqués aux % des paliers.", special: "risque", champs: [
+  { id: "risque", titre: "Profils de risque", cle: (p) => `Par défaut : ${p.profilsRisque[p.profilsRisque.defaut]?.libelle ?? "à choisir"}`,
+    aide: "Chaque proche choisit son profil dans « Mon profil ». Part prudente : % du capital placé d'emblée en assurance-vie et obligations. Décalage : années ajoutées à l'âge de départ de la prudence (négatif = plus tôt). Coefficients appliqués aux % des paliers.", special: "risque", champs: [
     { c: "profilsRisque.defaut", l: "Profil par défaut", type: "choix", options: Object.keys(PLAN.profilsRisque).filter((k) => k !== "defaut").map((k) => [k, PLAN.profilsRisque[k].libelle]) },
   ] },
-  { titre: "Retraite publique (estimation)", aide: "Paramètres de l'estimation de la retraite publique dans l'onglet Retraite (salarié du privé). Âge légal et trimestres pour les nés à partir de 1969 ; les générations précédentes suivent le tableau de la fiche.", champs: [
+  { id: "retraite", titre: "Retraite publique (estimation)", cle: (p) => `${nb(p.retraitePublique.ageLegal)} ans, ${nb(p.retraitePublique.trimestresRequis)} trimestres`,
+    aide: "Paramètres de l'estimation de la retraite publique dans l'onglet Retraite (salarié du privé). Âge légal et trimestres pour les nés à partir de 1969 ; les générations précédentes suivent le tableau de la fiche.", champs: [
     { c: "retraitePublique.ageLegal", l: "Âge légal", u: "ans" },
     { c: "retraitePublique.trimestresRequis", l: "Trimestres pour le taux plein", u: "trim." },
     { c: "retraitePublique.ageTauxPlein", l: "Taux plein automatique", u: "ans" },
@@ -1154,14 +1167,16 @@ const GROUPES = [
     { c: "retraitePublique.netSurBrutSalaire", l: "Salaire net / brut", u: "%" },
     { c: "retraitePublique.netSurBrutPension", l: "Pension nette / brute", u: "%" },
   ] },
-  { titre: "Bitcoin : quand acheter", aide: "On n'achète que si le cours est au moins X % sous le record ; sinon l'argent prévu attend sur le livret. Le site ne peut pas vérifier le record : mets-le à jour après un nouveau plus haut, ou change la date de vérification s'il tient toujours. Passé le délai de validité après la date du record, la condition est suspendue et une alerte te demande de le vérifier.", champs: [
+  { id: "bitcoin", titre: "Bitcoin : quand acheter", cle: (p) => `${nb(p.bitcoin.baisseMinPourAcheter)} % sous le record`,
+    aide: "On n'achète que si le cours est au moins X % sous le record ; sinon l'argent prévu attend sur le livret. Le site ne peut pas vérifier le record : mets-le à jour après un nouveau plus haut, ou change la date de vérification s'il tient toujours. Passé le délai de validité après la date du record, la condition est suspendue et une alerte te demande de le vérifier.", champs: [
     { c: "bitcoin.recordDollars", l: "Record historique", u: "$" },
     { c: "bitcoin.dateRecord", l: "Date du record (AAAA-MM-JJ)", type: "texte" },
     { c: "bitcoin.recordVerifieLe", l: "Record vérifié le (AAAA-MM-JJ)", type: "texte" },
     { c: "bitcoin.baisseMinPourAcheter", l: "Acheter seulement si le cours est sous son record d'au moins", u: "%" },
     { c: "bitcoin.validiteRecordMois", l: "Record à revérifier après", u: "mois" },
   ] },
-  { titre: "Bourse : ce qu'on achète", aide: "Répartition de chaque versement destiné à la bourse (PEA, compte-titres, assurance-vie en unités de compte, PER). Affichée dans les mouvements du mois et la fiche PEA.", champs: [
+  { id: "bourse", titre: "Bourse : ce qu'on achète", cle: (p) => (p.investissementBourse ?? []).map((l) => `${nb(l.part)} %`).join(" et "),
+    aide: "Répartition de chaque versement destiné à la bourse (PEA, compte-titres, assurance-vie en unités de compte, PER). Affichée dans les mouvements du mois et la fiche PEA.", champs: [
     { c: "investissementBourse.0.nom", l: "Ligne 1", type: "texte" },
     { c: "investissementBourse.0.part", l: "Ligne 1 : part", u: "%" },
     { c: "investissementBourse.0.exemples", l: "Ligne 1 : exemples éligibles PEA", type: "texte" },
@@ -1169,31 +1184,37 @@ const GROUPES = [
     { c: "investissementBourse.1.part", l: "Ligne 2 : part", u: "%" },
     { c: "investissementBourse.1.exemples", l: "Ligne 2 : exemples éligibles PEA", type: "texte" },
   ] },
-  { titre: "Paliers de capital", aide: "Part du capital total par classe. La bourse reçoit le reste. Entre deux paliers, la répartition évolue progressivement.", special: "paliers" },
-  { titre: "Ajustement selon l'âge", aide: "À partir de l'âge de départ, des points de % passent chaque année des classes risquées vers l'assurance-vie et les obligations.", champs: [
+  { id: "paliers", titre: "Paliers de capital", cle: (p) => `${p.paliers.length} palier${p.paliers.length > 1 ? "s" : ""}`,
+    aide: "Part du capital total par classe. La bourse reçoit le reste. Entre deux paliers, la répartition évolue progressivement.", special: "paliers" },
+  { id: "age", titre: "Ajustement selon l'âge", cle: (p) => `Dès ${nb(p.age.ageDebut)} ans`,
+    aide: "À partir de l'âge de départ, des points de % passent chaque année des classes risquées vers l'assurance-vie et les obligations.", champs: [
     { c: "age.ageDebut", l: "Âge de départ", u: "ans" },
     { c: "age.pointsParAn", l: "Points basculés par an", u: "pts", pas: 0.5 },
     { c: "age.maxPoints", l: "Maximum basculé", u: "pts" },
     { c: "age.vitesseRelative.bitcoin", l: "Vitesse de réduction du bitcoin", u: "×", pas: 0.5 },
     { c: "age.vitesseRelative.bourse", l: "Vitesse de réduction de la bourse", u: "×", pas: 0.5 },
   ] },
-  { titre: "Protection de l'apport", aide: "Part de l'apport mise à l'abri selon le nombre d'années avant l'achat. Horizon vide = au-delà. Seule la part que l'épargne future ne couvrira pas est protégée ; sans date impérative, l'âge choisi (ou l'âge idéal) fixe le nombre d'années.", special: "apport", champs: [
+  { id: "apport", titre: "Protection de l'apport", cle: (p) => `${p.apport.protection.length} tranche${p.apport.protection.length > 1 ? "s" : ""}`,
+    aide: "Part de l'apport mise à l'abri selon le nombre d'années avant l'achat. Horizon vide = au-delà. Seule la part que l'épargne future ne couvrira pas est protégée ; sans date impérative, l'âge choisi (ou l'âge idéal) fixe le nombre d'années.", special: "apport", champs: [
     { c: "apport.horizonImperatifMax", l: "Achat impératif : dans au plus", u: "ans" },
     { c: "apport.partSiImperatif", l: "Achat impératif : part protégée", u: "%", pas: 5 },
   ] },
-  { titre: "Rééquilibrage des placements existants", aide: "L'épargne du mois comble d'abord les manques. Les excédents sont déplacés par petites étapes ; les écarts sous la tolérance sont ignorés.", champs: [
+  { id: "reequilibrage", titre: "Rééquilibrage des placements existants", cle: (p) => `Sur ${nb(p.reequilibrage.dureeMois)} à ${nb(p.reequilibrage.dureeMaxMois)} mois`,
+    aide: "L'épargne du mois comble d'abord les manques. Les excédents sont déplacés par petites étapes ; les écarts sous la tolérance sont ignorés.", champs: [
     { c: "reequilibrage.dureeMois", l: "Étaler les transferts sur au moins", u: "mois" },
     { c: "reequilibrage.dureeMaxMois", l: "et au plus (rythme automatique)", u: "mois" },
     { c: "reequilibrage.toleranceEuros", l: "Tolérance", u: "€", pas: 100 },
     { c: "reequilibrage.sansRetraitAvantAnnees.pea", l: "Aucun retrait du PEA avant", u: "ans" },
     { c: "reequilibrage.arbitrageInterne", l: "Arbitrer dans l'assurance-vie plutôt que racheter", type: "coche" },
   ] },
-  { titre: "Bitcoin, or et SCPI", aide: "Au-delà du maximum, le bitcoin quitte la plateforme pour un portefeuille matériel. L'or et les SCPI s'achètent par tranches : l'épargne attend sur le livret.", champs: [
+  { id: "achats", titre: "Bitcoin, or et SCPI", cle: (p) => `${eur(p.remplissage.bitcoin[0]?.max ?? 0)} au plus sur la plateforme`,
+    aide: "Au-delà du maximum, le bitcoin quitte la plateforme pour un portefeuille matériel. L'or et les SCPI s'achètent par tranches : l'épargne attend sur le livret.", champs: [
     { c: "remplissage.bitcoin.0.max", l: "Maximum gardé sur la plateforme", u: "€", pas: 500 },
     { c: "flux.seuilsAchat.or", l: "Tranche d'achat de l'or", u: "€", pas: 100 },
     { c: "flux.seuilsAchat.scpi", l: "Tranche d'achat des SCPI", u: "€", pas: 100 },
   ] },
-  { titre: "Hypothèses de projection", aide: "Rendements annuels moyens. Bourse, or, bitcoin et SCPI sont bruts ; livrets et assurance-vie sont nets. La volatilité fixe la largeur de l'éventail.", special: "rendements", champs: [
+  { id: "hypotheses", titre: "Hypothèses de projection", cle: (p) => `Bourse ${nb(p.hypotheses.rendements.bourse)} %, inflation ${nb(p.hypotheses.inflation)} %`,
+    aide: "Rendements annuels moyens. Bourse, or, bitcoin et SCPI sont bruts ; livrets et assurance-vie sont nets. La volatilité fixe la largeur de l'éventail.", special: "rendements", champs: [
     { c: "hypotheses.fraisEntree.scpi", l: "Frais d'entrée SCPI", u: "%" },
     { c: "hypotheses.inflation", l: "Inflation", u: "%", pas: 0.1 },
     { c: "hypotheses.correlations", id: "hyp-correlations", min: "avance", l: "Corrélations entre actifs", type: "choix", options: [["dynamiques", "Dynamiques (krachs communs)"], ["independantes", "Indépendantes (modèle simple)"]] },
@@ -1209,7 +1230,8 @@ const GROUPES = [
     { c: "hypotheses.valorisationImmobiliere", l: "Valorisation de la résidence", u: "%/an", pas: 0.1 },
     { c: "hypotheses.simulations", l: "Scénarios tirés au hasard", u: "", pas: 100 },
   ] },
-  { titre: "Fiscalité à la sortie", aide: `Part des gains prélevée si l'on vendait tout (règles ${MILLESIME} : flat tax ${enTaux(PFU)}, PEA de plus de 5 ans ${enTaux(PRELEVEMENTS.PS_CAPITAL)}, assurance-vie de plus de 8 ans ${enTaux(PRELEVEMENTS.IR_AV_8ANS)} + ${enTaux(PRELEVEMENTS.PS_PATRIMOINE)}, SCPI : TMI + ${enTaux(PRELEVEMENTS.PS_PATRIMOINE)}). À revérifier chaque année.`, champs: [
+  { id: "fiscalite", titre: "Fiscalité à la sortie", cle: (p) => `PEA ${nb(p.fiscalite.gains.pea)} %, compte-titres ${nb(p.fiscalite.gains.cto)} %`,
+    aide: `Part des gains prélevée si l'on vendait tout (règles ${MILLESIME} : flat tax ${enTaux(PFU)}, PEA de plus de 5 ans ${enTaux(PRELEVEMENTS.PS_CAPITAL)}, assurance-vie de plus de 8 ans ${enTaux(PRELEVEMENTS.IR_AV_8ANS)} + ${enTaux(PRELEVEMENTS.PS_PATRIMOINE)}, SCPI : TMI + ${enTaux(PRELEVEMENTS.PS_PATRIMOINE)}). À revérifier chaque année.`, champs: [
     { c: "fiscalite.gains.pea", l: "PEA (plus de 5 ans)", u: "%", pas: 0.1 },
     { c: "fiscalite.gains.cto", l: "Compte-titres", u: "%", pas: 0.1 },
     { c: "fiscalite.gains.assuranceVie", l: "Assurance-vie (plus de 8 ans)", u: "%", pas: 0.1 },
@@ -1220,7 +1242,8 @@ const GROUPES = [
     { c: "fiscalite.or.plusValue", l: "Or : taxe sur la plus-value", u: "%", pas: 0.1 },
     { c: "fiscalite.or.abattementParAnApres2Ans", l: "Or : abattement par an après 2 ans", u: "%", pas: 1 },
   ] },
-  { titre: "Achat de la résidence principale", aide: "Apport disponible = livrets au-dessus de l'épargne de sécurité, plus la part de l'épargne du mois mise de côté pour l'achat.", champs: [
+  { id: "achat", titre: "Achat de la résidence principale", cle: (p) => `Crédit à ${nb(p.achatRP.tauxCredit)} % sur ${nb(p.achatRP.dureeMaxAnnees)} ans au plus`,
+    aide: "Apport disponible = livrets au-dessus de l'épargne de sécurité, plus la part de l'épargne du mois mise de côté pour l'achat.", champs: [
     { c: "achatRP.partEpargneVersApport", l: "Épargne du mois mise de côté", u: "%", pas: 5 },
     { c: "achatRP.tauxEndettementMax", l: "Taux d'endettement max", u: "%" },
     { c: "achatRP.dureeMaxAnnees", l: "Durée max du prêt", u: "ans" },
@@ -1231,10 +1254,12 @@ const GROUPES = [
     { c: "achatRP.fraisNotairePourcent.neuf", l: "Frais de notaire (neuf)", u: "%", pas: 0.5 },
     { c: "achatRP.ageMaxFinPret", l: "Âge max en fin de prêt", u: "ans" },
   ] },
-  { titre: "Couple / foyer", aide: "Âge utilisé pour la répartition et les projections d'un couple. Le prêt, lui, est toujours limité par l'âge du plus âgé.", champs: [
+  { id: "foyer", titre: "Couple / foyer", cle: (p) => (p.foyer?.ageReference === "plus-age" ? "Âge du plus âgé" : "Moyenne des deux âges"),
+    aide: "Âge utilisé pour la répartition et les projections d'un couple. Le prêt, lui, est toujours limité par l'âge du plus âgé.", champs: [
     { c: "foyer.ageReference", l: "Âge de référence du foyer", type: "choix", options: [["moyenne", "Moyenne des deux âges"], ["plus-age", "Âge du plus âgé"]] },
   ] },
-  { titre: "PER (plan d'épargne retraite)", aide: "Le PER prend une part de l'épargne destinée à la bourse quand la tranche d'imposition est assez élevée. Plafonds de déduction 2026 à revérifier chaque année.", champs: [
+  { id: "per", titre: "PER (plan d'épargne retraite)", cle: (p) => `Dès la tranche à ${nb(p.per.tmiMin)} %`,
+    aide: "Le PER prend une part de l'épargne destinée à la bourse quand la tranche d'imposition est assez élevée. Plafonds de déduction 2026 à revérifier chaque année.", champs: [
     { c: "per.tmiMin", l: "PER conseillé à partir d'une TMI de", u: "%" },
     { c: "per.partEpargneSelonTMI.30", l: "Part de l'épargne mensuelle (TMI 30 %)", u: "%" },
     { c: "per.partEpargneSelonTMI.41", l: "Part de l'épargne mensuelle (TMI 41 %)", u: "%" },
@@ -1245,19 +1270,22 @@ const GROUPES = [
     { c: "per.reinvestirEconomie", l: "Réépargner l'économie d'impôt", type: "coche" },
     { c: "etablissements.per.recommande", l: "PER : ton choix (facultatif)", type: "texte" },
   ] },
-  { titre: "Calendrier et suivi", aide: "Échéances affichées dans l'onglet Suivi.", champs: [
+  { id: "calendrier", titre: "Calendrier et suivi", cle: (p) => `Un relevé tous les ${nb(p.calendrier.frequenceReleveMois)} mois`,
+    aide: "Échéances affichées dans l'onglet Suivi.", champs: [
     { c: "calendrier.moisRevue", l: "Mois de la revue annuelle (1 à 12)", u: "mois" },
     { c: "calendrier.frequenceReleveMois", l: "Un relevé de suivi tous les", u: "mois" },
     { c: "calendrier.horizonAnnees", l: "Échéances affichées sur", u: "ans" },
   ] },
-  { titre: "Établissements", aide: "Le site ne désigne aucun établissement. Si tu indiques le tien, il est cité comme ton choix. Listes séparées par des virgules ; les noms doivent correspondre aux choix proposés dans le formulaire.", champs: [
+  { id: "etablissements", titre: "Établissements", cle: (p) => [p.etablissements.pea?.recommande, p.etablissements.assuranceVie?.recommande].filter(Boolean).join(", ") || "Aucun choisi",
+    aide: "Le site ne désigne aucun établissement. Si tu indiques le tien, il est cité comme ton choix. Listes séparées par des virgules ; les noms doivent correspondre aux choix proposés dans le formulaire.", champs: [
     { c: "etablissements.pea.recommande", l: "PEA : ton établissement (facultatif)", type: "texte" },
     { c: "etablissements.pea.aConserver", l: "PEA : établissements aux frais bas", type: "liste" },
     { c: "etablissements.pea.choix", l: "PEA : choix du formulaire", type: "liste" },
     { c: "etablissements.assuranceVie.recommande", l: "Assurance-vie : ton contrat (facultatif)", type: "texte" },
     { c: "etablissements.assuranceVie.aConserver", l: "Assurance-vie : types à conserver", type: "liste" },
   ] },
-  { titre: "Assurance-vie et plafonds", aide: "Répartition de la part prudente, et plafonds de versement réglementaires (à mettre à jour si la loi change).", champs: [
+  { id: "av", titre: "Assurance-vie et plafonds", cle: (p) => `${nb(p.repartitionPrudent.fondsEuros)} % en fonds euros`,
+    aide: "Répartition de la part prudente, et plafonds de versement réglementaires (à mettre à jour si la loi change).", champs: [
     { c: "repartitionPrudent.fondsEuros", l: "Fonds euros", u: "%" },
     { c: "repartitionPrudent.obligations", l: "Obligations", u: "%" },
     { c: "enveloppes.livretA.plafond", l: "Plafond Livret A", u: "€" },
@@ -1268,7 +1296,8 @@ const GROUPES = [
     { c: "lep.seuilRFR1Part", l: "LEP : revenu fiscal max (1 part)", u: "€" },
     { c: "lep.seuilRFRCouple", l: "LEP : revenu fiscal max (couple)", u: "€" },
   ] },
-  { titre: "Résidence fiscale hors de France", aide: "Hors de France, PEA, PER, LEP, Livret A, LDDS et PEL ne reçoivent plus d'argent neuf (les comptes existants sont conservés), et les gains sont imposés au taux moyen du pays. Taux approximatifs, à vérifier sur place.", special: "pays" },
+  { id: "pays", titre: "Résidence fiscale hors de France", cle: (p) => `${Object.keys(p.residence?.pays ?? {}).filter((k) => k !== "FR").length} pays`,
+    aide: "Hors de France, PEA, PER, LEP, Livret A, LDDS et PEL ne reçoivent plus d'argent neuf (les comptes existants sont conservés), et les gains sont imposés au taux moyen du pays. Taux approximatifs, à vérifier sur place.", special: "pays" },
 ];
 
 // Bornes des Réglages du plan [min, max] : par unité, sauf exceptions nommées (premier motif qui correspond).
@@ -1347,11 +1376,19 @@ function rendreReglages() {
       if (f.type === "coche") return `<label class="coche"><input id="${id}" type="checkbox" data-chemin="${f.c}" data-coche="1" ${lire(plan, f.c) ? "checked" : ""}> ${f.l}</label>`;
       return `<div class="champ"><label for="${id}">${f.l}</label>${saisie(`id="${id}" data-chemin="${f.c}" ${f.vide ? 'data-vide="1" placeholder="—"' : ""} step="${f.pas ?? 1}" ${attrsBornes(f.c, f.u ?? "")}`, f.u, lire(plan, f.c))}</div>`;
     }).join("");
-    return `<section class="panneau groupe${g.special === "paliers" ? " large" : ""}"><h2>${g.titre}</h2><p class="aide">${g.aide}</p>${corps}${champs ? `<div class="champs" ${corps ? 'style="margin-top:14px"' : ""}>${champs}</div>` : ""}</section>`;
+    return `<section class="panneau groupe${g.special === "paliers" ? " large" : ""}">${ouvrirPli(`plan-${g.id}`, g.titre, echapper(cleGroupe(g, plan)), "h2")}<p class="aide">${g.aide}</p>${corps}${champs ? `<div class="champs" ${corps ? 'style="margin-top:14px"' : ""}>${champs}</div>` : ""}</details></section>`;
   }).join("");
   $("#reglages").innerHTML = html;
   appliquerDroitsPlan();
+  majBoutonPlis();
 }
+function cleGroupe(g, plan) { try { return g.cle(plan); } catch { return "À vérifier"; } } // plan partiel : la section reste ouvrable
+// Résumés des sections repliées ; un champ refusé dans une section se signale dans son titre
+function majClesPlan() {
+  for (const g of GROUPES) poserCle(`plan-${g.id}`, document.querySelector(`#reglages details[data-pli="plan-${g.id}"] [aria-invalid="true"]`) ? "⚠︎ À corriger" : cleGroupe(g, etat.brouillon));
+}
+const plisPlan = () => [...document.querySelectorAll("#reglages details.pli")];
+function majBoutonPlis() { $("#btn-deplier-plan").textContent = plisPlan().every((d) => d.open) ? "Tout replier" : "Tout déplier"; }
 
 // Lecture seule pour les proches : ils voient le plan sans pouvoir le modifier
 function appliquerDroitsPlan() {
@@ -1369,6 +1406,10 @@ function appliquerDroitsPlan() {
 
 function apresChangementPlan() { rendreChoixEtablissements(); rendreChoixProfil(); rendreStatut(); rendreResultats(); planifierTrajectoire(); }
 
+suivrePlis($("#reglages"));
+$("#reglages").addEventListener("toggle", majBoutonPlis, true);
+$("#btn-deplier-plan").addEventListener("click", () => { const L = plisPlan(), ouvrir = L.some((d) => !d.open); for (const d of L) d.open = ouvrir; majBoutonPlis(); });
+for (const type of ["input", "change", "focusout"]) $("#reglages").addEventListener(type, () => setTimeout(majClesPlan)); // après la vérification du champ
 $("#reglages").addEventListener("input", (e) => {
   if (!etat.auteur) return;
   const el = e.target; const plan = etat.brouillon;
@@ -1399,7 +1440,9 @@ $("#reglages").addEventListener("click", (e) => {
   else if (t.id === "ajout-tranche") plan.apport.protection.push({ horizonMaxAnnees: null, part: 0 });
   else if (t.dataset.supprTranche) plan.apport.protection.splice(+t.dataset.supprTranche, 1);
   else return;
+  const ajout = { "ajout-palier": `#pal-${plan.paliers.length - 1}-capital`, "ajout-tranche": `#app-${plan.apport.protection.length - 1}-h` }[t.id];
   rendreReglages(); apresChangementPlan();
+  $(ajout ?? (t.dataset.supprPalier ? "#ajout-palier" : "#ajout-tranche"))?.focus(); // la section est redessinée : le clavier garde sa place
 });
 
 // Boutons

@@ -682,7 +682,7 @@ export const pause = () => new Promise((r) => setTimeout(r, 0));
 // Sections repliables : un titre, son chiffre clé, le détail au clic. L'état ouvert survit aux nouveaux rendus.
 const plisOuverts = new Set();
 const insecable = (t) => t.replace(/ (k€|M€|€|%|ans)/g, "\u00a0$1");
-export const ouvrirPli = (id, titre, cle = "") => `<details class="pli" data-pli="${id}"${plisOuverts.has(id) ? " open" : ""}><summary><h3>${titre}</h3><span class="pli-cle" id="cle-${id}">${insecable(cle)}</span></summary>`;
+export const ouvrirPli = (id, titre, cle = "", h = "h3") => `<details class="pli" data-pli="${id}"${plisOuverts.has(id) ? " open" : ""}><summary><${h}>${titre}</${h}><span class="pli-cle" id="cle-${id}">${insecable(cle)}</span></summary>`;
 export const poserCle = (id, texte) => { const e = document.getElementById(`cle-${id}`); if (e) e.textContent = insecable(texte); };
 /** Un tableau à faire glisser se parcourt aussi au clavier : il reçoit le focus et un nom. */
 export function tableauxAuClavier(racine) {
@@ -705,6 +705,33 @@ export function surveillerTableaux(racine) {
 export function montrer(el) {
   for (let d = el?.closest("details"); d; d = d.parentElement?.closest("details")) d.open = true;
   el?.scrollIntoView({ block: "center" });
+}
+/**
+ * Page redessinée pendant qu'on y navigue au clavier ou au lecteur d'écran : si l'élément actif a disparu, le focus revient
+ * au même élément (par son id), sinon au titre du bloc le plus proche encore affiché. Sans cela, il repart en haut de la page.
+ * @param {HTMLElement} racine
+ */
+export function garderFocus(racine) {
+  let dernier = null;
+  racine.addEventListener("focusin", (e) => {
+    const el = /** @type {HTMLElement} */ (e.target), parents = [];
+    for (let p = el.parentElement; p && p !== racine; p = p.parentElement) parents.push(p);
+    dernier = { el, id: el.id, pli: /** @type {HTMLElement | null} */ (el.closest("details.pli"))?.dataset.pli, parents };
+  });
+  const essayer = (el) => { if (!el?.checkVisibility()) return false; el.focus({ preventScroll: true }); return document.activeElement === el; };
+  new MutationObserver(() => {
+    if (!dernier || dernier.el.isConnected || document.activeElement !== document.body) return;
+    const { id, pli, parents } = dernier; dernier = null;
+    if (id && essayer(document.getElementById(id))) return;
+    if (pli && essayer(racine.querySelector(`details[data-pli="${CSS.escape(pli)}"] > summary`))) return;
+    for (const p of parents) {
+      if (!p.isConnected) continue;
+      const cible = [...p.querySelectorAll("summary, h2, h3, button, a[href], input, select")].find((x) => x.checkVisibility() && !x.closest("summary :is(h2, h3)"));
+      if (!cible) continue;
+      if (/^H[23]$/.test(cible.tagName)) /** @type {HTMLElement} */ (cible).tabIndex = -1;
+      if (essayer(cible)) return;
+    }
+  }).observe(racine, { childList: true, subtree: true });
 }
 export function suivrePlis(racine) {
   racine.addEventListener("toggle", (e) => {

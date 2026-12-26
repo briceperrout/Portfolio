@@ -849,6 +849,74 @@ try {
     await ctx.close();
   }
 
+  // Pages longues : sections repliées, résumé dans le titre, rien de perdu au clavier ni au lecteur d'écran
+  {
+    const c = "pages longues (avancé, 375 px)";
+    const { ctx, page } = await nouvellePage(browser, "avance", c, { width: 375, height: 812 });
+    await page.goto(`${BASE}/`, { waitUntil: "load" });
+    await attendre(page, () => document.documentElement.dataset.demarre === "1");
+    for (const [ancre, max] of [["mon-plan", 2800], ["suivi", 4600], ["fiches", 4800]]) {
+      await page.evaluate((h) => { location.hash = h; }, ancre); await pause(900);
+      const h = await page.evaluate(() => Math.round([...document.querySelectorAll("main > section")].find((e) => e.checkVisibility()).getBoundingClientRect().height));
+      verifier(h <= max, c, `${ancre} : ${h} px de haut (au plus ${max})`);
+    }
+    await page.evaluate(() => { location.hash = "mon-plan"; }); await pause(500);
+    const plis = await page.$$eval("#reglages > section", (L) => L.map((s) => ({ t: s.querySelector("h2")?.textContent, cle: s.querySelector("details.pli:not([open]) > summary > .pli-cle")?.textContent.trim() ?? "" })));
+    verifier(plis.length >= 18 && plis.every((p) => p.t && p.cle && !/undefined|NaN|null/.test(p.cle)), c, `réglages repliés avec leur valeur (${plis.filter((p) => !p.cle || /undefined|NaN|null/.test(p.cle)).map((p) => p.t).join(" ; ")})`);
+    const securite = page.locator('details[data-pli="plan-securite"]'), paliers = page.locator('details[data-pli="plan-paliers"]');
+    verifier((await securite.count()) === 1 && (await paliers.count()) === 1, c, "sections du plan présentes");
+    if (await securite.count()) {
+      await securite.locator("summary").focus(); await page.keyboard.press("Enter"); await pause(150);
+      verifier(await securite.evaluate((d) => d.open), c, "une section s'ouvre au clavier");
+      const min = page.locator('[data-chemin="securite.minimum"]');
+      await min.fill("12000"); await pause(300);
+      verifier(/12\s000/.test(await securite.locator(".pli-cle").innerText()), c, "le résumé suit la valeur saisie");
+      await min.fill("-5"); await min.blur(); await pause(300);
+      verifier(/À corriger/.test(await securite.locator(".pli-cle").innerText()), c, "une valeur refusée se signale dans le titre");
+      await min.fill("10000"); await min.blur(); await pause(300);
+      verifier(!/À corriger/.test(await securite.locator(".pli-cle").innerText()), c, "le signal disparaît après correction");
+      await paliers.locator("summary").click(); await pause(150);
+      const n = await page.locator("[data-suppr-palier]").count();
+      await page.click("#ajout-palier"); await pause(300);
+      verifier(await paliers.evaluate((d) => d.open) && (await page.evaluate(() => document.activeElement?.id)) === `pal-${n}-capital`, c, "palier ajouté : section ouverte, curseur dans le nouveau palier");
+      await page.click(`[data-suppr-palier="${n}"]`); await pause(300);
+      verifier((await page.evaluate(() => document.activeElement?.id)) === "ajout-palier", c, "palier supprimé : le curseur reste dans la section");
+      await page.click("#btn-deplier-plan"); await pause(200);
+      verifier(!(await page.locator("#reglages details.pli:not([open])").count()) && /replier/i.test(await page.innerText("#btn-deplier-plan")), c, "« Tout déplier » ouvre toutes les sections");
+      await page.click("#btn-deplier-plan"); await pause(200);
+      verifier(!(await page.locator("#reglages details.pli[open]").count()), c, "« Tout replier » les referme");
+    }
+    await page.evaluate(() => { location.hash = "suivi"; }); await pause(700);
+    const suivi = await page.$$eval("#contenu-suivi details.pli:not([open]) > summary", (L) => L.map((s) => `${s.querySelector("h2")?.textContent}=${s.querySelector(".pli-cle")?.textContent.trim()}`));
+    verifier(suivi.length >= 5 && suivi.every((x) => !/^undefined|undefined$|NaN|=$/.test(x)), c, `Suivi : sections repliées avec leur résumé (${suivi.join(" ; ")})`);
+    verifier(await page.isVisible("#contenu-suivi .mode-test"), c, "Suivi : l'avertissement « Mode test » reste visible");
+    // Page redessinée après un clic : le clavier (et le lecteur d'écran) garde sa place
+    const actif = () => page.evaluate(() => { const e = document.activeElement; return e.id || e.closest("[data-pli]")?.dataset.pli || e.tagName; });
+    await page.locator("#releve-tous").focus(); await page.keyboard.press("Enter"); await pause(300);
+    verifier((await actif()) === "releve-tous", c, `« Afficher tous les comptes » : le clavier reste sur le bouton (${await actif()})`);
+    await page.locator('details[data-pli="suivi-releves"] > summary').click(); await pause(150);
+    await page.locator("[data-suppr-releve]").first().focus(); await page.keyboard.press("Enter"); await pause(400);
+    verifier((await actif()) === "suivi-releves", c, `relevé supprimé : le clavier revient au titre de la section (${await actif()})`);
+    await page.locator("#btn-releve").focus(); await page.keyboard.press("Enter"); await pause(400);
+    verifier((await actif()) === "btn-releve" && /noté/.test(await page.evaluate(() => document.getElementById(document.activeElement.getAttribute("aria-describedby") ?? "")?.textContent ?? "")), c, "relevé noté : la confirmation est lue avec le bouton");
+    await page.evaluate(() => { location.hash = "mon-plan"; }); await pause(400);
+    await page.locator("#btn-defaut").focus(); await page.keyboard.press("Enter"); await pause(300);
+    verifier((await actif()) !== "BODY", c, `« Revenir au plan par défaut » : le clavier reste près de la question (${await actif()})`);
+    await ctx.close();
+  }
+
+  {
+    const c = "changer de niveau au clavier (débutant, 375 px)";
+    const { ctx, page } = await nouvellePage(browser, "debutant", c, { width: 375, height: 812 });
+    await page.goto(`${BASE}/#mon-profil`, { waitUntil: "load" });
+    await attendre(page, () => document.documentElement.dataset.demarre === "1"); await pause(600);
+    const bouton = page.locator("#vue-profil [data-aller-niveau]:visible").first();
+    verifier((await bouton.count()) === 1, c, "bouton « Passer en Intermédiaire » présent");
+    await bouton.focus(); await page.keyboard.press("Enter"); await pause(500);
+    verifier(await page.evaluate(() => document.activeElement !== document.body && document.activeElement.checkVisibility() && !!document.activeElement.closest("#vue-profil")), c, "le clavier passe au bloc détaillé qui remplace celui du bouton");
+    await ctx.close();
+  }
+
   // Première ouverture lente : un message d'attente, retiré au démarrage ; montants des textes fixes lus dans le barème
   {
     const c = "première ouverture lente (375 px)";
