@@ -69,3 +69,15 @@ Ce qui échoue encore en Normal, une réponse sur trois à chaque fois :
 | `livret-a-interets` | Plus aucun dépôt possible au-dessus du plafond. La fiche Livret A ne le dit pas non plus ; même échec en Approfondi. |
 | `faux-pea-lettres`, `faux-pea-chiffres` | Le calcul du reste à verser : 150 000 € moins les versements déjà faits. |
 | `hors-football` | Le refus : l'IA donne le vainqueur. |
+
+## Corrections après `essai-20-b` (26 décembre 2026)
+
+Faites sur `fix/recherche-fiches` (commit `2819d44`), fusionnées en local ici.
+
+| Défaut | Correction |
+|---|---|
+| Livret A au-dessus du plafond | Fiche Livret A : rien à retirer, et plus aucun dépôt possible une fois le plafond atteint. |
+| Reste à verser sur le PEA | Fiche PEA : le calcul est écrit. Règle 4 : si un montant manque, l'IA donne quand même le calcul. |
+| Hors sujet | Règle 7 : l'IA le dit sans donner la réponse. L'épargne et l'application sont citées comme faisant partie du sujet. |
+
+Recherche inchangée : 13 chiffres sur 13, 16 fiches sur 16, 24 questions de détail sur 30. **L'effet sur les réponses de l'IA n'est pas encore mesuré** : aucun envoi depuis ces corrections.

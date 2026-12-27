@@ -4,7 +4,7 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 import worker, { QuotaIA, MODEL_FAST, MODEL_REASONING, choisirModele, choixRepli, corpsOpenAI, questionComplexe, tokensDuJour } from "./worker.js";
-import { CONSIGNE_VOCALE, CONSIGNES_NIVEAU, DELAI_SILENCE_MS, choisirVoixFr, decouperPhrases, apercuRequeteCloud, extraireBalises, libelleModele, lireHistorique, serialiserHistorique, preparerRequeteCloud, texteParle, resumerProfilPourLLM, memoFiscal, repondreLocal } from "./assistant.js";
+import { CONSIGNE_VOCALE, CONSIGNES_NIVEAU, DELAI_SILENCE_MS, choisirVoixFr, decouperPhrases, apercuRequeteCloud, extraireBalises, libelleModele, construirePromptSysteme, lireHistorique, serialiserHistorique, preparerRequeteCloud, texteParle, resumerProfilPourLLM, memoFiscal, repondreLocal } from "./assistant.js";
 
 import { PLAN } from "./plan.js";
 import { echeancesProfil } from "./calendrier.js";
@@ -1825,6 +1825,24 @@ for (const [libelle, texte] of [["forme brute", "Les frais d'entrée sont variab
   verifier(local70.includes("152 500 €") === local70.includes("30 500 € d'abattement") && local70.includes("30 500 €"), `réponse locale : la règle avant 70 ans n'est jamais montrée sans celle d'après (${local70.slice(-260)})`);
   contient("À ma mort, combien mes enfants touchent de mon assurance-vie sans impôt ?", "152 500 €");
   contient("Quelle taxe paie-t-on quand on revend des pièces d'or ?", "si tu as une facture nominative");
+  const depasse = "Mon Livret A dépasse le plafond à cause des intérêts : est-ce autorisé ?";
+  for (const q of [depasse, "Mon Livret A est plein, je peux encore y mettre de l'argent ?"]) contient(q, "on ne peut plus déposer d'argent");
+  verifier(repondreLocal(depasse, [], {}).includes("on ne peut plus déposer d'argent"), "réponse locale : Livret A au-dessus du plafond, dépôts bloqués");
+  for (const q of ["Comme le PEA est plafonné à deux cent mille euros, combien puis-je encore verser ?", "Combien me reste-t-il à verser sur mon PEA ?"]) contient(q, "reste à verser : 150 000 € moins le total des versements déjà faits");
+}
+
+// ---------------------------------------------------------------- consignes de l'IA : calcul donné même sans montant, refus net du hors-sujet
+{
+  const variantes = [{}, { niveau: "debutant" }, { niveau: "avance" }, { estVocal: true }, { estVocal: true, niveau: "debutant" }];
+  for (const options of variantes) {
+    const regle = (n) => construirePromptSysteme(PLAN, [], options).split("\n").find((l) => l.startsWith(`${n}. `)) ?? "", nom = JSON.stringify(options);
+    verifier(/donne quand même le calcul/.test(regle(4)), `règle 4 ${nom} : un montant inconnu n'empêche pas de donner le calcul`);
+    verifier(/sans donner la réponse, même si tu la connais/.test(regle(7)), `règle 7 ${nom} : le hors-sujet est refusé sans donner la réponse`);
+    verifier(/épargne/.test(regle(7)) && /cette application/.test(regle(7)), `règle 7 ${nom} : l'épargne et l'application restent dans le sujet`);
+  }
+  const MAX_SYSTEME = Number(readFileSync(new URL("./worker.js", import.meta.url), "utf8").match(/MAX_SYSTEME = (\d+)/)[1]);
+  const longues = FICHES.flatMap((f) => [`${f.titre} : quel plafond ?`, `Comment ça marche, ${f.titre} ?`]).map((q) => preparerRequeteCloud(q, [], { plan: PLAN, niveau: "debutant" }, { estVocal: true }).requete.systeme.length);
+  verifier(Math.max(...longues) < MAX_SYSTEME, `consignes : la plus longue (${Math.max(...longues)} caractères) reste sous la limite du serveur (${MAX_SYSTEME})`);
 }
 
 // ---------------------------------------------------------------- don familial : l'exonération temporaire n'est annoncée que tant qu'elle existe
