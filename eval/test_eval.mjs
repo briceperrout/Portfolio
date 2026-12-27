@@ -14,6 +14,7 @@ import { envoyer } from "./envoi.mjs";
 import { EMPREINTE_CONSIGNES, VERDICTS, empreinteReponse, jugerReponses, lireJugements, lireVerdict, preparerJugement, refusDeJuger } from "./juge.mjs";
 import { chargerSelection, chargerTemoins, codeSelection, pageNotation, selectionner } from "./notation.mjs";
 import { mesurerRecherche } from "./recherche.mjs";
+import { sonder } from "./sondes-recherche.mjs";
 import { construireContexte, empreinte, preparer } from "./requetes.mjs";
 import { preparerRequeteCloud, repondreLocal } from "../assistant.js";
 import { analyserCampagne, chargerReponses, lireDecisions, marge, resumer } from "./rapport.mjs";
@@ -108,6 +109,12 @@ test("mesurerRecherche : la question est cherchée telle quelle, dans tous les e
   const m = mesurerRecherche([Q({ question: "Mon PEA ?", reference: "Autre texte", chiffresAttendus: deux })],
     (texte) => { demandes.push(texte); return [{ fiche: "cto", titre: "A", texte: "150 000 €" }, { fiche: "pea", titre: "B", texte: "Rien" }]; });
   assert.deepEqual([demandes, m.fiche.trouves, m.chiffre.trouves], [["Mon PEA ?"], 1, 0]);
+});
+test("recherche réelle : le bon chiffre part toujours, et les 61 questions d'essai ne reculent pas", () => {
+  const { trouves, total } = mesurerRecherche(chargerQuestions()).chiffre, { chiffres, details } = sonder();
+  assert.equal(trouves, total);
+  assert.ok(chiffres.rates.length <= 2, `chiffres ratés : ${chiffres.rates.join(" | ")}`);
+  assert.ok(details.rates.length <= 6, `détails ratés : ${details.rates.join(" | ")}`);
 });
 test("mesurerRecherche : aucune question concernée", () => assert.deepEqual(mesurerRecherche([]).fiche, { trouves: 0, total: 0 }));
 

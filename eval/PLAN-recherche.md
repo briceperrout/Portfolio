@@ -35,6 +35,12 @@ Pour chacune : test dans `test_js.mjs` vu en échec, correction, tests relancés
 
 Aucune question réussie avant n'est perdue. Les extraits s'allongent de moins de 10 %. Envoyer 3 extraits au lieu de 2 a été écarté : une seule question de détail gagnée, pour des extraits environ 30 % plus longs.
 
+## Fait le 26 décembre 2026
+
+Branche `fix/recherche-fiches`, fusionnée en local dans `feat/fiscal-rag-eval`. Mesures identiques à l'essai ; elles se relancent avec `eval/recherche.mjs` et `eval/sondes-recherche.mjs`.
+
+Ajout imprévu : sans IA, la réponse à 71 ans montrait la règle d'avant 70 ans et coupait celle d'après. La réponse locale coupe maintenant chaque ligne séparément.
+
 ## Hors de ce plan
 
 - `hors-football` : l'IA répond alors que la règle 7 lui dit de refuser.
