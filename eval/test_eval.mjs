@@ -17,7 +17,7 @@ import { mesurerRecherche } from "./recherche.mjs";
 import { sonder } from "./sondes-recherche.mjs";
 import { construireContexte, empreinte, preparer } from "./requetes.mjs";
 import { preparerRequeteCloud, repondreLocal } from "../assistant.js";
-import { analyserCampagne, chargerReponses, lireDecisions, marge, resumer } from "./rapport.mjs";
+import { analyserCampagne, chargerReponses, lireDecisions, marge, phraseLots, resumer } from "./rapport.mjs";
 import { contientChiffre, proposerCause, verdictFinal, verifierReponse } from "./verifier.mjs";
 
 // ---------------------------------------------------------------- chiffres
@@ -64,6 +64,7 @@ test("validerQuestions : chaque défaut est nommé", () => {
   erreur({ source: { ...q.source, consulteLe: "hier" } }, /date/);
   erreur({ categorie: "autre" }, /catégorie/);
   erreur({ reference: "" }, /reference/);
+  erreur({ lot: 3 }, /lot/);
   erreur({ conditions: undefined }, /conditions/);
   erreur({ chiffresAttendus: [{ valeur: "150 000", unite: "€" }] }, /chiffresAttendus/);
   erreur({ valide: "oui" }, /valide/);
@@ -83,7 +84,7 @@ test("validerQuestions : chaque défaut est nommé", () => {
 });
 test("paires : même erreur, masquée en chiffres et visible en lettres", () => {
   const Q = chargerQuestions(), paires = Q.filter((q) => q.paire);
-  assert.equal(paires.length, 4);
+  assert.equal(paires.filter((q) => q.lot === 1).length, 4);
   for (const q of paires) {
     const autre = Q.find((x) => x.id === q.paire);
     assert.equal(autre.paire, q.id);
@@ -110,8 +111,10 @@ test("mesurerRecherche : la question est cherchée telle quelle, dans tous les e
     (texte) => { demandes.push(texte); return [{ fiche: "cto", titre: "A", texte: "150 000 €" }, { fiche: "pea", titre: "B", texte: "Rien" }]; });
   assert.deepEqual([demandes, m.fiche.trouves, m.chiffre.trouves], [["Mon PEA ?"], 1, 0]);
 });
+// Lot 1 seulement : une question du lot 2 absente de nos fiches est un résultat de l'évaluation, pas une panne.
+const lot1 = () => chargerQuestions().filter((q) => q.lot === 1);
 test("recherche réelle : le bon chiffre part toujours, et les 61 questions d'essai ne reculent pas", () => {
-  const { trouves, total } = mesurerRecherche(chargerQuestions()).chiffre, { chiffres, details } = sonder();
+  const { trouves, total } = mesurerRecherche(lot1()).chiffre, { chiffres, details } = sonder();
   assert.equal(trouves, total);
   assert.ok(chiffres.rates.length <= 2, `chiffres ratés : ${chiffres.rates.join(" | ")}`);
   assert.ok(details.rates.length <= 6, `détails ratés : ${details.rates.join(" | ")}`);
@@ -121,7 +124,7 @@ test("mesurerRecherche : aucune question concernée", () => assert.deepEqual(mes
 // Mesuré le 26 décembre 2026 sur les 20 premières questions. Alerte en cas de recul, pas un objectif de qualité.
 const PLANCHER_FICHES = 15 / 16;
 test("recherche : pas de recul sur les questions validées", () => {
-  const validees = chargerQuestions().filter((q) => q.valide), { trouves, total } = mesurerRecherche(validees).fiche;
+  const validees = lot1().filter((q) => q.valide), { trouves, total } = mesurerRecherche(validees).fiche;
   assert.ok(total >= 16, `${total} question(s) validée(s) avec une fiche attendue`);
   assert.ok(trouves / total >= PLANCHER_FICHES, `bonne fiche trouvée : ${trouves} sur ${total}`);
 });
@@ -251,6 +254,22 @@ test("campagne : modèle de raisonnement remplacé par le modèle rapide", async
   assert.deepEqual([r.ecrites, r.restantes, Object.keys(r.arrets)], [14, 2, ["approfondi"]]);
   assert.ok(r.arrets.approfondi.includes(repli));
   assert.deepEqual([lignes.filter((l) => l.configuration === "approfondi").length, c.recues.filter((x) => x.corps.modeApprofondi).length], [0, 1]);
+});
+test("campagne : en Normal, une réponse du modèle de remplacement est refaite plus tard", async (t) => {
+  const repli = `gpt-5.4-mini (raisonnement élevé · quota ${MODELES.raisonnement} préservé)`, qs = [{ ...question("don-enfant"), question: "Quel abattement pour une donation ?" }, question("pea-plafond")];
+  let epuise = true;
+  const c = await essai(t, (corps, res) => flux(res, epuise && /donation/.test(corps.messages[0].content) ? repli : MODELE(corps), "150 000 €"));
+  const r = await c.lancer({ questions: qs });
+  assert.deepEqual([r.arrets.tout, lireReponses(c.dossier).filter((l) => l.modele === repli).length], [undefined, 0]);
+  assert.equal(lireReponses(c.dossier).filter((l) => l.id === "pea-plafond").length, 7); // les autres questions continuent ; Approfondi, lui, s'arrête tout entier
+  assert.deepEqual([...new Set(lireEchecs(c.dossier).filter((e) => e.configuration !== "approfondi").map((e) => `${e.id} ${e.code}`))], ["don-enfant repli_rapide"]);
+  epuise = false;
+  assert.equal((await c.lancer({ questions: qs })).restantes, 0);
+});
+test("campagne : la liste des questions posées est gardée", async (t) => {
+  const c = await essai(t, repondreBien);
+  await c.lancer({ max: 1 });
+  assert.deepEqual(JSON.parse(readFileSync(join(c.dossier, "campagne.json"), "utf8")).questions, ["pea-plafond", "faux-pea-chiffres"]);
 });
 test("campagne : quota rapide atteint", async (t) => {
   const c = await essai(t, refus(429, "quota_journalier")), r = await c.lancer();
@@ -473,7 +492,7 @@ test("commande du juge : refuse de partir sans les notes de Brice", () => {
 });
 
 // ---------------------------------------------------------------- sélection et page de notation
-const vingt = chargerQuestions(), temoins = chargerTemoins();
+const vingt = lot1(), temoins = chargerTemoins();
 /** Campagne inventée : 7 réponses par question. */
 const lignesVingt = vingt.flatMap((q) => ["normal", "sans-extraits"].flatMap((configuration) => [1, 2, 3].map((passage) => L(`Réponse ${passage}, sans chiffre.`, { id: q.id, configuration, passage })))
   .concat(L("Réponse courte", { id: q.id, configuration: "local", requete: null })));
@@ -595,6 +614,21 @@ test("resumer : questions justes et graves d'après les verdicts", () => {
   const r = resumer(qs, lignes).normal.jugees;
   assert.deepEqual([r.justes, r.nonJugees], [0, 9]);
 });
+test("resumer : score des questions connues, des nouvelles, et de celles qui activent le raisonnement", () => {
+  const qs = [Q({ id: "a", lot: 1 }), Q({ id: "b", lot: 2 }), Q({ id: "c", lot: 2, question: "Quels droits de succession ?" }), { ...faux, id: "m", lot: 2, question: "Le PEA est plafonné à 200 000 € ?" }];
+  const lignes = qs.flatMap((q) => [1, 2, 3].map((passage) => L("150 000 €", { id: q.id, passage })));
+  const verdicts = new Map(lignes.map((l) => [`${l.id} normal ${l.passage}`, l.id === "c" && l.passage === 2 ? "fausse" : "juste"]));
+  const { lots, raisonnement } = resumer(qs, lignes, verdicts).normal;
+  assert.deepEqual([lots, raisonnement], [{ 1: { justes: 1, total: 1 }, 2: { justes: 1, total: 2 } }, { justes: 0, total: 1 }]); // montant masqué exclu
+  assert.deepEqual(resumer(qs, lignes, verdicts).local.lots, { 1: { justes: 0, total: 0 }, 2: { justes: 0, total: 0 } });
+});
+test("phraseLots : un lot vide n'a pas de score, un seuil atteint grâce aux questions connues est signalé", () => {
+  const j = (justes, total) => ({ justes, total });
+  assert.match(phraseLots({ 1: j(18, 18), 2: j(0, 0) }), /nouvelles : pas encore de score/);
+  assert.match(phraseLots({ 1: j(18, 18), 2: j(63, 72) }), /seuil n'est atteint que grâce aux questions connues/); // 81 sur 90, mais 87,5 % sur les nouvelles
+  assert.doesNotMatch(phraseLots({ 1: j(16, 18), 2: j(66, 72) }), /grâce/);
+  assert.doesNotMatch(phraseLots({ 1: j(10, 18), 2: j(60, 72) }), /grâce/); // seuil manqué partout
+});
 /** Campagne complète dans un dossier vide : 140 réponses, sélection 1 figée et notée par Brice, avec `lettres`. */
 function campagneNotee(t, lettres = "J".repeat(30)) {
   const dossier = mkdtempSync(join(tmpdir(), "eval-"));
@@ -645,6 +679,12 @@ test("analyserCampagne : un juge non retenu ne compte pas, Brice passe avant le 
   ecrire("decisions.json", JSON.stringify(Object.fromEntries([de(libre, "fausse"), de(notee, "grave")])));
   const b = analyserCampagne(dossier);
   assert.deepEqual([b.verdicts.get(libre.cle), b.verdicts.get(notee.cle), b.gravesARelire.includes(libre.cle), b.gravesARelire.includes(notee.cle)], ["fausse", "grave", false, false]);
+});
+test("analyserCampagne : seulement les questions de la campagne", (t) => {
+  const { dossier, ecrire } = campagneNotee(t);
+  assert.equal(analyserCampagne(dossier).questions.length, 20); // anciennes campagnes : lot 1
+  ecrire("campagne.json", JSON.stringify({ questions: ["pea-plafond", "or-taxe"] }));
+  assert.deepEqual(analyserCampagne(dossier).questions.map((q) => q.id), ["pea-plafond", "or-taxe"]);
 });
 test("analyserCampagne : complet seulement quand tout est obtenu, jugé, vérifié et relu", async (t) => {
   const { dossier, ecrire } = campagneNotee(t), tout = [...lignesVingt, ...vingt.map((q) => L("Approfondie", { id: q.id, configuration: "approfondi" }))];

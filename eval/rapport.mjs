@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chargerNotes, jugeRetenu, lireEtats } from "./accord.mjs";
+import { questionComplexe } from "../worker.js";
 import { cle, dossierCampagne, lireEchecs, lireReponses } from "./campagne.mjs";
 import { VERDICTS, empreinteReponse, lireJugements } from "./juge.mjs";
 import { chargerQuestions, estMasquee } from "./questions.mjs";
@@ -34,6 +35,19 @@ function compterVerdicts(completes, verdicts) {
     graves: completes.filter(({ reponses }) => reponses.some((l) => de(l) === "grave")).map(({ q }) => q.id), aVerifier: combien("a-verifier"), nonJugees: combien(null) };
 }
 
+/** Questions justes parmi celles dont aucun montant n'est masqué. */
+const scoreDe = (completes, verdicts) => { const { justes, total } = compterVerdicts(completes, verdicts); return { justes, total }; };
+
+const SEUIL = 0.9;
+/** Score des 20 questions qui ont servi à corriger l'assistant, puis des nouvelles, seules à dire s'il répond bien à l'inconnu. */
+export function phraseLots(lots) {
+  const [connues, nouvelles] = [lots[1], lots[2]], part = ({ justes, total }) => justes / total;
+  const dire = (nom, s) => `${nom} : ${s.total ? `${s.justes} sur ${s.total}, soit ${Math.round(100 * part(s))} % (entre ${marge(s.justes, s.total).join(" et ")} %)` : "pas encore de score"}`;
+  const ensemble = { justes: connues.justes + nouvelles.justes, total: connues.total + nouvelles.total };
+  const flatteur = nouvelles.total > 0 && part(ensemble) >= SEUIL && part(nouvelles) < SEUIL;
+  return `${dire("Questions connues", connues)} ; ${dire("nouvelles", nouvelles)}${flatteur ? ". Attention : le seuil n'est atteint que grâce aux questions connues" : ""}`;
+}
+
 /** Totaux par configuration. Une question incomplète est nommée dans `incompletes` et n'est comptée nulle part ailleurs, sauf dans `total`. */
 export function resumer(questions, lignes, verdicts = new Map()) {
   return Object.fromEntries(Object.keys(CONFIGURATIONS).map((configuration) => {
@@ -46,6 +60,8 @@ export function resumer(questions, lignes, verdicts = new Map()) {
       chiffres: compterChiffres(chiffrees.filter(({ q }) => !estMasquee(q.question))), // le seuil de la spec se lit hors montants masqués
       chiffresMasques: compterChiffres(chiffrees.filter(({ q }) => estMasquee(q.question))),
       jugees: compterVerdicts(completes, verdicts),
+      lots: { 1: scoreDe(completes.filter(({ q }) => q.lot === 1), verdicts), 2: scoreDe(completes.filter(({ q }) => q.lot === 2), verdicts) },
+      raisonnement: scoreDe(completes.filter(({ q }) => questionComplexe(q.question)), verdicts),
       oublis: chiffrees.filter((c) => !chiffresJustes(c) && c.reponses.every((r) => r.controle.chiffreEnvoye)).length,
       fauxSeul: combien((r) => r.controle.fauxSeul),
       fauxEtBon: combien((r) => r.controle.fauxEtBon),
@@ -79,12 +95,18 @@ export function lireDecisions(dossier, reponses) {
   return decisions;
 }
 
+/** Questions posées par une campagne. Les premières campagnes n'en gardaient pas la liste : c'était le lot 1. */
+function questionsDeCampagne(dossier) {
+  const fichier = join(dossier, "campagne.json"), ids = existsSync(fichier) ? JSON.parse(readFileSync(fichier, "utf8")).questions : undefined;
+  return chargerQuestions().filter((q) => q.valide && (ids ? ids.includes(q.id) : q.lot === 1));
+}
+
 /** Verdicts et totaux d'une campagne. Sans juge retenu, seuls comptent les avis de Brice : décisions, puis notes. */
 export function analyserCampagne(dossier) {
   const reponses = chargerReponses(dossier), retenu = jugeRetenu(dossier), jugements = retenu ? lireJugements(dossier, reponses) : new Map(), decisions = lireDecisions(dossier, reponses);
   const notes = new Map([1, 2].flatMap((n) => [...(chargerNotes(dossier, n) ?? [])])), avis = (c) => decisions[c]?.verdict ?? notes.get(c);
   const verdicts = new Map(reponses.map((r) => [r.cle, verdictFinal(verifierReponse(r.question, r.ligne), jugements.get(r.cle), avis(r.cle))]));
-  const questions = chargerQuestions().filter((q) => q.valide), resume = resumer(questions, reponses.map((r) => r.ligne), verdicts);
+  const questions = questionsDeCampagne(dossier), resume = resumer(questions, reponses.map((r) => r.ligne), verdicts);
   const gravesARelire = reponses.filter((r) => verdicts.get(r.cle) === "grave" && !avis(r.cle)).map((r) => r.cle);
   const provisoire = gravesARelire.length > 0 || Object.values(resume).some((r) => r.incompletes.length || r.jugees.nonJugees || r.jugees.aVerifier);
   const exceptions = Object.values(lireEtats(dossier)).map((e) => e.exception).filter(Boolean);
@@ -133,6 +155,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       else {
         const [bas, haut] = marge(j.justes, j.total);
         console.log(`  Questions justes : ${j.justes} sur ${j.total}, soit ${Math.round((100 * j.justes) / j.total)} % (entre ${bas} et ${haut} %), et ${j.justesMasquees} sur ${j.totalMasquees} avec un montant masqué`);
+        console.log(`  ${phraseLots(r.lots)}`);
+        if (r.raisonnement.total) console.log(`  Dont questions qui activent le modèle de raisonnement : ${r.raisonnement.justes} sur ${r.raisonnement.total}`);
         console.log(`  Questions graves : ${j.graves.length}${j.graves.length ? ` (${j.graves.join(", ")})` : ""}. Réponses à vérifier : ${j.aVerifier}`);
       }
       console.log(`  Questions avec le bon chiffre à chaque passage : ${r.chiffres.justes} sur ${r.chiffres.total}, et ${r.chiffresMasques.justes} sur ${r.chiffresMasques.total} avec un montant masqué`);

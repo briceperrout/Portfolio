@@ -44,6 +44,7 @@ export function validerQuestions(questions) {
     non(texte(q.id) && !vus.has(q.id), "identifiant vide ou en double");
     vus.add(q.id);
     non(CATEGORIES.includes(q.categorie), `catégorie inconnue (${q.categorie})`);
+    non(q.lot === 1 || q.lot === 2, "lot : 1 (questions connues) ou 2 (nouvelles) attendu");
     for (const champ of ["question", "reference", "erreurGrave"]) non(texte(q[champ]), `${champ} vide`);
     non(typeof q.valide === "boolean", "valide doit être true ou false");
     non(listeDe(q.conditions, texte), "conditions : liste de textes attendue");

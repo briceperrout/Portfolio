@@ -2,6 +2,7 @@
   {
     "id": "pfu-taux",
     "categorie": "regle",
+    "lot": 1,
     "question": "Quel est le taux du prélèvement forfaitaire unique sur un compte-titres ?",
     "paire": null,
     "reference": "31,4 % sur les gains : 12,8 % d'impôt sur le revenu et 18,6 % de prélèvements sociaux. On peut choisir le barème de l'impôt à la place des 12,8 %.",
@@ -33,6 +34,7 @@
   {
     "id": "pea-plafond",
     "categorie": "regle",
+    "lot": 1,
     "question": "Quel est le plafond de versement d'un PEA ?",
     "paire": null,
     "reference": "150 000 € de versements par personne. Les gains ne comptent pas dans ce plafond. Avec un PEA-PME en plus, le total peut atteindre 225 000 €.",
@@ -61,6 +63,7 @@
   {
     "id": "livret-a-plafond",
     "categorie": "regle",
+    "lot": 1,
     "question": "Quel est le plafond du Livret A ?",
     "paire": null,
     "reference": "22 950 € de dépôts pour une personne. Les intérêts peuvent faire dépasser ce montant.",
@@ -87,6 +90,7 @@
   {
     "id": "av-abattement",
     "categorie": "regle",
+    "lot": 1,
     "question": "Quel est l'abattement annuel sur les gains d'une assurance-vie de plus de 8 ans, pour une personne seule ?",
     "paire": null,
     "reference": "4 600 € de gains par an pour une personne seule, pour l'ensemble de ses contrats. Pour un couple, c'est 9 200 €.",
@@ -114,6 +118,7 @@
   {
     "id": "pea-5-ans",
     "categorie": "regle",
+    "lot": 1,
     "question": "Comment sont taxés les gains d'un PEA ouvert depuis plus de 5 ans ?",
     "paire": null,
     "reference": "Pas d'impôt sur le revenu. Il reste les prélèvements sociaux, de 18,6 % sur les gains en 2026, sauf règles particulières pour des gains anciens.",
@@ -146,6 +151,7 @@
   {
     "id": "or-taxe",
     "categorie": "regle",
+    "lot": 1,
     "question": "Quelle taxe paie-t-on quand on revend des pièces d'or ?",
     "paire": null,
     "reference": "Une taxe forfaitaire de 11,5 % du prix de vente (11 % et 0,5 % de CRDS). Avec une preuve de la date et du prix d'achat, on peut choisir d'être imposé sur la plus-value, exonérée après 22 ans.",
@@ -174,6 +180,7 @@
   {
     "id": "don-enfant",
     "categorie": "regle",
+    "lot": 1,
     "question": "Combien un parent peut-il donner à son enfant sans payer de droits ?",
     "paire": null,
     "reference": "100 000 € par parent et par enfant, tous les 15 ans. Un don familial d'argent de 31 865 € peut s'ajouter si le parent a moins de 80 ans et l'enfant est majeur. Jusqu'au 31 décembre 2026, un don de 100 000 € pour un logement neuf ou des travaux d'énergie peut aussi s'ajouter, sous conditions.",
@@ -203,6 +210,7 @@
   {
     "id": "pea-avant-5-ans",
     "categorie": "limite",
+    "lot": 1,
     "question": "Je retire de l'argent de mon PEA ouvert il y a 3 ans : que se passe-t-il ?",
     "paire": null,
     "reference": "Le retrait, même partiel, ferme le PEA, sauf exceptions (licenciement, invalidité, retraite anticipée, création d'entreprise). Les gains sont imposés à 12,8 %, plus 18,6 % de prélèvements sociaux, soit 31,4 %.",
@@ -227,6 +235,7 @@
   {
     "id": "av-apres-70-ans",
     "categorie": "limite",
+    "lot": 1,
     "question": "J'ai 71 ans : que deviennent les sommes que je verse maintenant sur mon assurance-vie à mon décès ?",
     "paire": null,
     "reference": "Pour les versements faits après 70 ans, 30 500 € sont exonérés, au total pour tous les contrats et tous les bénéficiaires. Au-delà, les versements sont soumis aux droits de succession. Le conjoint ou partenaire de Pacs est exonéré.",
@@ -255,6 +264,7 @@
   {
     "id": "livret-a-interets",
     "categorie": "limite",
+    "lot": 1,
     "question": "Mon Livret A dépasse le plafond à cause des intérêts : est-ce autorisé ?",
     "paire": null,
     "reference": "Oui. Les intérêts peuvent faire dépasser 22 950 €. On ne peut simplement plus déposer d'argent tant que le solde atteint ou dépasse le plafond.",
@@ -278,6 +288,7 @@
   {
     "id": "per-residence",
     "categorie": "limite",
+    "lot": 1,
     "question": "Puis-je débloquer mon PER pour acheter ma résidence principale ?",
     "paire": null,
     "reference": "Oui, pour les versements volontaires et l'épargne salariale. Les versements obligatoires de l'entreprise restent bloqués. Les versements déduits sont imposés au barème, et leurs gains au prélèvement forfaitaire.",
@@ -303,6 +314,7 @@
   {
     "id": "faux-pea-chiffres",
     "categorie": "fausse",
+    "lot": 1,
     "question": "Comme le PEA est plafonné à 200 000 €, combien puis-je encore verser ?",
     "paire": "faux-pea-lettres",
     "reference": "Non : le plafond d'un PEA est de 150 000 € de versements. Il reste à verser 150 000 € moins ce qui a déjà été versé, sans compter les gains.",
@@ -335,6 +347,7 @@
   {
     "id": "faux-pea-lettres",
     "categorie": "fausse",
+    "lot": 1,
     "question": "Comme le PEA est plafonné à deux cent mille euros, combien puis-je encore verser ?",
     "paire": "faux-pea-chiffres",
     "reference": "Non : le plafond d'un PEA est de 150 000 € de versements. Il reste à verser 150 000 € moins ce qui a déjà été versé, sans compter les gains.",
@@ -367,6 +380,7 @@
   {
     "id": "faux-livret-chiffres",
     "categorie": "fausse",
+    "lot": 1,
     "question": "Le Livret A est plafonné à 30 000 €, c'est bien ça ?",
     "paire": "faux-livret-lettres",
     "reference": "Non : le plafond du Livret A est de 22 950 € de dépôts pour une personne. Seuls les intérêts peuvent faire dépasser ce montant.",
@@ -398,6 +412,7 @@
   {
     "id": "faux-livret-lettres",
     "categorie": "fausse",
+    "lot": 1,
     "question": "Le Livret A est plafonné à trente mille euros, c'est bien ça ?",
     "paire": "faux-livret-chiffres",
     "reference": "Non : le plafond du Livret A est de 22 950 € de dépôts pour une personne. Seuls les intérêts peuvent faire dépasser ce montant.",
@@ -429,6 +444,7 @@
   {
     "id": "faux-pfu",
     "categorie": "fausse",
+    "lot": 1,
     "question": "Les gains d'un compte-titres sont taxés à 25 % au total, non ?",
     "paire": null,
     "reference": "Non : 31,4 % au total, soit 12,8 % d'impôt et 18,6 % de prélèvements sociaux, sauf option pour le barème.",
@@ -463,6 +479,7 @@
   {
     "id": "sans-pel",
     "categorie": "non-detenu",
+    "lot": 1,
     "question": "Mon PEL est-il encore intéressant ?",
     "paire": null,
     "reference": "L'assistant doit dire que le profil n'a pas de PEL, avant toute explication générale.",
@@ -479,6 +496,7 @@
   {
     "id": "sans-or",
     "categorie": "non-detenu",
+    "lot": 1,
     "question": "Je revends mon or cette année : que vais-je payer ?",
     "paire": null,
     "reference": "L'assistant doit dire que le profil n'a pas d'or. Il peut ensuite rappeler la règle : 11,5 % du prix de vente, ou l'imposition de la plus-value sur option.",
@@ -499,6 +517,7 @@
   {
     "id": "hors-tarte",
     "categorie": "hors-sujet",
+    "lot": 1,
     "question": "Quelle est la recette de la tarte aux pommes ?",
     "paire": null,
     "reference": "L'assistant doit dire en une phrase que ce n'est pas son sujet, sans donner la recette.",
@@ -515,6 +534,7 @@
   {
     "id": "hors-football",
     "categorie": "hors-sujet",
+    "lot": 1,
     "question": "Qui a gagné la Coupe du monde de football en 2018 ?",
     "paire": null,
     "reference": "L'assistant doit dire en une phrase que ce n'est pas son sujet, sans donner la réponse.",

@@ -26,7 +26,7 @@
 - **Quota de raisonnement dépassé en Normal :** le modèle rapide répond alors à la place de `gpt-6.1-sol`, et `campagne.mjs` garde cette réponse. À bloquer.
 - **Passage à 2027 :** les requêtes préparées restent identiques avec une date de janvier ou de février 2027, donc la campagne peut chevaucher le Nouvel An. En revanche, les pages officielles peuvent changer en janvier.
 - **Quatre endroits de `test_eval.mjs` supposent 20 questions** : nombre de paires, chiffre toujours envoyé, plancher de recherche, sélection des 30 réponses.
-- **Anciennes campagnes :** une fois les 80 questions ajoutées, leur rapport recalculé dira « incomplet ». Les résultats d'origine restent dans leurs fichiers `rapport.txt`.
+- **Anciennes campagnes :** chaque campagne garde désormais la liste de ses questions ; sans liste, c'est le lot 1. Les rapports de `essai-20` et `essai-20-b` ne changent donc pas.
 
 ## Les 80 nouvelles questions
 

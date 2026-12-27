@@ -11,6 +11,8 @@ import { chargerQuestions } from "./questions.mjs";
 import { CONFIGURATIONS, construireContexte, empreinte, preparer } from "./requetes.mjs";
 
 const { raisonnement: MODELE_APPROFONDI } = JSON.parse(readFileSync(new URL("../config-ia.json", import.meta.url), "utf8")).modeles;
+/** Libellé de serveur.py quand le modèle rapide remplace celui de raisonnement. */
+const REMPLACANT = /\(raisonnement élevé ·/;
 const ORDRE = ["local", "normal", "sans-extraits", "approfondi"];
 
 /** Nom unique d'une réponse : « pea-plafond normal 1 ». */
@@ -70,7 +72,7 @@ function controlerEmpreinte(dossier, questions, ctx, commit) {
     try { depart = JSON.parse(readFileSync(fichier, "utf8")).empreinte; } catch { throw new Error(`${fichier} : illisible`); }
     if (depart !== actuelle) throw new Error(`empreinte ${actuelle} au lieu de ${depart} : l'assistant, les fiches, les taux, le profil ou les questions ont changé. Lance une nouvelle campagne.`);
   } else if (lireReponses(dossier).length) throw new Error(`${fichier} manque : impossible de vérifier que les requêtes n'ont pas changé`);
-  else writeFileSync(fichier, `${JSON.stringify({ empreinte: actuelle, commit, le: new Date().toISOString() }, null, 2)}\n`);
+  else writeFileSync(fichier, `${JSON.stringify({ empreinte: actuelle, commit, le: new Date().toISOString(), questions: questions.map((q) => q.id) }, null, 2)}\n`);
 }
 
 /**
@@ -105,6 +107,11 @@ export async function lancerCampagne({ questions, ctx, dossier, base, pause = 25
         continue;
       }
       if (configuration === "approfondi" && r.modele !== MODELE_APPROFONDI) { arrets.approfondi = `réponse de « ${r.modele} » au lieu de ${MODELE_APPROFONDI}, non gardée`; continue; }
+      if (requete && configuration !== "approfondi" && REMPLACANT.test(r.modele)) { // quota du raisonnement épuisé : la question sera refaite
+        journal(`${configuration} ${passage}  ${id}  réponse de remplacement non gardée`);
+        appendFileSync(echecsFichier, `${JSON.stringify({ id, configuration, passage, code: "repli_rapide", le: maintenant() })}\n`);
+        continue;
+      }
       const b = requete ? extraireBalises(r.texte, montants) : { texte: r.texte, suggestions: [] };
       appendFileSync(fichier, `${JSON.stringify({ id, configuration, passage, modele: r.modele, duree: r.duree, brut: r.texte, texte: nettoyerCitations(b.texte), suggestions: b.suggestions, requete, montants, commit, le: maintenant() })}\n`);
       ecrites += 1;
