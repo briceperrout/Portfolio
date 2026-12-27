@@ -329,7 +329,7 @@ export const FICHES = [
     essentiel: [
       ["C'est quoi", "Un compte d'épargne, différent du compte courant : on y met de l'argent de côté, il rapporte des intérêts, et on peut le reprendre quand on veut."],
       ["Taux", "1,7 % par an depuis le 1er août 2026, fixé par l'État"],
-      ["Plafond", "22 950 € de versements ; les intérêts peuvent faire dépasser ce montant"],
+      ["Plafond", "22 950 € de versements ; les intérêts peuvent faire dépasser ce montant, sans rien avoir à retirer. Une fois le plafond atteint, on ne peut plus déposer d'argent"],
       ["Impôt", "Aucun : intérêts exonérés d'impôt et de prélèvements sociaux"],
       ["Disponibilité", "Retrait à tout moment, sans frais, vers ton compte courant"],
       ["Pour qui", "Tout le monde, même un enfant ; un seul par personne"],
@@ -793,7 +793,7 @@ export const FICHES = [
       ["Frais de transfert vers une autre banque", "0 € à l'arrivée (souvent remboursés)", "Jusqu'à 150 € (plafond légal)"],
     ],
     essentiel: [
-      ["Plafond", "150 000 € de versements (la valeur peut dépasser ce montant grâce aux gains)"],
+      ["Plafond", "150 000 € de versements (la valeur peut dépasser ce montant grâce aux gains) ; reste à verser : 150 000 € moins le total des versements déjà faits"],
       ["Après 5 ans", "Gains exonérés d'impôt sur le revenu ; seuls 18,6 % de prélèvements sociaux"],
       ["Avant 5 ans", "Un retrait clôture le PEA et les gains sont taxés à 31,4 %"],
       ["Un seul par personne", "On ne peut pas en avoir deux : pour changer d'établissement, on transfère"],
