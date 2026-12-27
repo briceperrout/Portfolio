@@ -1805,6 +1805,23 @@ for (const [libelle, texte] of [["forme brute", "Les frais d'entrée sont variab
   verifier(/\*\*40 %\*\* de la plus-value/.test(texteOr) && /\*\*12 %\*\* du prix \(≈ 1[ \u00a0\u202f]200/.test(texteOr), `réponse locale sur l'or : taux de « Mon plan » (${texteOr.slice(0, 260)})`);
 }
 
+// ---------------------------------------------------------------- recherche dans les fiches : la règle demandée part dans le prompt
+{
+  const extraits = (q) => preparerRequeteCloud(q, [], { plan: {} }).requete.systeme.split("EXTRAITS DE FICHES :\n")[1].replace(/[\u00a0\u202f]/g, " ");
+  const contient = (q, texte) => verifier(extraits(q).includes(texte), `recherche : « ${q} » envoie « ${texte} »`);
+  for (const q of ["Le Livret A est plafonné à trente mille euros, c'est bien ça ?", "Le Livret A est plafonné à 30 000 €, c'est bien ça ?"]) {
+    contient(q, "22 950 €");
+    verifier(repondreLocal(q, [], {}).replace(/[\u00a0\u202f]/g, " ").includes("22 950 €"), `réponse locale : « ${q} » affiche le plafond`);
+  }
+  for (const q of ["Comme le PEA est plafonné à 200 000 €, combien puis-je encore verser ?", "Je veux mettre 180 000 € sur mon PEA, c'est possible ?"]) contient(q, "150 000 € de versements");
+  contient("Comment transférer mon PEA chez un courtier en ligne ?", "Un transfert n'est pas un retrait"); // la section la plus précise reste envoyée
+  for (const q of ["J'ai 71 ans : que deviennent les sommes que je verse maintenant sur mon assurance-vie à mon décès ?", "Que devient mon assurance-vie si je décède, versements faits à 72 ans ?"]) contient(q, "30 500 € d'abattement");
+  const local70 = repondreLocal("J'ai 71 ans : que deviennent les sommes que je verse maintenant sur mon assurance-vie à mon décès ?", [], {}).replace(/[\u00a0\u202f]/g, " ");
+  verifier(local70.includes("152 500 €") === local70.includes("30 500 € d'abattement") && local70.includes("30 500 €"), `réponse locale : la règle avant 70 ans n'est jamais montrée sans celle d'après (${local70.slice(-260)})`);
+  contient("À ma mort, combien mes enfants touchent de mon assurance-vie sans impôt ?", "152 500 €");
+  contient("Quelle taxe paie-t-on quand on revend des pièces d'or ?", "si tu as une facture nominative");
+}
+
 // ---------------------------------------------------------------- don familial : l'exonération temporaire n'est annoncée que tant qu'elle existe
 {
   const don = (date) => texteDonFamilial(20000, new Date(date));

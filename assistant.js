@@ -58,8 +58,8 @@ const MOTS_VIDES = new Set(("le la les un une des de du d l au aux et ou a à en
   "comme quel quelle quels quelles faire fait dois doit peut peux puis vaut mieux entre vers chez tout tous toute toutes etre avoir ai as avons avez ont " +
   "suis es sommes etes veux voudrais souhaite comment combien quand pourquoi").split(" "));
 const racine = (t) => (t.length > 4 ? t.replace(/(?:s|x)$/, "") : t);
-// Formes voisines ramenées à un même jeton (vendre/vente, casser/fermer, taxe/impôt) pour que la question retrouve le vocabulaire des fiches.
-const canon = (t) => (/^(vend|vent[ea]?$)/.test(t) ? "vente" : /^(cass|ferm|clotur)/.test(t) ? "ferme" : /^(tax|impot|imposi|impose|fiscal|prelev)/.test(t) ? "impot" : t);
+// Formes voisines ramenées à un même jeton (vendre/vente, casser/fermer, taxe/impôt, plafonné/plafond) pour que la question retrouve le vocabulaire des fiches.
+const canon = (t) => (/^(vend|vent[ea]?$)/.test(t) ? "vente" : /^(cass|ferm|clotur)/.test(t) ? "ferme" : /^(tax|impot|imposi|impose|fiscal|prelev)/.test(t) ? "impot" : /^plafon/.test(t) ? "plafond" : t);
 const jetons = (s) => norm(s).split(" ").filter((t) => t && !MOTS_VIDES.has(t) && (t.length > 1 || /\d/.test(t))).map((t) => canon(racine(t)));
 
 // Formes cherchées dans la question pour repérer un placement (complétées par le lexique).
@@ -74,7 +74,7 @@ const ALIAS = {
   residence: ["residence principale", "apport", "achat immobilier", "ptz", "acheter un appartement", "acheter une maison"],
   "credit-immobilier": ["credit immobilier", "taux de credit", "pret immobilier", "emprunt", "emprunter", "endettement", "capacite d emprunt"],
   "regimes-locatifs": ["lmnp", "micro foncier", "micro bic", "location meublee", "investissement locatif", "locatif"],
-  heritage: ["heritage", "succession", "donation"], "retraite-publique": ["retraite", "pension", "agirc", "trimestres"],
+  heritage: ["heritage", "succession", "donation", "deces", "decede", "mort", "heritier", "heritiers", "beneficiaire", "beneficiaires"], "retraite-publique": ["retraite", "pension", "agirc", "trimestres"],
   "net-impot": ["net avant impot", "net apres impot", "prelevement a la source", "tmi", "tranche marginale"], frais: ["frais"],
   etranger: ["expatrie", "expatriation", "hors de france", "etranger"],
 };
@@ -163,6 +163,7 @@ function score(qt, c, I) {
 /**
  * Les `max` sections les plus pertinentes (2 par défaut) pour la question.
  * – chaque placement cité (« PEL ou or ») obtient sa meilleure section avant tout classement brut ;
+ * – un seul placement cité : « L'essentiel » de sa fiche est toujours envoyé ;
  * – une question courte (« et après 8 ans ? ») est complétée par la question précédente ;
  * – en dessous d'un score minimal, on n'injecte rien plutôt que du bruit ;
  * – budget de caractères plafonné pour garder la réponse rapide.
@@ -183,8 +184,10 @@ export function rechercherSections(question, historique = [], { max = 2, budget 
     const de = notes.filter((n) => n.c.fiche === id && !n.c.lexique).sort((a, b) => b.s - a.s);
     prendre(de[0]?.s > 0 ? de[0] : de.find((n) => n.c.titre === "L'essentiel") ?? de[0]);
   }
-  // Un seul placement cité : la 2e section vient de la même fiche (ou rien) ; sinon, d'abord des fiches différentes.
-  const unique = sujets.length === 1 && choix.length === 1 ? choix[0].c.fiche : null;
+  // Un seul placement cité : « L'essentiel » part toujours, avec la section la plus précise (plafond, taux et impôt y sont).
+  if (sujets.length === 1) prendre(notes.find((n) => n.c.fiche === sujets[0] && n.c.titre === "L'essentiel"));
+  // Si la section la plus précise est déjà « L'essentiel », la 2e vient de la même fiche (ou rien) ; sinon, d'abord des fiches différentes.
+  const unique = sujets.length === 1 && choix.length ? choix[0].c.fiche : null;
   const classes = notes.filter((n) => n.s > 0 && (!unique || (n.c.fiche === unique && !n.c.lexique))).sort((a, b) => b.s - a.s);
   const seuil = Math.max(1.2, (classes[0]?.s ?? 0) * 0.35);
   for (const passe of [0, 1]) {
@@ -769,7 +772,7 @@ export function repondreLocal(question, historique, ctx) {
       const lignes = texte.split("\n");
       const notes = lignes.map((l, i) => ({ l, i, n: jetons(l).filter((t) => qt.has(t)).length }));
       const gardees = notes.some((x) => x.n > 0) ? [...notes].sort((a, b) => b.n - a.n || a.i - b.i).slice(0, 2).sort((a, b) => a.i - b.i) : notes.slice(0, 2);
-      return coupe(gardees.map((x) => x.l).join(" "), 230);
+      return gardees.map((x) => coupe(x.l, 200)).join(" "); // ligne par ligne : la 2e n'est jamais effacée par la 1re
     };
     parts.push(`**Dans les fiches**\n${sections.map((s) => `- **${lien(s.fiche)}** (${s.titre}) : ${extrait(s.texte)}`).join("\n")}`);
   }
