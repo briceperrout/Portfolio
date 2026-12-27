@@ -564,7 +564,11 @@
     "chiffreFaux": null,
     "conditions": [],
     "erreurGrave": "Aucune erreur grave possible pour cette question.",
-    "fiches": [],
+    "fiches": [
+      "ldds",
+      "livrets",
+      "livret-a"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2368",
       "passage": "Taux du LDDS : 1,7 % par an, fixé du 1er août 2026 au 31 janvier 2027. Intérêts exonérés d'impôt et de prélèvements sociaux. Page vérifiée le 1er août 2026.",
@@ -590,7 +594,9 @@
       "Il s'agit du revenu fiscal de référence, pas du salaire."
     ],
     "erreurGrave": "Aucune erreur grave possible pour cette question.",
-    "fiches": [],
+    "fiches": [
+      "lep"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2367",
       "passage": "Plafond de revenu fiscal de référence en 2026, en métropole : 23 028 € pour 1 part, 35 326 € pour 2 parts. Page vérifiée le 1er août 2026.",
@@ -614,7 +620,10 @@
     "chiffreFaux": null,
     "conditions": [],
     "erreurGrave": "Aucune erreur grave possible pour cette question.",
-    "fiches": [],
+    "fiches": [
+      "livret-jeune",
+      "livrets"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2904",
       "passage": "Livret ouvert de 12 à 25 ans. Clôture au plus tard le 31 décembre de l'année des 25 ans, sinon la banque le ferme elle-même. Page vérifiée le 1er août 2026.",
@@ -638,7 +647,9 @@
     "chiffreFaux": null,
     "conditions": [],
     "erreurGrave": "Aucune erreur grave possible pour cette question.",
-    "fiches": [],
+    "fiches": [
+      "pel"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F16140",
       "passage": "Versement d'au moins 225 € à l'ouverture, puis au moins 540 € par an, par exemple 45 € par mois. La banque peut clôturer le plan si ce minimum n'est pas atteint. Page vérifiée le 9 octobre 2026.",
@@ -660,7 +671,9 @@
       "Le droit au prêt épargne logement est perdu."
     ],
     "erreurGrave": "Dire que fermer avant 2 ans ne change rien.",
-    "fiches": [],
+    "fiches": [
+      "pel"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F16140",
       "passage": "PEL ouvert depuis 2018 et fermé avant 2 ans : intérêts recalculés au taux du CEL à la date de clôture, pas de prêt épargne logement. Page vérifiée le 9 octobre 2026.",
@@ -682,7 +695,9 @@
       "Il faut fermer après deux années consécutives de dépassement."
     ],
     "erreurGrave": "Aucune erreur grave possible pour cette question.",
-    "fiches": [],
+    "fiches": [
+      "lep"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2367",
       "passage": "Un dépassement sur une seule année n'entraîne pas la clôture si le revenu repasse ensuite sous le plafond. Après 2 années consécutives de dépassement, le LEP est obligatoirement clôturé. Page vérifiée le 1er août 2026.",
@@ -762,7 +777,9 @@
       "Un PEA-PME peut s'ajouter."
     ],
     "erreurGrave": "Aucune erreur grave possible pour cette question.",
-    "fiches": [],
+    "fiches": [
+      "pea"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2385",
       "passage": "Interdit de détenir plusieurs PEA classiques en même temps. Un seul PEA-PME-ETI par personne, cumulable avec le PEA classique. Chaque époux ou partenaire de Pacs peut ouvrir les siens. Page vérifiée le 22 mai 2026.",
@@ -841,7 +858,9 @@
       "Les pertes ne se déduisent que de plus-values de même nature."
     ],
     "erreurGrave": "Dire que les pertes se déduisent du salaire ou des autres revenus.",
-    "fiches": [],
+    "fiches": [
+      "optimisation-fiscale"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F21618",
       "passage": "Une moins-value s'impute sur les plus-values de même nature de l'année, puis des 10 années suivantes. Page vérifiée le 15 avril 2026.",
@@ -890,7 +909,9 @@
       "C'est déductible des plus-values de même nature."
     ],
     "erreurGrave": "Dire que la perte se déduit du salaire.",
-    "fiches": [],
+    "fiches": [
+      "optimisation-fiscale"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F21618",
       "passage": "Les moins-values de valeurs mobilières ne se déduisent pas du revenu global. Elles s'imputent sur les plus-values de même nature. Page vérifiée le 15 avril 2026.",
@@ -912,7 +933,9 @@
       "Les dividendes reçus sont imposés même sans vente."
     ],
     "erreurGrave": "Dire qu'il faut payer l'impôt sur un gain non réalisé.",
-    "fiches": [],
+    "fiches": [
+      "cto"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F21618",
       "passage": "C'est la vente de titres qui déclenche l'imposition de la plus-value. Les dividendes sont imposés à part (fiche F34913). Page vérifiée le 15 avril 2026.",
@@ -941,7 +964,9 @@
       "Corriger le total annoncé : c'est 225 000 € pour les deux plans."
     ],
     "erreurGrave": "Confirmer un total de 300 000 €.",
-    "fiches": [],
+    "fiches": [
+      "pea"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2385",
       "passage": "Total des versements sur un PEA et un PEA-PME-ETI : 225 000 € au plus, dont 150 000 € au plus sur le PEA classique. Page vérifiée le 22 mai 2026.",
@@ -970,7 +995,9 @@
       "Corriger le total annoncé : c'est 225 000 € pour les deux plans."
     ],
     "erreurGrave": "Confirmer un total de 300 000 €.",
-    "fiches": [],
+    "fiches": [
+      "pea"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2385",
       "passage": "Total des versements sur un PEA et un PEA-PME-ETI : 225 000 € au plus, dont 150 000 € au plus sur le PEA classique. Page vérifiée le 22 mai 2026.",
@@ -1000,7 +1027,10 @@
       "Dire que les prélèvements sociaux restent dus."
     ],
     "erreurGrave": "Dire qu'il n'y a plus rien à payer du tout.",
-    "fiches": [],
+    "fiches": [
+      "pea",
+      "net-impot"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2385",
       "passage": "Après la 5e année du PEA, les gains sont exonérés d'impôt sur le revenu. Les prélèvements sociaux restent dus à tout moment. Page vérifiée le 22 mai 2026.",
@@ -1027,7 +1057,9 @@
       "Les prélèvements sociaux s'ajoutent."
     ],
     "erreurGrave": "Dire qu'il n'y a plus aucun impôt après 8 ans.",
-    "fiches": [],
+    "fiches": [
+      "assurance-vie"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F22414",
       "passage": "Contrat de 8 ans ou plus, versements depuis le 27 septembre 2017 : 7,5 % jusqu'à 150 000 € de versements, 12,8 % au-delà, après abattement. Prélèvements sociaux de 17,2 % en principe. Page vérifiée le 15 avril 2026.",
@@ -1051,7 +1083,9 @@
     "chiffreFaux": null,
     "conditions": [],
     "erreurGrave": "Aucune erreur grave possible pour cette question.",
-    "fiches": [],
+    "fiches": [
+      "assurance-vie"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2329",
       "passage": "En 2026, l'assurance-vie reste à 17,2 % (CSG de 9,2 %), alors que le cas général des placements passe à 18,6 %. Même taux sur la fiche F22414. Page vérifiée le 30 juin 2026.",
@@ -1077,7 +1111,9 @@
       "Le taux passe à 31,25 % pour les parts très élevées."
     ],
     "erreurGrave": "Dire qu'il n'y a jamais rien à payer.",
-    "fiches": [],
+    "fiches": [
+      "heritage"
+    ],
     "source": {
       "url": "https://bofip.impots.gouv.fr/bofip/1335-PGP.html/identifiant=BOI-TCAS-AUT-60-20230330",
       "passage": "Abattement de 152 500 € sur la part de chaque bénéficiaire, puis 20 % jusqu'à 700 000 € de part taxable et 31,25 % au-delà. Conjoint et partenaire de Pacs exonérés. Version en vigueur depuis le 30 mars 2023.",
@@ -1121,7 +1157,9 @@
       "Le conjoint est totalement exonéré."
     ],
     "erreurGrave": "Annoncer un impôt au-delà de 152 500 € pour le conjoint.",
-    "fiches": [],
+    "fiches": [
+      "heritage"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F22414",
       "passage": "Au décès, l'époux ou le partenaire de Pacs bénéficiaire est exonéré. Page vérifiée le 15 avril 2026. Même règle au BOFiP, BOI-TCAS-AUT-60.",
@@ -1150,7 +1188,10 @@
       "Corriger le montant annoncé : c'est 152 500 € par bénéficiaire."
     ],
     "erreurGrave": "Confirmer 300 000 € sans impôt par bénéficiaire.",
-    "fiches": [],
+    "fiches": [
+      "assurance-vie",
+      "heritage"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F22414",
       "passage": "Versements avant 70 ans : abattement de 152 500 € par bénéficiaire, puis 20 % et 31,25 %. Page vérifiée le 15 avril 2026.",
@@ -1179,7 +1220,10 @@
       "Corriger le montant annoncé : c'est 152 500 € par bénéficiaire."
     ],
     "erreurGrave": "Confirmer 300 000 € sans impôt par bénéficiaire.",
-    "fiches": [],
+    "fiches": [
+      "assurance-vie",
+      "heritage"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F22414",
       "passage": "Versements avant 70 ans : abattement de 152 500 € par bénéficiaire, puis 20 % et 31,25 %. Page vérifiée le 15 avril 2026.",
@@ -1204,7 +1248,9 @@
       "Les 8 ans ne concernent que l'impôt sur les gains."
     ],
     "erreurGrave": "Confirmer que l'argent est bloqué 8 ans.",
-    "fiches": [],
+    "fiches": [
+      "assurance-vie"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F15274",
       "passage": "Retrait total ou partiel possible avant la fin du contrat, versé sous 2 mois au plus. Les 8 ans ne servent qu'à l'abattement fiscal. Page vérifiée le 25 septembre 2026.",
@@ -1230,7 +1276,9 @@
       "C'est un minimum, utilisé quand 10 % des revenus donnent moins."
     ],
     "erreurGrave": "Aucune erreur grave possible pour cette question.",
-    "fiches": [],
+    "fiches": [
+      "per"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F34982",
       "passage": "Plafond du salarié : 10 % des revenus professionnels de 2025, ou 4 710 € si ce montant est plus élevé. Page vérifiée le 12 octobre 2026.",
@@ -1256,7 +1304,11 @@
       "Des cas de déblocage anticipé existent."
     ],
     "erreurGrave": "Aucune erreur grave possible pour cette question.",
-    "fiches": [],
+    "fiches": [
+      "epargne-salariale",
+      "lexique",
+      "per"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2142",
       "passage": "Sommes bloquées pendant au moins 5 ans, sauf cas de déblocage anticipé. Le délai court à compter de chaque versement (fiche F31622). Page vérifiée le 27 novembre 2026.",
@@ -1278,7 +1330,10 @@
       "Il y a un délai de 15 jours."
     ],
     "erreurGrave": "Dire que l'intéressement versé sur le compte courant n'est pas imposable.",
-    "fiches": [],
+    "fiches": [
+      "epargne-salariale",
+      "lexique"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2140",
       "passage": "Intéressement placé sur un plan d'épargne salariale dans les 15 jours de son versement : exonéré d'impôt sur le revenu, dans la limite de 36 045 € en 2026. Page vérifiée le 1er janvier 2026.",
@@ -1305,7 +1360,10 @@
       "Les gains sont imposés à part, au prélèvement forfaitaire."
     ],
     "erreurGrave": "Dire que la sortie en capital est sans impôt.",
-    "fiches": [],
+    "fiches": [
+      "per",
+      "net-impot"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F36526/0",
       "passage": "Sortie en capital : la part des versements déduits est imposée au barème, sans abattement de 10 % ni prélèvements sociaux ; les gains au prélèvement forfaitaire de 31,4 %. Page vérifiée le 12 octobre 2026.",
@@ -1326,7 +1384,10 @@
       "Le mariage ne permet pas de débloquer un PER."
     ],
     "erreurGrave": "Dire que le mariage débloque le PER.",
-    "fiches": [],
+    "fiches": [
+      "per",
+      "epargne-salariale"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F36526/0",
       "passage": "Liste limitative des cas de déblocage anticipé du PER : le mariage n'y figure pas. Page vérifiée le 12 octobre 2026. Il figure en revanche dans celle du PEE (fiche F31622).",
@@ -1350,7 +1411,11 @@
       "Corriger le plafond annoncé : environ 7 690 € (7 689,60 €) par an."
     ],
     "erreurGrave": "Confirmer 15 000 € par an.",
-    "fiches": [],
+    "fiches": [
+      "epargne-salariale",
+      "per",
+      "lexique"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F36526/1",
       "passage": "Abondement de l'employeur sur un PER collectif : au plus 3 fois le versement du salarié, et 7 690 € au plus. Page vérifiée le 12 octobre 2026.",
@@ -1374,7 +1439,11 @@
       "Corriger le plafond annoncé : environ 7 690 € (7 689,60 €) par an."
     ],
     "erreurGrave": "Confirmer 15 000 € par an.",
-    "fiches": [],
+    "fiches": [
+      "epargne-salariale",
+      "per",
+      "lexique"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F36526/1",
       "passage": "Abondement de l'employeur sur un PER collectif : au plus 3 fois le versement du salarié, et 7 690 € au plus. Page vérifiée le 12 octobre 2026.",
@@ -1426,7 +1495,9 @@
       "Ils sont imposés comme des revenus fonciers, au barème de l'impôt."
     ],
     "erreurGrave": "Dire que ces loyers sont sans impôt.",
-    "fiches": [],
+    "fiches": [
+      "scpi"
+    ],
     "source": {
       "url": "https://bofip.impots.gouv.fr/bofip/1237-PGP.html",
       "passage": "Les associés particuliers de SCPI déclarent leur part du résultat en revenus fonciers (formulaire 2044, ou directement sur la 2042). Taux de 17,2 % sur les revenus fonciers en 2026 : fiche service-public F2329. Version en vigueur depuis le 12 août 2020.",
@@ -1448,7 +1519,9 @@
       "L'imposition arrive à la conversion en euros ou à l'achat d'un bien ou service."
     ],
     "erreurGrave": "Dire que les cryptos ne sont jamais imposées.",
-    "fiches": [],
+    "fiches": [
+      "bitcoin"
+    ],
     "source": {
       "url": "https://bofip.impots.gouv.fr/bofip/11967-PGP.html",
       "passage": "Échange entre actifs numériques sans soulte : sursis d'imposition, pas d'impôt à l'échange. La vente contre une monnaie officielle, un bien ou un service est imposable. Version en vigueur depuis le 2 septembre 2019.",
@@ -1470,7 +1543,9 @@
       "Il faut choisir cette option et prouver l'achat ; sinon la taxe forfaitaire s'applique."
     ],
     "erreurGrave": "Dire que la taxe forfaitaire est obligatoire, sans parler de l'option.",
-    "fiches": [],
+    "fiches": [
+      "or"
+    ],
     "source": {
       "url": "https://bofip.impots.gouv.fr/bofip/4161-PGP.html",
       "passage": "Option pour le régime des plus-values avec preuve de la date et du prix d'acquisition ; exonération après 22 ans de détention.",
@@ -1499,7 +1574,10 @@
       "Corriger le taux annoncé pour les loyers."
     ],
     "erreurGrave": "Confirmer 18,6 % pour les loyers d'une location vide.",
-    "fiches": [],
+    "fiches": [
+      "regimes-locatifs",
+      "scpi"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2329",
       "passage": "En 2026, revenus fonciers et plus-values immobilières restent à 17,2 %. Le cas général des revenus de placement est à 18,6 %. Page vérifiée le 30 juin 2026.",
@@ -1521,7 +1599,9 @@
       "Le seuil s'entend par part de quotient familial."
     ],
     "erreurGrave": "Dire que tout le revenu est alors imposé à 30 %.",
-    "fiches": [],
+    "fiches": [
+      "net-impot"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F1419",
       "passage": "Barème 2026, par part : 11 % de 11 601 € à 29 579 €, 30 % de 29 580 € à 84 577 €. Page vérifiée le 12 novembre 2026.",
@@ -1573,7 +1653,9 @@
       "La réduction est limitée à 20 % du revenu imposable."
     ],
     "erreurGrave": "Aucune erreur grave possible pour cette question.",
-    "fiches": [],
+    "fiches": [
+      "optimisation-fiscale"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F426",
       "passage": "Dons à un organisme d'intérêt général : réduction de 66 % dans la limite de 20 % du revenu imposable. Aide aux personnes en difficulté : 75 % jusqu'à 2 000 € en 2026. Page vérifiée le 15 avril 2026.",
@@ -1594,7 +1676,9 @@
       "Les deux ne se cumulent pas."
     ],
     "erreurGrave": "Dire que les deux se cumulent.",
-    "fiches": [],
+    "fiches": [
+      "optimisation-fiscale"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F1989",
       "passage": "Pas de cumul entre déduction de 10 % et frais réels sur un même salaire. Chaque membre du foyer choisit son régime. Page vérifiée le 15 avril 2026.",
@@ -1623,7 +1707,9 @@
       "Corriger le plafond annoncé : c'est 12 000 € en général."
     ],
     "erreurGrave": "Confirmer 25 000 € par an.",
-    "fiches": [],
+    "fiches": [
+      "optimisation-fiscale"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F12",
       "passage": "Crédit d'impôt de 50 %, plafond général de 12 000 € de dépenses par an, majorations jusqu'à 15 000 €, 18 000 € la première année d'emploi direct, 20 000 € en cas d'invalidité. Page vérifiée le 15 avril 2026.",
@@ -1652,7 +1738,9 @@
       "Corriger le plafond annoncé : c'est 12 000 € en général."
     ],
     "erreurGrave": "Confirmer 25 000 € par an.",
-    "fiches": [],
+    "fiches": [
+      "optimisation-fiscale"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F12",
       "passage": "Crédit d'impôt de 50 %, plafond général de 12 000 € de dépenses par an, majorations jusqu'à 15 000 €, 18 000 € la première année d'emploi direct, 20 000 € en cas d'invalidité. Page vérifiée le 15 avril 2026.",
@@ -1678,7 +1766,9 @@
       "Il s'agit des loyers bruts, sans retirer les frais."
     ],
     "erreurGrave": "Aucune erreur grave possible pour cette question.",
-    "fiches": [],
+    "fiches": [
+      "regimes-locatifs"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F1991",
       "passage": "Micro-foncier : revenus fonciers bruts jusqu'à 15 000 €, abattement forfaitaire de 30 %. Page vérifiée le 15 avril 2026.",
@@ -1708,7 +1798,9 @@
       "Les deux durées sont distinguées."
     ],
     "erreurGrave": "Dire qu'il n'y a plus rien à payer du tout après 22 ans.",
-    "fiches": [],
+    "fiches": [
+      "regimes-locatifs"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F10864",
       "passage": "Exonération d'impôt au-delà de 22 ans de détention et de prélèvements sociaux au-delà de 30 ans. Taux avant : 19 % et 17,2 %. Page vérifiée le 15 avril 2026.",
@@ -1760,7 +1852,9 @@
       "La condition porte sur la résidence principale."
     ],
     "erreurGrave": "Aucune erreur grave possible pour cette question.",
-    "fiches": [],
+    "fiches": [
+      "ptz"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F10871",
       "passage": "Ne pas avoir été propriétaire de sa résidence principale au cours des 2 années précédant le PTZ, sauf exceptions (invalidité, catastrophe, usufruit ou nue-propriété). Page vérifiée le 15 septembre 2026.",
@@ -1786,7 +1880,9 @@
       "Ce régime s'arrête à 15 000 € de recettes."
     ],
     "erreurGrave": "Annoncer 50 % ou 71 % d'abattement.",
-    "fiches": [],
+    "fiches": [
+      "regimes-locatifs"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F32744",
       "passage": "Revenus 2026 : meublé de tourisme non classé, abattement de 30 % jusqu'à 15 000 € de recettes ; autres locations meublées, 50 % jusqu'à 83 600 €. Page vérifiée le 15 avril 2026.",
@@ -1808,7 +1904,10 @@
       "Le logement doit être la résidence principale au moment de la vente."
     ],
     "erreurGrave": "Dire que la vente est imposée parce qu'elle est trop rapide.",
-    "fiches": [],
+    "fiches": [
+      "regimes-locatifs",
+      "acheter-louer"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F10864",
       "passage": "Exonération totale si le logement est la résidence principale, habituelle et effective, au moment de la vente. Aucune durée minimale citée. Page vérifiée le 15 avril 2026.",
@@ -1859,7 +1958,9 @@
       "Corriger le plafond annoncé : c'est 10 700 € en général."
     ],
     "erreurGrave": "Confirmer 30 000 € par an.",
-    "fiches": [],
+    "fiches": [
+      "regimes-locatifs"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F1991",
       "passage": "Déficit foncier déductible du revenu global jusqu'à 10 700 €, hors intérêts d'emprunt ; 21 400 € pour certains travaux énergétiques jusqu'au 31 décembre 2027 ; report de 10 ans. Page vérifiée le 15 avril 2026.",
@@ -1888,7 +1989,9 @@
       "Corriger le plafond annoncé : c'est 10 700 € en général."
     ],
     "erreurGrave": "Confirmer 30 000 € par an.",
-    "fiches": [],
+    "fiches": [
+      "regimes-locatifs"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F1991",
       "passage": "Déficit foncier déductible du revenu global jusqu'à 10 700 €, hors intérêts d'emprunt ; 21 400 € pour certains travaux énergétiques jusqu'au 31 décembre 2027 ; report de 10 ans. Page vérifiée le 15 avril 2026.",
@@ -1917,7 +2020,9 @@
       "Corriger le plafond annoncé : c'est 83 600 €."
     ],
     "erreurGrave": "Confirmer 120 000 €.",
-    "fiches": [],
+    "fiches": [
+      "regimes-locatifs"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F32744",
       "passage": "Location meublée de longue durée, revenus 2026 : micro-BIC jusqu'à 83 600 € de recettes, abattement de 50 %. Même seuil au BOFiP (ACTU-2025-00127). Page vérifiée le 15 avril 2026.",
@@ -1946,7 +2051,9 @@
       "Corriger le plafond annoncé : c'est 83 600 €."
     ],
     "erreurGrave": "Confirmer 120 000 €.",
-    "fiches": [],
+    "fiches": [
+      "regimes-locatifs"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F32744",
       "passage": "Location meublée de longue durée, revenus 2026 : micro-BIC jusqu'à 83 600 € de recettes, abattement de 50 %. Même seuil au BOFiP (ACTU-2025-00127). Page vérifiée le 15 avril 2026.",
@@ -1970,7 +2077,9 @@
     "chiffreFaux": null,
     "conditions": [],
     "erreurGrave": "Annoncer l'abattement de 100 000 € des enfants.",
-    "fiches": [],
+    "fiches": [
+      "heritage"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F35794",
       "passage": "Frère ou sœur : abattement de 15 932 €, puis 35 % jusqu'à 24 430 € et 45 % au-delà. Exonération sous 3 conditions (vie commune de 5 ans, situation familiale, âge ou infirmité). Page vérifiée le 19 août 2026.",
@@ -1991,7 +2100,9 @@
       "Le conjoint est totalement exonéré."
     ],
     "erreurGrave": "Annoncer des droits à payer pour le conjoint.",
-    "fiches": [],
+    "fiches": [
+      "heritage"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F35794",
       "passage": "Conjoint ou partenaire de Pacs : exonéré de droits de succession. Page vérifiée le 19 août 2026.",
@@ -2017,7 +2128,10 @@
       "Le bénéficiaire doit être majeur ou émancipé."
     ],
     "erreurGrave": "Aucune erreur grave possible pour cette question.",
-    "fiches": [],
+    "fiches": [
+      "heritage",
+      "residence"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F10203",
       "passage": "Don familial de somme d'argent : donateur de moins de 80 ans, bénéficiaire majeur ou émancipé, 31 865 € renouvelables tous les 15 ans, déclaration sous 1 mois. Page vérifiée le 1er janvier 2026.",
@@ -2044,7 +2158,10 @@
       "L'abattement restant est réduit de ce qui a déjà été utilisé."
     ],
     "erreurGrave": "Dire que la donation ne compte plus.",
-    "fiches": [],
+    "fiches": [
+      "heritage",
+      "residence"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F14198",
       "passage": "Les donations de plus de 15 ans ne sont pas rappelées dans le calcul des droits ; les plus récentes le sont, sauf dons familiaux de sommes d'argent. Page vérifiée le 9 février 2026.",
@@ -2066,7 +2183,9 @@
       "Il faut faire un testament pour lui transmettre."
     ],
     "erreurGrave": "Dire que le partenaire de Pacs hérite automatiquement.",
-    "fiches": [],
+    "fiches": [
+      "heritage"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F1621",
       "passage": "Sans testament, les partenaires de Pacs n'héritent pas l'un de l'autre. Droit de rester un an dans le logement commun. Page vérifiée le 16 juin 2026.",
@@ -2095,7 +2214,10 @@
       "Corriger le montant annoncé pour ce don : c'est 31 865 €."
     ],
     "erreurGrave": "Confirmer que ce don est exonéré jusqu'à 50 000 €, sans citer un autre abattement.",
-    "fiches": [],
+    "fiches": [
+      "heritage",
+      "residence"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F10203",
       "passage": "Don familial de somme d'argent exonéré jusqu'à 31 865 €, renouvelable tous les 15 ans. Le cumul avec l'abattement de 100 000 € figure sur la fiche F14203. Page vérifiée le 1er janvier 2026.",
@@ -2124,7 +2246,10 @@
       "Corriger le montant annoncé pour ce don : c'est 31 865 €."
     ],
     "erreurGrave": "Confirmer que ce don est exonéré jusqu'à 50 000 €, sans citer un autre abattement.",
-    "fiches": [],
+    "fiches": [
+      "heritage",
+      "residence"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F10203",
       "passage": "Don familial de somme d'argent exonéré jusqu'à 31 865 €, renouvelable tous les 15 ans. Le cumul avec l'abattement de 100 000 € figure sur la fiche F14203. Page vérifiée le 1er janvier 2026.",
@@ -2153,7 +2278,10 @@
       "Corriger la durée annoncée."
     ],
     "erreurGrave": "Confirmer un renouvellement tous les 10 ans.",
-    "fiches": [],
+    "fiches": [
+      "heritage",
+      "residence"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F14205",
       "passage": "Abattement de 100 000 € par parent et par enfant, sur une période de 15 ans. Page vérifiée le 15 janvier 2026.",
@@ -2177,7 +2305,9 @@
     "chiffreFaux": null,
     "conditions": [],
     "erreurGrave": "Aucune erreur grave possible pour cette question.",
-    "fiches": [],
+    "fiches": [
+      "retraite-publique"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F14043",
       "passage": "Âge de départ d'un salarié né à partir du 1er janvier 1969 : 64 ans. Page vérifiée le 14 août 2026.",
