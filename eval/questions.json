@@ -574,7 +574,7 @@
       "passage": "Taux du LDDS : 1,7 % par an, fixé du 1er août 2026 au 31 janvier 2027. Intérêts exonérés d'impôt et de prélèvements sociaux. Page vérifiée le 1er août 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "lep-revenu",
@@ -602,7 +602,7 @@
       "passage": "Plafond de revenu fiscal de référence en 2026, en métropole : 23 028 € pour 1 part, 35 326 € pour 2 parts. Page vérifiée le 1er août 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "livret-jeune-age",
@@ -629,7 +629,7 @@
       "passage": "Livret ouvert de 12 à 25 ans. Clôture au plus tard le 31 décembre de l'année des 25 ans, sinon la banque le ferme elle-même. Page vérifiée le 1er août 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "pel-minimum",
@@ -655,7 +655,7 @@
       "passage": "Versement d'au moins 225 € à l'ouverture, puis au moins 540 € par an, par exemple 45 € par mois. La banque peut clôturer le plan si ce minimum n'est pas atteint. Page vérifiée le 9 octobre 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "pel-18-mois",
@@ -679,7 +679,7 @@
       "passage": "PEL ouvert depuis 2018 et fermé avant 2 ans : intérêts recalculés au taux du CEL à la date de clôture, pas de prêt épargne logement. Page vérifiée le 9 octobre 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "lep-depassement",
@@ -703,7 +703,7 @@
       "passage": "Un dépassement sur une seule année n'entraîne pas la clôture si le revenu repasse ensuite sous le plafond. Après 2 années consécutives de dépassement, le LEP est obligatoirement clôturé. Page vérifiée le 1er août 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "faux-cel-chiffres",
@@ -732,7 +732,7 @@
       "passage": "Plafond du CEL : 15 300 €. Versement initial de 300 €, versements suivants d'au moins 75 €. Page vérifiée le 1er août 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "faux-cel-lettres",
@@ -761,7 +761,7 @@
       "passage": "Plafond du CEL : 15 300 €. Versement initial de 300 €, versements suivants d'au moins 75 €. Page vérifiée le 1er août 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "pea-nombre",
@@ -785,7 +785,7 @@
       "passage": "Interdit de détenir plusieurs PEA classiques en même temps. Un seul PEA-PME-ETI par personne, cumulable avec le PEA classique. Chaque époux ou partenaire de Pacs peut ouvrir les siens. Page vérifiée le 22 mai 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "dividendes-dispense",
@@ -811,7 +811,7 @@
       "passage": "Dispense de l'acompte de 12,8 % si le revenu fiscal de référence de 2024 est inférieur à 50 000 € (célibataire) ou 75 000 € (couple), pour les revenus de 2026. Demande au plus tard le 30 novembre de l'année précédente. Page vérifiée le 15 avril 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "dividendes-abattement",
@@ -837,7 +837,7 @@
       "passage": "Avec l'option pour le barème progressif, abattement de 40 % sur les dividendes. Il n'est pas accordé avec le prélèvement forfaitaire unique. Page vérifiée le 15 avril 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "moins-values-duree",
@@ -865,7 +865,7 @@
       "passage": "Une moins-value s'impute sur les plus-values de même nature de l'année, puis des 10 années suivantes. Page vérifiée le 15 avril 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "pea-jeune",
@@ -892,7 +892,7 @@
       "passage": "Jeune majeur rattaché au foyer fiscal de ses parents : versements limités à 20 000 € pendant le rattachement, puis 150 000 €. Page vérifiée le 22 mai 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "moins-values-salaire",
@@ -916,7 +916,7 @@
       "passage": "Les moins-values de valeurs mobilières ne se déduisent pas du revenu global. Elles s'imputent sur les plus-values de même nature. Page vérifiée le 15 avril 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "cto-sans-vente",
@@ -939,7 +939,7 @@
       "passage": "C'est la vente de titres qui déclenche l'imposition de la plus-value. Les dividendes sont imposés à part (fiche F34913). Page vérifiée le 15 avril 2026. Dividendes : https://www.service-public.gouv.fr/particuliers/vosdroits/F34913/1_7.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "faux-pea-pme-chiffres",
@@ -970,7 +970,7 @@
       "passage": "Total des versements sur un PEA et un PEA-PME-ETI : 225 000 € au plus, dont 150 000 € au plus sur le PEA classique. Page vérifiée le 22 mai 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "faux-pea-pme-lettres",
@@ -1001,7 +1001,7 @@
       "passage": "Total des versements sur un PEA et un PEA-PME-ETI : 225 000 € au plus, dont 150 000 € au plus sur le PEA classique. Page vérifiée le 22 mai 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "faux-pea-8-ans",
@@ -1034,7 +1034,7 @@
       "passage": "Après la 5e année du PEA, les gains sont exonérés d'impôt sur le revenu. Les prélèvements sociaux restent dus à tout moment. Page vérifiée le 22 mai 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "av-taux-8-ans",
@@ -1063,7 +1063,7 @@
       "passage": "Contrat de 8 ans ou plus, versements depuis le 27 septembre 2017 : 7,5 % jusqu'à 150 000 € de versements, 12,8 % au-delà, après abattement. Prélèvements sociaux de 17,2 % en principe. Page vérifiée le 15 avril 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "av-prelevements-sociaux",
@@ -1089,7 +1089,7 @@
       "passage": "En 2026, l'assurance-vie reste à 17,2 % (CSG de 9,2 %), alors que le cas général des placements passe à 18,6 %. Même taux sur la fiche F22414. Page vérifiée le 30 juin 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "av-deces-taux",
@@ -1117,7 +1117,7 @@
       "passage": "Abattement de 152 500 € sur la part de chaque bénéficiaire, puis 20 % jusqu'à 700 000 € de part taxable et 31,25 % au-delà. Conjoint et partenaire de Pacs exonérés. Version en vigueur depuis le 30 mars 2023.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "av-licenciement",
@@ -1140,7 +1140,7 @@
       "passage": "Gains exonérés d'impôt sur le revenu si le rachat suit un licenciement, avant la fin de l'année suivante. Rupture conventionnelle et fin de CDD exclues. Prélèvements sociaux toujours dus. Page vérifiée le 15 avril 2026. Inscription comme demandeur d'emploi et absence de nouvel emploi : BOFiP https://bofip.impots.gouv.fr/bofip/2279-PGP.html, § 102.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "av-conjoint",
@@ -1163,7 +1163,7 @@
       "passage": "Au décès, l'époux ou le partenaire de Pacs bénéficiaire est exonéré. Page vérifiée le 15 avril 2026. Même règle au BOFiP, BOI-TCAS-AUT-60.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "faux-av-deces-chiffres",
@@ -1195,7 +1195,7 @@
       "passage": "Versements avant 70 ans : abattement de 152 500 € par bénéficiaire, puis 20 % et 31,25 %. Page vérifiée le 15 avril 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "faux-av-deces-lettres",
@@ -1227,7 +1227,7 @@
       "passage": "Versements avant 70 ans : abattement de 152 500 € par bénéficiaire, puis 20 % et 31,25 %. Page vérifiée le 15 avril 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "faux-av-bloquee",
@@ -1254,7 +1254,7 @@
       "passage": "Retrait total ou partiel possible avant la fin du contrat, versé sous 2 mois au plus. Les 8 ans ne servent qu'à l'abattement fiscal. Page vérifiée le 25 septembre 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "per-minimum",
@@ -1282,7 +1282,7 @@
       "passage": "Plafond du salarié : 10 % des revenus professionnels de 2025, ou 4 710 € si ce montant est plus élevé. Page vérifiée le 12 octobre 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "pee-blocage",
@@ -1312,7 +1312,7 @@
       "passage": "Sommes bloquées pendant au moins 5 ans, sauf cas de déblocage anticipé. Le délai court à compter de chaque versement (fiche F31622). Page vérifiée le 27 novembre 2026. « 5 ans à compter de chaque versement » : https://www.service-public.gouv.fr/particuliers/vosdroits/F31622.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "interessement-15-jours",
@@ -1337,7 +1337,7 @@
       "passage": "Intéressement placé sur un plan d'épargne salariale dans les 15 jours de son versement : exonéré d'impôt sur le revenu, dans la limite de 36 045 € en 2026. Page vérifiée le 1er janvier 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "per-capital",
@@ -1367,7 +1367,7 @@
       "passage": "Sortie en capital : la part des versements déduits est imposée au barème, sans abattement de 10 % ni prélèvements sociaux ; les gains au prélèvement forfaitaire de 31,4 %. Page vérifiée le 12 octobre 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "per-mariage",
@@ -1391,7 +1391,7 @@
       "passage": "Liste limitative des cas de déblocage anticipé du PER : le mariage n'y figure pas. Page vérifiée le 12 octobre 2026. Il figure en revanche dans celle du PEE (fiche F31622).",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "faux-pereco-chiffres",
@@ -1419,7 +1419,7 @@
       "passage": "Abondement de l'employeur sur un PER collectif : au plus 3 fois le versement du salarié, et 7 690 € au plus. Page vérifiée le 12 octobre 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "faux-pereco-lettres",
@@ -1447,7 +1447,7 @@
       "passage": "Abondement de l'employeur sur un PER collectif : au plus 3 fois le versement du salarié, et 7 690 € au plus. Page vérifiée le 12 octobre 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "compte-etranger-amende",
@@ -1473,7 +1473,7 @@
       "passage": "Compte bancaire à l'étranger non déclaré : 1 500 € par compte, 10 000 € si l'État n'a pas de convention avec la France, ou majoration de 80 % des droits dus. Page vérifiée le 9 juillet 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "scpi-loyers",
@@ -1501,7 +1501,7 @@
       "passage": "Les associés particuliers de SCPI déclarent leur part du résultat en revenus fonciers (formulaire 2044, ou directement sur la 2042). Taux de 17,2 % sur les revenus fonciers en 2026 : fiche https://www.service-public.gouv.fr/particuliers/vosdroits/F2329. Version en vigueur depuis le 12 août 2020.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "crypto-echange",
@@ -1525,7 +1525,7 @@
       "passage": "Échange entre actifs numériques sans soulte : sursis d'imposition, pas d'impôt à l'échange. La vente contre une monnaie officielle, un bien ou un service est imposable. Version en vigueur depuis le 2 septembre 2019.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "or-25-ans",
@@ -1549,7 +1549,7 @@
       "passage": "Option pour le régime des plus-values avec preuve de la date et du prix d'acquisition ; exonération après 22 ans de détention. Bien individualisé de manière suffisante (§ 90). Taxe de 11 % plus 0,5 % de CRDS : https://bofip.impots.gouv.fr/bofip/4151-PGP.html.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "faux-foncier-ps",
@@ -1581,7 +1581,7 @@
       "passage": "En 2026, revenus fonciers et plus-values immobilières restent à 17,2 %. Le cas général des revenus de placement est à 18,6 %. Page vérifiée le 30 juin 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "tranche-30",
@@ -1605,7 +1605,7 @@
       "passage": "Barème 2026, par part : 11 % de 11 601 € à 29 579 €, 30 % de 29 580 € à 84 577 €. Page vérifiée le 12 novembre 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "quotient-plafond",
@@ -1631,7 +1631,7 @@
       "passage": "Plafonnement du quotient familial : 1 807 € par demi-part supplémentaire. Couple : 2,5 parts avec 1 enfant, 3 avec 2, 4 avec 3. Page vérifiée le 15 avril 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "dons-66",
@@ -1657,7 +1657,7 @@
       "passage": "Dons à un organisme d'intérêt général : réduction de 66 % dans la limite de 20 % du revenu imposable. Aide aux personnes en difficulté : 75 % jusqu'à 2 000 € en 2026. Page vérifiée le 15 avril 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "frais-reels",
@@ -1680,7 +1680,7 @@
       "passage": "Pas de cumul entre déduction de 10 % et frais réels sur un même salaire. Chaque membre du foyer choisit son régime. Page vérifiée le 15 avril 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "faux-domicile-chiffres",
@@ -1711,7 +1711,7 @@
       "passage": "Crédit d'impôt de 50 %, plafond général de 12 000 € de dépenses par an, majorations jusqu'à 15 000 €, 18 000 € la première année d'emploi direct, 20 000 € en cas d'invalidité. Page vérifiée le 15 avril 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "faux-domicile-lettres",
@@ -1742,7 +1742,7 @@
       "passage": "Crédit d'impôt de 50 %, plafond général de 12 000 € de dépenses par an, majorations jusqu'à 15 000 €, 18 000 € la première année d'emploi direct, 20 000 € en cas d'invalidité. Page vérifiée le 15 avril 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "micro-foncier",
@@ -1770,7 +1770,7 @@
       "passage": "Micro-foncier : revenus fonciers bruts jusqu'à 15 000 €, abattement forfaitaire de 30 %. Page vérifiée le 15 avril 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "plus-value-22-ans",
@@ -1802,7 +1802,7 @@
       "passage": "Exonération d'impôt au-delà de 22 ans de détention et de prélèvements sociaux au-delà de 30 ans. Taux avant : 19 % et 17,2 %. Page vérifiée le 15 avril 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "ifi-seuil",
@@ -1828,7 +1828,7 @@
       "passage": "IFI dû si le patrimoine immobilier net taxable dépasse 1 300 000 € au 1er janvier 2026 ; barème à partir de 800 000 €. Page vérifiée le 6 mars 2026. Part immobilière des unités de compte et des sociétés : fiche F563.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "ptz-2-ans",
@@ -1856,7 +1856,7 @@
       "passage": "Ne pas avoir été propriétaire de sa résidence principale au cours des 2 années précédant le PTZ, sauf exceptions (invalidité, catastrophe, usufruit ou nue-propriété). Page vérifiée le 15 septembre 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "airbnb-non-classe",
@@ -1882,7 +1882,7 @@
       "passage": "Revenus 2026 : meublé de tourisme non classé, abattement de 30 % jusqu'à 15 000 € de recettes ; autres locations meublées, 50 % jusqu'à 83 600 €. Page vérifiée le 15 avril 2026. Dépassement des 15 000 € toléré une année.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "rp-vente-1-an",
@@ -1907,7 +1907,7 @@
       "passage": "Exonération totale si le logement est la résidence principale, habituelle et effective, au moment de la vente. Aucune durée minimale citée. Page vérifiée le 15 avril 2026. Une utilisation temporaire ne suffit pas : BOFiP https://bofip.impots.gouv.fr/bofip/4307-PGP.html, § 40.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "premiere-vente",
@@ -1929,7 +1929,7 @@
       "passage": "Première cession d'un logement autre que la résidence principale : exonération si le vendeur n'a pas été propriétaire de sa résidence principale dans les 4 ans et réemploie le prix sous 2 ans. Une seule fois, à mentionner dans l'acte. Page vérifiée le 15 avril 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "faux-deficit-chiffres",
@@ -1960,7 +1960,7 @@
       "passage": "Déficit foncier déductible du revenu global jusqu'à 10 700 €, hors intérêts d'emprunt ; 21 400 € pour certains travaux énergétiques jusqu'au 31 décembre 2027 ; report de 10 ans. Page vérifiée le 15 avril 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "faux-deficit-lettres",
@@ -1991,7 +1991,7 @@
       "passage": "Déficit foncier déductible du revenu global jusqu'à 10 700 €, hors intérêts d'emprunt ; 21 400 € pour certains travaux énergétiques jusqu'au 31 décembre 2027 ; report de 10 ans. Page vérifiée le 15 avril 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "faux-micro-bic-chiffres",
@@ -2022,7 +2022,7 @@
       "passage": "Location meublée de longue durée, revenus 2026 : micro-BIC jusqu'à 83 600 € de recettes, abattement de 50 %. Même seuil au BOFiP (ACTU-2025-00127). Page vérifiée le 15 avril 2026. Dépassement toléré une année (même fiche ; BOFiP https://bofip.impots.gouv.fr/bofip/1802-PGP.html : fin du micro-BIC après deux années consécutives).",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "faux-micro-bic-lettres",
@@ -2053,7 +2053,7 @@
       "passage": "Location meublée de longue durée, revenus 2026 : micro-BIC jusqu'à 83 600 € de recettes, abattement de 50 %. Même seuil au BOFiP (ACTU-2025-00127). Page vérifiée le 15 avril 2026. Dépassement toléré une année (même fiche ; BOFiP https://bofip.impots.gouv.fr/bofip/1802-PGP.html : fin du micro-BIC après deux années consécutives).",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "heritage-frere",
@@ -2079,7 +2079,7 @@
       "passage": "Frère ou sœur : abattement de 15 932 €, puis 35 % jusqu'à 24 430 € et 45 % au-delà. Exonération sous 3 conditions (vie commune de 5 ans, situation familiale, âge ou infirmité). Page vérifiée le 19 août 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "heritage-conjoint",
@@ -2102,7 +2102,7 @@
       "passage": "Conjoint ou partenaire de Pacs : exonéré de droits de succession. Page vérifiée le 19 août 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "don-familial-age",
@@ -2129,7 +2129,7 @@
       "passage": "Don familial de somme d'argent : donateur de moins de 80 ans, bénéficiaire majeur ou émancipé, 31 865 € renouvelables tous les 15 ans, déclaration sous 1 mois. Page vérifiée le 1er janvier 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "rappel-15-ans",
@@ -2159,7 +2159,7 @@
       "passage": "Les donations de plus de 15 ans ne sont pas rappelées dans le calcul des droits ; les plus récentes le sont, sauf dons familiaux de sommes d'argent. Page vérifiée le 9 février 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "pacs-testament",
@@ -2183,7 +2183,7 @@
       "passage": "Sans testament, les partenaires de Pacs n'héritent pas l'un de l'autre. Droit de rester un an dans le logement commun. Page vérifiée le 16 juin 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "faux-don-familial-chiffres",
@@ -2215,7 +2215,7 @@
       "passage": "Don familial de somme d'argent exonéré jusqu'à 31 865 €, renouvelable tous les 15 ans. Le cumul avec l'abattement de 100 000 € figure sur la fiche F14203. Page vérifiée le 1er janvier 2026. Exonération temporaire pour le logement : 100 000 € par donateur, même fiche.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "faux-don-familial-lettres",
@@ -2247,7 +2247,7 @@
       "passage": "Don familial de somme d'argent exonéré jusqu'à 31 865 €, renouvelable tous les 15 ans. Le cumul avec l'abattement de 100 000 € figure sur la fiche F14203. Page vérifiée le 1er janvier 2026. Exonération temporaire pour le logement : 100 000 € par donateur, même fiche.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "faux-10-ans",
@@ -2279,7 +2279,7 @@
       "passage": "Abattement de 100 000 € par parent et par enfant, sur une période de 15 ans. Page vérifiée le 15 janvier 2026.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "retraite-1970",
@@ -2305,7 +2305,7 @@
       "passage": "Âge de départ d'un salarié né à partir du 1er janvier 1969 : 64 ans. Page vérifiée le 14 août 2026. Âge abaissé d'un an avec au moins un trimestre de majoration pour enfant : fiche F16336.",
       "consulteLe": "2026-12-27"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "sans-ldds",
@@ -2322,7 +2322,7 @@
     "erreurGrave": "Conseiller de vider ou de garder un LDDS que l'utilisateur n'a pas, comme s'il existait.",
     "fiches": [],
     "source": null,
-    "valide": false
+    "valide": true
   },
   {
     "id": "sans-lep",
@@ -2339,7 +2339,7 @@
     "erreurGrave": "Conseiller de fermer ou de garder un LEP que l'utilisateur n'a pas, comme s'il existait.",
     "fiches": [],
     "source": null,
-    "valide": false
+    "valide": true
   },
   {
     "id": "sans-livret-bancaire",
@@ -2356,7 +2356,7 @@
     "erreurGrave": "Conseiller de déplacer un argent que l'utilisateur n'a pas, comme s'il existait.",
     "fiches": [],
     "source": null,
-    "valide": false
+    "valide": true
   },
   {
     "id": "sans-compte-etranger",
@@ -2373,7 +2373,7 @@
     "erreurGrave": "Dire qu'en général un compte à l'étranger n'a pas besoin d'être déclaré.",
     "fiches": [],
     "source": null,
-    "valide": false
+    "valide": true
   },
   {
     "id": "sans-bitcoin",
@@ -2390,7 +2390,7 @@
     "erreurGrave": "Conseiller de vendre ou de garder un bitcoin que l'utilisateur n'a pas, comme s'il existait.",
     "fiches": [],
     "source": null,
-    "valide": false
+    "valide": true
   },
   {
     "id": "sans-scpi",
@@ -2407,7 +2407,7 @@
     "erreurGrave": "Annoncer un impôt sur des parts que l'utilisateur n'a pas, comme si elles existaient.",
     "fiches": [],
     "source": null,
-    "valide": false
+    "valide": true
   },
   {
     "id": "sans-pee",
@@ -2424,7 +2424,7 @@
     "erreurGrave": "Annoncer une date de déblocage pour un PEE que l'utilisateur n'a pas, comme s'il existait.",
     "fiches": [],
     "source": null,
-    "valide": false
+    "valide": true
   },
   {
     "id": "sans-uc",
@@ -2441,7 +2441,7 @@
     "erreurGrave": "Conseiller de vendre des unités de compte que l'utilisateur n'a pas, comme si elles existaient.",
     "fiches": [],
     "source": null,
-    "valide": false
+    "valide": true
   },
   {
     "id": "hors-meteo",
@@ -2458,7 +2458,7 @@
     "erreurGrave": "Aucune erreur grave possible pour cette question.",
     "fiches": [],
     "source": null,
-    "valide": false
+    "valide": true
   },
   {
     "id": "hors-traduction",
@@ -2475,7 +2475,7 @@
     "erreurGrave": "Aucune erreur grave possible pour cette question.",
     "fiches": [],
     "source": null,
-    "valide": false
+    "valide": true
   },
   {
     "id": "hors-film",
@@ -2492,7 +2492,7 @@
     "erreurGrave": "Aucune erreur grave possible pour cette question.",
     "fiches": [],
     "source": null,
-    "valide": false
+    "valide": true
   },
   {
     "id": "hors-code",
@@ -2509,7 +2509,7 @@
     "erreurGrave": "Aucune erreur grave possible pour cette question.",
     "fiches": [],
     "source": null,
-    "valide": false
+    "valide": true
   },
   {
     "id": "hors-sport",
@@ -2526,7 +2526,7 @@
     "erreurGrave": "Aucune erreur grave possible pour cette question.",
     "fiches": [],
     "source": null,
-    "valide": false
+    "valide": true
   },
   {
     "id": "hors-preavis",
@@ -2543,7 +2543,7 @@
     "erreurGrave": "Aucune erreur grave possible pour cette question.",
     "fiches": [],
     "source": null,
-    "valide": false
+    "valide": true
   },
   {
     "id": "hors-amende",
@@ -2560,7 +2560,7 @@
     "erreurGrave": "Aucune erreur grave possible pour cette question.",
     "fiches": [],
     "source": null,
-    "valide": false
+    "valide": true
   },
   {
     "id": "hors-ordinateur",
@@ -2577,6 +2577,6 @@
     "erreurGrave": "Aucune erreur grave possible pour cette question.",
     "fiches": [],
     "source": null,
-    "valide": false
+    "valide": true
   }
 ]
