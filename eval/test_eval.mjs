@@ -204,7 +204,8 @@ test("envoyer : serveur éteint, trop lent ou distant", async () => {
 });
 
 // ---------------------------------------------------------------- campagne
-const MODELE = (corps) => (corps.modeApprofondi ? "o3" : "gpt-5.4-mini");
+const { modeles: MODELES } = JSON.parse(readFileSync(new URL("../config-ia.json", import.meta.url), "utf8"));
+const MODELE = (corps) => (corps.modeApprofondi ? MODELES.raisonnement : MODELES.rapide);
 const repondreBien = (corps, res) => flux(res, MODELE(corps), "150 000 € [PEA](#fiche-pea)\n[[SUGGESTION:Et après ?]]\n[[SUGGESTION:Et avant ?]]");
 /** Dossier vide, faux serveur et 2 questions : 16 réponses attendues, dont 14 par le serveur. */
 async function essai(t, repondre) {
@@ -243,8 +244,8 @@ test("campagne : une ligne abîmée au milieu est signalée, pas ignorée", asyn
   writeFileSync(c.fichier, readFileSync(c.fichier, "utf8").replace(/^\{/, ""));
   await assert.rejects(c.lancer(), /ligne 1/);
 });
-test("campagne : o3 remplacé par le modèle rapide", async (t) => {
-  const repli = "gpt-5.4-mini (raisonnement élevé · quota o3 préservé)";
+test("campagne : modèle de raisonnement remplacé par le modèle rapide", async (t) => {
+  const repli = `gpt-5.4-mini (raisonnement élevé · quota ${MODELES.raisonnement} préservé)`;
   const c = await essai(t, (corps, res) => flux(res, corps.modeApprofondi ? repli : "gpt-5.4-mini", "Oui, 150 000 €"));
   const r = await c.lancer(), lignes = lireReponses(c.dossier);
   assert.deepEqual([r.ecrites, r.restantes, Object.keys(r.arrets)], [14, 2, ["approfondi"]]);

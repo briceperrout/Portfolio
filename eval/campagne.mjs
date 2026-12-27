@@ -10,6 +10,7 @@ import { creerEnvoyeur } from "./envoi.mjs";
 import { chargerQuestions } from "./questions.mjs";
 import { CONFIGURATIONS, construireContexte, empreinte, preparer } from "./requetes.mjs";
 
+const { raisonnement: MODELE_APPROFONDI } = JSON.parse(readFileSync(new URL("../config-ia.json", import.meta.url), "utf8")).modeles;
 const ORDRE = ["local", "normal", "sans-extraits", "approfondi"];
 
 /** Nom unique d'une réponse : « pea-plafond normal 1 ». */
@@ -103,7 +104,7 @@ export async function lancerCampagne({ questions, ctx, dossier, base, pause = 25
         else if (envoyeur.arret) arrets.tout = envoyeur.arret;
         continue;
       }
-      if (configuration === "approfondi" && r.modele !== "o3") { arrets.approfondi = `réponse de « ${r.modele} » au lieu d'o3, non gardée`; continue; }
+      if (configuration === "approfondi" && r.modele !== MODELE_APPROFONDI) { arrets.approfondi = `réponse de « ${r.modele} » au lieu de ${MODELE_APPROFONDI}, non gardée`; continue; }
       const b = requete ? extraireBalises(r.texte, montants) : { texte: r.texte, suggestions: [] };
       appendFileSync(fichier, `${JSON.stringify({ id, configuration, passage, modele: r.modele, duree: r.duree, brut: r.texte, texte: nettoyerCitations(b.texte), suggestions: b.suggestions, requete, montants, commit, le: maintenant() })}\n`);
       ecrites += 1;

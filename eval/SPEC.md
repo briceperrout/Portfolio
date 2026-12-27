@@ -81,7 +81,7 @@ Chaque question est une entrée de `eval/questions.json` :
 |---|---|---|
 | Normal | requête de l'application, choix du modèle par le serveur | 3 |
 | Sans extraits | même requête, consignes reconstruites sans extrait de fiche | 3 |
-| Approfondi | `modeApprofondi`, réponse gardée seulement si `modele` vaut `o3` | 1 |
+| Approfondi | `modeApprofondi`, réponse gardée seulement si `modele` est le modèle de raisonnement de `config-ia.json` (`gpt-6.1-sol` depuis l'arrêt d'`o3`) | 1 |
 | Local | `repondreLocal` | 1 (toujours identique) |
 
 **Les seuils s'appliquent à la configuration Normal.** Les autres servent à comparer. Avec un seul passage, Approfondi et
