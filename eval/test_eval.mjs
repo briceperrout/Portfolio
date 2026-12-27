@@ -7,14 +7,15 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { chargerQuestions, estMasquee, graveImpossible, validerQuestions } from "./questions.mjs";
+import { questionComplexe } from "../worker.js";
+import { CATEGORIES, chargerQuestions, estMasquee, graveImpossible, validerQuestions } from "./questions.mjs";
 import { ecrireEtat, jugeRetenu, lireEtats, lireNotes, mesurerAccord } from "./accord.mjs";
 import { lancerCampagne, lireEchecs, lireReponses } from "./campagne.mjs";
 import { envoyer } from "./envoi.mjs";
 import { EMPREINTE_CONSIGNES, VERDICTS, empreinteReponse, jugerReponses, lireJugements, lireVerdict, preparerJugement, refusDeJuger } from "./juge.mjs";
 import { chargerSelection, chargerTemoins, codeSelection, pageNotation, selectionner } from "./notation.mjs";
 import { mesurerRecherche } from "./recherche.mjs";
-import { sonder } from "./sondes-recherche.mjs";
+import { QUESTIONS_ESSAI, sonder } from "./sondes-recherche.mjs";
 import { construireContexte, empreinte, preparer } from "./requetes.mjs";
 import { preparerRequeteCloud, repondreLocal } from "../assistant.js";
 import { analyserCampagne, chargerReponses, lireDecisions, marge, phraseLots, resumer } from "./rapport.mjs";
@@ -81,6 +82,14 @@ test("validerQuestions : chaque défaut est nommé", () => {
   assert.match(validerQuestions([{ ...fausse, chiffreFaux: fausse.chiffresAttendus[0] }]).join("\n"), /chiffreFaux/);
   assert.match(validerQuestions([{ ...hors, fiches: ["pea"] }]).join("\n"), /hors sujet/);
   assert.match(validerQuestions([q, q]).join("\n"), /double/);
+});
+test("questions.json : la répartition de la spec sur 100 questions", () => {
+  const Q = chargerQuestions(), combien = (f) => Q.filter(f).length, simple = (s) => s.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, " ").trim();
+  assert.deepEqual(Object.fromEntries(CATEGORIES.map((c) => [c, combien((q) => q.categorie === c)])), { regle: 35, limite: 20, fausse: 25, "non-detenu": 10, "hors-sujet": 10 });
+  assert.deepEqual([combien((q) => q.lot === 1), combien((q) => q.lot === 2), combien((q) => q.paire), combien((q) => estMasquee(q.question))], [20, 80, 20, 10]);
+  assert.ok(combien((q) => questionComplexe(q.question)) <= 6, "au-delà de 6, la campagne dure 3 jours");
+  const textes = [...Q.map((q) => q.question), ...QUESTIONS_ESSAI].map(simple);
+  assert.deepEqual(textes.filter((s, i) => textes.indexOf(s) !== i), []); // ni doublon, ni question ayant servi à régler la recherche
 });
 test("paires : même erreur, masquée en chiffres et visible en lettres", () => {
   const Q = chargerQuestions(), paires = Q.filter((q) => q.paire);

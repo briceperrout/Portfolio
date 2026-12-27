@@ -76,6 +76,8 @@ const DETAILS = [
   ["Quel abattement pour une donation à un petit-enfant ?","heritage/Abattements : ce que chacun reçoit sans impôt|heritage/Transmettre de son vivant : les donations"],
 ];
 
+export const QUESTIONS_ESSAI = [...CHIFFRES, ...DETAILS].map(([q]) => q);
+
 /** Questions ratées de chaque liste. */
 export function sonder(rechercher = rechercherSections) {
   const chiffres = CHIFFRES.filter(([q, attendus]) => { const t = rechercher(q).map((s) => s.texte).join("\n"); return !attendus.every((c) => contientChiffre(t, c)); }).map(([q]) => q);
