@@ -10,12 +10,12 @@ Assistant IA
   POST /api/chat    → relais vers https://api.openai.com/v1/chat/completions
                       flux SSE normalisé (voir _chat) si le client envoie stream=true,
                       sinon réponse JSON classique {"reponse", "modele", "masques"}
-                      Routage : gpt-5.4-mini par défaut, o3 si le client envoie
+                      Routage : gpt-5.4-mini par défaut, gpt-6.1-sol si le client envoie
                       modeApprofondi=true ou si la question contient un mot-clé complexe.
                       Deux quotas gratuits Data Sharing, comptés séparément : modèles mini
                       (plafond 2 350 000 tokens/jour, au-delà : 429 quota_journalier → repli local)
-                      et o3 (plafond 225 000/jour, au-delà : gpt-5.4-mini en effort « high »).
-                      Même repli si OpenAI refuse o3 (404 modèle introuvable/déprécié, 403, 400, 429).
+                      et gpt-6.1-sol (plafond 225 000/jour, au-delà : gpt-5.4-mini en effort « high »).
+                      Même repli si OpenAI refuse gpt-6.1-sol (404 modèle introuvable/déprécié, 403, 400, 429).
                       Avant chaque appel, un majorant (entrée estimée + max_completion) est réservé
                       sous verrou (Quota.reserver) : refus 429 si consommé + réservé + majorant dépasse
                       le plafond, régularisé au réel ensuite, libéré si OpenAI refuse la requête.
@@ -76,12 +76,12 @@ MODEL_REASONING = CONFIG_IA["modeles"]["raisonnement"]           # arbitrages pa
 MOTS_COMPLEXES = tuple(CONFIG_IA["motsComplexes"])
 # Deux pools gratuits Data Sharing, comptés séparément (prompt + completion, raisonnement inclus) :
 #   « rapide »      : modèles mini, 2,5 M tokens/jour → plafond de sécurité 2 350 000 (au-delà : refus 429, repli local côté client)
-#   « raisonnement » : modèles phares (o3), 250 k tokens/jour → plafond 225 000 (au-delà : repli sur MODEL_FAST en effort « high »)
+#   « raisonnement » : modèles phares (gpt-6.1-sol), 250 k tokens/jour → plafond 225 000 (au-delà : repli sur MODEL_FAST en effort « high »)
 PLAFOND_RAPIDE = CONFIG_IA["plafonds"]["rapide"]
 PLAFOND_RAISONNEMENT = CONFIG_IA["plafonds"]["raisonnement"]
 ALERTE_RAPIDE = CONFIG_IA["alertes"]["rapide"]               # alerte de log du pool rapide (surcharge : OPENAI_DAILY_TOKEN_ALERT)
 ALERTE_RAISONNEMENT = CONFIG_IA["alertes"]["raisonnement"]   # alerte de log du pool raisonnement
-MAX_COMPLETION_RAISONNEMENT = CONFIG_IA["maxCompletion"]["raisonnement"]   # o3 (et repli « high ») : reasoning_tokens + réponse + balises [[ACTION]] / [[SUGGESTION]]
+MAX_COMPLETION_RAISONNEMENT = CONFIG_IA["maxCompletion"]["raisonnement"]   # gpt-6.1-sol (et repli « high ») : reasoning_tokens + réponse + balises [[ACTION]] / [[SUGGESTION]]
 MAX_COMPLETION_RAPIDE = CONFIG_IA["maxCompletion"]["rapide"]         # famille gpt-5 rapide (effort « low ») : même contrainte, plafond plus bas
 LIBELLE_REPLI_ELEVE = "{} (raisonnement élevé · quota {} préservé)"
 LIBELLE_REPLI_INDISPONIBLE = "{} (raisonnement élevé · {} indisponible)"
@@ -139,8 +139,8 @@ def modele_raisonnement() -> str | None:
 
 
 def est_raisonnement(modele: str) -> bool:
-    """o3/o4… et gpt-5… : max_completion_tokens, pas de temperature, rôle « developer »."""
-    return re.match(r"^(o\d|gpt-5)", modele) is not None
+    """Famille o, gpt-5… et gpt-6… : max_completion_tokens, pas de temperature, rôle « developer »."""
+    return re.match(r"^(o\d|gpt-[5-9])", modele) is not None
 
 
 def _entier_env(nom: str, defaut: int) -> int:
@@ -400,10 +400,10 @@ def valider_requete(payload) -> dict:
 
 def corps_openai(d: dict, choix: dict | None = None) -> tuple[dict, str]:
     """Construit la requête OpenAI. Règles par famille de modèle (CLAUDE.md) :
-      - o3/o4… (MODEL_REASONING) : rôle « developer », pas de temperature, reasoning_effort « medium »,
+      - gpt-6… et famille o (MODEL_REASONING) : rôle « developer », pas de temperature, reasoning_effort « medium »,
         max_completion_tokens 2500 (reasoning_tokens + réponse finale + balises) ;
       - gpt-5… rapide : mêmes règles de paramètres (temperature et max_tokens y sont refusés), effort « low »
-        et 1500 tokens — ou « high » et 2500 quand il remplace o3 (quota phare épuisé) ;
+        et 1500 tokens — ou « high » et 2500 quand il remplace gpt-6.1-sol (quota phare épuisé) ;
       - modèles classiques (gpt-4…) : rôle « system », temperature 0.2, max_tokens 800."""
     choix = choix or choisir_modele(d)
     modele = choix["modele"]
@@ -955,7 +955,7 @@ class Handler(SimpleHTTPRequestHandler):
         choix = choisir_modele(donnees, charge)  # peut refuser (429 quota_journalier) : plafond du pool rapide
         majorant = majorant_tokens(donnees, choix["max_completion"])
         resa = QUOTA.reserver(choix["pool"], majorant)
-        if resa is None and choix["pool"] == "raisonnement":  # le majorant ne tient plus dans le pool o3 : modèle rapide en effort « high »
+        if resa is None and choix["pool"] == "raisonnement":  # le majorant ne tient plus dans le pool gpt-6.1-sol : modèle rapide en effort « high »
             choix = choisir_modele(donnees, {**charge, "raisonnement": float("inf")})
             majorant = majorant_tokens(donnees, choix["max_completion"])
             resa = QUOTA.reserver(choix["pool"], majorant)
@@ -966,7 +966,7 @@ class Handler(SimpleHTTPRequestHandler):
         try:
             for tentative in (1, 2):  # 2e tentative seulement si le modèle de raisonnement est refusé (voir choix_repli)
                 corps, modele = corps_openai(donnees, choix)
-                libelle = choix["libelle"]  # affiché au client (peut préciser « quota o3 préservé » ou « o3 indisponible »)
+                libelle = choix["libelle"]  # affiché au client (peut préciser « quota gpt-6.1-sol préservé » ou « gpt-6.1-sol indisponible »)
                 requete = urllib.request.Request(URL_OPENAI, data=json.dumps(corps).encode("utf-8"), headers=entetes, method="POST")
                 try:
                     reponse = urllib.request.urlopen(requete, timeout=60)

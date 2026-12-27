@@ -472,7 +472,7 @@ export function lireHistorique(brut) {
     const o = { role: m.role, texte: m.texte.slice(0, 6000) };
     if (m.role === "ia") {
       o.source = ["openai", "local", "action"].includes(m.source) ? m.source : "local";
-      if (typeof m.modele === "string") o.modele = m.modele.slice(0, 60);
+      if (typeof m.modele === "string") o.modele = m.modele.slice(0, 80); // même borne que libelleModele : le libellé du repli dépasse 60 caractères
       if (typeof m.note === "string") o.note = m.note.slice(0, 200);
       o.actions = (Array.isArray(m.actions) ? m.actions : []).flatMap((x) => {
         const patch = validerPatch(x?.patch);
@@ -676,11 +676,11 @@ export function apercuRequeteCloud(entree) {
   };
 }
 
-/** Libellé affiché du modèle actif : « o3 · raisonnement » pour la famille o (o3, o4-mini…), sinon l'identifiant tel que renvoyé
- *  (y compris « gpt-5.4-mini (raisonnement élevé · quota o3 préservé) »). */
+/** Libellé affiché du modèle actif : « gpt-6.1-sol · raisonnement » pour les modèles « sol » et l'ancienne famille o (o3, o4-mini…), sinon l'identifiant tel que renvoyé
+ *  (y compris « gpt-5.4-mini (raisonnement élevé · quota gpt-6.1-sol préservé) »). */
 export function libelleModele(modele) {
   const m = String(modele ?? "").trim().slice(0, 80);
-  return /^o\d/.test(m) && !m.includes("·") ? `${m} · raisonnement` : m;
+  return /^(o\d|gpt-[\d.]+-sol)/.test(m) && !m.includes("·") ? `${m} · raisonnement` : m;
 }
 
 /** Remplace les liens vers des fiches inconnues par du texte et rétablit le titre exact des fiches connues. */

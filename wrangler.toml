@@ -22,7 +22,7 @@ run_worker_first = ["/api/*"]
 # [vars]
 # ALLOWED_ORIGIN = "https://plan-patrimoine.example.workers.dev"   # seulement si le site et le Worker sont sur 2 domaines
 # OPENAI_MODEL_CHAT = "gpt-5.4-mini"
-# OPENAI_MODEL_REASONING = "o3"
+# OPENAI_MODEL_REASONING = "gpt-6.1-sol"
 
 # Synchronisation multi-appareils (chiffrée de bout en bout). Sans ce bloc, /api/sync répond 503 et l'application reste 100 % locale.
 # [[kv_namespaces]]

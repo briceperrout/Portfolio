@@ -5,11 +5,11 @@
 //    GET  /api/statut  → { actif, modele }
 //    POST /api/chat    → flux SSE normalisé { modele } puis { delta } … { fin, modele, masques } si le client envoie stream: true
 //                        (sinon JSON { reponse, modele, masques } ; erreur en cours de flux : { erreur })
-//                        Routage : gpt-5.4-mini par défaut, o3 si le client envoie modeApprofondi: true ou si la
+//                        Routage : gpt-5.4-mini par défaut, gpt-6.1-sol si le client envoie modeApprofondi: true ou si la
 //                        question contient un mot-clé complexe (sauf quota journalier ≥ 2 350 000 tokens). Le modèle
 //                        retenu est annoncé par l'en-tête X-Model-Used et le premier événement SSE { modele }.
 //                        Si OpenAI refuse le modèle de raisonnement (404 introuvable/déprécié, 403, 400, 429), la requête est
-//                        rejouée une fois sur le modèle rapide en effort « high » (libellé « … · o3 indisponible »).
+//                        rejouée une fois sur le modèle rapide en effort « high » (libellé « … · gpt-6.1-sol indisponible »).
 //    GET | PUT | DELETE /api/sync/:id → synchronisation multi-appareils : enveloppe chiffrée de bout en bout (voir sync.js),
 //                        stockée dans Cloudflare KV (liaison SYNC_KV). Le serveur ne peut pas la lire ; PUT exige la révision
 //                        courante (verrou optimiste, 409 « conflit » sinon) ; 256 Ko max ; expiration 400 jours sans écriture.
@@ -25,10 +25,10 @@
 //    wrangler secret put TURNSTILE_SECRET_KEY      (optionnel : active la vérification Turnstile)
 //  Variables (wrangler.toml → [vars]) :
 //    OPENAI_MODEL_CHAT        défaut « gpt-5.4-mini »
-//    OPENAI_MODEL_REASONING   défaut « o3 »
+//    OPENAI_MODEL_REASONING   défaut « gpt-6.1-sol »
 //    OPENAI_ENABLE_REASONING  « 0 » coupe le modèle de raisonnement (actif par défaut)
 //    OPENAI_QUOTA_RAPIDE_MAX        défaut 2350000 (pool gratuit 2,5 M des modèles mini ; au-delà : 429 quota_journalier)
-//    OPENAI_QUOTA_RAISONNEMENT_MAX  défaut 225000 (pool gratuit 250 k d'o3 ; au-delà : gpt-5.4-mini en effort « high »)
+//    OPENAI_QUOTA_RAISONNEMENT_MAX  défaut 225000 (pool gratuit 250 k de gpt-6.1-sol ; au-delà : gpt-5.4-mini en effort « high »)
 //    OPENAI_DAILY_TOKEN_ALERT défaut 2200000
 //    ALLOWED_ORIGIN           ex. https://plan-patrimoine.pages.dev (sinon : même origine seulement)
 //    SYNC_ECRITURES_MAX       défaut 300 (écritures /api/sync par jour et par identifiant)
@@ -43,7 +43,7 @@
 //  après la réponse, libéré si OpenAI refuse la requête, compté au majorant si l'usage reste inconnu (flux coupé ou
 //  annulé, erreur réseau) ou si la réservation expire. Chaque réseau d'origine (CF-Connecting-IP ; IPv6 : préfixe /64)
 //  a en plus un budget journalier par pool (config-ia.json « parIp » ; surcharges OPENAI_QUOTA_IP_RAPIDE_MAX et
-//  OPENAI_QUOTA_IP_RAISONNEMENT_MAX) : au-delà, o3 passe au modèle rapide en effort « high », puis 429 « quota_ip ».
+//  OPENAI_QUOTA_IP_RAISONNEMENT_MAX) : au-delà, gpt-6.1-sol passe au modèle rapide en effort « high », puis 429 « quota_ip ».
 //  Les adresses ne sont jamais stockées : empreinte SHA-256 salée par un sel tiré chaque jour, effacée le lendemain.
 //  La limite de débit par réseau (même clé que ci-dessus) est celle de la liaison Cloudflare
 //  Rate Limiting LIMITE_CHAT (30 requêtes par minute). Sans ces liaisons (développement, tests), repli sur le même
@@ -62,12 +62,12 @@ export const MODEL_REASONING = CONFIG_IA.modeles.raisonnement;        // arbitra
 const MOTS_COMPLEXES = CONFIG_IA.motsComplexes;
 // Deux pools gratuits Data Sharing, comptés séparément (prompt + completion, raisonnement inclus) :
 //   « rapide »       : modèles mini, 2,5 M tokens/jour → plafond de sécurité 2 350 000 (au-delà : refus 429, repli local côté client)
-//   « raisonnement » : modèles phares (o3), 250 k tokens/jour → plafond 225 000 (au-delà : repli sur MODEL_FAST en effort « high »)
+//   « raisonnement » : modèles phares (gpt-6.1-sol), 250 k tokens/jour → plafond 225 000 (au-delà : repli sur MODEL_FAST en effort « high »)
 const PLAFOND_RAPIDE = CONFIG_IA.plafonds.rapide;
 const PLAFOND_RAISONNEMENT = CONFIG_IA.plafonds.raisonnement;
 const ALERTE_RAPIDE = CONFIG_IA.alertes.rapide;
 const ALERTE_RAISONNEMENT = CONFIG_IA.alertes.raisonnement;
-const MAX_COMPLETION_RAISONNEMENT = CONFIG_IA.maxCompletion.raisonnement;      // o3 (et repli « high ») : reasoning_tokens + réponse + balises [[ACTION]] / [[SUGGESTION]]
+const MAX_COMPLETION_RAISONNEMENT = CONFIG_IA.maxCompletion.raisonnement;      // gpt-6.1-sol (et repli « high ») : reasoning_tokens + réponse + balises [[ACTION]] / [[SUGGESTION]]
 const MAX_COMPLETION_RAPIDE = CONFIG_IA.maxCompletion.rapide;            // famille gpt-5 rapide (effort « low »)
 // Codes HTTP d'OpenAI pour lesquels un modèle de raisonnement refusé est remplacé par MODEL_FAST en effort « high » :
 // 400 (paramètre ou streaming refusé), 403 (organisation non vérifiée), 404 (model_not_found, déprécié), 429 (limite du modèle).
@@ -129,8 +129,8 @@ export function validerRequete(p) {
 const modeleChat = (env) => (env.OPENAI_MODEL_CHAT || "").trim() || MODEL_FAST;
 // Actif par défaut ; OPENAI_ENABLE_REASONING=0 sert de coupe-circuit (tout reste sur le modèle rapide).
 const modeleRaisonnement = (env) => (String(env.OPENAI_ENABLE_REASONING ?? "1").trim() === "0" ? null : (env.OPENAI_MODEL_REASONING || "").trim() || MODEL_REASONING);
-// o3/o4… et gpt-5… : max_completion_tokens, pas de temperature, rôle « developer »
-const estRaisonnement = (m) => /^(o\d|gpt-5)/.test(m);
+// Famille o, gpt-5… et gpt-6… : max_completion_tokens, pas de temperature, rôle « developer »
+const estRaisonnement = (m) => /^(o\d|gpt-[5-9])/.test(m);
 const cleValide = (env) => (/^sk-[A-Za-z0-9_-]{20,}$/.test((env.OPENAI_API_KEY || "").trim()) ? env.OPENAI_API_KEY.trim() : null);
 const entierEnv = (v, defaut) => parseInt(v, 10) || defaut;
 
@@ -177,9 +177,9 @@ export function choixRepli(choix, statut, env, tokens = {}) {
 
 /**
  * Corps de la requête OpenAI, par famille de modèle (CLAUDE.md) :
- *  - o3/o4… (MODEL_REASONING) : rôle « developer », pas de temperature, reasoning_effort « medium », max_completion_tokens 2500 ;
+ *  - gpt-6… et famille o (MODEL_REASONING) : rôle « developer », pas de temperature, reasoning_effort « medium », max_completion_tokens 2500 ;
  *  - gpt-5… rapide : mêmes règles de paramètres (temperature et max_tokens y sont refusés), effort « low » et 1500 tokens,
- *    ou « high » et 2500 quand il remplace o3 (quota phare épuisé) ;
+ *    ou « high » et 2500 quand il remplace gpt-6.1-sol (quota phare épuisé) ;
  *  - modèles classiques (gpt-4…) : rôle « system », temperature 0.2, max_tokens 800.
  */
 export function corpsOpenAI(d, env, choix = choisirModele(d, env)) {
@@ -202,7 +202,7 @@ export function corpsOpenAI(d, env, choix = choisirModele(d, env)) {
 /**
  * Majorant prudent des tokens d'une requête, réservé avant l'appel : entrée estimée (octets UTF-8 ÷ octetsParToken,
  * plus un forfait par message, prompt système et profil compris) + `maxCompletion`. La sortie est strictement bornée
- * (les reasoning_tokens d'o3 comptent dans max_completion_tokens) ; l'entrée est une estimation pessimiste (le texte
+ * (les reasoning_tokens de gpt-6.1-sol comptent dans max_completion_tokens) ; l'entrée est une estimation pessimiste (le texte
  * courant compte 4 octets ou plus par token, les sinogrammes environ 3), la marge entre le plafond 2,35 M et les 2,5 M
  * gratuits absorbe le reste.
  */
@@ -617,7 +617,7 @@ async function chat(request, env, ctx) {
   // seul le plafond global s'applique.
   let choix = choisirModele(donnees, env, quota);
   let { resa, motif } = await reserver(env, choix.pool, majorantTokens(donnees, choix.maxCompletion), ip);
-  if (!resa && choix.pool === "raisonnement") { // pool o3 (global ou de l'IP) sans place pour le majorant : modèle rapide en effort « high »
+  if (!resa && choix.pool === "raisonnement") { // pool gpt-6.1-sol (global ou de l'IP) sans place pour le majorant : modèle rapide en effort « high »
     choix = choisirModele(donnees, env, { ...quota, raisonnement: Infinity });
     ({ resa, motif } = await reserver(env, choix.pool, majorantTokens(donnees, choix.maxCompletion), ip));
   }
@@ -627,7 +627,7 @@ async function chat(request, env, ctx) {
   try {
     for (let tentative = 1; ; tentative++) { // 2e tentative seulement si le modèle de raisonnement est refusé (voir choixRepli)
       [corps, modele] = corpsOpenAI(donnees, env, choix);
-      libelle = choix.libelle; // affiché au client (peut préciser « quota o3 préservé » ou « o3 indisponible »)
+      libelle = choix.libelle; // affiché au client (peut préciser « quota gpt-6.1-sol préservé » ou « gpt-6.1-sol indisponible »)
       try {
         amont = await fetch(URL_OPENAI, {
           method: "POST",
