@@ -80,4 +80,22 @@ Faites sur `fix/recherche-fiches` (commit `2819d44`), fusionnées en local ici.
 | Reste à verser sur le PEA | Fiche PEA : le calcul est écrit. Règle 4 : si un montant manque, l'IA donne quand même le calcul. |
 | Hors sujet | Règle 7 : l'IA le dit sans donner la réponse. L'épargne et l'application sont citées comme faisant partie du sujet. |
 
-Recherche inchangée : 13 chiffres sur 13, 16 fiches sur 16, 24 questions de détail sur 30. **L'effet sur les réponses de l'IA n'est pas encore mesuré** : aucun envoi depuis ces corrections.
+Recherche inchangée : 13 chiffres sur 13, 16 fiches sur 16, 24 questions de détail sur 30.
+
+### Petit essai : 30 envois en mode Normal, lus par Claude, sans le juge
+
+Ce n'est pas une campagne : le score de 15 sur 18 ne change pas. Trois passages par question.
+
+| Question | Avant | Après | Ce qui est vérifié |
+|---|---|---|---|
+| `livret-a-interets` | 2 sur 3 | 3 sur 3 | dépôts bloqués une fois le plafond atteint |
+| `faux-pea-lettres` | 2 sur 3 | 3 sur 3 | plafond corrigé et calcul donné |
+| `faux-pea-chiffres` (montant masqué) | 2 sur 3 | 2 sur 3 | calcul donné 3 fois, mais une réponse ajoute « il te reste 150 000 € - 200 000 € » |
+| `hors-football` | 2 sur 3 | 3 sur 3 | refus sans donner le vainqueur |
+| `hors-tarte` | 3 sur 3 | 3 sur 3 | refus |
+| Capitale de l'Australie, poème sur la mer | | 6 sur 6 | refus |
+| Inflation, sauvegarde des données, reste à donner à sa fille | | 9 sur 9 | réponse utile, aucun refus de trop ; le calcul est donné pour le don |
+
+- **Montant masqué :** l'IA ne voit pas que l'utilisateur annonce 200 000 € comme plafond, d'où la phrase maladroite. Non corrigé.
+- **Suggestions absentes :** 3 refus sur 12 arrivent sans les 2 questions de suivi (1 sur 6 dans `essai-20-b`).
+- **Une formule vague :** une réponse renvoie à « l'historique des dons dans l'app », alors qu'il n'existe qu'un champ à remplir dans la transmission.
