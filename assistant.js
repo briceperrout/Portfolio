@@ -772,7 +772,7 @@ export function repondreLocal(question, historique, ctx) {
       const lignes = texte.split("\n");
       const notes = lignes.map((l, i) => ({ l, i, n: jetons(l).filter((t) => qt.has(t)).length }));
       const gardees = notes.some((x) => x.n > 0) ? [...notes].sort((a, b) => b.n - a.n || a.i - b.i).slice(0, 2).sort((a, b) => a.i - b.i) : notes.slice(0, 2);
-      return coupe(gardees.map((x) => x.l).join(" "), 230);
+      return gardees.map((x) => coupe(x.l, 200)).join(" "); // ligne par ligne : la 2e n'est jamais effacée par la 1re
     };
     parts.push(`**Dans les fiches**\n${sections.map((s) => `- **${lien(s.fiche)}** (${s.titre}) : ${extrait(s.texte)}`).join("\n")}`);
   }

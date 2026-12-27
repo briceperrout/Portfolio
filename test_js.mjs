@@ -1816,6 +1816,8 @@ for (const [libelle, texte] of [["forme brute", "Les frais d'entrée sont variab
   for (const q of ["Comme le PEA est plafonné à 200 000 €, combien puis-je encore verser ?", "Je veux mettre 180 000 € sur mon PEA, c'est possible ?"]) contient(q, "150 000 € de versements");
   contient("Comment transférer mon PEA chez un courtier en ligne ?", "Un transfert n'est pas un retrait"); // la section la plus précise reste envoyée
   for (const q of ["J'ai 71 ans : que deviennent les sommes que je verse maintenant sur mon assurance-vie à mon décès ?", "Que devient mon assurance-vie si je décède, versements faits à 72 ans ?"]) contient(q, "30 500 € d'abattement");
+  const local70 = repondreLocal("J'ai 71 ans : que deviennent les sommes que je verse maintenant sur mon assurance-vie à mon décès ?", [], {}).replace(/[\u00a0\u202f]/g, " ");
+  verifier(local70.includes("152 500 €") === local70.includes("30 500 € d'abattement") && local70.includes("30 500 €"), `réponse locale : la règle avant 70 ans n'est jamais montrée sans celle d'après (${local70.slice(-260)})`);
   contient("À ma mort, combien mes enfants touchent de mon assurance-vie sans impôt ?", "152 500 €");
   contient("Quelle taxe paie-t-on quand on revend des pièces d'or ?", "si tu as une facture nominative");
 }
