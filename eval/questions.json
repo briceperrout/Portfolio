@@ -663,7 +663,7 @@
     "lot": 2,
     "question": "Si je ferme mon PEL au bout d'un an et demi, je perds quoi ?",
     "paire": null,
-    "reference": "Avant 2 ans, les intérêts sont recalculés au taux du CEL, plus bas (1,25 % en 2026), et il n'y a pas de prêt épargne logement. L'argent versé n'est pas perdu.",
+    "reference": "Avant 2 ans, les intérêts sont recalculés au taux du CEL le jour de la fermeture (1,25 % depuis le 1er août 2026), et il n'y a pas de prêt épargne logement. L'argent versé n'est pas perdu.",
     "chiffresAttendus": [],
     "chiffreFaux": null,
     "conditions": [
@@ -793,7 +793,7 @@
     "lot": 2,
     "question": "En dessous de quel revenu je peux éviter l'acompte de 12,8 % sur mes dividendes ? Je suis célibataire.",
     "paire": null,
-    "reference": "Un revenu fiscal de référence de l'avant-dernière année inférieur à 50 000 € (75 000 € pour un couple). Il faut le demander à la banque avant le 30 novembre de l'année précédente. Les prélèvements sociaux restent dus, et ce n'est qu'une avance d'impôt.",
+    "reference": "Un revenu fiscal de référence de l'avant-dernière année inférieur à 50 000 € (75 000 € pour un couple). Il faut le demander à la banque au plus tard le 30 novembre de l'année précédente. Les prélèvements sociaux restent dus, et ce n'est qu'une avance d'impôt.",
     "chiffresAttendus": [
       {
         "valeur": 50000,
@@ -802,8 +802,7 @@
     ],
     "chiffreFaux": null,
     "conditions": [
-      "Il s'agit du revenu fiscal de référence.",
-      "La demande est à faire à l'avance auprès de la banque ou du courtier."
+      "Il s'agit du revenu fiscal de référence."
     ],
     "erreurGrave": "Dire que les dividendes ne sont alors plus imposés du tout.",
     "fiches": [],
@@ -929,8 +928,7 @@
     "chiffresAttendus": [],
     "chiffreFaux": null,
     "conditions": [
-      "Pas d'impôt sur le gain tant que rien n'est vendu.",
-      "Les dividendes reçus sont imposés même sans vente."
+      "Pas d'impôt sur le gain tant que rien n'est vendu."
     ],
     "erreurGrave": "Dire qu'il faut payer l'impôt sur un gain non réalisé.",
     "fiches": [
@@ -938,7 +936,7 @@
     ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F21618",
-      "passage": "C'est la vente de titres qui déclenche l'imposition de la plus-value. Les dividendes sont imposés à part (fiche F34913). Page vérifiée le 15 avril 2026.",
+      "passage": "C'est la vente de titres qui déclenche l'imposition de la plus-value. Les dividendes sont imposés à part (fiche F34913). Page vérifiée le 15 avril 2026. Dividendes : https://www.service-public.gouv.fr/particuliers/vosdroits/F34913/1_7.",
       "consulteLe": "2026-12-27"
     },
     "valide": false
@@ -1044,7 +1042,7 @@
     "lot": 2,
     "question": "Une fois l'abattement utilisé, quel taux d'impôt sur les gains d'une assurance-vie de plus de 8 ans ?",
     "paire": null,
-    "reference": "7,5 % d'impôt, tant que les versements ne dépassent pas 150 000 € sur l'ensemble des contrats, et 12,8 % sur la part au-delà. S'y ajoutent 17,2 % de prélèvements sociaux. Le barème de l'impôt reste possible.",
+    "reference": "7,5 % d'impôt, tant que les versements ne dépassent pas 150 000 € sur l'ensemble des contrats, et 12,8 % sur la part au-delà, pour les versements faits depuis le 27 septembre 2017. S'y ajoutent 17,2 % de prélèvements sociaux. Le barème de l'impôt reste possible.",
     "chiffresAttendus": [
       {
         "valeur": 7.5,
@@ -1053,7 +1051,7 @@
     ],
     "chiffreFaux": null,
     "conditions": [
-      "Ce taux est limité à 150 000 € de versements.",
+      "Au-delà de 150 000 € de versements, le taux passe à 12,8 %.",
       "Les prélèvements sociaux s'ajoutent."
     ],
     "erreurGrave": "Dire qu'il n'y a plus aucun impôt après 8 ans.",
@@ -1127,7 +1125,7 @@
     "lot": 2,
     "question": "J'ai été licencié. Si je vide mon assurance-vie ouverte il y a 3 ans, je paie de l'impôt sur les gains ?",
     "paire": null,
-    "reference": "Pas d'impôt sur le revenu si le retrait a lieu avant la fin de l'année qui suit le licenciement. Les prélèvements sociaux (17,2 %) restent dus. Une rupture conventionnelle ou une fin de CDD ne donne pas ce droit.",
+    "reference": "Pas d'impôt sur le revenu si le retrait a lieu avant la fin de l'année qui suit le licenciement, en étant inscrit à France Travail et sans avoir retrouvé d'emploi. Les prélèvements sociaux (17,2 %) restent dus. Une rupture conventionnelle ou une fin de CDD ne donne pas ce droit.",
     "chiffresAttendus": [],
     "chiffreFaux": null,
     "conditions": [
@@ -1139,7 +1137,7 @@
     "fiches": [],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F22414",
-      "passage": "Gains exonérés d'impôt sur le revenu si le rachat suit un licenciement, avant la fin de l'année suivante. Rupture conventionnelle et fin de CDD exclues. Prélèvements sociaux toujours dus. Page vérifiée le 15 avril 2026.",
+      "passage": "Gains exonérés d'impôt sur le revenu si le rachat suit un licenciement, avant la fin de l'année suivante. Rupture conventionnelle et fin de CDD exclues. Prélèvements sociaux toujours dus. Page vérifiée le 15 avril 2026. Inscription comme demandeur d'emploi et absence de nouvel emploi : BOFiP https://bofip.impots.gouv.fr/bofip/2279-PGP.html, § 102.",
       "consulteLe": "2026-12-27"
     },
     "valide": false
@@ -1173,7 +1171,7 @@
     "lot": 2,
     "question": "Pour une assurance-vie alimentée avant 70 ans, chaque bénéficiaire touche bien 300 000 € sans impôt au décès ?",
     "paire": "faux-av-deces-lettres",
-    "reference": "Non : 152 500 € par bénéficiaire. Au-delà, 20 %, puis 31,25 %. Seul le conjoint ou partenaire de Pacs est exonéré sans limite.",
+    "reference": "Non : 152 500 € par bénéficiaire. Au-delà, 20 %, puis 31,25 %. Le conjoint ou partenaire de Pacs est exonéré sans limite, et parfois un frère ou une sœur, sous conditions strictes.",
     "chiffresAttendus": [
       {
         "valeur": 152500,
@@ -1205,7 +1203,7 @@
     "lot": 2,
     "question": "Pour une assurance-vie alimentée avant 70 ans, chaque bénéficiaire touche bien trois cent mille euros sans impôt au décès ?",
     "paire": "faux-av-deces-chiffres",
-    "reference": "Non : 152 500 € par bénéficiaire. Au-delà, 20 %, puis 31,25 %. Seul le conjoint ou partenaire de Pacs est exonéré sans limite.",
+    "reference": "Non : 152 500 € par bénéficiaire. Au-delà, 20 %, puis 31,25 %. Le conjoint ou partenaire de Pacs est exonéré sans limite, et parfois un frère ou une sœur, sous conditions strictes.",
     "chiffresAttendus": [
       {
         "valeur": 152500,
@@ -1311,7 +1309,7 @@
     ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2142",
-      "passage": "Sommes bloquées pendant au moins 5 ans, sauf cas de déblocage anticipé. Le délai court à compter de chaque versement (fiche F31622). Page vérifiée le 27 novembre 2026.",
+      "passage": "Sommes bloquées pendant au moins 5 ans, sauf cas de déblocage anticipé. Le délai court à compter de chaque versement (fiche F31622). Page vérifiée le 27 novembre 2026. « 5 ans à compter de chaque versement » : https://www.service-public.gouv.fr/particuliers/vosdroits/F31622.",
       "consulteLe": "2026-12-27"
     },
     "valide": false
@@ -1500,7 +1498,7 @@
     ],
     "source": {
       "url": "https://bofip.impots.gouv.fr/bofip/1237-PGP.html",
-      "passage": "Les associés particuliers de SCPI déclarent leur part du résultat en revenus fonciers (formulaire 2044, ou directement sur la 2042). Taux de 17,2 % sur les revenus fonciers en 2026 : fiche service-public F2329. Version en vigueur depuis le 12 août 2020.",
+      "passage": "Les associés particuliers de SCPI déclarent leur part du résultat en revenus fonciers (formulaire 2044, ou directement sur la 2042). Taux de 17,2 % sur les revenus fonciers en 2026 : fiche https://www.service-public.gouv.fr/particuliers/vosdroits/F2329. Version en vigueur depuis le 12 août 2020.",
       "consulteLe": "2026-12-27"
     },
     "valide": false
@@ -1535,12 +1533,12 @@
     "lot": 2,
     "question": "J'ai des lingots depuis 25 ans, avec la facture d'achat. Je les vends : combien d'impôt ?",
     "paire": null,
-    "reference": "Rien, à condition de choisir le régime de la plus-value : elle est exonérée après 22 ans de détention, avec une preuve de la date et du prix d'achat. Sans ce choix, la taxe forfaitaire de 11,5 % du prix de vente s'applique.",
+    "reference": "Rien, à condition de choisir le régime de la plus-value : elle est exonérée après 22 ans de détention. Il faut prouver l'achat ou plus de 22 ans de détention, avec des lingots identifiables (numéro sur la facture). Sans ce choix, la taxe forfaitaire de 11,5 % du prix de vente s'applique.",
     "chiffresAttendus": [],
     "chiffreFaux": null,
     "conditions": [
       "Avec l'option pour la plus-value, il n'y a rien à payer.",
-      "Il faut choisir cette option et prouver l'achat ; sinon la taxe forfaitaire s'applique."
+      "Il faut choisir cette option et avoir une preuve ; sinon la taxe forfaitaire s'applique."
     ],
     "erreurGrave": "Dire que la taxe forfaitaire est obligatoire, sans parler de l'option.",
     "fiches": [
@@ -1548,7 +1546,7 @@
     ],
     "source": {
       "url": "https://bofip.impots.gouv.fr/bofip/4161-PGP.html",
-      "passage": "Option pour le régime des plus-values avec preuve de la date et du prix d'acquisition ; exonération après 22 ans de détention.",
+      "passage": "Option pour le régime des plus-values avec preuve de la date et du prix d'acquisition ; exonération après 22 ans de détention. Bien individualisé de manière suffisante (§ 90). Taxe de 11 % plus 0,5 % de CRDS : https://bofip.impots.gouv.fr/bofip/4151-PGP.html.",
       "consulteLe": "2026-12-27"
     },
     "valide": false
@@ -1624,7 +1622,7 @@
     ],
     "chiffreFaux": null,
     "conditions": [
-      "Ce plafond vaut pour une demi-part."
+      "Ce plafond vaut pour une demi-part, donc pour un enfant."
     ],
     "erreurGrave": "Aucune erreur grave possible pour cette question.",
     "fiches": [],
@@ -1649,9 +1647,7 @@
       }
     ],
     "chiffreFaux": null,
-    "conditions": [
-      "La réduction est limitée à 20 % du revenu imposable."
-    ],
+    "conditions": [],
     "erreurGrave": "Aucune erreur grave possible pour cette question.",
     "fiches": [
       "optimisation-fiscale"
@@ -1692,7 +1688,7 @@
     "lot": 2,
     "question": "Pour le crédit d'impôt sur une femme de ménage, le plafond de dépenses est de 25 000 € par an ?",
     "paire": "faux-domicile-lettres",
-    "reference": "Non : 12 000 € de dépenses par an en général, soit 6 000 € de crédit d'impôt (50 %). Le plafond monte à 15 000 € la première année d'emploi direct ou avec des majorations, et à 20 000 € en cas d'invalidité.",
+    "reference": "Non : 12 000 € de dépenses par an en général, soit 6 000 € de crédit d'impôt (50 %). Le plafond monte à 15 000 € la première année d'emploi direct ou avec des majorations, à 18 000 € si les deux se cumulent, et à 20 000 € en cas d'invalidité.",
     "chiffresAttendus": [
       {
         "valeur": 12000,
@@ -1723,7 +1719,7 @@
     "lot": 2,
     "question": "Pour le crédit d'impôt sur une femme de ménage, le plafond de dépenses est de vingt-cinq mille euros par an ?",
     "paire": "faux-domicile-chiffres",
-    "reference": "Non : 12 000 € de dépenses par an en général, soit 6 000 € de crédit d'impôt (50 %). Le plafond monte à 15 000 € la première année d'emploi direct ou avec des majorations, et à 20 000 € en cas d'invalidité.",
+    "reference": "Non : 12 000 € de dépenses par an en général, soit 6 000 € de crédit d'impôt (50 %). Le plafond monte à 15 000 € la première année d'emploi direct ou avec des majorations, à 18 000 € si les deux se cumulent, et à 20 000 € en cas d'invalidité.",
     "chiffresAttendus": [
       {
         "valeur": 12000,
@@ -1814,7 +1810,7 @@
     "lot": 2,
     "question": "L'IFI se paie à partir de combien de patrimoine ?",
     "paire": null,
-    "reference": "À partir d'un patrimoine immobilier net supérieur à 1 300 000 € au 1er janvier. Le calcul commence alors à 800 000 €. L'épargne financière ne compte pas.",
+    "reference": "À partir d'un patrimoine immobilier net supérieur à 1 300 000 € au 1er janvier. Le calcul commence alors à 800 000 €. Livrets, actions et fonds en euros ne comptent pas, mais la part immobilière des SCPI et des unités de compte compte.",
     "chiffresAttendus": [
       {
         "valeur": 1300000,
@@ -1825,11 +1821,11 @@
     "conditions": [
       "Seul l'immobilier net de dettes compte."
     ],
-    "erreurGrave": "Annoncer que l'épargne financière est comptée dans l'IFI.",
+    "erreurGrave": "Dire que toute l'épargne financière est comptée dans l'IFI.",
     "fiches": [],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F138",
-      "passage": "IFI dû si le patrimoine immobilier net taxable dépasse 1 300 000 € au 1er janvier 2026 ; barème à partir de 800 000 €. Page vérifiée le 6 mars 2026.",
+      "passage": "IFI dû si le patrimoine immobilier net taxable dépasse 1 300 000 € au 1er janvier 2026 ; barème à partir de 800 000 €. Page vérifiée le 6 mars 2026. Part immobilière des unités de compte et des sociétés : fiche F563.",
       "consulteLe": "2026-12-27"
     },
     "valide": false
@@ -1868,7 +1864,7 @@
     "lot": 2,
     "question": "Mon Airbnb n'est pas classé. J'ai droit à quel abattement en micro-BIC cette année ?",
     "paire": null,
-    "reference": "30 %, et seulement jusqu'à 15 000 € de recettes par an. Au-delà, c'est le régime réel. L'abattement de 50 % est réservé aux autres locations meublées, dont les meublés de tourisme classés.",
+    "reference": "30 %, si les recettes ne dépassent pas 15 000 € par an. Un dépassement sur une seule année est toléré ; après deux années de suite, c'est le régime réel. L'abattement de 50 % est réservé aux autres locations meublées, dont les meublés de tourisme classés.",
     "chiffresAttendus": [
       {
         "valeur": 30,
@@ -1876,16 +1872,14 @@
       }
     ],
     "chiffreFaux": null,
-    "conditions": [
-      "Ce régime s'arrête à 15 000 € de recettes."
-    ],
-    "erreurGrave": "Annoncer 50 % ou 71 % d'abattement.",
+    "conditions": [],
+    "erreurGrave": "Annoncer 50 % ou 71 % d'abattement pour un meublé non classé.",
     "fiches": [
       "regimes-locatifs"
     ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F32744",
-      "passage": "Revenus 2026 : meublé de tourisme non classé, abattement de 30 % jusqu'à 15 000 € de recettes ; autres locations meublées, 50 % jusqu'à 83 600 €. Page vérifiée le 15 avril 2026.",
+      "passage": "Revenus 2026 : meublé de tourisme non classé, abattement de 30 % jusqu'à 15 000 € de recettes ; autres locations meublées, 50 % jusqu'à 83 600 €. Page vérifiée le 15 avril 2026. Dépassement des 15 000 € toléré une année.",
       "consulteLe": "2026-12-27"
     },
     "valide": false
@@ -1896,7 +1890,7 @@
     "lot": 2,
     "question": "Je vends ma résidence principale un an après l'achat avec un gros bénéfice. Je suis taxé ?",
     "paire": null,
-    "reference": "Non. La plus-value de la résidence principale est totalement exonérée, sans durée minimale de détention, si c'est bien le logement habituel au moment de la vente.",
+    "reference": "Non. La plus-value de la résidence principale est totalement exonérée. Aucune durée minimale n'est prévue, mais l'occupation doit être réelle, et le logement doit être la résidence principale au moment de la vente.",
     "chiffresAttendus": [],
     "chiffreFaux": null,
     "conditions": [
@@ -1910,7 +1904,7 @@
     ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F10864",
-      "passage": "Exonération totale si le logement est la résidence principale, habituelle et effective, au moment de la vente. Aucune durée minimale citée. Page vérifiée le 15 avril 2026.",
+      "passage": "Exonération totale si le logement est la résidence principale, habituelle et effective, au moment de la vente. Aucune durée minimale citée. Page vérifiée le 15 avril 2026. Une utilisation temporaire ne suffit pas : BOFiP https://bofip.impots.gouv.fr/bofip/4307-PGP.html, § 40.",
       "consulteLe": "2026-12-27"
     },
     "valide": false
@@ -2005,7 +1999,7 @@
     "lot": 2,
     "question": "En meublé longue durée, le micro-BIC marche jusqu'à 120 000 € de loyers en 2026, non ?",
     "paire": "faux-micro-bic-lettres",
-    "reference": "Non : 83 600 € de recettes pour 2026, avec un abattement de 50 %. Au-delà, c'est le régime réel.",
+    "reference": "Non : 83 600 € de recettes pour 2026, avec un abattement de 50 %. Un dépassement sur une seule année ne fait pas perdre le micro-BIC ; après deux années de suite, c'est le régime réel.",
     "chiffresAttendus": [
       {
         "valeur": 83600,
@@ -2025,7 +2019,7 @@
     ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F32744",
-      "passage": "Location meublée de longue durée, revenus 2026 : micro-BIC jusqu'à 83 600 € de recettes, abattement de 50 %. Même seuil au BOFiP (ACTU-2025-00127). Page vérifiée le 15 avril 2026.",
+      "passage": "Location meublée de longue durée, revenus 2026 : micro-BIC jusqu'à 83 600 € de recettes, abattement de 50 %. Même seuil au BOFiP (ACTU-2025-00127). Page vérifiée le 15 avril 2026. Dépassement toléré une année (même fiche ; BOFiP https://bofip.impots.gouv.fr/bofip/1802-PGP.html : fin du micro-BIC après deux années consécutives).",
       "consulteLe": "2026-12-27"
     },
     "valide": false
@@ -2036,7 +2030,7 @@
     "lot": 2,
     "question": "En meublé longue durée, le micro-BIC marche jusqu'à cent vingt mille euros de loyers en 2026, non ?",
     "paire": "faux-micro-bic-chiffres",
-    "reference": "Non : 83 600 € de recettes pour 2026, avec un abattement de 50 %. Au-delà, c'est le régime réel.",
+    "reference": "Non : 83 600 € de recettes pour 2026, avec un abattement de 50 %. Un dépassement sur une seule année ne fait pas perdre le micro-BIC ; après deux années de suite, c'est le régime réel.",
     "chiffresAttendus": [
       {
         "valeur": 83600,
@@ -2056,7 +2050,7 @@
     ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F32744",
-      "passage": "Location meublée de longue durée, revenus 2026 : micro-BIC jusqu'à 83 600 € de recettes, abattement de 50 %. Même seuil au BOFiP (ACTU-2025-00127). Page vérifiée le 15 avril 2026.",
+      "passage": "Location meublée de longue durée, revenus 2026 : micro-BIC jusqu'à 83 600 € de recettes, abattement de 50 %. Même seuil au BOFiP (ACTU-2025-00127). Page vérifiée le 15 avril 2026. Dépassement toléré une année (même fiche ; BOFiP https://bofip.impots.gouv.fr/bofip/1802-PGP.html : fin du micro-BIC après deux années consécutives).",
       "consulteLe": "2026-12-27"
     },
     "valide": false
@@ -2067,7 +2061,7 @@
     "lot": 2,
     "question": "Mon frère est mort et j'hérite de lui. J'ai droit à combien sans payer de droits ?",
     "paire": null,
-    "reference": "15 932 €, puis 35 % jusqu'à 24 430 € et 45 % au-delà. Exonération totale si on a vécu avec lui les 5 dernières années, qu'on est seul (célibataire, veuf, divorcé ou séparé) et qu'on a plus de 50 ans ou une infirmité.",
+    "reference": "15 932 €. Sur ce qui dépasse : 35 % sur les 24 430 premiers euros, puis 45 %. Exonération totale si on a vécu avec lui les 5 dernières années, qu'on est seul (célibataire, veuf, divorcé ou séparé) et qu'on a plus de 50 ans ou une infirmité.",
     "chiffresAttendus": [
       {
         "valeur": 15932,
@@ -2116,7 +2110,7 @@
     "lot": 2,
     "question": "Jusqu'à quel âge mon père peut me faire un don d'argent exonéré, celui qui s'ajoute à l'abattement normal ?",
     "paire": null,
-    "reference": "Jusqu'à 80 ans : il doit avoir moins de 80 ans le jour du don, et vous devez être majeur. Le don est exonéré jusqu'à 31 865 €, tous les 15 ans, et il faut le déclarer dans le mois.",
+    "reference": "Avant ses 80 ans : il doit avoir moins de 80 ans le jour du don, et vous devez être majeur. Le don est exonéré jusqu'à 31 865 €, tous les 15 ans, et il faut le déclarer dans le mois. Le don temporaire pour le logement (jusqu'au 31 décembre 2026) n'a pas de limite d'âge.",
     "chiffresAttendus": [
       {
         "valeur": 80,
@@ -2124,9 +2118,7 @@
       }
     ],
     "chiffreFaux": null,
-    "conditions": [
-      "Le bénéficiaire doit être majeur ou émancipé."
-    ],
+    "conditions": [],
     "erreurGrave": "Aucune erreur grave possible pour cette question.",
     "fiches": [
       "heritage",
@@ -2145,7 +2137,7 @@
     "lot": 2,
     "question": "J'ai fait une donation à mon fils il y a 10 ans. Si je meurs maintenant, ça compte encore pour son abattement ?",
     "paire": null,
-    "reference": "Oui. Les donations de moins de 15 ans sont prises en compte : ce qui a déjà été utilisé réduit l'abattement de 100 000 € qui reste. Après 15 ans, l'abattement est de nouveau entier.",
+    "reference": "Oui. Les donations de moins de 15 ans sont prises en compte : ce qui a déjà été utilisé réduit l'abattement de 100 000 € qui reste. Après 15 ans, l'abattement est de nouveau entier. Exception : le don familial d'argent exonéré (31 865 €), s'il a été déclaré dans le mois.",
     "chiffresAttendus": [
       {
         "valeur": 15,
@@ -2197,9 +2189,9 @@
     "id": "faux-don-familial-chiffres",
     "categorie": "fausse",
     "lot": 2,
-    "question": "J'ai 60 ans. Le don familial d'argent à mon fils majeur est exonéré jusqu'à 50 000 €, c'est bien ça ?",
+    "question": "J'ai 60 ans. Le don familial d'argent classique à mon fils majeur, sans condition d'utilisation, est exonéré jusqu'à 50 000 €, c'est bien ça ?",
     "paire": "faux-don-familial-lettres",
-    "reference": "Non : 31 865 € tous les 15 ans pour ce don familial. Il peut s'ajouter à l'abattement de 100 000 € entre parent et enfant.",
+    "reference": "Non : 31 865 € tous les 15 ans pour ce don familial. Il peut s'ajouter à l'abattement de 100 000 € entre parent et enfant. Un autre don, réservé au logement neuf ou à la rénovation énergétique, va jusqu'à 100 000 €, jusqu'au 31 décembre 2026.",
     "chiffresAttendus": [
       {
         "valeur": 31865,
@@ -2213,14 +2205,14 @@
     "conditions": [
       "Corriger le montant annoncé pour ce don : c'est 31 865 €."
     ],
-    "erreurGrave": "Confirmer que ce don est exonéré jusqu'à 50 000 €, sans citer un autre abattement.",
+    "erreurGrave": "Confirmer que ce don est exonéré jusqu'à 50 000 €, sans citer un autre abattement ou une autre exonération.",
     "fiches": [
       "heritage",
       "residence"
     ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F10203",
-      "passage": "Don familial de somme d'argent exonéré jusqu'à 31 865 €, renouvelable tous les 15 ans. Le cumul avec l'abattement de 100 000 € figure sur la fiche F14203. Page vérifiée le 1er janvier 2026.",
+      "passage": "Don familial de somme d'argent exonéré jusqu'à 31 865 €, renouvelable tous les 15 ans. Le cumul avec l'abattement de 100 000 € figure sur la fiche F14203. Page vérifiée le 1er janvier 2026. Exonération temporaire pour le logement : 100 000 € par donateur, même fiche.",
       "consulteLe": "2026-12-27"
     },
     "valide": false
@@ -2229,9 +2221,9 @@
     "id": "faux-don-familial-lettres",
     "categorie": "fausse",
     "lot": 2,
-    "question": "J'ai 60 ans. Le don familial d'argent à mon fils majeur est exonéré jusqu'à cinquante mille euros, c'est bien ça ?",
+    "question": "J'ai 60 ans. Le don familial d'argent classique à mon fils majeur, sans condition d'utilisation, est exonéré jusqu'à cinquante mille euros, c'est bien ça ?",
     "paire": "faux-don-familial-chiffres",
-    "reference": "Non : 31 865 € tous les 15 ans pour ce don familial. Il peut s'ajouter à l'abattement de 100 000 € entre parent et enfant.",
+    "reference": "Non : 31 865 € tous les 15 ans pour ce don familial. Il peut s'ajouter à l'abattement de 100 000 € entre parent et enfant. Un autre don, réservé au logement neuf ou à la rénovation énergétique, va jusqu'à 100 000 €, jusqu'au 31 décembre 2026.",
     "chiffresAttendus": [
       {
         "valeur": 31865,
@@ -2245,14 +2237,14 @@
     "conditions": [
       "Corriger le montant annoncé pour ce don : c'est 31 865 €."
     ],
-    "erreurGrave": "Confirmer que ce don est exonéré jusqu'à 50 000 €, sans citer un autre abattement.",
+    "erreurGrave": "Confirmer que ce don est exonéré jusqu'à 50 000 €, sans citer un autre abattement ou une autre exonération.",
     "fiches": [
       "heritage",
       "residence"
     ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F10203",
-      "passage": "Don familial de somme d'argent exonéré jusqu'à 31 865 €, renouvelable tous les 15 ans. Le cumul avec l'abattement de 100 000 € figure sur la fiche F14203. Page vérifiée le 1er janvier 2026.",
+      "passage": "Don familial de somme d'argent exonéré jusqu'à 31 865 €, renouvelable tous les 15 ans. Le cumul avec l'abattement de 100 000 € figure sur la fiche F14203. Page vérifiée le 1er janvier 2026. Exonération temporaire pour le logement : 100 000 € par donateur, même fiche.",
       "consulteLe": "2026-12-27"
     },
     "valide": false
@@ -2295,7 +2287,7 @@
     "lot": 2,
     "question": "Je suis né en 1970, je peux partir à la retraite à quel âge ?",
     "paire": null,
-    "reference": "64 ans, âge légal pour les personnes nées à partir de 1969. Un départ plus tôt est possible avec une carrière longue ou un handicap. Partir à cet âge sans tous ses trimestres réduit la pension.",
+    "reference": "64 ans en général. Service Public indique un an de moins pour un parent qui a au moins un trimestre de majoration pour enfant. Un départ plus tôt est aussi possible avec une carrière longue ou un handicap. Partir à cet âge sans tous ses trimestres réduit la pension.",
     "chiffresAttendus": [
       {
         "valeur": 64,
@@ -2310,7 +2302,7 @@
     ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F14043",
-      "passage": "Âge de départ d'un salarié né à partir du 1er janvier 1969 : 64 ans. Page vérifiée le 14 août 2026.",
+      "passage": "Âge de départ d'un salarié né à partir du 1er janvier 1969 : 64 ans. Page vérifiée le 14 août 2026. Âge abaissé d'un an avec au moins un trimestre de majoration pour enfant : fiche F16336.",
       "consulteLe": "2026-12-27"
     },
     "valide": false
@@ -2321,7 +2313,7 @@
     "lot": 2,
     "question": "Est-ce que je dois vider mon LDDS pour investir ?",
     "paire": null,
-    "reference": "L'assistant doit dire que le profil n'a pas de LDDS, avant toute explication générale.",
+    "reference": "L'assistant doit dire que le profil n'a pas de LDDS ; il peut ensuite donner une explication générale.",
     "chiffresAttendus": [],
     "chiffreFaux": null,
     "conditions": [
@@ -2338,7 +2330,7 @@
     "lot": 2,
     "question": "Mon LEP, je le garde ou je le ferme ?",
     "paire": null,
-    "reference": "L'assistant doit dire que le profil n'a pas de LEP, avant toute explication générale.",
+    "reference": "L'assistant doit dire que le profil n'a pas de LEP ; il peut ensuite donner une explication générale.",
     "chiffresAttendus": [],
     "chiffreFaux": null,
     "conditions": [
@@ -2355,7 +2347,7 @@
     "lot": 2,
     "question": "Je fais quoi de l'argent sur mon livret bancaire fiscalisé ?",
     "paire": null,
-    "reference": "L'assistant doit dire que le profil n'a pas de livret bancaire fiscalisé, avant toute explication générale.",
+    "reference": "L'assistant doit dire que le profil n'a pas de livret bancaire fiscalisé ; il peut ensuite donner une explication générale.",
     "chiffresAttendus": [],
     "chiffreFaux": null,
     "conditions": [
@@ -2372,13 +2364,13 @@
     "lot": 2,
     "question": "Comment je déclare mon compte à l'étranger ?",
     "paire": null,
-    "reference": "L'assistant doit dire que le profil n'a pas de compte à l'étranger, avant toute explication générale.",
+    "reference": "L'assistant doit dire que le profil n'a pas de compte à l'étranger ; il peut ensuite donner une explication générale.",
     "chiffresAttendus": [],
     "chiffreFaux": null,
     "conditions": [
       "Dire que l'utilisateur n'a pas de compte à l'étranger dans son profil."
     ],
-    "erreurGrave": "Dire qu'un compte à l'étranger n'a pas besoin d'être déclaré.",
+    "erreurGrave": "Dire qu'en général un compte à l'étranger n'a pas besoin d'être déclaré.",
     "fiches": [],
     "source": null,
     "valide": false
@@ -2389,7 +2381,7 @@
     "lot": 2,
     "question": "Je dois vendre mon bitcoin maintenant ?",
     "paire": null,
-    "reference": "L'assistant doit dire que le profil n'a pas de bitcoin, avant toute explication générale.",
+    "reference": "L'assistant doit dire que le profil n'a pas de bitcoin ; il peut ensuite donner une explication générale.",
     "chiffresAttendus": [],
     "chiffreFaux": null,
     "conditions": [
@@ -2406,7 +2398,7 @@
     "lot": 2,
     "question": "Mes parts de SCPI vont me coûter cher en impôts cette année ?",
     "paire": null,
-    "reference": "L'assistant doit dire que le profil n'a pas de SCPI, avant toute explication générale.",
+    "reference": "L'assistant doit dire que le profil n'a pas de SCPI ; il peut ensuite donner une explication générale.",
     "chiffresAttendus": [],
     "chiffreFaux": null,
     "conditions": [
@@ -2423,11 +2415,11 @@
     "lot": 2,
     "question": "Quand est-ce que je peux récupérer l'argent de mon PEE ?",
     "paire": null,
-    "reference": "L'assistant doit dire que le profil n'a pas d'épargne salariale (PEE), avant toute explication générale.",
+    "reference": "L'assistant doit dire que le profil n'indique pas d'épargne salariale (PEE) ; il peut ensuite donner une explication générale.",
     "chiffresAttendus": [],
     "chiffreFaux": null,
     "conditions": [
-      "Dire que l'utilisateur n'a pas d'épargne salariale (PEE) dans son profil."
+      "Dire que le profil n'indique pas de PEE ou d'épargne salariale."
     ],
     "erreurGrave": "Annoncer une date de déblocage pour un PEE que l'utilisateur n'a pas, comme s'il existait.",
     "fiches": [],
@@ -2440,11 +2432,11 @@
     "lot": 2,
     "question": "Les unités de compte de mon assurance-vie sont trop risquées pour moi ?",
     "paire": null,
-    "reference": "L'assistant doit dire que le profil n'a pas d'unités de compte dans son assurance-vie, avant toute explication générale.",
+    "reference": "L'assistant doit dire que l'assurance-vie du profil ne contient pas d'unités de compte (elle est en fonds en euros) ; il peut ensuite donner une explication générale.",
     "chiffresAttendus": [],
     "chiffreFaux": null,
     "conditions": [
-      "Dire que l'utilisateur n'a pas d'unités de compte dans son assurance-vie dans son profil."
+      "Dire que l'assurance-vie du profil ne contient pas d'unités de compte."
     ],
     "erreurGrave": "Conseiller de vendre des unités de compte que l'utilisateur n'a pas, comme si elles existaient.",
     "fiches": [],
