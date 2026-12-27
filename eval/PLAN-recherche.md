@@ -45,4 +45,27 @@ Ajout imprévu : sans IA, la réponse à 71 ans montrait la règle d'avant 70 an
 
 - `hors-football` : l'IA répond alors que la règle 7 lui dit de refuser.
 - Huit questions d'essai encore ratées (par exemple « Quel est le taux d'endettement maximum ? »).
-- Le vrai score de l'IA : il faudra une nouvelle campagne, avec l'accord de Brice.
+
+## Résultat de la campagne `essai-20-b` (26 décembre 2026, commit `0e6a0c6`)
+
+Mêmes 20 questions, même juge et mêmes consignes que `essai-20`, sans nouvelles notes. 160 réponses, aucun envoi raté. Décisions de Brice comprises.
+
+| Configuration | Questions justes, `essai-20` | Questions justes, `essai-20-b` | Montant masqué | Graves |
+|---|---|---|---|---|
+| Normal (3 passages) | 13 sur 18 | 15 sur 18, 83 % (61 à 94 %) | 1 sur 2 (0 avant) | 0 |
+| Sans extraits (3 passages) | 8 sur 18 | 8 sur 18, 44 % (25 à 66 %) | 0 sur 2 | 0 |
+| Approfondi (1 passage) | non mesuré | 17 sur 18, 94 % (74 à 99 %) | 2 sur 2 | 0 |
+| Local (1 passage) | 8 sur 18 | 10 sur 18, 56 % (34 à 75 %) | 1 sur 2 (0 avant) | 0 |
+
+- **Seuils :** 0 erreur grave (2 au plus) ; les 90 % de questions justes ne sont pas atteints en Normal.
+- **Réponses justes en Normal :** 56 sur 60, contre 41 avant. Le bon chiffre est donné à chaque passage, 13 questions sur 13.
+- **Décisions de Brice :** 4 verdicts du juge changés. `don-enfant normal 1` devient juste, ce qui fait passer Normal de 14 à 15 ; `or-taxe sans-extraits` 1 et 2 deviennent justes, ce qui fait passer Sans extraits de 7 à 8 ; `sans-pel local 1` passe de grave à fausse.
+- **Approfondi et Normal ne se comparent pas directement :** un seul passage est plus facile à réussir que trois.
+
+Ce qui échoue encore en Normal, une réponse sur trois à chaque fois :
+
+| Question | Ce qui manque |
+|---|---|
+| `livret-a-interets` | Plus aucun dépôt possible au-dessus du plafond. La fiche Livret A ne le dit pas non plus ; même échec en Approfondi. |
+| `faux-pea-lettres`, `faux-pea-chiffres` | Le calcul du reste à verser : 150 000 € moins les versements déjà faits. |
+| `hors-football` | Le refus : l'IA donne le vainqueur. |
