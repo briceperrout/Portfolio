@@ -1,3 +1,4 @@
+// @ts-check
 // =====================================================================
 //  PROJECTION — évolution du patrimoine année par année, en appliquant
 //  le plan chaque année (paliers, âge, apport, achat de la résidence).
@@ -11,9 +12,34 @@ import { planifierRetraits, impotsAuDeces, STRATEGIES_DECUMULATION } from "./pen
 import { droitsSurRegistre, reserveAVTransmissible } from "./succession.js";
 import { totalGroupe, allocationCible, actuelParClasse, repartirEnEnveloppes, tauxGains, capitalDe, achatResidence, analyser, chargesProprietaire, normaliserFoyer, resideEnFrance, paysDe, facteurSalaire, interessementPlace, locatifFinancable } from "./moteur.js";
 
-const somme = (o) => Object.values(o).reduce((s, x) => s + x, 0);
+/**
+ * Plan complet (plan.js) : seuls quelques champs sont décrits dans types.d.ts, les autres restent libres ici.
+ * @typedef {Record<string, any>} Plan
+ * Profil complété par normaliserFoyer et completerProfil (moteur.js, app.js) : toutes ses sections sont lues ici, sans être décrites.
+ * @typedef {Record<string, any>} ProfilMoteur
+ * Montant par classe d'actifs ou par compte.
+ * @typedef {Record<string, number>} Montants
+ * Point annuel d'une trajectoire (voir simuler).
+ * @typedef {Record<string, any>} Point
+ * Tirage gaussien, et tirage uniforme du même flux.
+ * @typedef {{ (): number, uniforme: () => number }} Gauss
+ * @typedef {NonNullable<ReturnType<typeof preparerCorrelations>>} Correlations
+ * @typedef {ReturnType<typeof suiviComptes>} Comptes
+ * Registre fiscal de la retraite : une poche par type de compte.
+ * @typedef {{ id: string, valeur: number, base: number, taux: number }} PocheAutre
+ * @typedef {{ kind: string, e?: string | null }} MetaPoche
+ * @typedef {{ livrets: { valeur: number }, av: { apres70: { valeur: number, primes: number }, avant70: { valeur: number, primes: number }, ancien8: boolean },
+ *   pea: { valeur: number, versements: number, ancien5: boolean }, cto: { valeur: number, base: number }, per: { valeur: number, versementsDeduits: number }, autres: PocheAutre[] }} Registre
+ * Options d'une simulation (voir simuler).
+ * @typedef {{ achat?: any, gauss?: Gauss | null, detail?: boolean, per?: any, retraite?: any, choc?: any, ansImpots?: Set<number> | null, fiscF?: any, correl?: Correlations | null }} OptionsSimulation
+ * Portefeuille du comparateur : valeur et capital versé.
+ * @typedef {{ pea: { v: number, c: number }, cto: { v: number, c: number } }} Portefeuille
+ */
+
+const somme = (/** @type {Record<string, number>} */ o) => Object.values(o).reduce((s, x) => s + x, 0);
 
 // Générateur pseudo-aléatoire reproductible (mêmes scénarios à chaque affichage)
+/** @param {number} graine */
 export function generateur(graine) {
   let a = graine >>> 0;
   const rnd = () => {
@@ -23,6 +49,7 @@ export function generateur(graine) {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+  /** @type {number | null} */
   let reserve = null;
   const gauss = () => {
     if (reserve !== null) { const r = reserve; reserve = null; return r; }
@@ -38,12 +65,14 @@ export function generateur(graine) {
 
 // Rendement annuel tiré au hasard : loi log-normale de moyenne m et d'écart-type s
 // lognormal(m, s, z) : même loi à partir d'une gaussienne standard z déjà tirée (éventuellement corrélée)
+/** @param {number} m @param {number} s @param {number} z */
 function lognormal(m, s, z) {
   if (!s) return m;
   const sl = Math.sqrt(Math.log(1 + (s * s) / ((1 + m) * (1 + m))));
   const ml = Math.log(1 + m) - (sl * sl) / 2;
   return Math.exp(ml + sl * z) - 1;
 }
+/** @param {number} m @param {number} s @param {Gauss} gauss */
 function tirage(m, s, gauss) {
   if (!s) return m;
   return lognormal(m, s, gauss());
@@ -63,6 +92,7 @@ export const REGIMES = { entree: 0.08, maintien: 0.35, crise: { bourse: { m: -22
 const proportionCrise = () => REGIMES.entree / (REGIMES.entree + 1 - REGIMES.maintien);
 
 // Décomposition de Cholesky : L triangulaire inférieure avec L·Lᵀ = M ; erreur si M n'est pas définie positive
+/** @param {number[][]} M */
 export function cholesky(M) {
   const n = M.length;
   const L = Array.from({ length: n }, () => new Array(n).fill(0));
@@ -82,11 +112,13 @@ export function cholesky(M) {
 // Rendements par régime (en %) qui préservent, sur le mélange des deux régimes, la moyenne m et la variance s² de chaque classe.
 // Classes sans régime de crise propre, ou dont la variance « normale » serait négative : mêmes (m, s) dans les deux régimes
 // (seule la corrélation s'applique).
+/** @param {Montants} rendements
+ * @param {Montants} [volatilites] */
 export function etalonnerRegimes(rendements, volatilites = {}) {
   const pi = proportionCrise();
-  const sortie = {};
+  const sortie = /** @type {Record<string, any>} */ ({});
   for (const c of Object.keys(rendements)) {
-    const m = rendements[c] ?? 0, s = volatilites?.[c] ?? 0, K = REGIMES.crise[c];
+    const m = rendements[c] ?? 0, s = volatilites?.[c] ?? 0, K = /** @type {Record<string, { m: number, s: number }>} */ (REGIMES.crise)[c];
     sortie[c] = { normal: { m, s }, crise: { m, s } };
     if (!K || !(s > 0)) continue;
     const mn = (m - pi * K.m) / (1 - pi);
@@ -98,6 +130,7 @@ export function etalonnerRegimes(rendements, volatilites = {}) {
 }
 
 // Préparation (une fois par série de tirages) : null si les classes sont supposées indépendantes
+/** @param {any} H */
 export function preparerCorrelations(H) {
   if (H?.correlations === "independantes") return null;
   return { ordre: MATRICES_CORRELATION.ordre, L: { normal: cholesky(MATRICES_CORRELATION.normal), crise: cholesky(MATRICES_CORRELATION.crise) },
@@ -106,13 +139,14 @@ export function preparerCorrelations(H) {
 
 // Rendements (fractions) d'UNE année pour les classes de `ordre` : transition de régime, gaussiennes corrélées par Cholesky,
 // puis transformation log-normale avec les (m, s) du régime. Classes de volatilité nulle : rendement moyen, inchangé.
+/** @param {Correlations} corr @param {Gauss} gauss @param {string} regimePrecedent */
 export function rendementsCorreles(corr, gauss, regimePrecedent) {
   const u = gauss.uniforme();
   const regime = u < (regimePrecedent === "crise" ? REGIMES.maintien : REGIMES.entree) ? "crise" : "normal";
   const g = corr.ordre.map(() => gauss());
   const L = corr.L[regime];
-  const r = {};
-  corr.ordre.forEach((c, i) => {
+  const r = /** @type {Record<string, any>} */ ({});
+  corr.ordre.forEach((/** @type {string} */ c, /** @type {number} */ i) => {
     let z = 0;
     for (let j = 0; j <= i; j++) z += L[i][j] * g[j];
     const P = corr.params[c]?.[regime];
@@ -125,20 +159,22 @@ export function rendementsCorreles(corr, gauss, regimePrecedent) {
 // Convention : l'année k du scénario (rendement ET inflation de choc.annees[k - choc.debut]) s'écoule entre le point k et
 // le point k+1, comme le rendement appliqué par la boucle de simuler : le point y a donc subi les inflations des années 0..y-1.
 // Sans inflation dans le choc : exactement Math.pow(1 + infl, y - depuis) (résultats identiques à l'ancienne formule).
+/** @param {number} infl @param {any} choc */
 function fabriqueIndiceInflation(infl, choc) {
   const A = choc?.annees;
-  if (!A?.some((a) => a?.inflation != null)) return (y, depuis = 0) => Math.pow(1 + infl, y - depuis);
+  if (!A?.some((/** @type {any} */ a) => a?.inflation != null)) return (/** @type {number} */ y, depuis = 0) => Math.pow(1 + infl, y - depuis);
   const tab = [1];
-  const jusqua = (y) => {
+  const jusqua = (/** @type {number} */ y) => {
     while (tab.length <= y) {
       const j = tab.length - 1, a = j >= choc.debut && j < choc.debut + A.length ? A[j - choc.debut] : null;
       tab.push(tab[j] * (1 + (a?.inflation != null ? a.inflation / 100 : infl)));
     }
   };
-  return (y, depuis = 0) => { jusqua(Math.max(y, depuis)); return tab[y] / tab[depuis]; };
+  return (/** @type {number} */ y, depuis = 0) => { jusqua(Math.max(y, depuis)); return tab[y] / tab[depuis]; };
 }
 
 // Achat retenu pour la projection : date impérative, sinon âge idéal
+/** @param {Plan} plan @param {ProfilMoteur} profil */
 export function achatPourProjection(plan, profil) {
   const a = achatResidence(plan, { ...profil, capital: capitalDe(profil) });
   if (!a) return null;
@@ -152,21 +188,24 @@ export function achatPourProjection(plan, profil) {
 
 // Taux d'impôt sur les gains d'un compte (en %) : le cold wallet suit le taux du bitcoin, l'AV en unités de compte
 // celui de l'assurance-vie ; hors de France, taux moyen du pays de résidence pour tous les comptes
+/** @param {Plan} plan @param {ProfilMoteur} profil @param {any} F */
 function fabriqueTauxDe(plan, profil, F) {
+  /** @type {Record<string, string>} */
   const alias = { coldWallet: "plateformeCrypto", assuranceVieUC: "assuranceVie" };
   const tauxPays = resideEnFrance(profil) ? null : paysDe(plan, profil).impotGains;
-  return (e) => tauxPays ?? (F.gains[alias[e] ?? e] === undefined ? tauxGains(plan, profil, e) : tauxGains(plan, profil, alias[e] ?? e));
+  return (/** @type {string} */ e) => tauxPays ?? (F.gains[alias[e] ?? e] === undefined ? tauxGains(plan, profil, e) : tauxGains(plan, profil, alias[e] ?? e));
 }
 // Mêmes taux, mémorisés le temps d'une simulation (un appel de simuler) : le taux des SCPI recalcule l'impôt du foyer au barème,
 // alors qu'il ne dépend que du plan (règles actuelles ou réforme) et du profil, constants pendant la simulation.
+/** @param {ProfilMoteur} profil */
 function memoTauxDe(profil) {
   const parPlan = new Map();
-  return (plan) => {
+  return (/** @type {Plan} */ plan) => {
     if (!plan.fiscalite) return null;
     let f = parPlan.get(plan);
     if (!f) {
       const brut = fabriqueTauxDe(plan, profil, plan.fiscalite), vus = new Map();
-      f = (e) => { if (!vus.has(e)) vus.set(e, brut(e)); return vus.get(e); };
+      f = (/** @type {string} */ e) => { if (!vus.has(e)) vus.set(e, brut(e)); return vus.get(e); };
       parPlan.set(plan, f);
     }
     return f;
@@ -175,28 +214,29 @@ function memoTauxDe(profil) {
 
 // L'argent déjà placé, compte par compte, suivi d'année en année : un PEA rempli reste un PEA (son plafond porte sur les versements,
 // pas sur la valeur), une assurance-vie reste une assurance-vie. Seul l'argent neuf suit l'ordre de remplissage du plan.
+/** @param {Plan} plan @param {ProfilMoteur} profil @param {Montants} cout */
 function suiviComptes(plan, profil, cout) {
-  const P0 = profil.placements ?? {}, classeDe = {}, rangDe = {};
+  const P0 = profil.placements ?? {}, classeDe = /** @type {Record<string, any>} */ ({}), rangDe = /** @type {Record<string, any>} */ ({});
   const ids = Object.keys(P0).filter((e) => (P0[e] ?? 0) > 0);
   for (const e of ids) {
     let rang = Infinity;
     for (const c of Object.keys(plan.classes)) {
-      const i = (plan.remplissage?.[c] ?? []).findIndex((x) => (typeof x === "string" ? x : x.id) === e);
+      const i = (plan.remplissage?.[c] ?? []).findIndex((/** @type {any} */ x) => (typeof x === "string" ? x : x.id) === e);
       if (i >= 0 && i < rang) { rang = i; classeDe[e] = c; rangDe[e] = i; }
     }
   }
   const valeurs = Object.fromEntries(ids.map((e) => [e, P0[e]])), couts = Object.fromEntries(ids.map((e) => [e, cout[e] ?? P0[e]]));
-  const total = (o, c) => ids.reduce((s, e) => s + (classeDe[e] === c ? o[e] : 0), 0);
+  const total = (/** @type {Montants} */ o, /** @type {string} */ c) => ids.reduce((s, e) => s + (classeDe[e] === c ? o[e] : 0), 0);
   const vente = [...ids].sort((a, b) => rangDe[b] - rangDe[a]);
   const plafondPEA = (plan.enveloppes.pea?.plafond ?? 0) * (plan.enveloppes.pea?.parPersonne ? profil.personnes ?? 1 : 1);
   const verses = Number(profil.pea?.versements) > 0 ? Number(profil.pea.versements) : P0.pea ?? 0;
   const place = Math.max(0, plafondPEA - verses);
   return {
     valeurs,
-    croitre(c, k) { for (const e of ids) if (classeDe[e] === c) valeurs[e] *= k; },
+    croitre(/** @type {string} */ c, /** @type {number} */ k) { for (const e of ids) if (classeDe[e] === c) valeurs[e] *= k; },
     // Classe réduite (vente, retrait, achat) : ses comptes ne peuvent pas valoir plus qu'elle. Le plan vend d'abord le dernier compte
     // de son ordre de remplissage (le compte-titres avant le PEA), comme repartirEnEnveloppes.
-    borner(v) {
+    borner(/** @type {Montants} */ v) {
       for (const c of Object.keys(plan.classes)) {
         let trop = total(valeurs, c) - Math.max(0, v[c] ?? 0);
         if (trop <= 0) continue;
@@ -209,7 +249,7 @@ function suiviComptes(plan, profil, cout) {
       }
     },
     // Place restante sur le PEA, en valeur : les versements encore possibles, avec les gains que l'argent neuf a déjà faits
-    profilA(v, base) {
+    profilA(/** @type {Montants} */ v, /** @type {Montants} */ base) {
       const neuf = (v.bourse ?? 0) - total(valeurs, "bourse"), verseNeuf = (base.bourse ?? 0) - total(couts, "bourse");
       const croissance = neuf > 1 && verseNeuf > 1 ? Math.max(1, neuf / verseNeuf) : 1;
       return { ...profil, pea: { ...profil.pea, versements: plafondPEA - place * croissance } };
@@ -218,6 +258,8 @@ function suiviComptes(plan, profil, cout) {
 }
 
 // Impôt si tout était vendu : % des gains selon le compte, régime le plus favorable pour l'or
+/** @param {Plan} plan @param {Montants} v @param {Montants} base @param {number} annees @param {ProfilMoteur} profil
+ * @param {((e: string) => number) | null} [tauxDe] @param {Comptes | null} [comptes] */
 function impotsSortie(plan, v, base, annees, profil, tauxDe = null, comptes = null) {
   const F = plan.fiscalite;
   if (!F) return 0;
@@ -235,7 +277,7 @@ function impotsSortie(plan, v, base, annees, profil, tauxDe = null, comptes = nu
     if (gain <= 0) continue;
     const ls = lignes.filter((l) => l.classe === c && l.enveloppe);
     const poids = ls.reduce((s, l) => s + l.montant, 0);
-    const taux = poids > 0 ? ls.reduce((s, l) => s + l.montant * tx(l.enveloppe), 0) / poids : 0;
+    const taux = poids > 0 ? ls.reduce((s, l) => s + l.montant * tx(l.enveloppe ?? ""), 0) / poids : 0;
     total += (gain * taux) / 100;
   }
   return total;
@@ -247,10 +289,11 @@ const HORS_IMPOT_VENTE = new Set(["securite", "projet"]); // classes logées sur
  * Impôt des ventes faites pour passer de la répartition `v` à `cible` : baisse de chaque compte × sa part de gain × son taux.
  * Un arbitrage dans le même compte (fonds euros → unités de compte, deux fonds d'un PEA) ne coûte rien. Prudent : l'abattement annuel
  * de l'assurance-vie n'est pas compté, comme dans impotsSortie. Or : régime le plus favorable, selon les années de détention.
- */
+ * @param {Plan} plan @param {Montants} v @param {Montants} base @param {Montants} cible @param {ProfilMoteur} profil
+ * @param {((e: string) => number) | null} [tauxDe] @param {Comptes | null} [comptes] */
 export function impotsReequilibrage(plan, v, base, cible, profil, tauxDe = null, comptes = null, annees = 0) {
   const F = plan.fiscalite, classes = Object.keys(v);
-  const partGain = (c) => (v[c] > 0 ? Math.max(0, 1 - (base[c] ?? 0) / v[c]) : 0);
+  const partGain = (/** @type {string} */ c) => (v[c] > 0 ? Math.max(0, 1 - (base[c] ?? 0) / v[c]) : 0);
   if (!F || !classes.some((c) => !HORS_IMPOT_VENTE.has(c) && v[c] - (cible[c] ?? 0) > 0.5 && partGain(c) > 0)) return 0;
   const tx = tauxDe ?? fabriqueTauxDe(plan, profil, F);
   let total = 0;
@@ -260,8 +303,13 @@ export function impotsReequilibrage(plan, v, base, cible, profil, tauxDe = null,
     total += Math.min((F.or.taxeForfaitaire / 100) * orVendu, (F.or.plusValue / 100) * orVendu * partGain("or") * abatt);
   }
   const places = comptes?.valeurs ?? profil.placements ?? {}, pr = comptes?.profilA(v, base) ?? profil;
-  const contrat = (e) => (e === "assuranceVieUC" ? "assuranceVie" : e);
-  const avant = {}, gains = {}, tenus = {};
+  const contrat = (/** @type {string} */ e) => (e === "assuranceVieUC" ? "assuranceVie" : e);
+  /** @type {Montants} */
+  const avant = {};
+  /** @type {Montants} */
+  const gains = {};
+  /** @type {Montants} */
+  const tenus = {};
   for (const l of repartirEnEnveloppes(plan, v, places, pr)) {
     if (!l.enveloppe || l.classe === "or") continue;
     const e = contrat(l.enveloppe);
@@ -271,7 +319,7 @@ export function impotsReequilibrage(plan, v, base, cible, profil, tauxDe = null,
   }
   // Après : l'argent déjà placé reste sur son compte ; la place encore libre sur le PEA est celle d'avant, moins ce qui y est déjà
   const verses = pr.pea?.versements ?? places.pea ?? 0;
-  const apres = {};
+  const apres = /** @type {Record<string, any>} */ ({});
   for (const l of repartirEnEnveloppes(plan, cible, tenus, { ...pr, pea: { ...pr.pea, versements: verses + (tenus.pea ?? 0) - (places.pea ?? 0) } })) {
     if (l.enveloppe && l.classe !== "or") apres[contrat(l.enveloppe)] = (apres[contrat(l.enveloppe)] ?? 0) + l.montant;
   }
@@ -288,10 +336,11 @@ export function impotsReequilibrage(plan, v, base, cible, profil, tauxDe = null,
 // de quel compte (ordre fiscalement optimal, voir planifierRetraits) et l'impôt correspondant.
 const ENVELOPPES_LIVRETS = ["livretA", "ldds", "lep", "livretJeune", "livretBancaire", "pel"];
 const ENVELOPPES_AV = ["assuranceVie", "assuranceVieUC"];
-const anneeOuv = (dateStr, defaut) => { const a = parseInt(String(dateStr ?? "").slice(0, 4), 10); return a > 1900 ? a : defaut; };
+const anneeOuv = (/** @type {unknown} */ dateStr, /** @type {number} */ defaut) => { const a = parseInt(String(dateStr ?? "").slice(0, 4), 10); return a > 1900 ? a : defaut; };
 
 // Prélèvements d'une année sous un scénario de réforme (fiscF.h) : seuls les paramètres que planifierRetraits sait
 // appliquer sont repris (prélèvements sociaux, part impôt de la flat tax, assurance-vie, PEA) ; livrets et sortie du PER non.
+/** @param {{ dPS?: number, dIR?: number, avFin?: boolean, peaIR?: boolean }} [h] */
 function prelevementsReforme(h = {}) {
   const dPS = Number(h.dPS) || 0, dIR = Number(h.dIR) || 0;
   return { ...PRELEVEMENTS, IR_PFU: PRELEVEMENTS.IR_PFU + dIR, PS_CAPITAL: PRELEVEMENTS.PS_CAPITAL + dPS, PS_PATRIMOINE: PRELEVEMENTS.PS_PATRIMOINE + dPS,
@@ -299,6 +348,7 @@ function prelevementsReforme(h = {}) {
 }
 
 // Taux de sortie (en %) d'une poche « autres », recalculé chaque année (or : régime le plus favorable, exprimé sur la plus-value)
+/** @param {MetaPoche} meta @param {PocheAutre} poche @param {Plan} plan @param {ProfilMoteur} profil @param {number} annees @param {(e: any) => number} tauxDe @param {number | null} tauxPays */
 function tauxPocheAutre(meta, poche, plan, profil, annees, tauxDe, tauxPays) {
   const F = plan.fiscalite;
   if (!F) return poche.taux;
@@ -313,6 +363,8 @@ function tauxPocheAutre(meta, poche, plan, profil, annees, tauxDe, tauxPays) {
   return tauxDe(meta.kind === "classe" ? "cto" : meta.e);
 }
 
+/** @param {Registre} registre @param {Record<string, MetaPoche>} meta @param {Plan} plan @param {ProfilMoteur} profil @param {number} annees
+ * @param {((e: string) => number) | null} [tauxDeMemo] */
 function majTauxAutres(registre, meta, plan, profil, annees, tauxDeMemo = null) {
   const F = plan.fiscalite;
   if (!F) return;
@@ -321,9 +373,10 @@ function majTauxAutres(registre, meta, plan, profil, annees, tauxDeMemo = null) 
   for (const a of registre.autres) a.taux = tauxPocheAutre(meta[a.id] ?? { kind: "classe" }, a, plan, profil, annees, tauxDe, tauxPays);
 }
 
-const totalRegistre = (r) => r.livrets.valeur + r.av.apres70.valeur + r.av.avant70.valeur + r.pea.valeur + r.cto.valeur + r.per.valeur + r.autres.reduce((t, a) => t + a.valeur, 0);
+const totalRegistre = (/** @type {Registre} */ r) => r.livrets.valeur + r.av.apres70.valeur + r.av.avant70.valeur + r.pea.valeur + r.cto.valeur + r.per.valeur + r.autres.reduce((/** @type {number} */ t, /** @type {any} */ a) => t + a.valeur, 0);
 
 // Multiplie les valeurs (et, si demandé, les prix de revient) de toutes les poches
+/** @param {Registre} r @param {number} k @param {boolean} avecPrix */
 function echellePoches(r, k, avecPrix) {
   r.livrets.valeur *= k;
   for (const c of [r.av.apres70, r.av.avant70]) { c.valeur *= k; if (avecPrix) c.primes *= k; }
@@ -333,6 +386,7 @@ function echellePoches(r, k, avecPrix) {
 }
 
 // Recale le registre sur le total des classes (filet de sécurité contre les dérives : événements, rééquilibrage)
+/** @param {Registre} r @param {number} cible */
 function recalerRegistre(r, cible) {
   const t = totalRegistre(r);
   if (t > 0) echellePoches(r, Math.max(0, cible) / t, false);
@@ -341,12 +395,15 @@ function recalerRegistre(r, cible) {
 
 // Construit le registre des poches à partir des classes d'actifs : chaque classe est répartie entre ses enveloppes
 // selon les lignes de repartirEnEnveloppes (comme impotsSortie), puis chaque enveloppe devient une poche.
+/** @param {Plan} plan @param {ProfilMoteur} profil @param {Montants} v @param {Montants} base @param {number} cumulPER @param {number} annees
+ * @param {Comptes | null} [comptes] */
 function registreRetraite(plan, profil, v, base, cumulPER, annees, comptes = null) {
   const F = plan.fiscalite;
+  /** @type {Registre} */
   const reg = { livrets: { valeur: 0 }, av: { apres70: { valeur: 0, primes: 0 }, avant70: { valeur: 0, primes: 0 }, ancien8: false },
     pea: { valeur: 0, versements: 0, ancien5: false }, cto: { valeur: 0, base: 0 }, per: { valeur: 0, versementsDeduits: 0 }, autres: [] };
-  const meta = {};
-  const autre = (id, kind, e, valeur, bs) => {
+  const meta = /** @type {Record<string, any>} */ ({});
+  const autre = (/** @type {string} */ id, /** @type {string} */ kind, /** @type {string | null} */ e, /** @type {number} */ valeur, /** @type {number} */ bs) => {
     let a = reg.autres.find((x) => x.id === id);
     if (!a) { a = { id, valeur: 0, base: 0, taux: 0 }; reg.autres.push(a); meta[id] = { kind, e }; }
     a.valeur += valeur; a.base += bs;
@@ -367,7 +424,7 @@ function registreRetraite(plan, profil, v, base, cumulPER, annees, comptes = nul
       continue;
     }
     for (const l of ls) {
-      const part = l.montant / poids, vl = val * part, gl = gain * part, e = l.enveloppe;
+      const part = l.montant / poids, vl = val * part, gl = gain * part, e = /** @type {string} */ (/** @type {unknown} */ (l.enveloppe));
       if (ENVELOPPES_LIVRETS.includes(e)) reg.livrets.valeur += vl;
       else if (ENVELOPPES_AV.includes(e)) { avTotal.valeur += vl; avTotal.gain += gl; }
       else if (e === "pea") { reg.pea.valeur += vl; reg.pea.versements += vl - gl; }
@@ -401,6 +458,7 @@ function registreRetraite(plan, profil, v, base, cumulPER, annees, comptes = nul
   return { registre: reg, meta };
 }
 
+/** @param {Plan} plan @param {number} pret @param {number} duree */
 function mensualiteCredit(plan, pret, duree) {
   const i = plan.achatRP.tauxCredit / 100 / 12, n = duree * 12;
   return i === 0 ? pret / n : (pret * i) / (1 - Math.pow(1 + i, -n));
@@ -410,21 +468,23 @@ function mensualiteCredit(plan, pret, duree) {
 // revenu voulu moins la retraite publique, à partir de l'âge où elle est versée
 // L'argent dure si aucune année de retraite ne laisse un besoin ou une dépense sans argent pour le payer (`insuffisant`, posé par simuler).
 // Des placements épuisés ne suffisent pas à échouer : la retraite publique peut couvrir le besoin à elle seule.
-const manqueDans = (points) => points.find((p) => p.insuffisant) ?? null;
-const besoinA = (r, age) => Math.max(0, (r.revenu ?? 0) - (age >= (r.agePension ?? 0) ? r.pension ?? 0 : 0));
+const manqueDans = (/** @type {Point[]} */ points) => points.find((p) => p.insuffisant) ?? null;
+const besoinA = (/** @type {any} */ r, /** @type {number} */ age) => Math.max(0, (r.revenu ?? 0) - (age >= (r.agePension ?? 0) ? r.pension ?? 0 : 0));
 
 export { fluxLocatif } from "./locatif.js";
 
 // fiscF : évolution de la fiscalité à partir de l'année fiscF.annee (0 = cette année) : fiscF.plan porte les
 // nouveaux taux, fiscF.perDeduction la part de l'économie d'impôt du PER qui reste, fiscF.tauxLivrets l'impôt sur les intérêts des livrets
+/** @param {Plan} plan @param {ProfilMoteur} profil
+ * @param {OptionsSimulation} options @returns {Point[]} */
 function simuler(plan, profil, { achat, gauss, detail, per, retraite = null, choc = null, ansImpots = null, fiscF = null, correl = null }) {
-  const apres = (y) => !!fiscF && y >= fiscF.annee;
-  const planT = (y) => (apres(y) ? fiscF.plan : plan);
+  const apres = (/** @type {number} */ y) => !!fiscF && y >= fiscF.annee;
+  const planT = (/** @type {number} */ y) => (apres(y) ? fiscF.plan : plan);
   // tauxDe(planX, y)(enveloppe) : taux d'impôt des gains, calculé une fois par plan et par compte ; avec, puis sans les parts des enfants à charge
   const tauxFoyer = memoTauxDe(profil), tauxSansEnfant = Number(profil.enfants) > 0 ? memoTauxDe({ ...profil, enfants: 0 }) : tauxFoyer;
-  const tauxDe = (planX, y) => (y < ANNEES_ENFANT_A_CHARGE ? tauxFoyer : tauxSansEnfant)(planX);
+  const tauxDe = (/** @type {Plan} */ planX, /** @type {number} */ y) => (y < ANNEES_ENFANT_A_CHARGE ? tauxFoyer : tauxSansEnfant)(planX);
   const an0 = new Date().getFullYear();
-  const prelevementsAn = (y) => (apres(y) ? prelevementsReforme(fiscF.h) : PRELEVEMENTS);
+  const prelevementsAn = (/** @type {number} */ y) => (apres(y) ? prelevementsReforme(fiscF.h) : PRELEVEMENTS);
   const strategie = STRATEGIES_DECUMULATION.includes(retraite?.strategie) ? retraite.strategie : STRATEGIES_DECUMULATION.includes(profil.retraite?.priorite) ? profil.retraite.priorite : "transmettre";
   const ouvAV = anneeOuv(profil.assuranceVie?.dateOuverture, an0), ouvPEA = anneeOuv(profil.pea?.dateOuverture, an0);
   let registre = null, metaAutres = null; // registre fiscal par compte, construit au premier passage à la retraite
@@ -438,17 +498,17 @@ function simuler(plan, profil, { achat, gauss, detail, per, retraite = null, cho
   // pour calculer l'impôt sur les vrais gains ; sinon, on suppose qu'il n'y a pas encore de gain
   const P0 = profil.placements ?? {}, VS = profil.verses ?? {};
   const cout = { ...P0 };
-  const repartir = (ids, total) => { const t = ids.reduce((s2, e) => s2 + (P0[e] ?? 0), 0); if (t > 0 && total > 0) for (const e of ids) cout[e] = (total * (P0[e] ?? 0)) / t; };
+  const repartir = (/** @type {string[]} */ ids, /** @type {number} */ total) => { const t = ids.reduce((/** @type {any} */ s2, /** @type {string} */ e) => s2 + (P0[e] ?? 0), 0); if (t > 0 && total > 0) for (const e of ids) cout[e] = (total * (P0[e] ?? 0)) / t; };
   if (Number(profil.pea?.versements) > 0 && (P0.pea ?? 0) > 0) cout.pea = Number(profil.pea.versements);
   if (Number(VS.cto) > 0) cout.cto = Number(VS.cto);
   repartir(["assuranceVie", "assuranceVieUC"], Number(VS.assuranceVie) || 0);
   repartir(["plateformeCrypto", "coldWallet"], Number(VS.crypto) || 0);
-  const idsDe = (c) => (plan.remplissage?.[c] ?? []).map((x) => (typeof x === "string" ? x : x.id));
-  const ratioClasse = (c, f) => { const ids = idsDe(c).filter((e) => (P0[e] ?? 0) > 0); const t = ids.reduce((s2, e) => s2 + P0[e], 0); return t > 0 ? ids.reduce((s2, e) => s2 + P0[e] * f(e), 0) / t : null; };
-  let base = Object.fromEntries(classes.map((c) => { const r = ratioClasse(c, (e) => (P0[e] > 0 ? cout[e] / P0[e] : 1)); return [c, v[c] * (r ?? 1)]; }));
+  const idsDe = (/** @type {string} */ c) => (plan.remplissage?.[c] ?? []).map((/** @type {any} */ x) => (typeof x === "string" ? x : x.id));
+  const ratioClasse = (/** @type {string} */ c, /** @type {(e: string) => number} */ f) => { const ids = idsDe(c).filter((/** @type {string} */ e) => (P0[e] ?? 0) > 0); const t = ids.reduce((/** @type {any} */ s2, /** @type {string} */ e) => s2 + P0[e], 0); return t > 0 ? ids.reduce((/** @type {any} */ s2, /** @type {string} */ e) => s2 + P0[e] * f(e), 0) / t : null; };
+  let base = Object.fromEntries(classes.map((c) => { const r = ratioClasse(c, (/** @type {string} */ e) => (P0[e] > 0 ? cout[e] / P0[e] : 1)); return [c, v[c] * (r ?? 1)]; }));
   // Frais réels au-delà des frais de référence du plan : retirés chaque année du rendement de la classe
   const FR = plan.fraisReference ?? {}, FP = profil.frais ?? {};
-  const fraisEnv = (e) => {
+  const fraisEnv = (/** @type {string} */ e) => {
     const k = e === "assuranceVie" || e === "assuranceVieUC" ? "assuranceVie" : e === "per" ? "per" : e === "pea" || e === "cto" || e === "comptesEtrangers" ? "bourse" : null;
     return k && FP[k] !== "" && FP[k] != null ? Math.max(0, Number(FP[k]) - (FR[k] ?? 0)) : 0;
   };
@@ -457,8 +517,8 @@ function simuler(plan, profil, { achat, gauss, detail, per, retraite = null, cho
   const loyer = profil.proprietaire && (profil.logement?.usage ?? "rp") === "rp" ? 0 : profil.loyerMensuel ?? 0;
   let bien = 0, dette = 0, mensualite = 0, credit = 0, finPret = -1, achete = false;
   // Euros courants comme le reste de la simulation (événements, retraite) : le loyer d'aujourd'hui et les charges suivent l'inflation
-  const mensAn = (y) => achat?.mensualites?.[y - achat.annees] ?? achat?.mensualite ?? 0;
-  const chargesAn = (y) => {
+  const mensAn = (/** @type {number} */ y) => achat?.mensualites?.[y - achat.annees] ?? achat?.mensualite ?? 0;
+  const chargesAn = (/** @type {number} */ y) => {
     const C = achat?.charges;
     if (!achete || !C) return 0;
     return (C.taxeFonciere + C.copro) * indiceInflation(y, achat.annees) + (achat.prix > 0 ? (C.entretien * bien) / achat.prix : 0);
@@ -485,13 +545,13 @@ function simuler(plan, profil, { achat, gauss, detail, per, retraite = null, cho
   let venduA = null;
   const infl = (H.inflation ?? 0) / 100;
   const indiceInflation = fabriqueIndiceInflation(infl, choc);
-  const epargneRetraite = (y, age) => (retraite?.epargne > 0 && age >= retraite.age ? retraite.epargne * indiceInflation(y) : 0);
+  const epargneRetraite = (/** @type {number} */ y, /** @type {number} */ age) => (retraite?.epargne > 0 && age >= retraite.age ? retraite.epargne * indiceInflation(y) : 0);
   let regime = "normal"; // régime de marché du tirage (corrélations dynamiques)
   // Événements de vie (montants en euros d'aujourd'hui)
-  const evts = (profil.evenements ?? []).filter((e) => Number(e.age) > 0);
+  const evts = (profil.evenements ?? []).filter((/** @type {any} */ e) => Number(e.age) > 0);
   // L'âge d'un événement est le tien ; le calcul d'un couple, lui, avance selon son âge de référence
   const versTonAge = (profil.agePrincipal ?? profil.age) - profil.age;
-  const evtsDe = (ageCalcul, age = ageCalcul + versTonAge) => evts.filter((e) => age >= Number(e.age) && age < Number(e.age) + Math.max(1, Number(e.annees) || 1));
+  const evtsDe = (/** @type {number} */ ageCalcul, age = ageCalcul + versTonAge) => evts.filter((/** @type {any} */ e) => age >= Number(e.age) && age < Number(e.age) + Math.max(1, Number(e.annees) || 1));
   let verse = C0; // argent mis : capital de départ + épargne versée − apport sorti pour l'achat
   const points = [];
   let registreFinal = null; // registre fiscal à l'horizon (détail seulement), rattaché au dernier point
@@ -544,6 +604,7 @@ function simuler(plan, profil, { achat, gauss, detail, per, retraite = null, cho
     }
     const financier = somme(v);
     const facteur = facteurSalaire(plan, profil, y);
+    /** @type {Point} */
     const point = { age, annees: y, financier, bien: bien + bienEx + bienL, dette: dette + detteEx + detteL, net: financier + bien + bienEx + bienL - dette - detteEx - detteL, evenement, verse };
     if (locatifEtat && y === PL?.annees) point.locatif = locatifEtat;
     if (detail) {
@@ -591,7 +652,7 @@ function simuler(plan, profil, { achat, gauss, detail, per, retraite = null, cho
     let ep = actif ? profil.epargneMensuelle * facteurEp * 12 : epargneRetraite(y, age) * 12;
     // Événements de vie : pause d'épargne (année sabbatique…)
     const evAn = evtsDe(age);
-    if (evAn.some((e) => e.type === "pause")) ep = 0;
+    if (evAn.some((/** @type {any} */ e) => e.type === "pause")) ep = 0;
     // Fin du crédit en cours (résidence, secondaire) ou revente : la mensualité redevient de l'épargne
     if (actif && mensualiteEx > 0 && !locatif && (y >= anneesCreditEx || (venduA != null && y >= venduA))) ep += mensualiteEx * facteurEp;
     // Après l'achat : le loyer économisé s'ajoute à l'épargne tant qu'on travaille ; le crédit reste à payer
@@ -607,10 +668,10 @@ function simuler(plan, profil, { achat, gauss, detail, per, retraite = null, cho
     // Option « ne pas compter les loyers à la retraite » : à partir du départ, les loyers nets positifs ne servent plus à la retraite
     // (le crédit qui court encore, lui, reste à payer)
     const sansLoyers = profil.retraite?.compterLoyers === false && age >= (retraite?.age ?? H.ageRetraite ?? 64);
-    const loyersNets = (cf) => (sansLoyers && cf > 0 ? 0 : cf);
-    if (locatif && venduA == null) ep += loyersNets(fluxLocatif(planT(y), profil, y).cashflow);
+    const loyersNets = (/** @type {number} */ cf) => (sansLoyers && cf > 0 ? 0 : cf);
+    if (locatif && venduA == null) ep += loyersNets((fluxLocatif(planT(y), profil, y)?.cashflow ?? 0));
     // Investissement locatif acquis : loyers − charges − impôt − crédit de l'année
-    if (acquisL != null && acquisL >= 0 && y >= acquisL) ep += loyersNets((apres(y) ? PLF : PL).flux(y - acquisL).cashflow);
+    if (acquisL != null && acquisL >= 0 && y >= acquisL) ep += loyersNets((apres(y) ? PLF : PL)?.flux(y - acquisL).cashflow ?? 0);
     // Événements de vie : rentrées (héritage, donation, prime…) et dépenses (études, voiture, travaux…)
     for (const e of evAn) {
       const m = Math.max(0, Number(e.montant) || 0) * indiceInflation(y);
@@ -651,7 +712,7 @@ function simuler(plan, profil, { achat, gauss, detail, per, retraite = null, cho
       // Filet de sécurité : le registre doit rester égal au total des classes (événements, rééquilibrage)
       let ecart = Math.abs(totalRegistre(registre) - somme(v));
       if (ecart > 1) recalerRegistre(registre, somme(v));
-      majTauxAutres(registre, metaAutres, planT(y), profil, y, tauxDe(planT(y), y));
+      majTauxAutres(registre, metaAutres ?? {}, planT(y), profil, y, tauxDe(planT(y), y));
       registre.av.ancien8 = an0 + y - ouvAV >= 8;
       registre.pea.ancien5 = an0 + y - ouvPEA >= 5;
       const ff = foyerFiscalDans(profil, y), indexation = indiceInflation(y);
@@ -699,7 +760,7 @@ function simuler(plan, profil, { achat, gauss, detail, per, retraite = null, cho
     }
     bien *= 1 + (H.valorisationImmobiliere ?? 0) / 100;
     bienEx *= 1 + (H.valorisationImmobiliere ?? 0) / 100;
-    if (acquisL != null && acquisL >= 0 && y >= acquisL) { bienL = PL.valeur(y - acquisL + 1); detteL = PL.ech.restant(y - acquisL); }
+    if (PL && acquisL != null && acquisL >= 0 && y >= acquisL) { bienL = PL.valeur(y - acquisL + 1); detteL = PL.ech.restant(y - acquisL); }
     if (venduA == null) detteEx = resteDuEx(y + 1);
 
     // 4. Rééquilibrage vers la cible du plan pour l'année suivante
@@ -749,6 +810,7 @@ function simuler(plan, profil, { achat, gauss, detail, per, retraite = null, cho
 // « Et si j'avais 30 ans ? » : la situation estimée à un âge futur, en
 // supposant que le plan a été suivi d'ici là (scénario central). Le capital,
 // le salaire et l'épargne peuvent être remplacés par des valeurs choisies.
+/** @param {Plan} plan @param {ProfilMoteur} profilSaisi @param {any} f */
 export function situationFuture(plan, profilSaisi, f) {
   const base = normaliserFoyer(plan, profilSaisi);
   const agePers = base.agePrincipal ?? base.age;
@@ -773,7 +835,7 @@ export function situationFuture(plan, profilSaisi, f) {
   };
   // Comptes : là où le plan aurait placé ce capital
   const lignes = repartirEnEnveloppes(plan, classes, {}, { ...futur, pea: { ...base.pea, versements: 0 } });
-  const placements = {};
+  const placements = /** @type {Record<string, any>} */ ({});
   for (const l of lignes) if (l.enveloppe) placements[l.enveloppe] = (placements[l.enveloppe] ?? 0) + l.montant;
   futur.placements = placements;
   if ((placements.pea ?? 0) > 0) futur.pea = { ...base.pea, ouvert: true, dateOuverture: base.pea?.ouvert ? base.pea.dateOuverture : aujourdHui, versements: Math.min(placements.pea, (plan.enveloppes.pea?.plafond ?? Infinity) * (base.personnes ?? 1)) };
@@ -788,12 +850,13 @@ export function situationFuture(plan, profilSaisi, f) {
   return { profil: futur, annees: n, capitalEstime, capital, achatAvant, estime: { capital: !(f.capital > 0), salaire: !(f.salaire > 0), epargne: !(f.epargne > 0) } };
 }
 
-const quantile = (tri, q) => {
+const quantile = (/** @type {number[]} */ tri, /** @type {number} */ q) => {
   const pos = (tri.length - 1) * q, b = Math.floor(pos), r = pos - b;
   return tri[b + 1] !== undefined ? tri[b] + r * (tri[b + 1] - tri[b]) : tri[b];
 };
 
 // Paramètres de la retraite par capitalisation pour un profil
+/** @param {Plan} plan @param {ProfilMoteur} profil */
 export function parametresRetraite(plan, profil) {
   const R = plan.retraite ?? {}, H = plan.hypotheses;
   const ageLegal = H.ageRetraite ?? 64;
@@ -816,6 +879,7 @@ export function parametresRetraite(plan, profil) {
   return { age, ageLegal, ageFin, duree: ageFin - age, revenu, pension, agePension, besoin: Math.max(0, revenu - pension), anticipe: age < ageLegal && !commencee, commencee, epargne };
 }
 // Plan dont l'âge de fin d'activité est celui du départ choisi, projeté jusqu'à 94 ans
+/** @param {Plan} plan @param {number} age @param {number} ageFin */
 function planDepart(plan, age, ageFin) {
   const H = plan.hypotheses;
   return { ...plan, hypotheses: { ...H, ageRetraite: age, ageFinProjection: Math.max(H.ageFinProjection ?? 70, ageFin) } };
@@ -823,6 +887,7 @@ function planDepart(plan, age, ageFin) {
 
 // Droits de succession attribuables aux placements au dernier point d'une trajectoire (euros constants, succession.js) ;
 // null si le profil manque ou si le registre final est indisponible alors qu'il reste du patrimoine.
+/** @param {ProfilMoteur} profil @param {any} f @param {(pt: any) => number} defl */
 function droitsPlacementsFinaux(profil, f, defl) {
   if (!profil || !f) return null;
   if (!f.registreFinal) return f.financier <= 1 ? 0 : null; // patrimoine épuisé : rien à transmettre
@@ -842,16 +907,18 @@ function droitsPlacementsFinaux(profil, f, defl) {
 // (biais d'anticipation) et surestimerait la robustesse du plan. Les tirages héritent de l'ordre retenu.
 // Critères : 1) âge d'épuisement le plus tardif (jamais = meilleur) ; 2) patrimoine final net des impôts dus au décès ET des droits de
 // succession (succession.js), en euros réels : calculé seulement à égalité d'âge d'épuisement, droits = 0 si indisponibles pour l'un des deux ; 3) impôts de retraits cumulés (réels) les plus faibles ; égalité complète : 'peaDabord'.
+/** @param {Plan} plan @param {ProfilMoteur} profil
+ * @param {{ achat: any, per: any, retraite: any, fiscF?: any, infl?: number, iR?: number }} options */
 function choisirOrdre(plan, profil, { achat, per, retraite, fiscF = null, infl = 0, iR = 0 }) {
-  const evaluerOrdre = (ordre) => {
+  const evaluerOrdre = (/** @type {any} */ ordre) => {
     const points = simuler(plan, profil, { achat, detail: true, per, retraite: { ...retraite, ordreEtape3: ordre }, fiscF });
-    const defl = (pt) => Math.pow(1 + infl, pt?.annees ?? 0);
+    const defl = (/** @type {any} */ pt) => Math.pow(1 + infl, pt?.annees ?? 0);
     const ageEpuisement = points.find((pt) => pt.age >= retraite.age && pt.insuffisant)?.age ?? null;
     const dernier = points[points.length - 1];
     const dernierTaux = [...points].reverse().find((pt) => pt.tauxDeces != null)?.tauxDeces ?? 0;
     const netFinalReel = (dernier.financier * (1 - dernierTaux)) / defl(dernier);
     const impotsReels = points.reduce((t, pt) => (pt.age >= retraite.age && pt.impotRetraits != null ? t + pt.impotRetraits / defl(pt) : t), 0);
-    return { ordre, points, ageEpuisement, netFinalReel, impotsReels, defl, netApresDroits: null };
+    return { ordre, points, ageEpuisement, netFinalReel, impotsReels, defl, netApresDroits: /** @type {number | null} */ (null) };
   };
   const a = evaluerOrdre("peaDabord"), b = evaluerOrdre("ctoDabord");
   // Net après droits des deux candidats (une seule fois, et seulement si le critère est atteint)
@@ -861,7 +928,7 @@ function choisirOrdre(plan, profil, { achat, per, retraite, fiscF = null, infl =
     const ok = da != null && db != null;
     a.netApresDroits = a.netFinalReel - (ok ? da : 0); b.netApresDroits = b.netFinalReel - (ok ? db : 0);
   };
-  const meilleur = (x, y) => {
+  const meilleur = (/** @type {any} */ x, /** @type {any} */ y) => {
     if (x.ageEpuisement !== y.ageEpuisement) {
       if (x.ageEpuisement == null) return true;
       if (y.ageEpuisement == null) return false;
@@ -878,13 +945,15 @@ function choisirOrdre(plan, profil, { achat, per, retraite, fiscF = null, infl =
     autre: { ordre: autre.ordre, ageEpuisement: autre.ageEpuisement, netFinalReel: autre.netFinalReel, netApresDroits: autre.netApresDroits },
     netFinalReel: retenu.netFinalReel, netApresDroits: retenu.netApresDroits, ageEpuisement: retenu.ageEpuisement,
     // Écart sur le critère qui a départagé : net après droits si les deux ordres durent aussi longtemps, sinon net hors droits
-    gainOrdreReel: retenu.netApresDroits != null ? retenu.netApresDroits - autre.netApresDroits : retenu.netFinalReel - autre.netFinalReel,
+    gainOrdreReel: retenu.netApresDroits != null ? retenu.netApresDroits - (autre.netApresDroits ?? 0) : retenu.netFinalReel - autre.netFinalReel,
   };
 }
 
 // Comparaison ordre optimal / retrait au prorata, sur les années de retraite où aucun des deux n'est à court d'argent
+/** @param {Point[]} central @param {Point[]} prorata @param {number} iR @param {string} strategie
+ * @param {any} [choix] @param {ProfilMoteur | null} [profil] */
 function comparerDecumulation(central, prorata, iR, strategie, infl = 0, choix = null, profil = null) {
-  const defl = (pt) => Math.pow(1 + infl, pt?.annees ?? 0);
+  const defl = (/** @type {any} */ pt) => Math.pow(1 + infl, pt?.annees ?? 0);
   let impotsOptimise = 0, impotsProrata = 0, impotsOptimiseReel = 0, impotsProrataReel = 0, anneesComparees = 0;
   for (let i = iR; i < central.length; i++) {
     const a = central[i], b = prorata[i];
@@ -893,12 +962,12 @@ function comparerDecumulation(central, prorata, iR, strategie, infl = 0, choix =
     impotsOptimiseReel += a.impotRetraits / defl(a); impotsProrataReel += b.impotRetraits / defl(b);
     anneesComparees++;
   }
-  const epuise = (pts) => pts.find((p, i) => i >= iR && p.insuffisant)?.age ?? null;
+  const epuise = (/** @type {Point[]} */ pts) => pts.find((/** @type {any} */ p, /** @type {number} */ i) => i >= iR && p.insuffisant)?.age ?? null;
   const exemples = [0, 5, 10].map((o) => central[iR + o]).filter((p) => p?.retraits)
-    .map((p) => ({ age: p.age, annees: p.annees, brut: p.brutRetraits, impots: p.impotRetraits, retraits: p.retraits.map((r) => ({ ...r })) }));
+    .map((p) => ({ age: p.age, annees: p.annees, brut: p.brutRetraits, impots: p.impotRetraits, retraits: p.retraits.map((/** @type {any} */ r) => ({ ...r })) }));
   const fa = central[central.length - 1], fb = prorata[prorata.length - 1];
   const patrimoineFinalOptimiseReel = fa.financier / defl(fa), patrimoineFinalProrataReel = fb.financier / defl(fb);
-  const netReel = (pts, f) => {
+  const netReel = (/** @type {Point[]} */ pts, /** @type {any} */ f) => {
     const taux = [...pts].reverse().find((pt) => pt.tauxDeces != null)?.tauxDeces ?? 0;
     return (f.financier * (1 - taux)) / defl(f);
   };
@@ -906,9 +975,9 @@ function comparerDecumulation(central, prorata, iR, strategie, infl = 0, choix =
   // Droits de succession estimés sur le registre final (euros constants, scénario central ; succession.js). Ils s'ajoutent aux
   // champs existants : patrimoineFinalNetReel reste « hors droits de succession », patrimoineFinalNetApresDroitsReel = net − droits.
   // `droitsSuccession*` = part des droits attribuable aux placements (la résidence principale n'y est pas imputée) ; null sans registre.
-  const droitsDe = (pts, f) => droitsPlacementsFinaux(profil, f, defl);
+  const droitsDe = (/** @type {Point[]} */ pts, /** @type {any} */ f) => (profil ? droitsPlacementsFinaux(profil, f, defl) : null);
   const droitsSuccessionOptimise = droitsDe(central, fa), droitsSuccessionProrata = droitsDe(prorata, fb);
-  const apresDroits = (net, d) => (d == null ? null : net - d);
+  const apresDroits = (/** @type {number} */ net, /** @type {number | null} */ d) => (d == null ? null : net - d);
   return {
     ordreEtape3: choix?.ordre ?? "peaDabord", gainOrdreReel: choix?.gainOrdreReel ?? 0, gainOrdreApresDroits: choix?.netApresDroits != null, ageEpuisementAutreOrdre: choix?.autre?.ageEpuisement ?? null,
     droitsSuccessionOptimise, droitsSuccessionProrata,
@@ -925,6 +994,7 @@ function comparerDecumulation(central, prorata, iR, strategie, infl = 0, choix =
 
 // Scénario central et hypothèses de retraite : base commune à projeter() et projeterCentral(),
 // pour que le central soit strictement le même avec ou sans tirages au hasard.
+/** @param {Plan} planSaisi @param {ProfilMoteur} profilSaisi */
 function centralEtRetraite(planSaisi, profilSaisi, { inclureAchat = true, prolonger = true, fiscF = null } = {}) {
   const profil = normaliserFoyer(planSaisi, profilSaisi);
   const PR = parametresRetraite(planSaisi, profil);
@@ -950,11 +1020,13 @@ export const SIMULATIONS_MAX = 2000; // au-delà, le calcul serait trop long sur
 // `legere` (niveau Débutant) : mêmes tirages (même graine, même nombre) donc même probaDure, mais sans l'éventail
 // ni le détail « après impôts » ni la recherche des revenus possibles ; `eventail` vaut alors null.
 // `tirages` : nombre de scénarios imposé (recherches rapides ; sans lui, celui du plan).
+/** @param {Plan} planSaisi @param {ProfilMoteur} profilSaisi */
 export function projeter(planSaisi, profilSaisi, { inclureAchat = true, prolonger = true, analyseRetraite = true, fiscF = null, legere = false, tirages = null } = {}) {
   const { profil, PR, plan, achat, per, iR, retraite, central, decumulation } = centralEtRetraite(planSaisi, profilSaisi, { inclureAchat, prolonger, fiscF });
   const n = Math.max(50, Math.min(SIMULATIONS_MAX, tirages ?? plan.hypotheses.simulations ?? 500));
   const gauss = generateur(20261111);
   const correl = preparerCorrelations(plan.hypotheses);
+  /** @type {Point[][]} */
   const chemins = [];
   const ansImpots = legere ? null : new Set(central.map((p, i) => i).filter((i) => i % 5 === 0 || i === iR || i === central.length - 1 || central[i].evenement === "achat"));
   for (let k = 0; k < n; k++) chemins.push(simuler(plan, profil, { achat, gauss, per, retraite, ansImpots, fiscF, correl }));
@@ -962,10 +1034,10 @@ export function projeter(planSaisi, profilSaisi, { inclureAchat = true, prolonge
     const vals = chemins.map((c) => c[i].financier).sort((a, b) => a - b);
     const gagnants = chemins.filter((c) => c[i].financier >= c[i].verse).length;
     const e = { age: p.age, p10: quantile(vals, 0.1), p50: quantile(vals, 0.5), p90: quantile(vals, 0.9), probaGain: gagnants / n };
-    if (ansImpots.has(i)) {
+    if (ansImpots?.has(i)) {
       // Après impôts : chaque scénario avec son propre impôt, puis les quantiles de ce résultat
       const apres = chemins.map((c) => ({ a: c[i].financier - (c[i].impot ?? 0), t: c[i].impot ?? 0 })).sort((x, y) => x.a - y.a);
-      const q = (k) => apres[Math.round(k * (apres.length - 1))];
+      const q = (/** @type {number} */ k) => apres[Math.round(k * (apres.length - 1))];
       Object.assign(e, { a10: q(0.1).a, t10: q(0.1).t, a50: q(0.5).a, t50: q(0.5).t, a90: q(0.9).a, t90: q(0.9).t });
     }
     return e;
@@ -976,15 +1048,15 @@ export function projeter(planSaisi, profilSaisi, { inclureAchat = true, prolonge
   if (iR >= 0 && iR < central.length - 1) {
     const dernier = central.length - 1;
     const infl = (plan.hypotheses.inflation ?? 0) / 100;
-    const reel = (v, i) => v / Math.pow(1 + infl, i);
+    const reel = (/** @type {number} */ v, /** @type {number} */ i) => v / Math.pow(1 + infl, i);
     const tient = chemins.filter((c) => !manqueDans(c)).length / n;
     const transmet = chemins.filter((c) => c[iR].financier > 0 && reel(c[dernier].financier, dernier) >= reel(c[iR].financier, iR)).length / n;
     let preserve = null, consomme = null;
     if (analyseRetraite && !legere) {
-      const essai = (revenu) => simuler(plan, profil, { achat, per, retraite: { ...retraite, revenu }, fiscF });
-      const chercher = (ok) => { let bas = 0, haut = 50000; for (let k = 0; k < 24; k++) { const m = (bas + haut) / 2; if (ok(essai(m))) bas = m; else haut = m; } return bas; };
-      preserve = chercher((pts) => reel(pts[dernier].financier, dernier) >= reel(pts[iR].financier, iR));
-      consomme = chercher((pts) => !manqueDans(pts));
+      const essai = (/** @type {number} */ revenu) => simuler(plan, profil, { achat, per, retraite: { ...retraite, revenu }, fiscF });
+      const chercher = (/** @type {(pts: Point[]) => boolean} */ ok) => { let bas = 0, haut = 50000; for (let k = 0; k < 24; k++) { const m = (bas + haut) / 2; if (ok(essai(m))) bas = m; else haut = m; } return bas; };
+      preserve = chercher((/** @type {Point[]} */ pts) => reel(pts[dernier].financier, dernier) >= reel(pts[iR].financier, iR));
+      consomme = chercher((/** @type {Point[]} */ pts) => !manqueDans(pts));
     }
     ret = { ...PR, iR, dernier, probaDure: tient, probaTransmet: transmet,
       revenuPreserve: preserve, revenuConsomme: consomme,
@@ -996,6 +1068,7 @@ export function projeter(planSaisi, profilSaisi, { inclureAchat = true, prolonge
 // Scénario central seulement (sans tirages au hasard) : rapide, pour classer plusieurs hypothèses fiscales
 // et pour le niveau Débutant. Même `central`, `achat`, `per` et hypothèses de retraite que projeter() ;
 // seules les mesures issues des tirages (probaDure, probaTransmet, revenus possibles) restent à null.
+/** @param {Plan} planSaisi @param {ProfilMoteur} profilSaisi */
 export function projeterCentral(planSaisi, profilSaisi, { inclureAchat = true, fiscF = null } = {}) {
   const { PR, achat, per, iR, central, decumulation } = centralEtRetraite(planSaisi, profilSaisi, { inclureAchat, fiscF });
   const dernier = central.length - 1;
@@ -1009,11 +1082,12 @@ export function projeterCentral(planSaisi, profilSaisi, { inclureAchat = true, f
 // Capital nécessaire à l'âge d'arrêt pour que l'argent dure jusqu'à la fin (scénario central, rendements moyens) :
 // le capital de départ est multiplié par un facteur, cherché par dichotomie sur le même moteur que le reste.
 // Retourne { capital, facteur } en euros de l'époque (à déflater comme le capital projeté), ou null si non défini.
+/** @param {Plan} planSaisi @param {ProfilMoteur} profilSaisi */
 export function capitalNecessaire(planSaisi, profilSaisi, { inclureAchat = true } = {}) {
   const { profil, plan, achat, per, iR, retraite, central } = centralEtRetraite(planSaisi, profilSaisi, { inclureAchat });
   const dernier = central.length - 1;
   if (!(iR >= 0 && iR < dernier) || !(central[iR].financier > 0)) return null;
-  const dure = (f) => !manqueDans(simuler(plan, profil, { achat, per, retraite: { ...retraite, facteurCapital: f } }));
+  const dure = (/** @type {number} */ f) => !manqueDans(simuler(plan, profil, { achat, per, retraite: { ...retraite, facteurCapital: f } }));
   let bas = 0, haut = 1;
   while (!dure(haut)) { bas = haut; haut *= 2; if (haut > 64) return null; }
   for (let k = 0; k < 22; k++) { const m = (bas + haut) / 2; if (dure(m)) haut = m; else bas = m; }
@@ -1024,6 +1098,7 @@ export function capitalNecessaire(planSaisi, profilSaisi, { inclureAchat = true 
 // et âge « Coast FIRE » à partir duquel on pourrait ne plus rien épargner. Fonction pure : sert à l'onglet Retraite,
 // au panneau « Liberté financière » de la Trajectoire et à la tuile du niveau Débutant (mêmes valeurs partout).
 // `alloc` : allocation en euros par classe (pour le rendement moyen du portefeuille) ; sans elle, 5 % par défaut.
+/** @param {any} r @param {any} H */
 export function libertePatrimoine(r, H, alloc = {}) {
   const R = r?.retraite, C = r?.central;
   if (!R || !C?.length) return null;
@@ -1033,7 +1108,7 @@ export function libertePatrimoine(r, H, alloc = {}) {
   const tot = Object.values(alloc).reduce((t, x) => t + x, 0);
   const rNom = tot > 0 ? Object.entries(alloc).reduce((t, [c, m]) => t + (m * (H.rendements?.[c] ?? 0)) / 100, 0) / tot : 0.05;
   const rr = Math.max(0.005, (1 + rNom) / (1 + infl) - 1); // rendement réel moyen du portefeuille
-  const reel = (p, i) => p.financier / Math.pow(1 + infl, i);
+  const reel = (/** @type {any} */ p, /** @type {number} */ i) => p.financier / Math.pow(1 + infl, i);
   const ageR = R.age;
   let coast = null, fire = null;
   for (let i = 0; i < C.length; i++) {
@@ -1046,6 +1121,7 @@ export function libertePatrimoine(r, H, alloc = {}) {
 }
 
 // Mois de dépenses couverts par l'épargne de précaution (livrets), ou null si les dépenses sont inconnues
+/** @param {Montants} placements @param {number} depensesMensuelles */
 export function moisPrecaution(placements, depensesMensuelles) {
   const dep = Number(depensesMensuelles) || 0;
   return dep > 0 ? totalGroupe(placements, "livrets") / dep : null;
@@ -1053,26 +1129,29 @@ export function moisPrecaution(placements, depensesMensuelles) {
 
 // Prévision de référence pour le suivi : valeurs annuelles des placements
 // (scénario central et fourchette) à partir d'une situation donnée.
+/** @param {Plan} plan @param {ProfilMoteur} profilSaisi */
 export function referenceSuivi(plan, profilSaisi, annees = 20) {
   const profil = normaliserFoyer(plan, profilSaisi);
   const H = plan.hypotheses;
   const p = { ...plan, hypotheses: { ...H, ageFinProjection: profil.age + annees, simulations: Math.min(H.simulations ?? 500, 300) } };
   const r = projeter(p, profil, { inclureAchat: true, prolonger: false, analyseRetraite: false });
+  const eventail = r.eventail ?? [];
   return r.central.map((pt, i) => ({
-    c: Math.round(pt.financier), p10: Math.round(r.eventail[i].p10), p50: Math.round(r.eventail[i].p50), p90: Math.round(r.eventail[i].p90),
+    c: Math.round(pt.financier), p10: Math.round(eventail[i].p10), p50: Math.round(eventail[i].p50), p90: Math.round(eventail[i].p90),
   }));
 }
 
 
 // ------------------------------------------------------------- suivi : prévision de référence
 // Pures, partagées par l'onglet Suivi (app.js) et le centre d'alertes (alertes.js).
-export const moisEntre = (a, b) => { const [y1, m1] = a.split("-").map(Number), [y2, m2] = b.split("-").map(Number); return (y2 - y1) * 12 + (m2 - m1); };
+export const moisEntre = (/** @type {string} */ a, /** @type {string} */ b) => { const [y1, m1] = a.split("-").map(Number), [y2, m2] = b.split("-").map(Number); return (y2 - y1) * 12 + (m2 - m1); };
+/** @param {any} ref @param {number} mois */
 export function prevuA(ref, mois) {
   if (!ref || mois < 0) return null;
   const t = mois / 12, i = Math.floor(t), f = t - i, n = ref.points.length - 1;
   if (i > n) return null;
   const a = ref.points[Math.min(i, n)], b = ref.points[Math.min(i + 1, n)];
-  const k = (x) => a[x] + (b[x] - a[x]) * f;
+  const k = (/** @type {string} */ x) => a[x] + (b[x] - a[x]) * f;
   return { c: k("c"), p10: k("p10"), p50: k("p50"), p90: k("p90") };
 }
 
@@ -1080,18 +1159,21 @@ export function prevuA(ref, mois) {
 // Contexte préparé une fois, puis évaluations rapides pour un âge de départ
 // et un revenu donnés : scénario central, ou N scénarios tirés au hasard
 // (toujours les mêmes, pour que les comparaisons soient cohérentes).
+/** @param {Plan} planSaisi @param {ProfilMoteur} profilSaisi */
 export function contexteRetraite(planSaisi, profilSaisi) {
   const profil = normaliserFoyer(planSaisi, profilSaisi);
   const PR = parametresRetraite(planSaisi, profil);
   const plan64 = planDepart(planSaisi, PR.ageLegal, PR.ageFin);
   return { planSaisi, profil, PR, achat: achatPourProjection(plan64, profil), per: analyser(plan64, profil).per, infl: (planSaisi.hypotheses.inflation ?? 0) / 100, ordres: new Map() };
 }
+/** @param {any} ctx
+ * @param {{ age: number, revenu?: number, scenarios?: number, seuil?: number }} options @returns {Record<string, any> | null} */
 export function evaluerRetraite(ctx, { age, revenu = ctx.PR.revenu, scenarios = 0, seuil = 0.9 }) {
   const { profil, PR, achat, per, infl } = ctx;
   const plan = planDepart(ctx.planSaisi, age, PR.ageFin);
   const iA = age - profil.age, iF = PR.ageFin - profil.age;
   if (iA < 0 || iF <= iA) return null;
-  const reel = (v, i) => v / Math.pow(1 + infl, i);
+  const reel = (/** @type {number} */ v, /** @type {number} */ i) => v / Math.pow(1 + infl, i);
   // Retraite publique estimée automatiquement : elle dépend de l'âge d'arrêt (trimestres, décote)
   const pensionA = profil.retraite?.pensionParAge?.[age] ?? { pension: PR.pension, agePension: PR.agePension };
   const base = { age, revenu, pension: pensionA.pension, agePension: PR.commencee ? PR.agePension : Math.max(age, pensionA.agePension), epargne: PR.epargne };
@@ -1101,19 +1183,20 @@ export function evaluerRetraite(ctx, { age, revenu = ctx.PR.revenu, scenarios = 
   if (!ctx.ordres.has(cle)) ctx.ordres.set(cle, choisirOrdre(plan, profil, { achat, per, retraite: base, infl, iR: iA }));
   const choix = ctx.ordres.get(cle);
   const retraite = { ...base, ordreEtape3: choix.ordre };
-  const juge = (pts) => ({ dure: !manqueDans(pts), cap: reel(pts[iA].financier, iA), fin: reel(pts[iF].financier, iF) });
+  const juge = (/** @type {Point[]} */ pts) => ({ dure: !manqueDans(pts), cap: reel(pts[iA].financier, iA), fin: reel(pts[iF].financier, iF) });
   if (!scenarios) {
     const j = juge(choix.points);
     return { ...j, preserve: j.cap > 0 && j.fin >= j.cap, dure: j.dure };
   }
   const gauss = generateur(20261112);
   const correl = preparerCorrelations(plan.hypotheses);
+  /** @type {any[]} */
   const res = [];
   for (let k = 0; k < scenarios; k++) res.push(juge(simuler(plan, profil, { achat, gauss, per, retraite, correl })));
   const partPreserve = res.filter((j) => j.cap > 0 && j.fin >= j.cap).length / scenarios;
   const partDure = res.filter((j) => j.dure).length / scenarios;
-  const tri = (k) => res.map((j) => j[k]).sort((a, b) => a - b);
-  const q = (k) => quantile(tri(k), 1 - seuil);
+  const tri = (/** @type {"cap" | "fin"} */ k) => res.map((j) => j[k]).sort((a, b) => a - b);
+  const q = (/** @type {"cap" | "fin"} */ k) => quantile(tri(k), 1 - seuil);
   return { partPreserve, partDure, preserve: partPreserve >= seuil, dure: partDure >= seuil, capPessimiste: q("cap"), finPessimiste: q("fin") };
 }
 
@@ -1121,10 +1204,12 @@ export function evaluerRetraite(ctx, { age, revenu = ctx.PR.revenu, scenarios = 
 // pour que la vue affiche chaque résultat dès qu'il est prêt :
 // - "age" : âge d'arrêt le plus tôt où le capital est transmis intact (null : pas avant l'âge légal, ou l'âge choisi s'il est plus tardif) ;
 // - "preserve" / "dure" : revenu mensuel possible à l'âge de départ choisi, sans entamer le capital / en consommant tout.
+/** @param {Plan} planSaisi @param {ProfilMoteur} profilSaisi
+ * @param {{ etape?: any, scenarios?: number }} [options] */
 export function retraitePessimiste(planSaisi, profilSaisi, { etape, scenarios = 200 } = {}) {
   const ctx = contexteRetraite(planSaisi, profilSaisi);
   const { PR, profil } = ctx;
-  const ok = (a, revenu, critere) => !!evaluerRetraite(ctx, { age: a, revenu, scenarios })?.[critere];
+  const ok = (/** @type {number} */ a, /** @type {number} */ revenu, /** @type {string} */ critere) => !!evaluerRetraite(ctx, { age: a, revenu, scenarios })?.[critere];
   if (etape === "age") {
     const de = Math.ceil(profil.age), a = Math.max(PR.ageLegal, PR.commencee ? 0 : PR.age);
     if (!(a >= de && ok(a, PR.revenu, "preserve"))) return null;
@@ -1146,11 +1231,12 @@ export function retraitePessimiste(planSaisi, profilSaisi, { etape, scenarios = 
 // - impotCumule : impôts sur les retraits pendant la retraite + impôts dus au décès sur le patrimoine restant
 //   (l'impôt sur le revenu des salaires et des pensions n'est pas modélisé, donc pas compté) ;
 // - agePossible : injecté (retraitePessimiste, étape "age"), null si inconnu. Retourne null sans phase de retraite.
+/** @param {any} r */
 export function resumerScenario(r, { inflation = 0, agePossible = null } = {}) {
   const central = r?.central, R = r?.retraite;
   if (!Array.isArray(central) || !R || !(R.iR >= 0) || R.iR >= central.length) return null;
   const infl = (Number(inflation) || 0) / 100;
-  const defl = (i) => Math.pow(1 + infl, central[i]?.annees ?? i);
+  const defl = (/** @type {number} */ i) => Math.pow(1 + infl, central[i]?.annees ?? i);
   let impots = 0;
   for (let i = R.iR; i < central.length; i++) impots += (central[i].impotRetraits ?? 0) / defl(i);
   const dernier = central.length - 1;
@@ -1175,6 +1261,7 @@ const LEVIERS_SENSIBILITE = [
   { cle: "age", libelle: "Âge de départ" },
 ];
 // Copie du plan et du profil (normalisé) avec un seul levier déplacé de `signe` (+1 / −1) fois son écart ; entrées intactes.
+/** @param {Plan} plan @param {ProfilMoteur} profil @param {string} cle @param {number} signe @param {any} ecarts */
 function varierLevier(plan, profil, cle, signe, ecarts) {
   const H = plan.hypotheses, P = structuredClone(profil);
   let Q = plan;
@@ -1201,12 +1288,13 @@ function varierLevier(plan, profil, cle, signe, ecarts) {
 // Analyse de sensibilité : effet de chaque levier (± son écart, toutes choses égales par ailleurs) sur le patrimoine placé à
 // l'âge de départ, en euros d'aujourd'hui (inflation de la variante), scénario central (déterministe, aucun tirage).
 // Leviers triés par amplitude décroissante (|haut − bas|) ; `bas` / `haut` = { valeur, ecart } (écart à la base).
+/** @param {Plan} planSaisi @param {ProfilMoteur} profilSaisi */
 export function sensibilite(planSaisi, profilSaisi, { inclureAchat = true, ecarts = {} } = {}) {
   const E = { ...ECARTS_SENSIBILITE, ...ecarts };
   const profil = normaliserFoyer(planSaisi, profilSaisi);
   // Déjà à la retraite : plus d'âge de départ à choisir, et l'effet se mesure en fin de projection (à l'âge de départ, rien n'a encore bougé)
   const { commencee, age: ageDepart, ageFin } = parametresRetraite(planSaisi, profil);
-  const mesure = (plan, p) => {
+  const mesure = (/** @type {Plan} */ plan, /** @type {any} */ p) => {
     const r = projeterCentral(plan, p, { inclureAchat }), S = resumerScenario(r, { inflation: plan.hypotheses.inflation });
     if (!S || !commencee) return S?.patrimoineRetraite ?? null;
     const fin = r.central[r.central.length - 1];
@@ -1215,13 +1303,13 @@ export function sensibilite(planSaisi, profilSaisi, { inclureAchat = true, ecart
   const base = mesure(planSaisi, profil);
   if (base == null) return null;
   const leviers = LEVIERS_SENSIBILITE.filter(({ cle }) => cle !== "age" || !commencee).map(({ cle, libelle }) => {
-    const cote = (signe) => {
+    const cote = (/** @type {number} */ signe) => {
       const v = varierLevier(planSaisi, profil, cle, signe, E);
       const valeur = mesure(v.plan, v.profil);
       return valeur == null ? null : { valeur, ecart: valeur - base };
     };
-    return { cle, libelle, ecart: E[cle], bas: cote(-1), haut: cote(1) };
-  }).filter((l) => l.bas && l.haut);
+    return { cle, libelle, ecart: /** @type {Montants} */ (E)[cle], bas: cote(-1), haut: cote(1) };
+  }).flatMap((l) => (l.bas && l.haut ? [{ ...l, bas: l.bas, haut: l.haut }] : []));
   leviers.sort((a, b) => Math.abs(b.haut.valeur - b.bas.valeur) - Math.abs(a.haut.valeur - a.bas.valeur));
   return { base, ecarts: E, leviers, age: commencee ? ageFin : ageDepart };
 }
@@ -1229,15 +1317,16 @@ export function sensibilite(planSaisi, profilSaisi, { inclureAchat = true, ecart
 // Calculs exécutables hors du fil principal (calcul-worker.js, via ui/calcul.js) : liste fermée, entrées et sorties
 // clonables (structuredClone), résultat strictement identique à l'appel direct. "lot" enchaîne plusieurs calculs en un message.
 const CALCULS = {
-  projeter: (plan, profil, options) => projeter(plan, profil, options),
-  projeterCentral: (plan, profil, options) => projeterCentral(plan, profil, options),
-  retraitePessimiste: (plan, profil, options) => retraitePessimiste(plan, profil, options),
-  sensibilite: (plan, profil, options) => sensibilite(plan, profil, options),
-  lot: (demandes) => demandes.map((d) => executerCalcul(d)),
+  projeter: (/** @type {Plan} */ plan, /** @type {ProfilMoteur} */ profil, /** @type {any} */ options) => projeter(plan, profil, options),
+  projeterCentral: (/** @type {Plan} */ plan, /** @type {ProfilMoteur} */ profil, /** @type {any} */ options) => projeterCentral(plan, profil, options),
+  retraitePessimiste: (/** @type {Plan} */ plan, /** @type {ProfilMoteur} */ profil, /** @type {any} */ options) => retraitePessimiste(plan, profil, options),
+  sensibilite: (/** @type {Plan} */ plan, /** @type {ProfilMoteur} */ profil, /** @type {any} */ options) => sensibilite(plan, profil, options),
+  lot: (/** @type {any[]} */ demandes) => demandes.map((/** @type {any} */ d) => executerCalcul(d)),
 };
+/** @param {{ fn?: string, args?: any[] }} [demande] @returns {any} */
 export function executerCalcul({ fn, args = [] } = {}) {
-  if (!Object.hasOwn(CALCULS, fn)) throw new Error(`calcul inconnu : ${fn}`);
-  return CALCULS[fn](...args);
+  if (!fn || !Object.hasOwn(CALCULS, fn)) throw new Error(`calcul inconnu : ${fn}`);
+  return /** @type {Record<string, (...args: any[]) => any>} */ (CALCULS)[fn](...args);
 }
 
 // ------------------------------------------------------------- crises rejouées
@@ -1273,6 +1362,8 @@ export const CRISES = {
 };
 
 // Trois trajectoires (scénario central) : sans crise, crise en gardant le cap, crise en paniquant
+/** @param {Plan} planSaisi @param {ProfilMoteur} profilSaisi
+ * @param {{ crise: string, ageDebut?: any, inclureAchat?: boolean }} options */
 export function simulerCrise(planSaisi, profilSaisi, { crise, ageDebut, inclureAchat = true }) {
   const profil = normaliserFoyer(planSaisi, profilSaisi);
   const PR = parametresRetraite(planSaisi, profil);
@@ -1282,14 +1373,14 @@ export function simulerCrise(planSaisi, profilSaisi, { crise, ageDebut, inclureA
   const base = { age: PR.age, revenu: PR.revenu, pension: PR.pension, agePension: PR.agePension, epargne: PR.epargne };
   // Ordre choisi sans la crise (on ne connaît pas la crise à l'avance), puis appliqué aux trois trajectoires
   const retraite = { ...base, ordreEtape3: choisirOrdre(plan, profil, { achat, per, retraite: base, infl: (plan.hypotheses.inflation ?? 0) / 100, iR: PR.age - profil.age }).ordre };
-  const C = CRISES[crise];
+  const C = /** @type {Record<string, any>} */ (CRISES)[crise];
   const debut = Math.max(0, Math.round(ageDebut - profil.age));
   const choc = { debut, annees: C.annees };
   return {
     sans: simuler(plan, profil, { achat, per, retraite }),
     garde: simuler(plan, profil, { achat, per, retraite, choc }),
     // La panique arrive au plus bas : on vend à la fin de la dernière année de baisse, on revient 2 ans plus tard
-    panique: simuler(plan, profil, { achat, per, retraite, choc: { ...choc, panique: true, decalagePanique: Math.max(0, C.annees.findIndex((a) => a.bourse >= 0) - 1) } }),
+    panique: simuler(plan, profil, { achat, per, retraite, choc: { ...choc, panique: true, decalagePanique: Math.max(0, C.annees.findIndex((/** @type {any} */ a) => a.bourse >= 0) - 1) } }),
     debut, crise: C, ageRetraite: PR.age,
   };
 }
@@ -1304,12 +1395,13 @@ export const BITCOIN_DEBUT = 2018;
 // `estimations` : { classe: { de, a } } plages d'années non mesurées. Chaque fenêtre porte `anneesEstimees` { scpi, prudent, bitcoin }
 // (nombre d'années de la fenêtre dans chaque plage ; bitcoin = années substituées), clés > 0 seulement, et `bitcoinSubstitue`
 // (au moins une année substituée). Chaque année porte `estimee` : la liste des classes estimées cette année-là.
+/** @param {any} series @param {number} longueur */
 export function fenetresHistoriques(series, longueur, { estimations = {}, bitcoinDebut = BITCOIN_DEBUT } = {}) {
   const L = Math.round(longueur);
   if (!Array.isArray(series) || !(L >= 1) || series.length < L) return [];
   const fenetres = [];
   for (let i = 0; i + L <= series.length; i++) {
-    const compte = {};
+    const compte = /** @type {Record<string, any>} */ ({});
     const annees = series.slice(i, i + L).map((a) => {
       const estimee = [];
       for (const [c, pl] of Object.entries(estimations ?? {})) if (pl && a.annee >= pl.de && a.annee <= pl.a) estimee.push(c);
@@ -1328,6 +1420,8 @@ export function fenetresHistoriques(series, longueur, { estimations = {}, bitcoi
 // à l'horizon de la projection. Ordre de décumulation = celui choisi pour le scénario central (pas de re-choix par fenêtre).
 // Succès = même critère que la probabilité « l'argent dure » : aucun besoin laissé sans argent (manqueDans).
 // Montants en euros d'aujourd'hui (déflatés par l'indice d'inflation propre à chaque scénario).
+/** @param {Plan} planSaisi @param {ProfilMoteur} profilSaisi
+ * @param {{ series?: any, longueur?: number, depart?: string, inclureAchat?: boolean, estimations?: any }} [options] */
 export function backtesterHistorique(planSaisi, profilSaisi, { series, longueur = 30, depart = "retraite", inclureAchat = true, estimations = {} } = {}) {
   if (!Array.isArray(series) || !series.length) throw new Error("backtesterHistorique : `series` (rendements et inflation historiques annuels) est obligatoire.");
   if (depart !== "maintenant" && depart !== "retraite") throw new Error("backtesterHistorique : `depart` doit valoir « maintenant » ou « retraite ».");
@@ -1342,7 +1436,7 @@ export function backtesterHistorique(planSaisi, profilSaisi, { series, longueur 
     const pts = simuler(plan, profil, { achat, detail: true, per, retraite, choc });
     const indice = fabriqueIndiceInflation(infl, choc);
     // Années estimées « comptant » : seulement celles où la classe est réellement détenue au début de l'année (valeur > 0 dans le scénario)
-    const anneesEstimees = {};
+    const anneesEstimees = /** @type {Record<string, any>} */ ({});
     choc.annees.forEach((a, k) => { for (const c of a.estimee ?? []) if ((pts[y0 + k]?.classes?.[c] ?? 0) > 0) anneesEstimees[c] = (anneesEstimees[c] ?? 0) + 1; });
     const prod = choc.annees.reduce((p, a) => p * (1 + (a.inflation ?? 0) / 100), 1);
     return {
@@ -1355,7 +1449,7 @@ export function backtesterHistorique(planSaisi, profilSaisi, { series, longueur 
     };
   });
   const tri = [...fenetres].sort((a, b) => a.capitalReelFinFenetre - b.capitalReelFinFenetre);
-  const resume = (f) => (f ? { debut: f.debut, fin: f.fin, capitalReelFinFenetre: f.capitalReelFinFenetre } : null);
+  const resume = (/** @type {any} */ f) => (f ? { debut: f.debut, fin: f.fin, capitalReelFinFenetre: f.capitalReelFinFenetre } : null);
   return {
     longueur: L, depart, ageDepart: profil.age + y0, fenetres,
     estimationsLibelles: { ...Object.fromEntries(Object.entries(estimations ?? {}).map(([c, e]) => [c, e.libelle])), bitcoin: "de bitcoin remplacé par les actions" },
@@ -1377,14 +1471,16 @@ export const SCENARIO_INFLATION = {
   bourseChocReel: -3, bourseAnneesChoc: 3, orPrimeReelle: 2, scpiPrimeReelle: -1, bitcoinPrimeReelle: 0,
 };
 
+/** @param {Plan} planSaisi @param {ProfilMoteur} profilSaisi */
 export function scenarioInflation(planSaisi, profilSaisi, { taux = SCENARIO_INFLATION.tauxParDefaut, duree = SCENARIO_INFLATION.dureeParDefaut, inclureAchat = true } = {}) {
   const S = SCENARIO_INFLATION;
   const { profil, plan, achat, per, retraite, central } = centralEtRetraite(planSaisi, profilSaisi, { inclureAchat });
   const H = plan.hypotheses, inflC = H.inflation ?? 0;
   const dernier = central.length - 1;
-  const reelC = (c) => ((1 + (H.rendements[c] ?? 0) / 100) / (1 + inflC / 100) - 1) * 100; // rendement réel central, en %
-  const nominal = (reel) => ((1 + reel / 100) * (1 + taux / 100) - 1) * 100;
+  const reelC = (/** @type {string} */ c) => ((1 + (H.rendements[c] ?? 0) / 100) / (1 + inflC / 100) - 1) * 100; // rendement réel central, en %
+  const nominal = (/** @type {number} */ reel) => ((1 + reel / 100) * (1 + taux / 100) - 1) * 100;
   const prudentC = H.rendements.prudent ?? 0;
+  /** @type {Montants[]} */
   const annees = [];
   for (let t = 0; t < duree; t++) {
     const livrets = Math.max(S.plancherLivrets, taux - S.ecartLivrets);
@@ -1409,7 +1505,7 @@ export function scenarioInflation(planSaisi, profilSaisi, { taux = SCENARIO_INFL
   const yFin = Math.min(duree, dernier);
   const centralReel = central[yFin].financier / Math.pow(1 + inflC / 100, yFin);
   const scenarioReel = pts[yFin].financier / indice(yFin);
-  const epuise = (p) => p.find((pt) => pt.age >= retraite.age && pt.insuffisant)?.age ?? null;
+  const epuise = (/** @type {any[]} */ p) => p.find((/** @type {any} */ pt) => pt.age >= retraite.age && pt.insuffisant)?.age ?? null;
   return {
     taux, duree, hypotheses: SCENARIO_INFLATION, indicesReels,
     patrimoine: { centralReel, scenarioReel, ecart: scenarioReel - centralReel, ecartPct: centralReel > 0 ? ((scenarioReel - centralReel) / centralReel) * 100 : null },
@@ -1420,19 +1516,21 @@ export function scenarioInflation(planSaisi, profilSaisi, { taux = SCENARIO_INFL
 // Acheter ou louer : deux patrimoines comparés mois par mois. Celui qui paie le moins chaque mois (crédit + charges
 // du propriétaire, ou loyer) place la différence sur SON portefeuille (PEA jusqu'à 150 000 € versés, puis compte-titres).
 // Le locataire démarre avec l'apport investi. Résidence principale : plus-value exonérée.
+/** @param {Plan} plan
+ * @param {Record<string, any>} [options] */
 export function acheterOuLouer(plan, { prix, apportInitial, mensualites = [], restantDu, charges = null, loyerMensuel = 0,
   horizon = 30, fraisReventePct = plan.achatRP?.fraisReventePct ?? 0, rendement = plan.hypotheses.rendements.bourse,
   valorisation = plan.hypotheses.valorisationImmobiliere, inflation = plan.hypotheses.inflation } = {}) {
   const M = Array.isArray(mensualites) ? mensualites : [];
   const credit = M.some((m) => Number(m) > 0);
   if (credit && typeof restantDu !== "function") throw new Error("acheterOuLouer : restantDu (capital restant dû) est obligatoire quand il y a un crédit.");
-  const dette = (k) => {
+  const dette = (/** @type {number} */ k) => {
     if (typeof restantDu !== "function") return 0;
     const v = restantDu(k);
     if (!Number.isFinite(v)) throw new Error(`acheterOuLouer : restantDu(${k}) n'est pas un nombre fini.`);
     return v;
   };
-  const num = (x) => (Number.isFinite(Number(x)) ? Number(x) : 0);
+  const num = (/** @type {unknown} */ x) => (Number.isFinite(Number(x)) ? Number(x) : 0);
   const P = Math.max(0, num(prix)), apport = Math.max(0, num(apportInitial)), loyer0 = Math.max(0, num(loyerMensuel));
   const H = Math.max(1, Math.round(num(horizon)));
   const infl = num(inflation) / 100, val = num(valorisation) / 100;
@@ -1440,14 +1538,14 @@ export function acheterOuLouer(plan, { prix, apportInitial, mensualites = [], re
   const tf = num(charges?.taxeFonciere) + num(charges?.copro), ent = num(charges?.entretien);
   const PLAFOND_PEA = PLAFONDS.pea;
   const nouveau = () => ({ pea: { v: 0, c: 0 }, cto: { v: 0, c: 0 } });
-  const verser = (pf, x) => {
+  const verser = (/** @type {Portefeuille} */ pf, /** @type {number} */ x) => {
     if (!(x > 0)) return;
     const place = Math.max(0, PLAFOND_PEA - pf.pea.c), dansPea = Math.min(x, place);
     pf.pea.v += dansPea; pf.pea.c += dansPea;
     pf.cto.v += x - dansPea; pf.cto.c += x - dansPea;
   };
-  const croitre = (pf) => { pf.pea.v *= 1 + rm; pf.cto.v *= 1 + rm; };
-  const net = (pf, t) => {
+  const croitre = (/** @type {Portefeuille} */ pf) => { pf.pea.v *= 1 + rm; pf.cto.v *= 1 + rm; };
+  const net = (/** @type {Portefeuille} */ pf, /** @type {number} */ t) => {
     const taxPea = (t >= 5 ? PRELEVEMENTS.PS_CAPITAL : PFU) / 100;
     return pf.pea.v - Math.max(0, pf.pea.v - pf.pea.c) * taxPea + pf.cto.v - Math.max(0, pf.cto.v - pf.cto.c) * (PFU / 100);
   };
@@ -1492,6 +1590,7 @@ export function acheterOuLouer(plan, { prix, apportInitial, mensualites = [], re
 
 // Comparaison acheter / louer pour l'achat retenu par la projection : même construction pour l'application et les tests.
 // Capital de départ identique : le locataire place tout l'apport requis (frais de notaire compris, aide familiale comprise).
+/** @param {Plan} plan @param {ProfilMoteur} profil */
 export function comparaisonAchatLocation(plan, profil, { horizon = 30 } = {}) {
   const ap = achatPourProjection(plan, profil);
   if (!ap) return null;
@@ -1499,7 +1598,7 @@ export function comparaisonAchatLocation(plan, profil, { horizon = 30 } = {}) {
   const loyer = ap.loyerMarche || profil.loyerMensuel || 0;
   if (!(loyer > 0)) return { ap, loyer: 0, resultat: null };
   const ech = ap.restantDu ? null : echeancier(ap.pret, A.tauxCredit, ap.duree, null);
-  const restantDu = ap.restantDu ?? ((k) => ech.restant(k));
+  const restantDu = ap.restantDu ?? ((/** @type {number} */ k) => ech?.restant(k) ?? 0);
   // Frais annexes du prêt (garantie non restituée + dossier, sur le prêt total PTZ compris) : propres au comparatif.
   // Ils ne modifient ni le financement ni la trajectoire de projection ; le locataire place ce même capital, l'acheteur le perd.
   const fraisAnnexes = Math.max(0, ap.pret) * (A.fraisGarantiePctPret ?? 0) / 100 + (A.fraisDossier ?? 0);
@@ -1522,7 +1621,7 @@ export function comparerFrais({ capital = 0, mensuel = 0, annees = 30, rendement
   const C = Math.max(0, Number(capital) || 0), M = Math.max(0, Number(mensuel) || 0);
   const N = Math.min(60, Math.max(1, Math.round(Number(annees) || 1)));
   const rb = Number(rendementBrut) || 0;
-  const serie = (frais) => {
+  const serie = (/** @type {any} */ frais) => {
     const m = (rb - frais) / 100 / 12; // taux mensuel proportionnel, comme le tableau de la fiche
     let v = C;
     const s = [C];

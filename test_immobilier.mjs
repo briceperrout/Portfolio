@@ -9,7 +9,7 @@ import { FICHES } from "./fiches.js";
 import { LEXIQUE } from "./lexique.js";
 import { comparerTaux, planFiscal } from "./evolution-fiscale.js";
 import { readFileSync, readdirSync } from "node:fs";
-import { chargerPrix, chargerDepartement, departementCharge, departementDe, definirLecteur, reinitialiser, chercherCommunes, libelleCommune, estimer, estimerLoyer } from "./immobilier.js";
+import { chargerPrix, chargerDepartement, departementCharge, departementDe, definirLecteur, reinitialiser, chercherCommunes, libelleCommune, estimer, estimerLoyer, prixAberrant } from "./immobilier.js";
 
 const FICHES_TEXTE = readFileSync(new URL("./fiches.js", import.meta.url), "utf8");
 let ok = 0, ko = 0;
@@ -224,6 +224,19 @@ const relance = "relance python3 outils/decouper-dvf.py";
   const e75 = estimer(lieu75);
   verifier("estimer 75 après chargement", e75 && e75.m2 > 3000 && e75.prix > 0, true);
   verifier("chargerDepartement mémorisé", chargerDepartement("75") === chargerDepartement("75"), true);
+
+  // Prix aberrants d'une commune (une poignée de ventes atypiques) : remplacés par ceux du département, et signalés
+  const estimerA = async (codeInsee, typeLogement) => { const departement = source.communes[codeInsee][1]; await chargerDepartement(departement); return estimer({ departement, codeInsee, typeLogement, surface: 100 }); };
+  for (const [code, type, nom] of [["18066", "appartement", "Civray, 50 €"], ["88062", "maison", "Blevaincourt, 130 €"], ["55179", "maison", "Erneville-aux-Bois, 16 340 €"], ["60325", "appartement", "Jaux, 18 020 €"]]) {
+    const e = await estimerA(code, type), d = source.departements[source.communes[code][1]][type === "maison" ? 2 : 1];
+    verifier(`prix aberrant écarté : ${nom}`, e.m2 === d && e.echelle === "departement" && e.ecarte === true, true);
+  }
+  for (const [code, type, nom] of [["18066", "maison", "Civray"], ["83119", "maison", "Saint-Tropez"], ["06121", "maison", "Saint-Jean-Cap-Ferrat"], ["73304", "maison", "Val-d'Isère"], ["73227", "maison", "Courchevel"], ["06162", "appartement", "La Brigue"]]) {
+    const e = await estimerA(code, type);
+    verifier(`prix gardé : ${nom}`, e.m2 === source.communes[code][type === "maison" ? 3 : 2] && e.echelle === "commune" && !e.ecarte, true);
+  }
+  const ecartes = Object.values(source.communes).flatMap((c) => ["appartement", "maison"].filter((t) => prixAberrant(c, source.departements[c[1]], t)));
+  verifier("prix aberrants : une poignée, pas une règle qui efface des communes", ecartes.length, 13, 0);
 
   const c67 = Object.entries(source.communes).find(([, l]) => l[1] === "67" && l[5]);
   const lieu67 = { departement: "67", codeInsee: c67[0], typeLogement: "appartement", surface: 60 };

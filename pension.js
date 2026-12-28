@@ -1,3 +1,4 @@
+// @ts-check
 // =====================================================================
 //  RETRAITE PUBLIQUE — estimation simplifiée pour un salarié du privé,
 //  un président de SASU (même régime) ou un indépendant affilié à la SSI
@@ -12,8 +13,26 @@
 import { facteurSalaire, carriereDe, hausseReelle, normaliserFoyer, simulerIndependant } from "./moteur.js";
 import { decomposerSalaire, foyerFiscal, nombreEnfants, pensionsApresImpot, ABATTEMENT_AV, PRELEVEMENTS, PLAFONDS, impotBaremeIndexe, margeTranche, impotRachatAV, impotRetraitPEA, impotRetraitCTO, impotRetraitPER } from "./fiscal.js";
 
+/**
+ * @typedef {import("./types").Profil} Profil
+ * @typedef {import("./types").Plan} Plan
+ * @typedef {import("./types").Prelevements} Prelevements
+ * Registre des placements à la décumulation (champs manquants = 0).
+ * @typedef {{ valeur?: number, primes?: number }} Compartiment
+ * @typedef {{ livrets?: { valeur?: number }, av?: { apres70?: Compartiment, avant70?: Compartiment, ancien8?: boolean },
+ *   pea?: { valeur?: number, versements?: number, ancien5?: boolean }, cto?: { valeur?: number, base?: number },
+ *   per?: { valeur?: number, versementsDeduits?: number }, autres?: { id?: string, valeur?: number, base?: number, taux?: number }[] }} Registre
+ * Situation fiscale et consignes d'une année de retraits.
+ * @typedef {{ parts?: number, partsBase?: number, isole?: boolean, indexation?: number, couple?: boolean, prelevements?: Prelevements,
+ *   revenuImposableAutre?: number, anneesRestantesPER?: number, reserveLivrets?: number, reserveTransmissionAV?: number,
+ *   garderOr?: boolean, ordreEtape3?: string }} ContexteRetraits
+ * @typedef {{ id: string, etape: number | string, montant: number, impot: number }} Retrait
+ * @typedef {{ age: number, net: number }} AnneeCarriere
+ */
+
 // Âge légal et trimestres requis selon l'année de naissance (réforme 2023,
 // suspendue par la loi de financement de la Sécurité sociale pour 2026)
+/** @param {Plan} plan @param {number} annee année de naissance @returns {{ ageLegal: number, trimestres: number }} */
 export function reglesGeneration(plan, annee) {
   const R = plan.retraitePublique ?? {};
   const table = [
@@ -25,12 +44,14 @@ export function reglesGeneration(plan, annee) {
   if (t) return { ageLegal: t[1], trimestres: t[2] };
   return { ageLegal: R.ageLegal ?? 64, trimestres: R.trimestresRequis ?? 172 };
 }
+/** @param {number} a */
 export const ageEnTexte = (a) => {
   const ans = Math.floor(a), mois = Math.round((a - ans) * 12);
   return mois ? `${ans} ans et ${mois} mois` : `${ans} ans`;
 };
 
 // Salaires nets mensuels de toute la carrière, en euros d'aujourd'hui
+/** @param {Plan} plan @param {Profil} profilSaisi @param {number} ageDebut @param {number} ageArret @param {number | null} [netAvantMensuel] */
 function salairesCarriere(plan, profilSaisi, ageDebut, ageArret, netAvantMensuel = null) {
   const infl = (plan.hypotheses?.inflation ?? 0) / 100;
   const p = normaliserFoyer(plan, { ...profilSaisi, foyer: { actif: false } });
@@ -39,6 +60,7 @@ function salairesCarriere(plan, profilSaisi, ageDebut, ageArret, netAvantMensuel
   const s0 = netAvantMensuel != null ? netAvantMensuel : decomposerSalaire(sSaisi, foyerFiscal(profilSaisi)).netAvant;
   const age = Math.round(p.age ?? 30);
   const c = carriereDe(plan, p);
+  /** @type {AnneeCarriere[]} */
   const out = [];
   for (let a = Math.round(ageDebut); a < Math.round(ageArret); a++) {
     let s;
@@ -50,6 +72,8 @@ function salairesCarriere(plan, profilSaisi, ageDebut, ageArret, netAvantMensuel
 }
 
 // netConjoint : pension nette du conjoint avant impôt (pensionConjointNette), pour l'impôt d'un couple imposé en commun
+/** @param {Plan} plan @param {Profil} profilSaisi
+ * @param {{ ageDebut?: number | null, trimestresDeja?: number | string | null, ageArret: number, ageDemande?: number | null, trimestresEnfants?: number | null, netConjoint?: number }} options */
 export function estimerPension(plan, profilSaisi, { ageDebut, trimestresDeja = null, ageArret, ageDemande, trimestresEnfants = 0, netConjoint = 0 }) {
   const { commun } = foyerFiscal(profilSaisi);
   const R = plan.retraitePublique ?? {};
@@ -59,7 +83,7 @@ export function estimerPension(plan, profilSaisi, { ageDebut, trimestresDeja = n
   const debut = Math.max(14, Math.min(Number(ageDebut) || R.ageDebutCarriere || 22, ageArret));
   const PASS = R.pass ?? PLAFONDS.pass;
   // Indépendant : SASU (régime général, base = rémunération nette) ou SSI (EURL, micro : base = revenu cotisé)
-  const ind = profilSaisi.statutPro === "independant" ? simulerIndependant(plan, profilSaisi, false) : null;
+  const ind = /** @type {Record<string, any> | null} */ (profilSaisi.statutPro === "independant" ? simulerIndependant(plan, profilSaisi, false) : null);
   const forme = ind ? profilSaisi.independant?.forme : null;
   const ssi = !!ind && forme !== "sasu";
   const RI = R.independants ?? {};
@@ -67,11 +91,11 @@ export function estimerPension(plan, profilSaisi, { ageDebut, trimestresDeja = n
   const minEurl = forme === "eurl" ? ((RI.assietteMinRetraitePct ?? 11.5) / 100) * PASS : 0;
   const annees = salairesCarriere(plan, profilSaisi, debut, ageArret, !ind ? null : ssi ? ind.assietteRetraite / 12 : ind.remunerationNette / 12);
   // Revenu cotisé annuel d'une année (SSI) et trimestres validés cette année-là
-  const revenuSsi = (netMensuel) => netMensuel * 12;
-  const baseSsi = (netMensuel) => Math.max(revenuSsi(netMensuel), minEurl);
-  const trimAnnee = (netMensuel) => (ssi ? Math.min(4, Math.floor(baseSsi(netMensuel) / seuilTrim)) : ind ? (netMensuel > 0 ? 4 : 0) : 4);
+  const revenuSsi = (/** @type {number} */ netMensuel) => netMensuel * 12;
+  const baseSsi = (/** @type {number} */ netMensuel) => Math.max(revenuSsi(netMensuel), minEurl);
+  const trimAnnee = (/** @type {number} */ netMensuel) => (ssi ? Math.min(4, Math.floor(baseSsi(netMensuel) / seuilTrim)) : ind ? (netMensuel > 0 ? 4 : 0) : 4);
   // Trimestres : relevé saisi pour le passé, sinon 4 par année travaillée (selon le revenu pour un indépendant)
-  const somme = (liste) => liste.reduce((t, x) => t + trimAnnee(x.net), 0);
+  const somme = (/** @type {AnneeCarriere[]} */ liste) => liste.reduce((t, x) => t + trimAnnee(x.net), 0);
   const passes = trimestresDeja != null && trimestresDeja !== "" ? Math.max(0, Number(trimestresDeja))
     : ind ? somme(annees.filter((x) => x.age < Math.min(age, ageArret))) : Math.max(0, 4 * (Math.min(age, ageArret) - debut));
   const futurs = ind ? somme(annees.filter((x) => x.age >= Math.max(age, debut))) : Math.max(0, 4 * (ageArret - Math.max(age, debut)));
@@ -81,13 +105,13 @@ export function estimerPension(plan, profilSaisi, { ageDebut, trimestresDeja = n
   // Trimestres travaillés après l'âge légal (seuls ceux-là ouvrent droit à la surcote)
   const trimApresLegal = Math.max(0, Math.round((ageArret - regles.ageLegal) * 4));
   const enfants = nombreEnfants(profilSaisi);
-  const brut = (net) => (net * 12) / ((R.netSurBrutSalaire ?? 78) / 100);
+  const brut = (/** @type {number} */ net) => (net * 12) / ((R.netSurBrutSalaire ?? 78) / 100);
   // Base : 25 meilleures années, plafonnées au PASS
   const plafonnes = annees.map((x) => Math.min(ssi ? baseSsi(x.net) : brut(x.net), PASS)).sort((a, b) => b - a);
   const meilleures = plafonnes.slice(0, 25);
   const sam = meilleures.length ? meilleures.reduce((t, x) => t + x, 0) / meilleures.length : 0;
   // Complémentaire : points achetés chaque année
-  const pointsAnnee = (net) => {
+  const pointsAnnee = (/** @type {number} */ net) => {
     if (ssi) {
       const r = revenuSsi(net);
       return (((RI.rciTauxT1 ?? 7) * Math.min(r, PASS) + (RI.rciTauxT2 ?? 8) * Math.min(Math.max(0, r - PASS), ((RI.rciPlafondPASS ?? 4) - 1) * PASS)) / 100) / (RI.rciValeurAchat ?? 21.532);
@@ -97,7 +121,7 @@ export function estimerPension(plan, profilSaisi, { ageDebut, trimestresDeja = n
   };
   const points = annees.reduce((t, x) => t + pointsAnnee(x.net), 0);
   const valeurPoint = ssi ? RI.rciValeurPoint ?? 1.335 : R.agircValeurPoint ?? 1.4587;
-  const calcul = (A) => {
+  const calcul = (/** @type {number} */ A) => {
     const a = Math.max(A, regles.ageLegal);
     const manque = Math.max(0, regles.trimestres - trimestres);
     const manqueAge = Math.max(0, Math.round(((R.ageTauxPlein ?? 67) - a) * 4));
@@ -139,17 +163,20 @@ export function estimerPension(plan, profilSaisi, { ageDebut, trimestresDeja = n
 }
 
 // Le conjoint vu comme la personne principale : mêmes règles, son âge et son salaire (salarié, carrière complète supposée)
+/** @param {Profil} p @returns {Profil} */
 const profilConjoint = (p) => ({
   ...p, age: Number(p.conjoint?.age) || p.age, salaireNetMensuel: p.conjoint?.salaireNetMensuel, statutPro: "stable", salaireDans10Ans: null, retraite: {},
   conjoint: { ...p.conjoint, age: p.age, salaireNetMensuel: p.salaireNetMensuel },
 });
 
 // Âge du conjoint, et son salaire s'il compte dans le calcul (concubins en vue « moi » : non)
+/** @param {Profil} p */
 const conjointDe = (p) => {
   const seul = !p.foyer?.actif || (p.foyer.statut === "concubin" && p.foyer.vue === "moi");
   return { salaireC: seul ? 0 : Math.max(0, Number(p.conjoint?.salaireNetMensuel) || 0), ageC: Math.ceil(Number(p.conjoint?.age) || Math.ceil(Number(p.age) || 0)) };
 };
-/** Pension nette avant impôt du conjoint (par mois), s'il s'arrête en même temps que la personne principale ; 0 sans conjoint salarié. */
+/** Pension nette avant impôt du conjoint (par mois), s'il s'arrête en même temps que la personne principale ; 0 sans conjoint salarié.
+ * @param {Plan} plan @param {Profil} p @param {number} ageArret */
 export function pensionConjointNette(plan, p, ageArret) {
   const { salaireC, ageC } = conjointDe(p);
   return salaireC > 0 ? estimerPension(plan, profilConjoint(p), { ageArret: Math.max(ageArret, ageC) }).demande.net : 0;
@@ -160,6 +187,7 @@ export function pensionConjointNette(plan, p, ageArret) {
  * - Retraité : le revenu saisi est sa pension, déjà versée ; celle du conjoint s'ajoute s'il a l'âge légal.
  * - Sinon : estimation pour chaque âge d'arrêt possible (moins de trimestres = décote, plus = surcote), jusqu'au départ le plus tardif.
  * - Couple (calcul à deux) : `pension` est le total du foyer ; chacun s'arrête à l'âge choisi. `pensionConjoint` en donne la part.
+ * @param {Plan} plan @param {Profil} p
  */
 export function pensionAutomatique(plan, p) {
   const rr = p.retraite ?? {}, age = Math.ceil(Number(p.age) || 0), legal = plan.hypotheses?.ageRetraite ?? 64;
@@ -172,8 +200,10 @@ export function pensionAutomatique(plan, p) {
     return { pension: salaire + conjoint, pensionConjoint: conjoint, agePension: age, pensionParAge: null };
   }
   if (!(salaire > 0) && !(salaireC > 0)) return vide;
-  const pensionParAge = {}, depart = Math.max(age, legal), dernier = Math.max(depart, plan.retraite?.ageDepartMax ?? 70);
-  const arrondir = (x) => Math.round(x / 10) * 10;
+  /** @type {Record<number, { pension: number, pensionConjoint: number, agePension: number, trimestres: number, requis: number, decote: number }>} */
+  const pensionParAge = {};
+  const depart = Math.max(age, legal), dernier = Math.max(depart, plan.retraite?.ageDepartMax ?? 70);
+  const arrondir = (/** @type {number} */ x) => Math.round(x / 10) * 10;
   for (let a = age; a <= dernier; a++) {
     const est = estimerPension(plan, p, { ageDebut: rr.ageDebutCarriere, trimestresDeja: rr.trimestresDeja, ageArret: a, ageDemande: rr.ageDemande, trimestresEnfants: rr.trimestresEnfants });
     const [tienne, conjoint] = pensionsApresImpot([salaire > 0 ? est.demande.net : 0, pensionConjointNette(plan, p, a)], { commun }).map(arrondir);
@@ -189,13 +219,15 @@ export function pensionAutomatique(plan, p) {
 export const STRATEGIES_DECUMULATION = ["transmettre", "consommer", "prorata"];
 
 const EPS = 1e-6;
+/** @param {number} valeur @param {number} prixDeRevient */
 const gainRelatif = (valeur, prixDeRevient) => (valeur > 0 ? Math.max(0, 1 - prixDeRevient / valeur) : 0);
-const nb = (x) => (Number.isFinite(Number(x)) ? Math.max(0, Number(x)) : 0);
+const nb = (/** @type {unknown} */ x) => (Number.isFinite(Number(x)) ? Math.max(0, Number(x)) : 0);
 
 // Copie profonde complète du registre (champs manquants = 0) : l'entrée n'est jamais mutée
+/** @param {Registre} r */
 function normaliserRegistre(r = {}) {
   const av = r.av ?? {};
-  const comp = (c = {}) => ({ valeur: nb(c.valeur), primes: nb(c.primes) });
+  const comp = (/** @type {Compartiment} */ c = {}) => ({ valeur: nb(c.valeur), primes: nb(c.primes) });
   return {
     livrets: { valeur: nb(r.livrets?.valeur) },
     av: { apres70: comp(av.apres70), avant70: comp(av.avant70), ancien8: !!av.ancien8 },
@@ -207,17 +239,22 @@ function normaliserRegistre(r = {}) {
 }
 
 // Moteur d'une année de retraits : état privé, une instance par simulation
+/** @param {Registre} registre @param {ContexteRetraits} ctx */
 function moteurRetraits(registre, ctx) {
   const s = normaliserRegistre(registre);
   const parts = ctx.parts ?? 1;
+  /** @type {Prelevements} */
   const P = ctx.prelevements ?? PRELEVEMENTS;
   const pfu = P.IR_PFU + P.PS_CAPITAL;
   const fisc = { parts, partsBase: ctx.partsBase ?? parts, isole: !!ctx.isole, indexation: ctx.indexation ?? 1 };
   let revenu = nb(ctx.revenuImposableAutre);
   let abat = s.av.ancien8 ? (ctx.couple ? ABATTEMENT_AV.couple : ABATTEMENT_AV.seul) : 0;
+  /** @type {Retrait[]} */
   const retraits = [];
   let brut = 0, impots = 0, nets = 0, abattementUtilise = 0;
 
+  /** Poche désignée par sa clé ; `prix` est le nom de son champ de prix de revient.
+   * @param {string} cle @returns {{ p: any, prix: string | null, type: string }} */
   const poche = (cle) => {
     if (cle === "livrets") return { p: s.livrets, prix: null, type: "livrets" };
     if (cle === "av_apres70") return { p: s.av.apres70, prix: "primes", type: "av" };
@@ -230,7 +267,7 @@ function moteurRetraits(registre, ctx) {
   const clesAutres = () => s.autres.map((_, i) => `autre:${i}`);
 
   // Fiscalité d'un retrait de m sur la poche, sans rien modifier
-  const evaluer = (cle, m) => {
+  const evaluer = (/** @type {string} */ cle, /** @type {number} */ m) => {
     const { p, type } = poche(cle);
     const v = p.valeur;
     if (type === "livrets") return { impot: 0, gainAbattu: 0, partVersements: 0 };
@@ -248,7 +285,7 @@ function moteurRetraits(registre, ctx) {
   };
 
   // Retire réellement m de la poche (valeur et prix de revient réduits au prorata)
-  const retirer = (cle, m, etape) => {
+  const retirer = (/** @type {string} */ cle, /** @type {number} */ m, /** @type {number | string} */ etape) => {
     const { p, prix, type } = poche(cle);
     const e = evaluer(cle, m);
     const v = p.valeur;
@@ -264,7 +301,7 @@ function moteurRetraits(registre, ctx) {
   };
 
   // Montant à retirer pour obtenir `net`, borné par la valeur et par `limite`
-  const montantPourNet = (cle, net, limite = Infinity) => {
+  const montantPourNet = (/** @type {string} */ cle, /** @type {number} */ net, limite = Infinity) => {
     const { p, type } = poche(cle);
     const vmax = Math.min(p.valeur, limite);
     if (!(vmax > 1e-9) || !(net > 0)) return 0;
@@ -283,10 +320,10 @@ function moteurRetraits(registre, ctx) {
     s, fisc, retraits, P, pfu,
     revenu: () => revenu,
     abattement: () => abat,
-    valeur: (cle) => poche(cle).p.valeur,
+    valeur: (/** @type {string} */ cle) => /** @type {number} */ (poche(cle).p.valeur),
     clesAutres,
     evaluer, retirer, montantPourNet,
-    gain: (cle) => { const { p, prix } = poche(cle); return gainRelatif(p.valeur, prix ? p[prix] : p.valeur); },
+    gain: (/** @type {string} */ cle) => { const { p, prix } = poche(cle); return gainRelatif(p.valeur, prix ? p[prix] : p.valeur); },
     totaux: () => ({ brut, impots, nets, abattementUtilise }),
   };
 }
@@ -294,8 +331,10 @@ function moteurRetraits(registre, ctx) {
 // Plan de retraits d'une année pour obtenir `besoinNet` (net d'impôt) avec le moins d'impôt possible.
 // strategie : 'transmettre' (AV avant 70 ans gardée pour la fin), 'consommer' (AV avant PER hors tranche),
 // 'prorata' (référence : on retire au prorata de chaque poche, mêmes règles fiscales).
+/** @param {Registre} registre @param {number} besoinNet @param {ContexteRetraits} [ctx] @param {string} [strategie] */
 export function planifierRetraits(registre, besoinNet, ctx = {}, strategie = "transmettre") {
   const besoin = Math.max(0, Number(besoinNet) || 0);
+  /** @type {ReturnType<typeof moteurRetraits>} */
   let m;
   let reste = besoin;
 
@@ -303,12 +342,12 @@ export function planifierRetraits(registre, besoinNet, ctx = {}, strategie = "tr
     const cles = ["livrets", "av_apres70", "av_avant70", "pea", "cto"];
     const depart = moteurRetraits(registre, ctx);
     // Comme dans les autres stratégies, l'or physique gardé n'est vendu qu'en dernier recours
-    const estOr = (c) => c.startsWith("autre:") && depart.s.autres[Number(c.slice(6))].id === "orPhysique";
+    const estOr = (/** @type {string} */ c) => c.startsWith("autre:") && depart.s.autres[Number(c.slice(6))].id === "orPhysique";
     const gardes = ctx.garderOr ? depart.clesAutres().filter(estOr) : [];
     const toutes = [...cles, ...depart.clesAutres().filter((c) => !gardes.includes(c)), "per"];
     const valeurs = toutes.map((c) => depart.valeur(c));
     const total = valeurs.reduce((t, v) => t + v, 0);
-    const jouer = (M) => {
+    const jouer = (/** @type {number} */ M) => {
       const e = moteurRetraits(registre, ctx);
       toutes.forEach((c, i) => { if (valeurs[i] > 0 && total > 0) e.retirer(c, (M * valeurs[i]) / total, "prorata"); });
       return e;
@@ -331,7 +370,7 @@ export function planifierRetraits(registre, besoinNet, ctx = {}, strategie = "tr
     }
   } else {
     m = moteurRetraits(registre, ctx);
-    const etape = (cle, n, limite = Infinity) => {
+    const etape = (/** @type {string} */ cle, /** @type {number} */ n, limite = Infinity) => {
       if (reste <= EPS) return;
       const montant = m.montantPourNet(cle, reste, limite);
       if (montant > 1e-9) reste -= m.retirer(cle, montant, n);
@@ -354,7 +393,7 @@ export function planifierRetraits(registre, besoinNet, ctx = {}, strategie = "tr
     // Réserve d'assurance-vie transmissible : en 'transmettre', seules les étapes 1 (purge) et 4 en tiennent compte ;
     // seule l'étape 6 (dernier recours) peut l'entamer
     const reserveAV = strategie === "transmettre" ? Math.max(0, nb(ctx.reserveTransmissionAV)) : 0;
-    const limiteAV = (cle) => (cle === "av_avant70" ? Math.max(0, m.valeur("av_avant70") - reserveAV) : Infinity);
+    const limiteAV = (/** @type {string} */ cle) => (cle === "av_avant70" ? Math.max(0, m.valeur("av_avant70") - reserveAV) : Infinity);
     // Étape 1 : purge de l'assurance-vie sous abattement
     if (m.s.av.ancien8) {
       for (const cle of ["av_apres70", "av_avant70"]) {
@@ -365,12 +404,12 @@ export function planifierRetraits(registre, besoinNet, ctx = {}, strategie = "tr
     // Étape 2 : livrets au-delà de la réserve
     etape("livrets", 2, Math.max(0, m.valeur("livrets") - nb(ctx.reserveLivrets)));
     // Étape 3 : poches imposables liquides, coût marginal croissant
-    const taux = (cle) => (cle === "pea" ? (m.s.pea.ancien5 ? m.P.PS_CAPITAL + (m.P.PEA_IR ? m.P.IR_PFU : 0) : m.pfu) : cle === "cto" ? m.pfu : m.s.autres[Number(cle.slice(6))].taux);
-    const gardeOr = (cle) => ctx.garderOr && cle.startsWith("autre:") && m.s.autres[Number(cle.slice(6))].id === "orPhysique";
+    const taux = (/** @type {string} */ cle) => (cle === "pea" ? (m.s.pea.ancien5 ? m.P.PS_CAPITAL + (m.P.PEA_IR ? m.P.IR_PFU : 0) : m.pfu) : cle === "cto" ? m.pfu : m.s.autres[Number(cle.slice(6))].taux);
+    const gardeOr = (/** @type {string} */ cle) => ctx.garderOr && cle.startsWith("autre:") && m.s.autres[Number(cle.slice(6))].id === "orPhysique";
     // ctx.ordreEtape3 : 'peaDabord' (défaut, tri par coût marginal, PEA prioritaire à égalité) ou 'ctoDabord'
     // (CTO et autres triés entre eux, PEA en dernier : utile quand l'épargne sera consommée en entier)
     const ctoDabord = ctx.ordreEtape3 === "ctoDabord";
-    const parCout = (a, b) => taux(a) * m.gain(a) - taux(b) * m.gain(b);
+    const parCout = (/** @type {string} */ a, /** @type {string} */ b) => taux(a) * m.gain(a) - taux(b) * m.gain(b);
     const liquides = ctoDabord
       ? [...["cto", ...m.clesAutres()].filter((c) => !gardeOr(c)).sort(parCout), "pea"]
       : ["pea", "cto", ...m.clesAutres()].filter((c) => !gardeOr(c)).sort(parCout);
@@ -398,6 +437,7 @@ export function planifierRetraits(registre, besoinNet, ctx = {}, strategie = "tr
 // - CTO et autres placements : les plus-values latentes sont purgées au décès (valeur d'actif réévaluée), donc 0.
 // - PER : suit le régime successoral propre (hors périmètre ici), donc 0.
 // - Livrets : aucun gain imposable, donc 0.
+/** @param {Registre} registre */
 export function impotsAuDeces(registre, prelevements = PRELEVEMENTS) {
   const s = normaliserRegistre(registre);
   const gainPEA = Math.max(0, s.pea.valeur - s.pea.versements);

@@ -601,12 +601,13 @@ function majEstimations() {
     if (est?.horsDvf) morceaux.push(`<span class="small">Pas de prix DVF pour ce département : l'Alsace-Moselle et Mayotte relèvent du livre foncier. Saisis le prix du bien toi-même.</span>`);
     else if (!est || est.introuvable) morceaux.push(`<span class="small">Pas de données de ventes ici : indique le prix toi-même.</span>`);
     else {
-      const ou = est.echelle === "commune" ? `à ${echapper(est.commune)}` : codeCommune(lieu) ? "dans le département (pas assez de ventes dans cette commune)" : "dans tout le département";
+      const ou = est.echelle === "commune" ? `à ${echapper(est.commune)}` : est.ecarte ? "dans le département" : codeCommune(lieu) ? "dans le département (pas assez de ventes dans cette commune)" : "dans tout le département";
       const source = `prix médian des ventes ${est.type === "maison" ? "de maisons" : "d'appartements"} ${ou}, de juillet 2024 à juin 2026`;
       morceaux.push(est.prix
         ? `<span>Prix estimé : <b>${eur(est.prix)}</b></span><span class="small muted">${eur(est.m2)} le m² × ${est.surface} m² (${source})${base === "logement" ? "." : ". Dans le neuf, compter souvent plus cher."}</span>
            <button type="button" class="lien" data-utiliser="${base}" data-montant="${est.prix}">${base === "logement" ? "Utiliser cette valeur" : "Utiliser ce prix"}</button>`
         : `<span class="small">${eur(est.m2)} le m² (${source}).${base === "projetLocatif" ? "" : " Indique la surface pour estimer le prix."}</span>`);
+      if (est.ecarte) morceaux.push(`<span class="small">Le prix relevé dans cette commune est trop inhabituel pour être fiable (quelques ventes atypiques) : c'est celui du département qui sert.</span>`);
     }
     if (loy) {
       const ouL = loy.echelle === "commune" ? `à ${echapper(loy.commune)}` : loy.echelle === "groupe" ? `autour de ${echapper(loy.commune)} (communes voisines regroupées, peu d'annonces)` : "dans le département";
@@ -617,7 +618,7 @@ function majEstimations() {
            ${base === "projetLocatif" ? `<button type="button" class="lien" data-utiliser-loyer="${loy.horsCharges}">Utiliser ce loyer</button>` : ""}`
         : `<span class="small">${m2Txt}. Indique la surface ou le prix du bien pour estimer le loyer.</span>`);
       if (est?.m2 && est.echelle === "commune") morceaux.push(`<span class="small">${zoneLocative((100 * loy.m2 * 0.9 * 12) / est.m2)} Prix ${eur(est.m2)} le m², loyer ${String(Math.round(loy.m2 * 0.9 * 10) / 10).replace(".", ",")} € le m² hors charges.</span>`);
-      else if (est?.m2) morceaux.push(`<span class="small muted">Rendement de la zone non calculé : pas assez de ventes dans cette commune pour un prix au m² fiable (le prix du département fausserait le calcul).</span>`);
+      else if (est?.m2) morceaux.push(`<span class="small muted">Rendement de la zone non calculé : pas de prix au m² fiable dans cette commune (le prix du département fausserait le calcul).</span>`);
     }
     out.innerHTML = morceaux.join("");
     if (base === "projetRP") fixerLoyerEstime(loy?.horsCharges ?? null);

@@ -1,3 +1,4 @@
+// @ts-check
 // =====================================================================
 //  anonymisation.js — masquage des données personnelles avant tout envoi au cloud. Pur, aucun DOM.
 //  Règles : anonymisation.json (source unique, aussi lue par serveur.py, qui en porte le même moteur).
@@ -14,25 +15,38 @@
 
 import REGLES from "./anonymisation.json" with { type: "json" };
 
+/**
+ * Règle d'anonymisation.json : un motif, ou le nom d'une liste de termes.
+ * @typedef {{ liste?: string, motif?: string, i?: boolean, strict?: boolean, montant?: boolean, remplacement?: string }} Regle
+ * @typedef {Regle & { re: RegExp }} RegleCompilee
+ * @typedef {{ bordureListe: string, nombres: Record<string, number>, avant: Regle[], exceptions: Regle[], apres: Regle[] }} Regles
+ */
+
 const PRIVE = /[-]/gu;
+/** @param {string} s */
 const echapperMotif = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** Liste de termes → motif alterné, du plus long au plus court, apostrophes droite et courbe confondues. */
+/** Liste de termes → motif alterné, du plus long au plus court, apostrophes droite et courbe confondues.
+ * @param {string[]} termes @param {string} bordure */
 function motifListe(termes, bordure) {
   const alternatives = [...termes].sort((a, b) => b.length - a.length).map((t) => echapperMotif(t).replace(/['’]/g, "['’]"));
   return `(?<![${bordure}])(?:${alternatives.join("|")})(?![${bordure}])`;
 }
 
-/** Compile un jeu de règles (même forme qu'anonymisation.json). */
+/** Compile un jeu de règles (même forme qu'anonymisation.json).
+ * @param {Regles} R */
 export function compilerRegles(R = REGLES) {
-  const compiler = (r) => ({ ...r, re: new RegExp(r.liste ? motifListe(R[r.liste], R.bordureListe) : r.motif, r.i ? "giu" : "gu") });
+  const listes = /** @type {Record<string, any>} */ (R);
+  /** @param {Regle} r @returns {RegleCompilee} */
+  const compiler = (r) => ({ ...r, re: new RegExp(r.liste ? motifListe(listes[r.liste], R.bordureListe) : r.motif ?? "", r.i ? "giu" : "gu") });
   return { avant: R.avant.map(compiler), exceptions: R.exceptions.map(compiler), apres: R.apres.map(compiler) };
 }
 const DEFAUT = compilerRegles();
 
 const ESPACE = "[ \\u00a0\\u202f\\u2011-]+", NOMBRE_MAX = 1e12;
 /** Motif d'un montant en lettres : nombres (g. 1), « et demi » (g. 2), puis euro(s), € ou balles (g. 3).
- * L'unité est facultative dans le motif : une suite de nombres sans unité est lue une seule fois, le temps reste proportionnel au texte. */
+ * L'unité est facultative dans le motif : une suite de nombres sans unité est lue une seule fois, le temps reste proportionnel au texte.
+ * @param {Regles} R */
 function motifLettres(R) {
   const L = R.bordureListe, mots = Object.keys(R.nombres).sort((a, b) => b.length - a.length).join("|");
   const nombre = `(?:(?:${mots})(?![${L}])|[0-9]{1,3}(?=${ESPACE}(?:mille|millions?|milliards?)(?![${L}])))`;
@@ -41,11 +55,12 @@ function motifLettres(R) {
 const RE_LETTRES = new RegExp(motifLettres(REGLES), "giu");
 /** @type {Record<string, number>} */
 const NOMBRES = REGLES.nombres;
-/** « trois cent mille euros » → « 300000 euros ». Seulement devant euro(s), € ou balles ; « un euro » seul (exemple général) reste tel quel. */
+/** « trois cent mille euros » → « 300000 euros ». Seulement devant euro(s), € ou balles ; « un euro » seul (exemple général) reste tel quel.
+ * @param {unknown} texte */
 export function chiffrerLettres(texte) {
   return String(texte ?? "").replace(RE_LETTRES, (m, suite, demi, unite) => {
     if (!unite) return m;
-    const mots = suite.toLowerCase().split(/[ \u00a0\u202f\u2011-]+/).filter((x) => x !== "et");
+    const mots = suite.toLowerCase().split(/[ \u00a0\u202f\u2011-]+/).filter((/** @type {string} */ x) => x !== "et");
     if ((mots.length === 1 && NOMBRES[mots[0]] === 1 && !demi) || /^(?:millions|milliards)$/.test(mots[0])) return m; // « des millions d'euros » : aucun nombre
     let total = 0, cours = 0, rang = 1, avant = 0;
     for (const mot of mots) {
@@ -63,11 +78,14 @@ export function chiffrerLettres(texte) {
  * Masque les données personnelles de `texte`. `strict` (contenu de l'utilisateur) ajoute noms, adresses, dates,
  * établissements et montants ; sans `strict` (prompt système public) seuls les identifiants sont masqués.
  * `montant(texte)` (facultatif) fournit le remplaçant d'un montant (jeton {Mn} côté navigateur) ; null → remplacement par défaut.
+ * @param {unknown} texte
+ * @param {{ strict?: boolean, montant?: ((texte: string) => string | null) | null }} [options]
  * @returns {{ texte: string, masques: number }}
  */
 export function anonymiser(texte, { strict = true, montant = null } = {}, regles = DEFAUT) {
   let t = String(texte ?? "").replace(PRIVE, ""), masques = 0;
   if (strict) t = chiffrerLettres(t);
+  /** @param {RegleCompilee} r */
   const appliquer = (r) => {
     if (r.strict && !strict) return;
     t = t.replace(r.re, (m, ...args) => {
@@ -78,6 +96,7 @@ export function anonymiser(texte, { strict = true, montant = null } = {}, regles
     });
   };
   regles.avant.forEach(appliquer);
+  /** @type {string[]} */
   const gardes = [];
   for (const ex of regles.exceptions) t = t.replace(ex.re, (m) => { gardes.push(m); return String.fromCharCode(0xE000 + gardes.length - 1); });
   regles.apres.forEach(appliquer);
