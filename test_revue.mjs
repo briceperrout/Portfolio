@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { PLAN } from "./plan.js";
-import { ventesFaites, analyser, comptesBloques, eur, mouvementsDuMois, normaliserFoyer, reequilibrage } from "./moteur.js";
+import { ventesFaites, analyser, comptesBloques, eur, mouvementsDuMois, normaliserFoyer, reequilibrage, achatResidence, repartirEnEnveloppes } from "./moteur.js";
 import { evaluerRetraite, contexteRetraite, parametresRetraite, projeterCentral } from "./projection.js";
 import { pensionAutomatique, planifierRetraits } from "./pension.js";
 import { simulerSuccession } from "./succession.js";
@@ -11,6 +11,8 @@ import { FISCALITE, PFU, enTaux, decomposerSalaire, foyerFiscal, impotBareme } f
 import { CLE_SUPPRESSIONS, appliquerInstantane, daterSuivi, fusionnerInstantanes } from "./sync.js";
 import { FICHES } from "./fiches.js";
 import { PROFIL_VIDE, validerProfil } from "./ui/commun.js";
+import { capitalRestantLogement, dureeCredit } from "./locatif.js";
+import { mensualitesConsoAn } from "./credits.js";
 
 const profil = (o = {}) => {
   const p = { ...structuredClone(PROFIL_VIDE), age: 45, salaireNetMensuel: 3500, epargneMensuelle: 500, depensesMensuelles: 2000, statutPro: "stable", ...o };
@@ -212,4 +214,57 @@ test("fiches : chiffres et hébergement exacts, plus aucun compte Claude dans le
   assert.match(texte("risques"), /Linxea Spirit 2 est assuré par Spirica/);
   assert.match(texte("livret-bancaire"), new RegExp(`imposés à ${enTaux(PFU)}`));
   for (const f of FICHES) for (const s of f.sections ?? []) for (const h of s.tableau?.entetes ?? []) assert.ok(h.trim(), `en-tête de tableau vide : ${f.id}`);
+});
+
+// ---------------------------------------------------------------- crédits en cours : dette réelle, fin prise en compte
+const DEC_2026 = new Date(2026, 11, 15);
+test("prêt du logement : capital restant selon l'échéancier, pas en ligne droite", () => {
+  const du = capitalRestantLogement({ creditRestant: 250000, tauxCredit: 3.5, finCredit: "2046-12" }, 3.5, DEC_2026);
+  assert.deepEqual([0, 5, 10, 15, 20, 30].map((a) => Math.round(du(a))), [250000, 202816, 146624, 79701, 0, 0]);
+  const sansTaux = capitalRestantLogement({ creditRestant: 100000, tauxCredit: 0, finCredit: "2036" }, 3.5, DEC_2026);
+  assert.deepEqual([0, 5, 10].map((a) => Math.round(sansTaux(a))), [100000, 50000, 0], "taux 0 : ligne droite");
+  assert.equal(capitalRestantLogement({ creditRestant: 0 })(3), 0, "aucun crédit");
+  assert.equal(capitalRestantLogement(null)(0), 0, "aucun logement");
+});
+test("prêt du logement : ni taux ni date de fin, la dette descend quand même jusqu'à 0", () => {
+  for (const L of [{ creditRestant: 180000 }, { creditRestant: 180000, mensualite: 10 }, { creditRestant: 180000, tauxCredit: "", finCredit: "" }]) {
+    const du = capitalRestantLogement(L, 3.5, DEC_2026), n = dureeCredit(L, 3.5, DEC_2026).annees;
+    let avant = Infinity;
+    for (let a = 0; a <= n; a++) { const x = du(a); assert.ok(Number.isFinite(x) && x < avant, `année ${a} : ${x}`); avant = x; }
+    assert.equal(du(n), 0);
+  }
+});
+test("prêt du logement : la projection et la revente suivent le même échéancier", () => {
+  const an = new Date().getFullYear(), logement = { ...PROFIL_VIDE.logement, valeur: 300000, creditRestant: 250000, tauxCredit: 3.5, finCredit: `${an + 20}-12`, mensualite: 1450 };
+  const p = profil({ proprietaire: true, logement, placements: { livretA: 15000 } });
+  const c = projeterCentral(PLAN, p).central, dette = (age) => Math.round(c.find((x) => x.age === age).dette);
+  assert.deepEqual([45, 50, 55, 60, 65].map(dette), [250000, 202816, 146624, 79701, 0]);
+  const achat = achatResidence(PLAN, normaliserFoyer(PLAN, { ...p, logement: { ...logement, vendrePourAchat: true }, projetRP: { ...PROFIL_VIDE.projetRP, actif: true, prix: 400000, type: "ancien" } }));
+  proche(achat.serie[10].vente, 300000 * Math.pow(1 + PLAN.hypotheses.valorisationImmobiliere / 100, 10) - 146624, 1, "produit de la revente après 10 ans");
+});
+test("crédit à la consommation : plus compté par la banque une fois terminé", () => {
+  const auto = { id: "a", type: "auto", capitalRestant: 4500, taux: 5, finCredit: "2027-12", mensualite: 390 };
+  const p = { credits: [auto], creditsMensuels: 390 };
+  assert.deepEqual([0, 1, 2].map((a) => mensualitesConsoAn(p, a, DEC_2026)), [390, 0, 0]);
+  assert.deepEqual([0, 5].map((a) => mensualitesConsoAn({ credits: [], creditsMensuels: 200 }, a, DEC_2026)), [200, 200], "montant saisi sans détail : fin inconnue, toujours compté");
+  assert.deepEqual([0, 5].map((a) => mensualitesConsoAn({ credits: [{ ...auto, taux: null, finCredit: "" }] }, a, DEC_2026)), [390, 390], "fin inconnue : toujours compté");
+  const an = new Date().getFullYear(), rp = { ...PROFIL_VIDE.projetRP, actif: true, prix: 250000, type: "ancien" };
+  const serie = (o) => achatResidence(PLAN, normaliserFoyer(PLAN, profil({ age: 30, projetRP: rp, placements: { livretA: 20000 }, ...o }))).serie;
+  const sans = serie({}), avec = serie({ credits: [{ ...auto, finCredit: `${an + 1}-01` }], creditsMensuels: 390 });
+  assert.equal(avec[0].banqueCharges, 390);
+  for (let y = 2; y < sans.length; y++) assert.equal(avec[y].banqueCharges, sans[y].banqueCharges, `année ${y}`);
+});
+
+// ---------------------------------------------------------------- Livret Jeune : un plafond par personne de 25 ans ou moins
+test("Livret Jeune : plafond compté pour les seules personnes de 25 ans ou moins", () => {
+  const place = (o) => {
+    const p = normaliserFoyer(PLAN, profil(o));
+    return repartirEnEnveloppes(PLAN, { securite: 60000 }, {}, p).filter((l) => l.enveloppe === "livretJeune").reduce((s, l) => s + l.montant, 0);
+  };
+  const couple = (age, conjoint) => ({ age, foyer: { actif: true, statut: "marie" }, conjoint: { ...PROFIL_VIDE.conjoint, age: conjoint } });
+  assert.equal(place({ age: 22 }), 1600);
+  assert.equal(place(couple(40, 24)), 1600);
+  assert.equal(place(couple(24, 40)), 1600);
+  assert.equal(place(couple(24, 23)), 3200);
+  assert.equal(place(couple(40, 41)), 0);
 });

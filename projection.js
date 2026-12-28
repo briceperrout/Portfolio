@@ -4,7 +4,7 @@
 //  Scénario central (rendements moyens) + éventail de scénarios tirés
 //  au hasard selon la volatilité de chaque classe.
 // =====================================================================
-import { fluxLocatif, projetLocatifDe, echeancier, dureeCredit } from "./locatif.js";
+import { fluxLocatif, projetLocatifDe, echeancier, dureeCredit, capitalRestantLogement } from "./locatif.js";
 import { fraisEntreeScpiEffectifs } from "./alternatifs.js";
 import { PRELEVEMENTS, PFU, PLAFONDS, foyerFiscal, revenuImposablePension } from "./fiscal.js";
 import { planifierRetraits, impotsAuDeces, STRATEGIES_DECUMULATION } from "./pension.js";
@@ -413,12 +413,12 @@ function simuler(plan, profil, { achat, gauss, detail, per, retraite = null, cho
   const fraisScpi = Math.min(99, fraisEntreeScpiEffectifs(H, profil.scpiDetail?.delaiJouissanceMois)) / 100;
   let cumulPER = P0.per > 0 ? cout.per : 0; // versements PER déduits (ceux du PER déjà ouvert compris), imposés au barème à la sortie
   const interAn = interessementPlace(profil);
-  // Logement déjà détenu : ta part de sa valeur, et ta part du crédit restant (remboursée en ligne droite)
+  // Logement déjà détenu : ta part de sa valeur, et ta part du crédit restant (remboursée selon son échéancier)
   const L = profil.proprietaire ? profil.logement ?? {} : {};
   let bienEx = Math.max(0, Number(L.valeur) || 0) * (L.part > 0 ? Math.min(100, L.part) : 100) / 100;
   let detteEx = Math.max(0, Number(L.creditRestant) || 0);
   const anneesCreditEx = dureeCredit(L, plan.achatRP?.tauxCredit).annees;
-  const remboursementEx = detteEx / anneesCreditEx;
+  const resteDuEx = capitalRestantLogement(L, plan.achatRP?.tauxCredit);
   // Mensualité du crédit en cours (ta part) : libérée à la fin du crédit (ou à la revente) ; pour un bien loué, elle est dans le flux locatif
   const mensualiteEx = detteEx > 0 ? Math.max(0, Number(L.mensualite) || 0) * 12 : 0;
   const locatif = fluxLocatif(plan, profil);
@@ -638,7 +638,7 @@ function simuler(plan, profil, { achat, gauss, detail, per, retraite = null, cho
     bien *= 1 + (H.valorisationImmobiliere ?? 0) / 100;
     bienEx *= 1 + (H.valorisationImmobiliere ?? 0) / 100;
     if (acquisL != null && acquisL >= 0 && y >= acquisL) { bienL = PL.valeur(y - acquisL + 1); detteL = PL.ech.restant(y - acquisL); }
-    detteEx = Math.max(0, detteEx - remboursementEx);
+    if (venduA == null) detteEx = resteDuEx(y + 1);
 
     // 4. Rééquilibrage vers la cible du plan pour l'année suivante
     const total = somme(v);
@@ -699,7 +699,7 @@ export function situationFuture(plan, profilSaisi, f) {
     salaireNetMensuel: f.salaire > 0 ? f.salaire : base.salaireNetMensuel * croissance,
     epargneMensuelle: f.epargne > 0 ? f.epargne : base.epargneMensuelle * (H.epargneSuitLeSalaire ? croissance : 1),
     depensesMensuelles: (base.depensesMensuelles ?? 0) * croissance,
-    salaireDans10Ans: null, hausseSalaire10: null, jeune: agePers + n <= 25,
+    salaireDans10Ans: null, hausseSalaire10: null, jeune: [agePers, base.couple ? base.ageConjoint : 99].some((a) => a + n <= 25), nbJeunes: [agePers, base.couple ? base.ageConjoint : 99].filter((a) => a + n <= 25).length,
   };
   // Comptes : là où le plan aurait placé ce capital
   const lignes = repartirEnEnveloppes(plan, classes, {}, { ...futur, pea: { ...base.pea, versements: 0 } });
