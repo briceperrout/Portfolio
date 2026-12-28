@@ -489,7 +489,9 @@ function simuler(plan, profil, { achat, gauss, detail, per, retraite = null, cho
   let regime = "normal"; // régime de marché du tirage (corrélations dynamiques)
   // Événements de vie (montants en euros d'aujourd'hui)
   const evts = (profil.evenements ?? []).filter((e) => Number(e.age) > 0);
-  const evtsDe = (age) => evts.filter((e) => age >= Number(e.age) && age < Number(e.age) + Math.max(1, Number(e.annees) || 1));
+  // L'âge d'un événement est le tien ; le calcul d'un couple, lui, avance selon son âge de référence
+  const versTonAge = (profil.agePrincipal ?? profil.age) - profil.age;
+  const evtsDe = (ageCalcul, age = ageCalcul + versTonAge) => evts.filter((e) => age >= Number(e.age) && age < Number(e.age) + Math.max(1, Number(e.annees) || 1));
   let verse = C0; // argent mis : capital de départ + épargne versée − apport sorti pour l'achat
   const points = [];
   let registreFinal = null; // registre fiscal à l'horizon (détail seulement), rattaché au dernier point

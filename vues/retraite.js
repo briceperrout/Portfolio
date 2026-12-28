@@ -3,7 +3,7 @@
 // fonctions (jamais de const/let) d'app.js : import circulaire sûr car ces fonctions sont hissées.
 import { nomVue } from "../niveaux.js";
 import { $, ouvrirPli, poserCle, suivrePlis, methode, etat, memo, echapper, keur, ORDRE, COULEUR } from "../ui/commun.js";
-import { eur, pct } from "../moteur.js";
+import { ecartAgeFoyer, eur, libelleAgeFoyer, pct } from "../moteur.js";
 import { eurArrondi, eurEnviron, formulerChances, pourcentChances } from "../utilitaires.js";
 import { libertePatrimoine, capitalNecessaire, contexteRetraite, evaluerRetraite } from "../projection.js";
 import { ABATTEMENT_AV, ANNEES_ENFANT_A_CHARGE, AV_DECES, MILLESIME, PRELEVEMENTS, PFU, SEUIL_PRIMES_AV, enTaux, foyerFiscal } from "../fiscal.js";
@@ -102,7 +102,9 @@ const phraseCommencee = (R) => `${dejaRetraite() ? "Tu es déjà à la retraite"
 // se recalcule. Aucun rendu tant que le curseur est tenu : remplacer l'élément interromprait le geste.
 const curseurTenu = { oui: false };
 let minuteurApercu = null;
-const texteApercuAge = (age, R) => `À ${age} ans : <b>${VERDICT_RETRAITE[verdictRetraite(R.probaDure)].toLowerCase()}</b>, ${formulerChances(R.probaDure)}.`;
+// Couple d'âges différents : le calcul avance selon l'âge de référence du foyer, l'écart avec ton âge est dit là où tu choisis l'âge de départ
+const noteAgeCouple = (age) => { const e = ecartAgeFoyer(etat.brouillon, profilPourMoteur()); return e ? ` En couple, le calcul suit ${libelleAgeFoyer(etat.brouillon)} : tu auras alors ${age + e} ans.` : ""; };
+const texteApercuAge = (age, R) => `À ${age} ans : <b>${VERDICT_RETRAITE[verdictRetraite(R.probaDure)].toLowerCase()}</b>, ${formulerChances(R.probaDure)}.${noteAgeCouple(age)}`;
 function curseurAge(libelle, min, max, age, R) {
   if (!(max > min)) return "";
   return `<div class="champ-curseur"><label for="r-age">${libelle}</label><output for="r-age" id="r-age-txt">${age} ans</output>

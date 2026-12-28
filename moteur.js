@@ -52,6 +52,13 @@ export function facteurSalaire(plan, profil, y) {
   return y <= 10 ? Math.pow(1 + g1, y) : Math.pow(1 + g1, 10) * facteurCarriere(plan, profil, y - 10, age0 + 10);
 }
 
+/** Années à ajouter aux âges du calcul (âge de référence du couple) pour retrouver ton âge ; 0 si tu es seul(e) ou en calcul « pour toi seul ». */
+export function ecartAgeFoyer(plan, p) {
+  const f = normaliserFoyer(plan, p);
+  return Math.round((Number(f.agePrincipal ?? f.age) || 0) - (Number(f.age) || 0));
+}
+/** Âge suivi par le calcul d'un couple, en toutes lettres. */
+export const libelleAgeFoyer = (plan) => (plan.foyer?.ageReference === "plus-age" ? "l'âge du plus âgé de vous deux" : "la moyenne de vos deux âges");
 export function normaliserFoyer(plan, p) {
   if (p._foyer) return p;
   // Concubinage, calcul « pour toi seul » : ton salaire, ton épargne, tes placements (impôts séparés de toute façon)

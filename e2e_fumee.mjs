@@ -1621,6 +1621,22 @@ try {
     await ctx.close();
   }
 
+  // Couple d'âges différents : le tableau « Tous les 5 ans » donne ton âge, et l'écart avec l'âge du calcul est dit
+  {
+    const c = "âges du couple";
+    const profil = { age: 50, statutPro: "stable", salaireNetMensuel: 3000, epargneMensuelle: 800, depensesMensuelles: 3700, placements: { livretA: 30000 }, foyer: { actif: true, statut: "marie", situation: "marie" }, conjoint: { age: 40, salaireNetMensuel: 1500 }, evenements: [{ libelle: "Don de mes parents", type: "entree", age: 55, montant: 100000, annees: 1 }] };
+    const { ctx, page } = await nouvellePage(browser, "avance", c, null, { "profil-v2": profil });
+    await page.goto(`${BASE}/#trajectoire`, { waitUntil: "load" });
+    await attendre(page, () => document.querySelector("#tr-tranches tbody tr") && !document.querySelector('#vue-trajectoire [aria-busy="true"]'));
+    const T = await page.evaluate(() => { const t = document.querySelector("#tr-tranches"); return { ages: [...t.querySelectorAll("tbody tr")].slice(0, 3).map((e) => e.cells[1].textContent).join(), texte: t.textContent.replace(/\s+/g, " ") }; });
+    verifier(T.ages === "50 ans,55 ans,60 ans" && /55 ans : Don de mes parents/.test(T.texte) && /tiens/.test(T.texte), c, `tableau « Tous les 5 ans » à ton âge (${T.ages})`);
+    await page.evaluate(() => { location.hash = "retraite"; });
+    await attendre(page, () => document.querySelector("#r-age-apercu")?.textContent && !document.querySelector('#vue-retraite [aria-busy="true"]'));
+    const note = (await page.textContent("#r-age-apercu")).replace(/\s+/g, " ");
+    verifier(/moyenne de vos deux âges : tu auras alors 69 ans/.test(note), c, `âge de départ : écart annoncé (« ${note} »)`);
+    await ctx.close();
+  }
+
   // Premier lancement : une seule fenêtre, et aucune alerte calculée sur le profil d'exemple
   for (const viewport of [null, { width: 375, height: 812 }]) {
     const c = `premier lancement${viewport ? " 375 px" : ""}`;

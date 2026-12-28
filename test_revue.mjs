@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { PLAN } from "./plan.js";
-import { ventesFaites, analyser, comptesBloques, eur, mouvementsDuMois, normaliserFoyer, reequilibrage, achatResidence, repartirEnEnveloppes, tauxGains } from "./moteur.js";
+import { ecartAgeFoyer, ventesFaites, analyser, comptesBloques, eur, mouvementsDuMois, normaliserFoyer, reequilibrage, achatResidence, repartirEnEnveloppes, tauxGains } from "./moteur.js";
 import { capitalNecessaire, evaluerRetraite, projeter, contexteRetraite, parametresRetraite, projeterCentral, impotsReequilibrage } from "./projection.js";
 import { pensionAutomatique, planifierRetraits, estimerPension, pensionConjointNette } from "./pension.js";
 import { entreeDepuisProfil, reserveAVTransmissible, simulerSuccession } from "./succession.js";
@@ -531,4 +531,19 @@ test("retraite : même règle pour l'âge de départ, le capital nécessaire et 
   assert.equal(evaluerRetraite(contexteRetraite(PLAN, p), { age: 70, scenarios: 50 }).dure, true);
   assert.equal(evaluerRetraite(contexteRetraite(PLAN, p), { age: 70 }).dure, true);
   assert.ok(capitalNecessaire(PLAN, p).capital < 1);
+});
+
+// ---------------------------------------------------------------- couple : le calcul suit l'âge moyen, les âges saisis sont les tiens
+test("couple : un événement prévu à ton âge arrive à ton âge, pas à l'âge moyen", () => {
+  const recu = (ageConjoint) => {
+    const p = validerProfil({ ...PROFIL_VIDE, age: 50, statutPro: "stable", salaireNetMensuel: 3000, epargneMensuelle: 800, depensesMensuelles: 3700, placements: { livretA: 30000 }, foyer: { actif: true, statut: "marie" },
+      conjoint: { age: ageConjoint, salaireNetMensuel: 1500 }, evenements: [{ libelle: "Don", type: "entree", age: 55, montant: 100000, annees: 1 }] }).profil;
+    const c = projeterCentral(PLAN, p).central; return 50 + c.findIndex((x, i) => i && x.financier - c[i - 1].financier > 90000) - 1;
+  };
+  assert.deepEqual([50, 40, 60, 47].map(recu), [55, 55, 55, 55]);
+});
+test("couple : écart entre ton âge et l'âge moyen utilisé par le calcul", () => {
+  const p = (o) => ({ age: 50, conjoint: { age: 40 }, foyer: { actif: true, statut: "marie" }, ...o });
+  assert.equal(ecartAgeFoyer(PLAN, p()), 5); assert.equal(ecartAgeFoyer(PLAN, p({ foyer: { actif: false } })), 0);
+  assert.equal(ecartAgeFoyer(PLAN, p({ foyer: { actif: true, statut: "concubin", vue: "moi" } })), 0, "calcul pour toi seul");
 });
