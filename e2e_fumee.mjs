@@ -1473,13 +1473,31 @@ try {
         verifier((await fenetres()) === "", c, "rien ne s'ouvre à la visite suivante");
         await page.click("#ac-decouverte");
       }
-      for (const v of ["35", "2500", "300", "8000"]) { await page.fill("#dec-champ", v); await page.click("#decouverte-suivant"); }
+      for (const v of ["41", "2600", "300"]) { await page.fill("#dec-champ", v); await page.click("#decouverte-suivant"); }
+      await page.fill("#dec-livrets", "-5");
+      await page.click("#decouverte-suivant");
+      verifier(/^Livrets.*indique une valeur/.test(await page.innerText("#dec-erreur")), c, `montant négatif refusé (« ${await page.innerText("#dec-erreur")} »)`);
+      verifier(/«\sMa situation\s»/.test(await page.innerText("#decouverte-corps")), c, "l'aide nomme l'onglet comme au niveau Débutant");
+      await controlerAxe(page, `${c} / placements`);
+      await page.fill("#dec-livrets", "20000");
+      await page.fill("#dec-bourse", "40000");
+      await page.click("#decouverte-suivant");
+      await page.click("#decouverte-retour");
+      verifier((await page.inputValue("#dec-bourse")) === "40000", c, "retour en arrière : les montants sont gardés");
+      await page.click("#decouverte-suivant");
       await page.check('#decouverte-corps input[value="epargne"]');
       await page.click("#decouverte-suivant");
       await pause(600);
       verifier((await fenetres()) === "" && (await page.isVisible("#ac-situation")) && !(await page.isVisible("#ac-exemple")), c, "après les 5 questions : l'accueil avec son propre plan, sans mention d'exemple");
       const noms = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem("local-profils") ?? "{}")).map((d) => d.nom).join());
       verifier(noms === "Découverte", c, `un seul profil créé (${noms})`);
+      const cree = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem("local-profils")))[0].profil);
+      verifier(cree.placements.livretA === 20000 && cree.placements.pea === 40000 && !cree.placements.assuranceVie, c, `placements repris tels quels (${JSON.stringify(cree.placements)})`);
+      verifier(/dans « Ma situation »/.test(await page.evaluate(() => document.querySelector("#etat-profil").textContent.replace(/\u00a0/g, " "))), c, "message de création : nom de l'onglet du niveau Débutant");
+      await page.evaluate(() => document.querySelector('#selecteur-niveau [data-niveau="intermediaire"]').click());
+      await pause(300);
+      verifier(/dans « Mon profil »/.test(await page.evaluate(() => document.querySelector("#etat-profil").textContent.replace(/\u00a0/g, " "))), c, "message de création : nom de l'onglet suivi au changement de niveau");
+      verifier(!(await page.evaluate(() => document.querySelector("#conseil-risque").classList.contains("attention"))), c, "aucun avertissement sur le profil de risque créé");
     }
     await ctx.close();
   }

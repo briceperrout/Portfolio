@@ -4,8 +4,9 @@ import { $, confirmer, clone, memo, fusion, etat, proches, cle, docCourant, hors
 import { rendreSuivi, reinitialiserBrouillonReleve } from "../vues/suivi.js";
 import { planifierTrajectoire } from "../vues/trajectoire.js";
 import { majCtaDecouverte } from "./decouverte.js";
-import { signalerCorrections, completerProfil, rendreResultats, majBandeauScenario, retirerParamPartage } from "../app.js";
+import { signalerCorrections, completerProfil, rendreResultats, majBandeauScenario, retirerParamPartage, niveauCourant } from "../app.js";
 import { remplirProfil } from "../vues/profil.js";
+import { nomsAuNiveau } from "../niveaux.js";
 import { CLE_SUPPRESSIONS } from "../sync.js";
 // ---------------------------------------------------------------- profils des proches
 // profils/{id}      : profils créés par l'auteur du plan (lus et modifiés par lui seul)
@@ -137,7 +138,7 @@ export function rendreEtatProfil() {
   if (etat.partage) t = "Scénario partagé : rien n'est enregistré.";
   else if (etat.simulation) t = "Simulation What-If en cours : rien n'est enregistré.";
   else if (proches.courant.col === "exemple") t = "Profil d'exemple : tes modifications restent dans ce navigateur (jamais synchronisées) ; choisir à nouveau « Exemple » les efface.";
-  else if (proches.statut) t = proches.statut;
+  else if (proches.statut) t = nomsAuNiveau(proches.statut, niveauCourant()); // « Mon profil » s'appelle autrement au niveau Débutant
   else t = d?.majLe ? `Enregistré automatiquement · mis à jour le ${new Date(d.majLe).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}` : "Enregistré automatiquement.";
   if (!etat.partage && !etat.simulation) {
     if (proches.courant.col === "profils" && proches.mode === "partage") t += " Visible par toi seul.";

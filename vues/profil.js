@@ -2,7 +2,7 @@
 // estimation immobilière, recherche de commune, indépendant, régimes locatifs, retraite publique et équilibre des contributions.
 // Aucun effet de bord au niveau du module : écouteurs et préparation du DOM posés par monterProfil(), appelée une fois par app.js.
 import { analyserTaux, NOM_DEVISE, DEVISES_COMPTES, TYPES_COMPTES_ETRANGERS, tauxEffectifs, consoliderEtrangers, expositionChange } from "../devises.js";
-import { foyerScpiDe, GROUPES_PLACEMENTS, totalGroupe, groupePersonnalise, repartirGroupe, contratsApresRepartition, eur, pct, profilRisque, facteurSalaire, normaliserFoyer, equilibreContributions } from "../moteur.js";
+import { conseilRisque, foyerScpiDe, GROUPES_PLACEMENTS, totalGroupe, groupePersonnalise, repartirGroupe, contratsApresRepartition, eur, pct, profilRisque, facteurSalaire, normaliserFoyer, equilibreContributions } from "../moteur.js";
 import { projetLocatifDe, analyseLocatif, dureeCredit } from "../locatif.js";
 import { fiscaliteScpi, comparerNuePropriete, delaiJouissance, TMI_PAR_DEFAUT } from "../alternatifs.js";
 import { fluxLocatif } from "../projection.js";
@@ -55,9 +55,7 @@ export function rendreChoixProfil() {
   $("#aide-risque").textContent = bouts.length ? `${r.libelle} : ${bouts.join(", ")}.` : `${r.libelle} : le plan tel qu'il est écrit.`;
   // Conseil selon l'âge
   const age = Number(etat.profil.age) || 0, choisi = elR.value;
-  const conseil = age < 40 ? { ok: ["dynamique", "equilibre"], texte: "Conseil à ton âge : Dynamique, ou Équilibré si les baisses de la bourse t'inquiètent. Jeune, tu as le temps de traverser les crises : le profil Prudent te ferait perdre beaucoup de rendement, et le plan devient de toute façon plus prudent en vieillissant." }
-    : age < 55 ? { ok: ["dynamique", "equilibre"], texte: "Conseil à ton âge : Équilibré ou Dynamique. Le plan commence déjà à sécuriser une partie des placements chaque année à partir de la quarantaine." }
-    : { ok: ["equilibre", "prudent"], texte: "Conseil à ton âge : Équilibré ou Prudent. La retraite approche : mieux vaut ne pas dépendre d'une forte baisse de la bourse juste avant d'avoir besoin de l'argent." };
+  const conseil = conseilRisque(age);
   const el = $("#conseil-risque");
   el.textContent = age > 0 ? `${conseil.texte}${conseil.ok.includes(choisi) ? "" : ` Le profil ${R[choisi]?.libelle ?? ""} n'est pas celui qu'on conseille à ${age} ans.`}` : "";
   el.classList.toggle("attention", age > 0 && !conseil.ok.includes(choisi));

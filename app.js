@@ -1106,7 +1106,7 @@ $("#selecteur-niveau").addEventListener("keydown", (e) => {
   appliquerNiveau(n); $(`#selecteur-niveau [data-niveau="${n}"]`).focus();
 });
 // Les champs masqués (détail des comptes, regroupement débutant) doivent être à jour dès qu'un niveau les révèle
-document.addEventListener("niveau:change", () => { remplirProfil(); afficherAlertes(); });
+document.addEventListener("niveau:change", () => { remplirProfil(); afficherAlertes(); rendreEtatProfil(); });
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-aller-niveau]"); if (!b) return;
   appliquerNiveau(b.dataset.allerNiveau);

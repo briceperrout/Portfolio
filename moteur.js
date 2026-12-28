@@ -171,42 +171,23 @@ export function contratsApresRepartition(profil, placements, aujourdhui = new Da
 }
 
 /**
- * Capital de la Découverte : l'épargne de précaution visée par le plan pour ce profil de risque (montantSecurite :
- * 6 mois de dépenses pour Prudent, 10 000 € au moins, la moitié du capital au plus) sur les livrets (Livret A, puis LDDS,
- * puis livret bancaire), le reste en PEA jusqu'à son plafond de versements, puis en compte-titres. Montants arrondis à l'euro.
- * Ainsi le premier « plan du mois » ne retire rien des livrets que la Découverte vient de remplir.
- */
-export function repartirCapitalPrudent(plan, capital, depensesMensuelles, risque = "prudent") {
-  const cap = Math.max(0, Number(capital) || 0), dep = Math.max(0, Number(depensesMensuelles) || 0);
-  const precaution = Math.round(montantSecurite(plan, { capital: cap, depensesMensuelles: dep, profilRisque: risque, statutPro: "stable" }));
-  const livretA = Math.min(precaution, plan.enveloppes.livretA.plafond);
-  const ldds = Math.min(precaution - livretA, plan.enveloppes.ldds.plafond);
-  const livretBancaire = precaution - livretA - ldds;
-  const reste = cap - precaution;
-  const pea = Math.min(reste, plan.enveloppes.pea.plafond);
-  const cto = reste - pea;
-  const r = { livretA, ldds, livretBancaire, pea, cto };
-  for (const k of Object.keys(r)) r[k] = Math.round(r[k]);
-  return r;
-}
-
-/**
  * Découverte (« Mon plan en 5 questions ») : réponses → profil complet (hypothèses prudentes). Pur : `profilVide` (PROFIL_VIDE) est injecté.
- * @param {{ age?: number, salaireNetMensuel?: number, epargneMensuelle?: number, capital?: number, objectif?: "rp"|"epargne"|"retraite" }} r
+ * Les placements sont ceux de la personne (livrets, bourse, assurance-vie), rangés dans les comptes par repartirGroupe. Le profil de
+ * risque, que rien ne demande ici, est Équilibré : conseillé à tout âge, là où Dynamique mettrait 10 % du capital en bitcoin d'office.
+ * @param {{ age?: number, salaireNetMensuel?: number, epargneMensuelle?: number, livrets?: number, bourse?: number, assuranceVie?: number, objectif?: "rp"|"epargne"|"retraite" }} r
  */
 export function profilDepuisDecouverte(plan, r, profilVide, aujourdhui = new Date()) {
   const p = structuredClone(profilVide);
   const salaire = Math.max(0, Number(r.salaireNetMensuel) || 0);
   const epargne = Math.min(Math.max(0, Number(r.epargneMensuelle) || 0), salaire);
-  const capital = Math.max(0, Number(r.capital) || 0);
   const depenses = Math.max(0, salaire - epargne);
-  Object.assign(p, { age: Math.round(Number(r.age) || 30), salaireNetMensuel: salaire, epargneMensuelle: epargne, depensesMensuelles: depenses, statutPro: "stable", pays: "FR", profilRisque: "prudent" });
+  Object.assign(p, { age: Math.round(Number(r.age) || 30), salaireNetMensuel: salaire, epargneMensuelle: epargne, depensesMensuelles: depenses, statutPro: "stable", pays: "FR", profilRisque: "equilibre" });
   // Au-delà de l'âge du taux plein, le revenu indiqué est en général une pension (statut modifiable dans « Mon profil »)
   if (p.age >= (plan.retraitePublique?.ageTauxPlein ?? 67)) p.statutPro = "retraite";
-  // Capital : l'épargne de précaution du profil Prudent sur les livrets, le reste en PEA (plafond de versements 150 000 €, puis compte-titres)
-  p.placements = repartirCapitalPrudent(plan, capital, depenses, p.profilRisque);
-  const pea = p.placements.pea;
-  if (pea > 0) p.pea = { ouvert: true, dateOuverture: `${aujourdhui.getFullYear()}-${String(aujourdhui.getMonth() + 1).padStart(2, "0")}`, versements: pea, etablissement: "" };
+  for (const g of ["livrets", "bourse", "assuranceVie"]) p.placements = repartirGroupe(plan, g, Number(r[g]) || 0, p.placements, p);
+  const contrats = contratsApresRepartition(p, p.placements, aujourdhui);
+  if (contrats.pea) p.pea = contrats.pea;
+  if (contrats.assuranceVie) p.assuranceVie = contrats.assuranceVie;
   if (r.objectif === "rp") {
     p.loyerMensuel = Math.round((0.28 * salaire) / 10) * 10;
     Object.assign(p.projetRP, { actif: true, prix: Math.max(100000, Math.round((80 * salaire) / 5000) * 5000), type: "ancien", imperatif: false, horizonAnnees: 5 });
@@ -220,6 +201,12 @@ export function profilRisque(plan, profil) {
   const P = plan.profilsRisque ?? {};
   const id = P[profil.profilRisque] ? profil.profilRisque : P.defaut;
   return { id, ...(P[id] ?? {}) };
+}
+/** Profils de risque conseillés à cet âge, le premier choix en tête, et la phrase qui l'explique. @returns {{ ok: string[], texte: string }} */
+export function conseilRisque(age) {
+  if (age < 40) return { ok: ["dynamique", "equilibre"], texte: "Conseil à ton âge : Dynamique, ou Équilibré si les baisses de la bourse t'inquiètent. Jeune, tu as le temps de traverser les crises : le profil Prudent te ferait perdre beaucoup de rendement, et le plan devient de toute façon plus prudent en vieillissant." };
+  if (age < 55) return { ok: ["equilibre", "dynamique"], texte: "Conseil à ton âge : Équilibré ou Dynamique. Le plan commence déjà à sécuriser une partie des placements chaque année à partir de la quarantaine." };
+  return { ok: ["equilibre", "prudent"], texte: "Conseil à ton âge : Équilibré ou Prudent. La retraite approche : mieux vaut ne pas dépendre d'une forte baisse de la bourse juste avant d'avoir besoin de l'argent." };
 }
 export const resideEnFrance = (profil) => !profil.pays || profil.pays === "FR";
 // Conséquences d'un départ de France sur chaque enveloppe détenue (solde > 0). Fonction pure, à confirmer auprès de l'établissement.

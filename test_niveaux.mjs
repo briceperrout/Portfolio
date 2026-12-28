@@ -1,7 +1,7 @@
 // Tests des niveaux de lecture (niveaux.js) et de leur cohérence avec index.html — `node test_niveaux.mjs`
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { PLAN } from "./plan.js";
-import { analyser, GROUPES_PLACEMENTS, totalGroupe, repartirGroupe, repartirCapitalPrudent } from "./moteur.js";
+import { analyser, GROUPES_PLACEMENTS, totalGroupe, repartirGroupe } from "./moteur.js";
 import { NIVEAUX, INFOS_NIVEAUX, MATRICE, COMPTES_AUTRES, LIBELLES_VUES, nomVue, nomCourt, libelleOnglet, suiteVue, rang, visible, reglagesAvancesActifs, niveauLePlusBas, texteAuNiveau, nomsAuNiveau } from "./niveaux.js";
 
 export const resultats = { ok: 0, echecs: [] };
@@ -218,7 +218,7 @@ egal(exAv, [], "profil Exemple : rien de signalé en avancé");
 // ---------------------------------------------------------------- invariance des calculs : le niveau ne doit jamais atteindre le moteur
 const profilsTest = { Exemple: copie(PROFIL_EXEMPLE) };
 for (const [nom, capital, age] of [["prudent 4 000 €", 4000, 25], ["prudent 45 000 €", 45000, 40], ["prudent 180 000 €", 180000, 55]]) {
-  profilsTest[nom] = { ...copie(PROFIL_EXEMPLE), age, placements: repartirCapitalPrudent(PLAN, capital, 1500), pea: { ouvert: true, dateOuverture: "2021-01", versements: 0, etablissement: "" }, projetRP: { ...copie(PROFIL_VIDE.projetRP) } };
+  profilsTest[nom] = { ...copie(PROFIL_EXEMPLE), age, placements: repartirGroupe(PLAN, "bourse", capital / 2, repartirGroupe(PLAN, "livrets", capital / 2)), pea: { ouvert: true, dateOuverture: "2021-01", versements: 0, etablissement: "" }, projetRP: { ...copie(PROFIL_VIDE.projetRP) } };
 }
 for (const [nom, p] of Object.entries(profilsTest)) {
   const avant = JSON.stringify(analyser(copie(PLAN), copie(p)));
