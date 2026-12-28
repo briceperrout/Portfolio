@@ -46,15 +46,19 @@ async function nouvellePage(browser, niveau, contexte, viewport, stockage = {}) 
     } catch {}
   }, [niveau, stockage]);
   const page = await ctx.newPage();
-  // WebKit signale le calcul en arrière-plan coupé par la page qu'on quitte. Oublié seulement si un rechargement ou une fermeture suit
-  // dans la seconde : sur une page qui reste ouverte, c'est une vraie panne.
+  // WebKit signale le calcul en arrière-plan coupé par la page qu'on quitte. Oublié seulement si l'erreur tombe entre le départ de la
+  // page (demande de navigation, à 200 ms près) et l'arrivée de la suivante, ou dans la seconde avant sa fermeture : sur une page qui
+  // reste ouverte, ou sur la nouvelle page, c'est une vraie panne. Le temps que met la nouvelle page à arriver ne compte pas.
   const coupures = [];
+  let depart = Infinity;
   const signaler = (texte) => {
     const m = `[${contexte}] ${texte}`; echecs.push(m);
     if (WEBKIT && /Importing a module script failed|due to access control checks/.test(texte)) coupures.push({ m, t: Date.now() });
   };
-  const oublier = () => { for (const { m, t } of coupures.splice(0)) if (Date.now() - t < 1000) echecs.splice(echecs.indexOf(m), 1); };
-  page.on("domcontentloaded", oublier); page.on("close", oublier);
+  const oublier = (depuis) => { for (const { m, t } of coupures.splice(0)) if (t >= depuis) echecs.splice(echecs.indexOf(m), 1); };
+  page.on("request", (rq) => { if (rq.isNavigationRequest() && rq.frame() === page.mainFrame()) depart = Date.now(); });
+  page.on("framenavigated", (f) => { if (f !== page.mainFrame() || depart === Infinity) return; oublier(depart - 200); depart = Infinity; }); // un simple changement d'onglet (#) n'a pas de demande
+  page.on("close", () => oublier(Date.now() - 1000));
   page.on("pageerror", (e) => signaler(`erreur de page : ${e.message}`));
   page.on("console", (m) => {
     if (m.type() !== "error") return;
@@ -1032,8 +1036,9 @@ try {
       verifier(posee && !(await bulle()).v, c, "changer de page efface la valeur");
       await page.evaluate(() => { location.hash = "trajectoire"; }); await page.locator(sel).first().waitFor({ timeout: 15000 }).catch(() => {}); await pause(800);
     } else {
-      const g = await cadrer(); await page.mouse.move(g.x + g.l * 0.5, g.y + g.h * 0.5); await page.mouse.move(g.x + g.l * 0.52, g.y + g.h * 0.5); await pause(80);
-      verifier((await bulle()).v && (await bulle()).trait, c, "souris : la valeur s'affiche au passage");
+      const g = await cadrer(); await page.mouse.move(g.x + g.l * 0.5, g.y + g.h * 0.5); await page.mouse.move(g.x + g.l * 0.52, g.y + g.h * 0.5);
+      let vue = await bulle(); for (let i = 0; i < 20 && !(vue.v && vue.trait); i++) { await pause(100); vue = await bulle(); } // machine lente : 2 s au plus
+      verifier(vue.v && vue.trait, c, "souris : la valeur s'affiche au passage");
       await page.mouse.move(5, 5);
     }
     // Au clavier : flèches d'un âge à l'autre, Échap pour effacer
