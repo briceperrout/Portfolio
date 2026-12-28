@@ -160,6 +160,65 @@ verifier(!r5.publie && !r5.changeLocal && r5.rev === 2, "synchronisation sans ch
   egal(noms, ["Alice Martin", "Local A", "Local B", "Proche"], "aucune fiche perdue après conflit");
 }
 
+// « Mon plan » : le dernier enregistré l'emporte, le retour au plan par défaut se propage, une forme invalide est ignorée
+{
+  const cliche = (plan, fiches) => ({ format: 1, majLe: "", donnees: { ...(plan === undefined ? {} : { planLocal: plan }), ...(fiches ? { "local-profils": fiches } : {}) } });
+  const ancien = { plan: { version: 13, hypotheses: { inflation: 2 } }, majLe: "2026-12-01T10:00:00Z" }, neuf = { plan: { version: 13, hypotheses: { inflation: 3 } }, majLe: "2026-12-02T10:00:00Z" };
+  verifier(estCleSynchronisable("planLocal"), "plan : synchronisé");
+  for (const [l, d] of [[ancien, neuf], [neuf, ancien]]) egal(fusionnerInstantanes(cliche(l), cliche(d)).instantane.donnees.planLocal, neuf, "plan : le plus récent l'emporte");
+  const seul = fusionnerInstantanes(cliche(neuf), cliche(undefined)); // une ancienne version de l'app a réécrit le groupe sans le plan
+  egal([seul.instantane.donnees.planLocal, seul.changeLocal, seul.changeDistant], [neuf, false, true], "plan : absent du groupe, celui de l'appareil est gardé et republié");
+  egal(fusionnerInstantanes(cliche(undefined), cliche(neuf)).instantane.donnees.planLocal, neuf, "plan : reçu par un appareil qui n'en a pas");
+  const defaut = { plan: null, majLe: "2026-12-03T10:00:00Z" };
+  egal(fusionnerInstantanes(cliche(neuf), cliche(defaut)).instantane.donnees.planLocal, defaut, "plan : le retour au plan par défaut se propage");
+  for (const x of [[1], { plan: "x", majLe: "2027" }, { plan: [1], majLe: "2027" }, { plan: { version: 13 } }, { majLe: "2027" }]) egal(fusionnerInstantanes(cliche(neuf), cliche(x)).instantane.donnees.planLocal, neuf, `plan : forme invalide ignorée (${JSON.stringify(x)})`);
+
+  // Fiche modifiée sur deux appareils depuis leur dernière synchronisation : les deux versions sont gardées
+  const fiche = (salaire, majLe, suivi = null, nom = "Alice") => ({ nom, profil: { salaireNetMensuel: salaire }, suivi, majLe });
+  const T0 = "2026-12-20T10:00:00Z", T1 = "2026-12-27T10:00:00Z", T2 = "2026-12-28T10:00:00Z";
+  const fus = (x, y, options) => fusionnerInstantanes(cliche(undefined, { p1: x }), cliche(undefined, { p1: y }), options);
+  const vieille = fiche(3000, T1), recente = fiche(3500, T2), base = { connus: { "profils:p1": T0 } };
+  for (const [nomCas, options] of [["dernière version commune", base], ["date de dernière synchro", { depuis: T0 }]]) {
+    const r = fus(vieille, recente, options), fiches = r.instantane.donnees["local-profils"], ids = Object.keys(fiches);
+    egal([ids.length, r.conflits.length, fiches.p1], [2, 1, recente], `conflit (${nomCas}) : la plus récente garde sa place`);
+    const copie = fiches[r.conflits[0]?.id];
+    egal([copie?.nom, copie?.profil, copie?.majLe], ["Alice (copie du 27/12)", vieille.profil, T1], `conflit (${nomCas}) : l'autre version devient une copie`);
+    egal([r.conflits[0]?.nom, r.conflits[0]?.copie], ["Alice", "Alice (copie du 27/12)"], `conflit (${nomCas}) : noms à annoncer`);
+    // L'autre appareil règle le même conflit de son côté, puis reçoit le résultat : une seule copie, plus rien à écrire
+    const miroir = fus(recente, vieille, options), suite = fusionnerInstantanes(miroir.instantane, r.instantane, options);
+    egal([Object.keys(suite.instantane.donnees["local-profils"]).length, suite.changeLocal, suite.changeDistant, suite.conflits.length], [2, false, false, 0], `conflit (${nomCas}) : réglé des deux côtés, une seule copie`);
+  }
+  const sansConflit = (x, y, options, message) => { const r = fus(x, y, options); egal([Object.keys(r.instantane.donnees["local-profils"]), r.conflits], [["p1"], []], message); };
+  sansConflit(fiche(3000, T0), recente, base, "modifiée d'un seul côté : aucune copie");
+  sansConflit(fiche(3000, T0), recente, { depuis: T0 }, "modifiée d'un seul côté (date de synchro) : aucune copie");
+  sansConflit(vieille, recente, {}, "groupe rejoint, aucune version commune connue : la plus récente l'emporte, aucune copie");
+  sansConflit(fiche(3500, T1, { releves: [{ date: "2026-11", total: 1 }] }), fiche(3500, T2, { releves: [{ date: "2026-12", total: 2 }] }), base, "seuls les relevés diffèrent : aucune copie");
+  // Modifiée hors ligne avant la dernière synchro d'ici, mais envoyée après : vue par la dernière version commune, pas par les dates
+  egal(fus(recente, vieille, { depuis: "2026-12-27T20:00:00Z", ...base }).conflits.length, 1, "modification ancienne envoyée tard : le conflit est vu quand même");
+  // Copie supprimée : elle ne revient pas
+  const supprimee = fus(vieille, recente, base), idCopie = supprimee.conflits[0].id;
+  const trace = { format: 1, majLe: "", donnees: { "local-profils": { p1: recente }, "local-supprimes": { [`profils:${idCopie}`]: { majLe: "2026-12-29T10:00:00Z" } } } };
+  const r = fusionnerInstantanes(cliche(undefined, { p1: vieille }), trace, base);
+  egal([Object.keys(r.instantane.donnees["local-profils"]), r.conflits], [["p1"], []], "copie supprimée ailleurs : elle ne revient pas");
+}
+
+// Deux appareils, conflit réel : chacun garde les deux versions, et le groupe se stabilise
+{
+  const envC = { SYNC_KV: faireKV() }, codeC = genererCode(), optC = { fetch: vers(envC) };
+  const ap = { a: new Stockage({ "local-profils": { p1: { nom: "Alice", profil: { age: 30 }, majLe: "2026-12-01T08:00:00Z" } } }), b: new Stockage() }, connus = { a: undefined, b: undefined };
+  const synchro = async (x) => { const s = await synchroniser({ code: codeC, connus: connus[x] }, ap[x], optC); connus[x] = s.connus; return s; };
+  const changer = (x, age, majLe) => { const f = JSON.parse(ap[x].getItem("local-profils")); f.p1 = { ...f.p1, profil: { age }, majLe }; ap[x].setItem("local-profils", JSON.stringify(f)); };
+  await synchro("a"); await synchro("b");
+  egal(connus.b, { "profils:p1": "2026-12-01T08:00:00Z" }, "conflit : version commune retenue après synchronisation");
+  changer("a", 31, "2026-12-02T08:00:00Z"); changer("b", 32, "2026-12-03T08:00:00Z");
+  egal((await synchro("a")).conflits.length, 0, "conflit : le premier à synchroniser n'en voit pas");
+  egal((await synchro("b")).conflits.map((c) => c.copie), ["Alice (copie du 02/12)"], "conflit : le second le signale");
+  await synchro("a");
+  for (const x of ["a", "b"]) egal(Object.values(JSON.parse(ap[x].getItem("local-profils"))).map((f) => [f.nom, f.profil.age]).sort(), [["Alice (copie du 02/12)", 31], ["Alice", 32]], `conflit : les deux versions sur ${x}`);
+  const fin = [await synchro("b"), await synchro("a")];
+  verifier(fin.every((s) => !s.publie && !s.changeLocal && !s.conflits.length), "conflit : plus rien à écrire ensuite");
+}
+
 // Effacement
 await effacerDistant(code, options);
 egal(await lireDistant(code, options), null, "données effacées du serveur");
@@ -195,7 +254,7 @@ egal((await pour(env)(`/api/sync/${ID}`, { headers: { Origin: "https://pirate.te
 egal((await pour({})(`/api/sync/${ID}`)).status, 503, "sans liaison KV : 503 sync_indisponible");
 egal((await pour(env)(`/api/sync/${ID}`, { method: "DELETE" })).status, 200, "DELETE");
 egal((await pour(env)(`/api/sync/${ID}`)).status, 404, "GET après DELETE : 404");
-egal((await put(bonne, { ...env, TURNSTILE_SECRET_KEY: "x" })).status, 403, "Turnstile actif : écriture refusée sans jeton");
+egal((await put(bonne, { ...env, TURNSTILE_SECRET_KEY: "x" })).status, 200, "ancien réglage Turnstile encore présent : sans effet, l'écriture est acceptée");
 try { validerEnveloppeSync(null); verifier(false, "enveloppe nulle refusée"); } catch (e) { verifier(e.statut === 400, "enveloppe nulle refusée"); }
 // limite de débit
 {

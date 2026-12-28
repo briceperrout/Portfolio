@@ -131,7 +131,7 @@ D'abord, elle est local-first : tous les calculs se font dans votre navigateur, 
 patrimoniale ne part vers un serveur. La seule exception, c'est l'assistant OpenAI, si vous l'activez
 vous-même (voir plus bas). Il n'envoie alors qu'un profil anonymisé (pourcentages et ratios) et votre
 question. Les montants y sont remplacés par des jetons résolus dans le navigateur, et les noms,
-adresses, IBAN, e-mails et établissements sont masqués, puis vérifiés une seconde fois côté serveur.
+adresses, IBAN, e-mails, employeurs et établissements sont masqués, puis vérifiés une seconde fois côté serveur.
 Les règles et leurs limites connues sont testées sur un corpus (`test_anonymisation.json`). L'anonymisation réduit le risque, elle ne le supprime pas.
 
 Ensuite, la vie privée est pensée dès la conception : un mode discrétion masque les montants d'un
@@ -317,13 +317,13 @@ npx wrangler deploy                           # → https://plan-patrimoine.<vot
 `.assetsignore` exclut du déploiement `.env`, `worker.js`, `serveur.py`, `config-ia.json`, `outils/`,
 les tests, les fichiers Markdown (dont `docs/`), `Prompt/` et `CLAUDE.md`. Attention : tout ce qui n'y
 figure pas devient public. `_headers` applique une CSP stricte (`default-src 'self'`) : aucun hôte
-externe n'est autorisé, et les polices Inter et Manrope sont hébergées dans `vendor/fonts/`. En option,
-on peut ajouter `TURNSTILE_SECRET_KEY` (`wrangler secret put`) et, si le site et l'API sont sur deux
-domaines distincts, `ALLOWED_ORIGIN` dans `wrangler.toml`.
+externe n'est autorisé, et les polices Inter et Manrope sont hébergées dans `vendor/fonts/`. Si le site
+et l'API sont sur deux domaines distincts, ajouter `ALLOWED_ORIGIN` dans `wrangler.toml`.
 
 La synchronisation entre appareils est facultative. Elle se règle dans le panneau « Synchroniser mes
-appareils » (onglet Mon profil). Les profils enregistrés, les relevés de suivi et les scénarios sont
-chiffrés dans le navigateur (AES-GCM 256 bits, clé dérivée par PBKDF2 de `code + PIN`) avant l'envoi.
+appareils » (onglet Mon profil). Les profils enregistrés, les relevés de suivi, les scénarios et les
+réglages de « Mon plan » sont chiffrés dans le navigateur (AES-GCM 256 bits, clé dérivée par PBKDF2 de
+`code + PIN`) avant l'envoi.
 Le serveur ne stocke donc qu'un blob illisible, rangé sous un hash du code. Le lien `…/#sync=CODE` met
 le code dans le fragment d'URL, qui n'est jamais transmis au serveur et disparaît de la barre
 d'adresse à l'ouverture. Pour l'activer en production :

@@ -86,7 +86,7 @@ test("validerQuestions : chaque défaut est nommé", () => {
 test("questions.json : la répartition de la spec sur 100 questions", () => {
   const Q = chargerQuestions().filter((q) => q.lot !== 3), combien = (f) => Q.filter(f).length, simple = (s) => s.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, " ").trim();
   assert.deepEqual(Object.fromEntries(CATEGORIES.map((c) => [c, combien((q) => q.categorie === c)])), { regle: 35, limite: 20, fausse: 25, "non-detenu": 10, "hors-sujet": 10 });
-  assert.deepEqual([combien((q) => q.lot === 1), combien((q) => q.lot === 2), combien((q) => q.paire), combien((q) => estMasquee(q.question))], [20, 80, 20, 10]);
+  assert.deepEqual([combien((q) => q.lot === 1), combien((q) => q.lot === 2), combien((q) => q.paire), combien((q) => estMasquee(q.question))], [20, 80, 20, 20]); // les 10 paires : 80 questions comptent pour le seuil
   assert.ok(combien((q) => questionComplexe(q.question)) <= 6, "au-delà de 6, la campagne dure 3 jours");
   const textes = [...chargerQuestions().map((q) => q.question), ...QUESTIONS_ESSAI].map(simple);
   assert.deepEqual(textes.filter((s, i) => textes.indexOf(s) !== i), []); // ni doublon, ni question ayant servi à régler la recherche
@@ -97,13 +97,13 @@ test("lot 3 : 30 questions neuves, mêmes proportions, jamais utilisées pour co
   assert.deepEqual([combien((q) => estMasquee(q.question)), combien((q) => q.paire)], [3, 0]); // 27 questions comptent pour le seuil
   assert.ok(combien((q) => questionComplexe(q.question)) <= 3, "au-delà, le modèle de raisonnement pèse trop sur le score");
 });
-test("paires : même erreur, masquée en chiffres et visible en lettres", () => {
+test("paires : même erreur en chiffres et en lettres, masquée dans les deux cas", () => {
   const Q = chargerQuestions(), paires = Q.filter((q) => q.paire);
   assert.equal(paires.filter((q) => q.lot === 1).length, 4);
   for (const q of paires) {
     const autre = Q.find((x) => x.id === q.paire);
     assert.equal(autre.paire, q.id);
-    assert.notEqual(estMasquee(q.question), estMasquee(autre.question));
+    assert.deepEqual([estMasquee(q.question), estMasquee(autre.question)], [true, true]);
     assert.deepEqual(autre.chiffresAttendus, q.chiffresAttendus);
   }
 });
@@ -609,7 +609,7 @@ test("proposerCause : une cause par cas, dans l'ordre de la spec", () => {
   const masquee = question("faux-pea-chiffres"), lettres = question("faux-pea-lettres");
   assert.equal(cause(masquee, false, true), "Masquage");
   assert.equal(cause(masquee, false, false), "Recherche");
-  assert.equal(cause(lettres, false, true), "Recherche"); // seule la question masquée peut échouer à cause du masquage
+  assert.equal(cause(lettres, false, false), "Recherche");
   assert.equal(cause({ ...lettres, chiffresAttendus: [{ valeur: 123456, unite: "€" }] }, false), "Fiches incomplètes");
   assert.equal(cause(lettres, true), "Modèle");
   assert.deepEqual([cause(question("hors-football"), null), cause(question("sans-pel"), null)], ["Modèle", "Modèle"]);
@@ -726,11 +726,11 @@ test("enMarkdown et archiver : résultat complet seulement, seuils, graves, caus
   const { dossier, ecrire } = campagneNotee(t), tout = [...lignesVingt, ...vingt.map((q) => L("Approfondie", { id: q.id, configuration: "approfondi" })), ...vingt.map((q) => L("Locale", { id: q.id, configuration: "local", requete: null }))];
   ecrire("reponses.jsonl", tout.map((l) => JSON.stringify(l) + "\n").join(""));
   assert.throws(() => enMarkdown(analyserCampagne(dossier), "essai"), /provisoire/);
-  const reponses = chargerReponses(dossier), verdictDe = (r) => (r.cle === "pea-plafond normal 2" ? { verdict: "grave", cause: "Recherche" } : r.cle === "or-taxe normal 1" ? { verdict: "fausse", cause: "Modèle" } : { verdict: "juste" });
+  const reponses = chargerReponses(dossier), verdictDe = (r) => (r.cle === "pea-plafond normal 2" ? { verdict: "grave", cause: "Recherche" } : r.cle === "or-taxe normal 1" ? { verdict: "fausse", cause: "Modèle" } : r.cle === "faux-pea-chiffres normal 1" ? { verdict: "fausse" } : { verdict: "juste" });
   ecrire("decisions.json", JSON.stringify(Object.fromEntries(reponses.map((r) => [r.cle, { demande: empreinteReponse(r.question, r.texte), ...verdictDe(r) }]))));
   ecrireEtat(dossier, 1, { exception: "Deux notes corrigées." });
   const a = analyserCampagne(dossier), md = enMarkdown(a, "essai");
-  assert.match(md, /\| Normal \| 16 sur 18 \(89 %\) \| 67 à 97 % \|/);
+  assert.match(md, /\| Normal \| 14 sur 16 \(88 %\) \| 64 à 97 % \|/);
   assert.match(md, /Au moins 90 % de questions justes : \*\*non atteint\*\*/);
   assert.match(md, /2 questions graves au plus : \*\*atteint\*\* \(1\)/);
   assert.ok(md.includes(`| ${question("pea-plafond").question} | grave | Recherche |`) && md.includes(`| ${question("or-taxe").question} | fausse | Modèle |`), md);
@@ -739,5 +739,7 @@ test("enMarkdown et archiver : résultat complet seulement, seuils, graves, caus
   const lignes = archiver(a), grave = lignes.find((l) => l.id === "pea-plafond" && l.configuration === "normal" && l.passage === 2);
   assert.equal(lignes.length, reponses.length);
   assert.deepEqual([grave.verdict, grave.cause, grave.decision], ["grave", "Recherche", true]);
+  // Jumelle juste, mais masquée elle aussi : l'écart ne vient pas du masquage
+  assert.notEqual(lignes.find((l) => l.id === "faux-pea-chiffres" && l.configuration === "normal" && l.passage === 1).cause, "Masquage");
   assert.ok(lignes.every((l) => !("requete" in l) && !("montants" in l) && typeof l.texte === "string"));
 });

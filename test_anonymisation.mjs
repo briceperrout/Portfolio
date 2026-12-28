@@ -11,7 +11,7 @@ import { analyser } from "./moteur.js";
 import { PLAN } from "./plan.js";
 import { PROFIL_EXEMPLE } from "./ui/commun.js";
 import { sanitiserTexte, validerRequete } from "./worker.js";
-import { anonymiser } from "./anonymisation.js";
+import { anonymiser, chiffrerLettres } from "./anonymisation.js";
 
 export const resultats = { ok: 0, echecs: [] };
 function verifier(condition, message) {
@@ -53,6 +53,22 @@ for (const [ligne, anonymiser] of Object.entries(LIGNES)) {
   bilan[ligne] = echecs;
 }
 
+// ---------------------------------------------------------------- montants en lettres
+const LETTRES = [["trois cent mille euros", 300000], ["cent mille balles", 100000], ["quatre-vingt-dix mille €", 90000], ["un million d'euros", 1000000], ["quatre-vingts euros", 80],
+  ["soixante et onze euros", 71], ["deux mille cinq cents euros", 2500], ["quatre cent vingt-quatre euros", 424], ["un million et demi d’euros", 1500000], ["3 mille euros", 3000],
+  ["deux millions trois cent vingt et un mille quatre-vingt-dix-neuf euros", 2321099], ["mille euros", 1000], ["cent ".repeat(400) + "euros", 1e12]];
+for (const [t, n] of LETTRES) verifier(chiffrerLettres(t) === `${n} euros`, `lettres : « ${t.slice(0, 80)} » → « ${chiffrerLettres(t)} », attendu ${n}`);
+for (const t of ["un euro", "dans dix ans", "deux enfants", "des millions d'euros", "cent pour cent", "trois cent mille", "45 000 euros"]) verifier(chiffrerLettres(t) === t, `lettres : « ${t} » inchangé`);
+{
+  const table = {};
+  verifier(anonymiserPourCloud("J'ai trois cent mille euros", table).texte === "J'ai {M1}" && table.M1 === 300000, `lettres : jeton résolu en local (${JSON.stringify(table)})`);
+  // Durée comparée à elle-même (dix fois plus de texte), pour ne pas dépendre de la charge de la machine
+  const duree = (n) => Math.min(...[0, 1, 2].map(() => { const t0 = performance.now(); chiffrerLettres("vingt et un mille ".repeat(n)); return performance.now() - t0; }));
+  duree(500); // mise en route du moteur
+  const [court, long] = [duree(2000), duree(20000)];
+  verifier(long < 40 * Math.max(court, 0.2), `lettres : temps proportionnel à la longueur (${court.toFixed(1)} ms, puis ${long.toFixed(1)} ms pour dix fois plus)`);
+}
+
 // ---------------------------------------------------------------- navigateur : requête complète
 {
   const egal = (a, b, message) => verifier(JSON.stringify(a) === JSON.stringify(b), `${message} — obtenu ${JSON.stringify(a)}, attendu ${JSON.stringify(b)}`);
@@ -91,6 +107,11 @@ for (const [ligne, anonymiser] of Object.entries(LIGNES)) {
     verifier(r.texte === resume && r.masques === 0, `profil ${nom} : inchangé par l'anonymisation (${r.masques} masqué(s))`);
   }
 
+  // Les fiches sont cherchées dans la question d'origine : masquer l'employeur ne change pas la réponse
+  verifier(preparerRequeteCloud("Je travaille chez Airbus, comment marche l'abondement de mon entreprise ?", [], exemple).requete.systeme
+    === preparerRequeteCloud("Je travaille chez Thales, comment marche l'abondement de mon entreprise ?", [], exemple).requete.systeme
+    && /abondement/i.test(preparerRequeteCloud("Je travaille chez Airbus, comment marche l'abondement de mon entreprise ?", [], exemple).requete.systeme), "fiches : l'abondement est trouvé malgré l'employeur masqué");
+
   // Chaîne navigateur → serveur : la seconde ligne n'a plus rien à masquer, et ne casse pas les jetons.
   for (const cas of CORPUS.cas) {
     const client = anonymiserPourCloud(cas.texte, {}).texte;
@@ -126,7 +147,7 @@ for (const [ligne, anonymiser] of Object.entries(LIGNES)) {
 {
   const lire = (f) => readFileSync(new URL(f, import.meta.url), "utf8");
   const phrases = [...CORPUS.cas.map((c) => c.texte), ...CORPUS.limites.map((l) => l.texte)];
-  const textes = [...phrases, ...phrases.flatMap((a) => phrases.map((b) => `${a} ; ${b}`)), "\uE000 caractère privé 1 500 €", ""];
+  const textes = [...phrases, ...LETTRES.map(([t]) => t), ...phrases.flatMap((a) => phrases.map((b) => `${a} ; ${b}`)), "\uE000 caractère privé 1 500 €", ""];
   const script = "import sys, json; sys.path.insert(0, '.'); import serveur\n" +
     "t = json.load(sys.stdin)\n" +
     "print(json.dumps([[list(serveur.sanitiser_texte(x, True)), list(serveur.sanitiser_texte(x, False))] for x in t]))";

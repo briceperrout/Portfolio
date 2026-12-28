@@ -17,7 +17,7 @@ import { detecterAlertes } from "./alertes.js";
 import { creditsMensuelsDe } from "./credits.js";
 import { NIVEAUX, INFOS_NIVEAUX, visible, reglagesAvancesActifs, niveauLePlusBas, nomVue, nomCourt, libelleOnglet, suiteVue, texteAuNiveau, niveauAProposer } from "./niveaux.js";
 
-import { $, estAffiche, confirmer, suivreSauvegarde, ouvrirPli, poserCle, suivrePlis, methode, garderFocus, surveillerTableaux, collerPonctuation, clone, lire, ecrire, fusion, memo, cleProfilCourant, horsSauvegarde, keur, etat, echapper, DEPART_DEFAUT, PTZ_DEFAUT, SUCCESSION_DEFAUT, PROFIL_EXEMPLE, PROFIL_VIDE, proches, cle, docCourant, icone, changerIcone, GEOM, majGeometrie, graduation, repereAge, ORDRE, COULEUR, COULEUR_FAMILLE, TYPES_EV, validerProfil, migrerPlan, decrireCorrections, mettreDeCoteIllisibles, copiesIllisibles, verifierNombre, BORNES_PROFIL } from "./ui/commun.js";
+import { $, estAffiche, confirmer, suivreSauvegarde, ouvrirPli, poserCle, suivrePlis, methode, garderFocus, surveillerTableaux, collerPonctuation, clone, lire, ecrire, fusion, memo, cleProfilCourant, horsSauvegarde, keur, etat, echapper, DEPART_DEFAUT, PTZ_DEFAUT, SUCCESSION_DEFAUT, PROFIL_EXEMPLE, PROFIL_VIDE, proches, cle, docCourant, icone, changerIcone, GEOM, majGeometrie, graduation, repereAge, ORDRE, COULEUR, COULEUR_FAMILLE, TYPES_EV, validerProfil, validerPlan, decrireCorrections, mettreDeCoteIllisibles, copiesIllisibles, verifierNombre, BORNES_PROFIL } from "./ui/commun.js";
 import { monterSaisie, lireSaisieNumerique, saisieNumerique, brutDe, uniteDe, bornesDe } from "./ui/saisie.js";
 import { monterDonnees, exporterDonnees, rendreEtatSauvegarde } from "./ui/donnees.js";
 import { donneesBrutes } from "./ui/secours.js";
@@ -84,6 +84,16 @@ export function signalerCorrections(corrections) {
   b.replaceChildren(texte, masquer, details);
 }
 
+/** Réglages du plan remplacés à la lecture (fichier, autre appareil, stockage abîmé) : annoncés dans « Mon plan ». */
+function signalerCorrectionsPlan(corrections) {
+  const el = $("#plan-corrections"), n = corrections.length;
+  if (!el) return;
+  el.hidden = !n;
+  el.textContent = n ? `⚠︎ ${n > 1 ? `${n} réglages illisibles ont été remplacés` : "1 réglage illisible a été remplacé"} par la valeur du plan par défaut. Vérifie tes réglages.` : "";
+}
+// Mêmes signes que validerPlan refuse ou remplace : un texte saisi ici se relit à l'identique
+const sansBalise = (t) => t.replace(/</g, "‹").replace(/>/g, "›").replace(/"/g, "”");
+
 // Bandeau des profils illisibles : affiché tant qu'une copie n'a pas été masquée (la copie, elle, reste)
 function signalerIllisibles() {
   const b = $("#bandeau-illisible");
@@ -91,7 +101,7 @@ function signalerIllisibles() {
   try { copies = copiesIllisibles(localStorage); } catch { /* stockage bloqué : rien à signaler */ }
   const masquees = memo.get("illisible-masque") ?? [];
   if (!b || (!SAUVETAGE.echec && copies.every((k) => masquees.includes(k)))) return;
-  $("#illisible-texte").textContent = "⚠︎ Des données enregistrées dans ce navigateur (profils ou scénarios) sont illisibles. " + (SAUVETAGE.echec
+  $("#illisible-texte").textContent = "⚠︎ Des données enregistrées dans ce navigateur (profils, plan ou scénarios) sont illisibles. " + (SAUVETAGE.echec
     ? "Le stockage est plein : télécharge tes données maintenant, aucun profil ne sera enregistré d'ici là."
     : "Rien n'a été effacé : une copie est gardée, télécharge-la pour la mettre à l'abri.")
     + (SAUVETAGE.recupere ? " Le profil affiché a été retrouvé, sans ses relevés du Suivi : il s'appelle maintenant « Profil récupéré »." : "");
@@ -1489,8 +1499,8 @@ $("#reglages").addEventListener("input", (e) => {
     if (brut === undefined) return;
   }
   if (el.dataset.coche) ecrire(plan, el.dataset.chemin, el.checked);
-  else if (el.dataset.texte) ecrire(plan, el.dataset.chemin, el.value.trim());
-  else if (el.dataset.liste) ecrire(plan, el.dataset.chemin, el.value.split(",").map((x) => x.trim()).filter(Boolean));
+  else if (el.dataset.texte) ecrire(plan, el.dataset.chemin, sansBalise(el.value.trim()));
+  else if (el.dataset.liste) ecrire(plan, el.dataset.chemin, sansBalise(el.value).split(",").map((x) => x.trim()).filter(Boolean));
   else if (el.dataset.chemin) ecrire(plan, el.dataset.chemin, brut === null && !el.dataset.vide ? 0 : brut);
   else if (el.dataset.palier) {
     const p = plan.paliers[+el.dataset.palier];
@@ -1541,8 +1551,10 @@ $("#btn-enregistrer").addEventListener("click", async () => {
       await etat.db.doc("plan/actuel").set({ plan: clone(etat.brouillon), majLe });
       etat.source = "partage";
     } else {
-      memo.set("planLocal", { plan: etat.brouillon, majLe });
-      etat.source = "local";
+      // Plan identique à celui du site : rien de personnel à garder, il suivra ses mises à jour (null daté : le retour se propage aux autres appareils)
+      const parDefaut = JSON.stringify(etat.brouillon) === JSON.stringify(PLAN);
+      if (!memo.set("planLocal", { plan: parDefaut ? null : etat.brouillon, majLe })) throw { code: "stockage du navigateur plein ou bloqué" };
+      etat.source = parDefaut ? "defaut" : "local";
     }
     etat.reference = clone(etat.brouillon); etat.majLe = majLe;
     $("#info-droits").textContent = etat.db ? "Enregistré. Tes proches voient ce plan." : "Enregistré dans ce navigateur.";
@@ -1614,11 +1626,32 @@ window.addEventListener("hashchange", () => { ouvrirLienPartage(); rendreVue(); 
 
 // ---------------------------------------------------------------- chargement du plan enregistré
 function appliquerPlanEnregistre(doc, source) {
-  const plan = migrerPlan(doc.plan);
+  const { plan, corrections } = validerPlan(doc.plan);
+  signalerCorrectionsPlan(corrections);
   const etaitModifie = modifie();
   etat.reference = plan; etat.source = source; etat.majLe = doc.majLe;
   if (!etaitModifie) { etat.brouillon = clone(plan); rendreReglages(); }
   apresChangementPlan();
+}
+
+/** Plan personnalisé enregistré sur cet appareil, ou null (plan par défaut, plan partagé par son auteur, lien partagé). */
+export const planPersonnel = () => { const l = etat.db || etat.partage ? null : memo.get("planLocal"); return l?.plan ? l : null; };
+/** Relit le plan enregistré : après un import ou une synchronisation. Des réglages en cours de modification restent à l'écran. */
+export function rechargerPlan() {
+  if (etat.db) return;
+  const local = memo.get("planLocal");
+  if (local?.plan) appliquerPlanEnregistre(local, "local");
+  else appliquerPlanEnregistre({ plan: clone(PLAN), majLe: null }, "defaut");
+  rendreStatut();
+}
+/** Enregistre un plan importé à la place du plan actuel, réglages non enregistrés compris ; false si le navigateur refuse l'écriture. */
+export function remplacerPlan(brut) {
+  const { plan, corrections } = validerPlan(brut);
+  if (etat.db || !memo.set("planLocal", { plan, majLe: new Date().toISOString() })) return false;
+  etat.brouillon = clone(etat.reference); // rien « en cours » : le plan importé prend la place
+  rechargerPlan();
+  signalerCorrectionsPlan(corrections); // le plan écrit est déjà corrigé : sa relecture n'a plus rien à signaler
+  return true;
 }
 
 async function brancherStockage() {
@@ -1656,7 +1689,7 @@ async function brancherStockage() {
       // Rien de partagé : reprendre un plan enregistré auparavant dans ce navigateur
       const local = memo.get("planLocal");
       if (local?.plan && !modifie() && etat.auteur) {
-        etat.brouillon = migrerPlan(local.plan); rendreReglages();
+        etat.brouillon = validerPlan(local.plan).plan; rendreReglages();
         $("#info-droits").textContent = "Plan retrouvé dans ce navigateur : enregistre-le pour que tes proches le voient.";
       }
       apresChangementPlan();

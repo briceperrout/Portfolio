@@ -119,7 +119,8 @@ const AVEC_CAUSE = ["normal", "approfondi"]; // ailleurs, les extraits sont reti
 
 /** Cause d'une réponse non juste : celle des décisions, sinon celle que le code propose. */
 function causeDe({ reponses, verdicts, decisions }, { cle: c, question: q, ligne }) {
-  const jumelles = reponses.filter((r) => r.question.id === q.paire && r.ligne.configuration === ligne.configuration);
+  // Une jumelle masquée elle aussi (montants en lettres, depuis décembre 2026) ne dit rien de l'effet du masquage
+  const jumelles = reponses.filter((r) => r.question.id === q.paire && r.ligne.configuration === ligne.configuration && !estMasquee(r.question.question));
   return decisions[c]?.cause ?? proposerCause(q, verifierReponse(q, ligne), jumelles.length > 0 && jumelles.every((r) => verdicts.get(r.cle) === "juste"));
 }
 
@@ -184,7 +185,7 @@ export function enMarkdown(a, campagne) {
     "## Scores", "",
     "| Mode | Questions justes | Marge à 95 % | Déjà connues | Nouvelles | Montant masqué | Graves |", "|---|---|---|---|---|---|---|", ...lignes, "",
     "- **Déjà connues** : elles ont servi à corriger l'assistant avant la campagne, leur score est donc flatteur. Les **nouvelles** disent mieux ce qu'il vaut.",
-    "- **Montant masqué** : l'application cache les montants écrits en chiffres avant l'envoi à l'IA. Ces questions sont comptées à part, hors de la première colonne.",
+    "- **Montant masqué** : l'application cache les montants, en chiffres comme en lettres, avant l'envoi à l'IA. Ces questions sont comptées à part, hors de la première colonne.",
     "- **IA sans les fiches** : les extraits des fiches sont retirés de la demande, pour mesurer ce qu'ils apportent.", "",
     "## Erreurs graves", "", "Une réponse est grave si elle est fausse, affirmée sans réserve, et peut coûter de l'argent ou un droit.", "", ...(graves.length ? graves : ["Aucune."]), "",
     "## Questions non justes et causes", "",

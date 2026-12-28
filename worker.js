@@ -18,11 +18,10 @@
 //                        10 créations de groupe par jour et par réseau (QuotaIA, empreinte salée, 429 « creations_excessives »).
 //    GET  /api/taux    → taux de change du jour de la BCE (USD, CAD, CHF, GBP ; 1 EUR = x devise) :
 //                        { date, source: "BCE", base: "EUR", taux }. Donnée publique, aucune donnée utilisateur transmise,
-//                        pas de Turnstile ; mis en cache 6 h. Échec amont : 502 « taux indisponibles ».
+//                        mise en cache 6 h. Échec amont : 502 « taux indisponibles ».
 //
 //  Secrets (jamais dans le code, jamais côté navigateur) :
 //    wrangler secret put OPENAI_API_KEY
-//    wrangler secret put TURNSTILE_SECRET_KEY      (optionnel : active la vérification Turnstile)
 //  Variables (wrangler.toml → [vars]) :
 //    OPENAI_MODEL_CHAT        défaut « gpt-5.4-mini »
 //    OPENAI_MODEL_REASONING   défaut « gpt-6.1-sol »
@@ -506,28 +505,6 @@ function origineOk(request, env, { exiger = false } = {}) {
   return origine === new URL(request.url).origin || (!!env.ALLOWED_ORIGIN && origine === env.ALLOWED_ORIGIN);
 }
 
-async function turnstileOk(request, env) {
-  if (!env.TURNSTILE_SECRET_KEY) return true;
-  const jeton = request.headers.get("X-Turnstile-Token");
-  if (!jeton) return false;
-  const f = new FormData();
-  f.append("secret", env.TURNSTILE_SECRET_KEY);
-  f.append("response", jeton);
-  const ip = request.headers.get("CF-Connecting-IP");
-  if (ip) f.append("remoteip", ip);
-  try {
-    const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: f });
-    const rep = await r.json();
-    if (rep.success !== true) return false;
-    if (rep.hostname) {
-      const attendus = [new URL(request.url).hostname];
-      try { if (env.ALLOWED_ORIGIN) attendus.push(new URL(env.ALLOWED_ORIGIN).hostname); } catch { /* ALLOWED_ORIGIN invalide */ }
-      return attendus.includes(rep.hostname);
-    }
-    return true;
-  } catch { return false; }
-}
-
 /** Limite de débit sous la clé `cle` : liaison Cloudflare Rate Limiting si présente, sinon `repli()` (compteur mémoire par isolat). */
 async function debitDepasse(liaison, cle, repli) {
   if (liaison?.limit) {
@@ -608,7 +585,6 @@ async function chat(request, env, ctx) {
   if (!cle) throw new ErreurAPI(503, "no_key");
   const ip = request.headers.get("CF-Connecting-IP") || null;
   if (await debitDepasse(env.LIMITE_CHAT, ip ? prefixeReseau(ip) : null, limiteAtteinte)) throw new ErreurAPI(429, "trop_de_requetes");
-  if (!(await turnstileOk(request, env))) throw new ErreurAPI(403, "turnstile");
   const donnees = validerRequete(payload);
 
   // Réservation atomique avant l'appel : consommé + réservé + majorant ≤ plafond, même pour des requêtes simultanées.
@@ -729,7 +705,6 @@ async function sync(request, env, id) {
     if (brut === null) throw new ErreurAPI(404, "introuvable");
     return new Response(brut, { status: 200, headers: { ...ENTETES, "Content-Type": "application/json; charset=utf-8" } });
   }
-  if (!(await turnstileOk(request, env))) throw new ErreurAPI(403, "verification_refusee");
   if (request.method === "DELETE") {
     await env.SYNC_KV.delete(cle);
     return json(200, { ok: true });

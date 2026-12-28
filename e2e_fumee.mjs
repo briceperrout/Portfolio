@@ -757,6 +757,63 @@ try {
     await ctx.close();
   }
 
+  // « Mon plan » personnalisé : dans la sauvegarde, et repris à l'import seulement si on le demande
+  {
+    const c = "plan sauvegardé";
+    const { ctx, page } = await nouvellePage(browser, "avance", c);
+    await page.goto(`${BASE}/#mon-plan`, { waitUntil: "load" });
+    await page.waitForSelector("#lien-plan", { state: "visible" });
+    const lirePlan = () => page.evaluate(async () => {
+      const { etat, memo } = await import(new URL("ui/commun.js", document.baseURI).href);
+      return { ecran: etat.brouillon.hypotheses.rendements.bourse, enregistre: memo.get("planLocal")?.plan?.hypotheses.rendements.bourse ?? null, libelle: etat.brouillon.classes.bourse.libelle };
+    });
+    const defaut = (await lirePlan()).ecran;
+    await page.click("#lien-plan");
+    await page.click("#btn-deplier-plan");
+    await page.fill("#rd-bourse", "4.2");
+    await page.dispatchEvent("#rd-bourse", "change");
+    await page.click("#btn-enregistrer");
+    await pause(300);
+    verifier((await lirePlan()).enregistre === 4.2, c, `réglage enregistré (${JSON.stringify(await lirePlan())})`);
+    await page.click("#lien-profil");
+    const [telechargement] = await Promise.all([page.waitForEvent("download"), page.click("#btn-export-json")]);
+    const morceaux = [];
+    for await (const m of await telechargement.createReadStream()) morceaux.push(m);
+    const fichier = JSON.parse(Buffer.concat(morceaux).toString("utf8"));
+    verifier(fichier.plan?.plan?.hypotheses?.rendements?.bourse === 4.2 && fichier.format === 2, c, "le fichier exporté contient le plan personnalisé");
+    // Retour au plan par défaut, puis import d'un fichier dont un libellé est piégé
+    await page.click("#lien-plan");
+    await page.click("#btn-defaut");
+    await page.click("#defaut-oui");
+    await page.click("#btn-enregistrer");
+    await pause(300);
+    verifier((await lirePlan()).ecran === defaut && (await lirePlan()).enregistre === null, c, "retour au plan par défaut enregistré");
+    fichier.suivi = null; // ce que l'app écrit pour un profil sans relevé
+    fichier.plan.plan.classes.bourse.libelle = "<img src=x onerror=alert(1)>";
+    const importer = async (remplacer) => {
+      await page.click("#lien-profil");
+      await page.setInputFiles("#fichier-import", { name: "plan.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(fichier)) });
+      await page.waitForSelector("#import-plan");
+      if (remplacer) await page.check("#import-plan");
+      else verifier(!/illisible/.test((await page.textContent("#msg-donnees")) ?? ""), c, "sauvegarde sans relevé : son Suivi n'est pas dit illisible");
+      await page.click("#btn-import-ok");
+      await pause(500);
+      return (await page.textContent("#msg-donnees")) ?? "";
+    };
+    const sans = await importer(false);
+    verifier((await lirePlan()).ecran === defaut && /n'ont pas changé/.test(sans), c, `case non cochée : le plan actuel est gardé (« ${sans} »)`);
+    const avec = await importer(true), apres = await lirePlan();
+    verifier(apres.ecran === 4.2 && apres.enregistre === 4.2 && /réglages du plan aussi/.test(avec), c, `case cochée : le plan du fichier est repris (« ${avec} », ${JSON.stringify(apres)})`);
+    verifier(!apres.libelle.includes("<"), c, `libellé piégé remplacé (« ${apres.libelle} »)`);
+    await page.click("#lien-plan");
+    verifier(/1 réglage illisible/.test(await page.innerText("#plan-corrections")), c, "réglage remplacé annoncé dans « Mon plan »");
+    await page.reload({ waitUntil: "load" });
+    await page.waitForSelector("#lien-plan", { state: "visible" });
+    await pause(300);
+    verifier((await lirePlan()).ecran === 4.2, c, "le plan importé est relu à l'ouverture suivante");
+    await ctx.close();
+  }
+
   // Import d'un relevé (ui/import-releve.js) : Suivi (fichier OFX, libellé à rattacher, mois du relevé) puis Profil (CSV de néobanque,
   // réglage mémorisé, application puis annulation). Le fichier ne quitte pas le navigateur : aucune requête pendant l'import.
   {
@@ -1526,6 +1583,58 @@ try {
     await ctx.close();
   }
 
+  // Deux appareils : « Mon plan » suit, et un profil modifié des deux côtés garde ses deux versions
+  {
+    const c = "synchro : deux appareils";
+    const ouvrir = async (niveau, donnees) => {
+      const { ctx, page } = await nouvellePage(browser, niveau, c, null, donnees);
+      await page.goto(`${BASE}/#mon-profil`, { waitUntil: "load" });
+      await page.waitForSelector("#bloc-synchro button", { state: "visible" });
+      const synchroniser = async () => { await page.click("#lien-profil"); await page.click("#btn-sync-maintenant"); await attendre(page, () => /Synchronisé|impossible|Trop|Limite|Serveur/.test(document.querySelector("#msg-synchro")?.textContent || "")); };
+      const changerAge = async (age) => { await page.fill('[data-p="age"]', String(age)); await page.dispatchEvent('[data-p="age"]', "change"); await pause(1600); };
+      return { ctx, page, synchroniser, changerAge };
+    };
+    const A = await ouvrir("avance", { "local-profils": { e2e: { nom: "Alice", profil: { age: 40, ageSaisiLe: new Date().toISOString().slice(0, 7) }, majLe: "2026-11-01T00:00:00Z" } }, "profil-courant": { col: "profils", id: "e2e" } });
+    await A.page.click("#btn-sync-activer");
+    await A.page.waitForSelector("#sync-lien-copie");
+    const lien = await A.page.inputValue("#sync-lien-copie");
+    await A.page.click("#lien-plan");
+    await A.page.click("#btn-deplier-plan");
+    await A.page.fill("#rd-bourse", "4.2");
+    await A.page.dispatchEvent("#rd-bourse", "change");
+    await A.page.click("#btn-enregistrer");
+    await A.synchroniser();
+    const B = await ouvrir("intermediaire", {});
+    await B.page.fill("#sync-lien", lien);
+    await B.page.click("#btn-sync-rejoindre");
+    const rendement = () => B.page.evaluate(async () => (await import(new URL("ui/commun.js", document.baseURI).href)).etat.brouillon.hypotheses.rendements.bourse);
+    await B.page.waitForSelector("#btn-sync-maintenant");
+    await pause(500);
+    verifier((await rendement()) === 4.2, c, `le plan de l'autre appareil est repris et appliqué (${await rendement()})`);
+    await B.page.selectOption("#sel-profil", "profils:e2e");
+    await A.changerAge(41);
+    await B.changerAge(42);
+    await A.synchroniser();
+    await B.synchroniser();
+    const avis = (await B.page.isVisible("#avis-synchro")) ? await B.page.innerText("#avis-synchro") : "";
+    verifier(/sur deux appareils/.test(avis) && /Alice \(copie du \d\d\/\d\d\)/.test(avis), c, `conflit annoncé (« ${avis} »)`);
+    await controlerAxe(B.page, `${c} / conflit`);
+    await A.synchroniser();
+    for (const [nom, X] of [["A", A], ["B", B]]) {
+      const noms = (await X.page.locator("#sel-profil option").allInnerTexts()).filter((t) => /Alice/.test(t));
+      const age = await X.page.inputValue('[data-p="age"]');
+      verifier(noms.length === 2 && age === "42", c, `appareil ${nom} : deux versions, la plus récente ouverte (${JSON.stringify(noms)}, ${age} ans)`);
+    }
+    await B.page.click("#btn-sync-avis");
+    verifier(!(await B.page.isVisible("#avis-synchro")), c, "avis masqué une fois lu");
+    await B.synchroniser();
+    verifier(!(await B.page.isVisible("#avis-synchro")), c, "avis non répété à la synchronisation suivante");
+    const code = lien.split("#sync=")[1];
+    await A.page.evaluate(async (k) => { const m = await import(new URL("sync.js", document.baseURI).href); await m.effacerDistant(k); }, code);
+    await A.ctx.close();
+    await B.ctx.close();
+  }
+
   // Synchro avec PIN (audit 4.7) : le PIN n'est jamais écrit dans localStorage ; la clé dérivée, non exportable et gardée
   // dans IndexedDB, suffit après un rechargement ; un ancien réglage { code, pin } perd son PIN à la première synchro réussie
   {
@@ -1594,6 +1703,11 @@ try {
     for (const x of [A, B]) { await x.page.goto(`${BASE}/#mon-profil`, { waitUntil: "load" }); await x.page.waitForSelector("#btn-sync-maintenant", { state: "attached", timeout: 15000 }); await synchroniser(x.page); }
     await synchroniser(A.page);
     for (const [nom, x] of [["A", A], ["B", B]]) verifier((await lire(x.page)).profils.p1?.suivi.releves.map((r) => r.date).join() === "2026-07,2026-08,2026-09", c, `appareil ${nom} : les relevés des deux appareils sont réunis`);
+    // Le profil ouvert, que personne n'a touché, garde sa date : sinon il reviendrait après sa suppression, ou en copie
+    for (const [nom, x] of [["A", A], ["B", B]]) { const { profils } = await lire(x.page); verifier(profils.p2?.majLe === "2026-10-01T00:00:00Z" && Object.keys(profils).length === 2, c, `appareil ${nom} : profil ouvert sans y toucher, date inchangée et aucune copie (${profils.p2?.majLe}, ${Object.keys(profils).join()})`); }
+    // Une vraie saisie, elle, est enregistrée et arrive sur l'autre appareil, où le profil est ouvert aussi
+    await B.page.fill("#p-age", "41"); await B.page.press("#p-age", "Tab"); await synchroniser(B.page); await synchroniser(A.page);
+    verifier((await lire(A.page)).profils.p2?.profil.age === 41 && (await A.page.inputValue("#p-age")) === "41", c, `âge changé sur B, affiché sur A (${await A.page.inputValue("#p-age")})`);
     await A.page.click("#act-supprimer"); await A.page.click("#suppr-oui"); await pause(500);
     verifier(!(await lire(A.page)).profils.p2, c, "profil supprimé sur l'appareil A");
     await synchroniser(A.page); await synchroniser(B.page); await synchroniser(A.page);

@@ -53,6 +53,10 @@ cru sur parole, ou `o3` remplacé par le modèle rapide sans qu'on le voie.
 (masquée) puis en lettres (visible). L'écart entre les deux mesure l'effet du masquage. Les 5 autres portent sur un taux
 ou une durée. Il y a donc 10 questions masquées et 90 qui comptent pour le seuil de 90 %.
 
+> **Depuis le 28/12/2026**, l'application masque aussi les montants écrits en lettres : les deux questions d'une paire sont masquées.
+> L'écart entre elles ne mesure plus l'effet du masquage, et la cause « Masquage » n'est plus proposée pour elles. Une nouvelle
+> campagne compte 20 questions masquées et 80 pour le seuil (72 justes au moins). Les résultats publiés avant gardent leur règle.
+
 **Mots qui activent `o3` [Claude]** : 10 questions au plus en contiennent. Elles sont présentées à part.
 
 Chaque question est une entrée de `eval/questions.json` :
