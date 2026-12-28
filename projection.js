@@ -408,6 +408,9 @@ function mensualiteCredit(plan, pret, duree) {
 
 // Ce qu'il faut prendre sur les placements chaque mois à la retraite (euros d'aujourd'hui) :
 // revenu voulu moins la retraite publique, à partir de l'âge où elle est versée
+// L'argent dure si aucune année de retraite ne laisse un besoin ou une dépense sans argent pour le payer (`insuffisant`, posé par simuler).
+// Des placements épuisés ne suffisent pas à échouer : la retraite publique peut couvrir le besoin à elle seule.
+const manqueDans = (points) => points.find((p) => p.insuffisant) ?? null;
 const besoinA = (r, age) => Math.max(0, (r.revenu ?? 0) - (age >= (r.agePension ?? 0) ? r.pension ?? 0 : 0));
 
 export { fluxLocatif } from "./locatif.js";
@@ -616,6 +619,11 @@ function simuler(plan, profil, { achat, gauss, detail, per, retraite = null, cho
       // Dépense plus grande que l'épargne de l'année : prise sur les placements au prorata
       const tot = somme(v), out = Math.min(tot, -ep);
       if (tot > 0) { const k = (tot - out) / tot; for (const c of classes) { v[c] *= k; base[c] *= k; } if (registre) echellePoches(registre, k, true); }
+      // À la retraite, ce que la pension laisse au-delà du revenu voulu paie d'abord le reste (l'épargne d'un retraité est déjà dans ep)
+      if (retraite && age >= retraite.age) {
+        const surplus = 12 * Math.max(0, (age >= (retraite.agePension ?? 0) ? retraite.pension ?? 0 : 0) - (retraite.revenu ?? 0) - (retraite.epargne ?? 0)) * indiceInflation(y);
+        if (-ep - out > surplus + 1) point.insuffisant = true;
+      }
       verse -= out; ep = 0;
     }
     v.securite += ep;
@@ -654,6 +662,7 @@ function simuler(plan, profil, { achat, gauss, detail, per, retraite = null, cho
       };
       const res = planifierRetraits(registre, net, ctx, strategie);
       registre = res.registre;
+      if (res.insuffisant) point.insuffisant = true;
       // Sortie des classes : brut retiré moins le surplus réinvesti. L'or physique est gardé (pour la transmission) :
       // on vend d'abord le reste, l'or seulement en dernier recours
       const ordre = garderOr ? [classes.filter((c) => c !== "or"), ["or"]] : [classes];
@@ -671,7 +680,7 @@ function simuler(plan, profil, { achat, gauss, detail, per, retraite = null, cho
       if (detail) {
         point.ecartRegistre = Math.max(ecart, ecart2);
         point.retraits = res.retraits; point.impotRetraits = res.impots; point.brutRetraits = res.brut;
-        point.avAvant70 = registre.av.avant70.valeur; point.insuffisant = res.insuffisant;
+        point.avAvant70 = registre.av.avant70.valeur;
         // Part du patrimoine emportée par les impôts dus au décès sur les gains latents (hors droits de succession : voir droitsSuccession*)
         const totalFin = totalRegistre(registre);
         point.tauxDeces = totalFin > 0 ? impotsAuDeces(registre, prelevementsAn(y)) / totalFin : 0;
@@ -966,18 +975,18 @@ export function projeter(planSaisi, profilSaisi, { inclureAchat = true, prolonge
     const dernier = central.length - 1;
     const infl = (plan.hypotheses.inflation ?? 0) / 100;
     const reel = (v, i) => v / Math.pow(1 + infl, i);
-    const tient = chemins.filter((c) => c[dernier].financier > 0.5).length / n;
+    const tient = chemins.filter((c) => !manqueDans(c)).length / n;
     const transmet = chemins.filter((c) => c[iR].financier > 0 && reel(c[dernier].financier, dernier) >= reel(c[iR].financier, iR)).length / n;
     let preserve = null, consomme = null;
     if (analyseRetraite && !legere) {
       const essai = (revenu) => simuler(plan, profil, { achat, per, retraite: { ...retraite, revenu }, fiscF });
       const chercher = (ok) => { let bas = 0, haut = 50000; for (let k = 0; k < 24; k++) { const m = (bas + haut) / 2; if (ok(essai(m))) bas = m; else haut = m; } return bas; };
       preserve = chercher((pts) => reel(pts[dernier].financier, dernier) >= reel(pts[iR].financier, iR));
-      consomme = chercher((pts) => pts[dernier].financier > 0.5);
+      consomme = chercher((pts) => !manqueDans(pts));
     }
     ret = { ...PR, iR, dernier, probaDure: tient, probaTransmet: transmet,
       revenuPreserve: preserve, revenuConsomme: consomme,
-      epuiseA: central.find((p, i) => i > iR && p.financier <= 0.5)?.age ?? null };
+      epuiseA: central.find((p, i) => i > iR && p.financier <= 0.5)?.age ?? null, manqueA: manqueDans(central)?.age ?? null };
   }
   return { central, eventail, achat, per, simulations: n, achatsRates, retraite: ret, decumulation };
 }
@@ -990,7 +999,7 @@ export function projeterCentral(planSaisi, profilSaisi, { inclureAchat = true, f
   const dernier = central.length - 1;
   const ret = iR >= 0 && iR < dernier
     ? { ...PR, iR, dernier, probaDure: null, probaTransmet: null, revenuPreserve: null, revenuConsomme: null,
-        epuiseA: central.find((p, i) => i > iR && p.financier <= 0.5)?.age ?? null }
+        epuiseA: central.find((p, i) => i > iR && p.financier <= 0.5)?.age ?? null, manqueA: manqueDans(central)?.age ?? null }
     : null;
   return { central, iR, dernier, achat, per, eventail: null, simulations: 0, achatsRates: 0, retraite: ret, decumulation };
 }
@@ -1002,7 +1011,7 @@ export function capitalNecessaire(planSaisi, profilSaisi, { inclureAchat = true 
   const { profil, plan, achat, per, iR, retraite, central } = centralEtRetraite(planSaisi, profilSaisi, { inclureAchat });
   const dernier = central.length - 1;
   if (!(iR >= 0 && iR < dernier) || !(central[iR].financier > 0)) return null;
-  const dure = (f) => simuler(plan, profil, { achat, per, retraite: { ...retraite, facteurCapital: f } })[dernier].financier > 0.5;
+  const dure = (f) => !manqueDans(simuler(plan, profil, { achat, per, retraite: { ...retraite, facteurCapital: f } }));
   let bas = 0, haut = 1;
   while (!dure(haut)) { bas = haut; haut *= 2; if (haut > 64) return null; }
   for (let k = 0; k < 22; k++) { const m = (bas + haut) / 2; if (dure(m)) haut = m; else bas = m; }
@@ -1090,17 +1099,17 @@ export function evaluerRetraite(ctx, { age, revenu = ctx.PR.revenu, scenarios = 
   if (!ctx.ordres.has(cle)) ctx.ordres.set(cle, choisirOrdre(plan, profil, { achat, per, retraite: base, infl, iR: iA }));
   const choix = ctx.ordres.get(cle);
   const retraite = { ...base, ordreEtape3: choix.ordre };
-  const juge = (pts) => ({ cap: reel(pts[iA].financier, iA), fin: reel(pts[iF].financier, iF) });
+  const juge = (pts) => ({ dure: !manqueDans(pts), cap: reel(pts[iA].financier, iA), fin: reel(pts[iF].financier, iF) });
   if (!scenarios) {
     const j = juge(choix.points);
-    return { ...j, preserve: j.cap > 0 && j.fin >= j.cap, dure: j.fin > 0.5 };
+    return { ...j, preserve: j.cap > 0 && j.fin >= j.cap, dure: j.dure };
   }
   const gauss = generateur(20261112);
   const correl = preparerCorrelations(plan.hypotheses);
   const res = [];
   for (let k = 0; k < scenarios; k++) res.push(juge(simuler(plan, profil, { achat, gauss, per, retraite, correl })));
   const partPreserve = res.filter((j) => j.cap > 0 && j.fin >= j.cap).length / scenarios;
-  const partDure = res.filter((j) => j.fin > 0.5).length / scenarios;
+  const partDure = res.filter((j) => j.dure).length / scenarios;
   const tri = (k) => res.map((j) => j[k]).sort((a, b) => a - b);
   const q = (k) => quantile(tri(k), 1 - seuil);
   return { partPreserve, partDure, preserve: partPreserve >= seuil, dure: partDure >= seuil, capPessimiste: q("cap"), finPessimiste: q("fin") };
@@ -1315,7 +1324,7 @@ export function fenetresHistoriques(series, longueur, { estimations = {}, bitcoi
 // Rejoue le plan sur chaque fenêtre historique : années de la fenêtre = rendements ET inflation réels, hors fenêtre =
 // hypothèses centrales. Départ : "maintenant" (année 0) ou "retraite" (année du départ à la retraite). Fenêtre tronquée
 // à l'horizon de la projection. Ordre de décumulation = celui choisi pour le scénario central (pas de re-choix par fenêtre).
-// Succès = même critère que la probabilité « le capital dure » : capital > 0,5 € à la fin de la projection.
+// Succès = même critère que la probabilité « l'argent dure » : aucun besoin laissé sans argent (manqueDans).
 // Montants en euros d'aujourd'hui (déflatés par l'indice d'inflation propre à chaque scénario).
 export function backtesterHistorique(planSaisi, profilSaisi, { series, longueur = 30, depart = "retraite", inclureAchat = true, estimations = {} } = {}) {
   if (!Array.isArray(series) || !series.length) throw new Error("backtesterHistorique : `series` (rendements et inflation historiques annuels) est obligatoire.");
@@ -1338,7 +1347,7 @@ export function backtesterHistorique(planSaisi, profilSaisi, { series, longueur 
       debut: f.debut, fin: f.fin, bitcoinSubstitue: f.bitcoinSubstitue, anneesEstimees, anneesUtilisees: L,
       capitalReelFinFenetre: pts[yFin].financier / indice(yFin),
       ageEpuisement: pts.find((pt) => pt.age >= retraite.age && pt.insuffisant)?.age ?? null,
-      succes: pts[dernier].financier > 0.5,
+      succes: !manqueDans(pts),
       inflationMoyenne: L > 0 ? (Math.pow(prod, 1 / L) - 1) * 100 : 0,
       trajectoireReelle: pts.slice(y0, yFin + 1).map((pt, k) => ({ age: pt.age, valeur: pt.financier / indice(y0 + k) })),
     };

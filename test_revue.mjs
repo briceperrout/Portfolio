@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { PLAN } from "./plan.js";
 import { ventesFaites, analyser, comptesBloques, eur, mouvementsDuMois, normaliserFoyer, reequilibrage, achatResidence, repartirEnEnveloppes, tauxGains } from "./moteur.js";
-import { evaluerRetraite, contexteRetraite, parametresRetraite, projeterCentral, impotsReequilibrage } from "./projection.js";
+import { capitalNecessaire, evaluerRetraite, projeter, contexteRetraite, parametresRetraite, projeterCentral, impotsReequilibrage } from "./projection.js";
 import { pensionAutomatique, planifierRetraits, estimerPension, pensionConjointNette } from "./pension.js";
 import { entreeDepuisProfil, reserveAVTransmissible, simulerSuccession } from "./succession.js";
 import { FISCALITE, PFU, TAUX_LIVRETS, enTaux, decomposerSalaire, foyerFiscal, nombreEnfants, impotBareme, pensionsApresImpot, revenuImposablePension } from "./fiscal.js";
@@ -505,4 +505,30 @@ test("retraite : un enfant à charge à 45 ans ne donne plus de part d'impôt vi
 test("retraite : un enfant encore à charge au moment du départ compte pour les premières années", () => {
   const retraite = { age: 64, statutPro: "retraite", epargneMensuelle: 0, placements: { per: 500000, livretA: 20000 } };
   assert.ok(retraits({ ...retraite, enfants: 2, nombreEnfants: 0 })[0] < retraits({ ...retraite, enfants: 0 })[0] - 50);
+});
+
+// ---------------------------------------------------------------- « ta retraite tient » : le besoin est couvert, pas « il reste des placements »
+const retraite = (o = {}, r = {}) => validerProfil({ ...PROFIL_VIDE, age: 70, statutPro: "retraite", salaireNetMensuel: 2500, epargneMensuelle: 0, depensesMensuelles: 1800, placements: { livretA: 500 },
+  retraite: { revenu: 1800, modePension: "manuel", pension: 2500, ...r }, ...o }).profil;
+const verdict = (p) => projeter(PLAN, p, { tirages: 100 }).retraite;
+test("retraite : une pension qui couvre le besoin suffit, même sans aucun placement", () => {
+  for (const placements of [{ livretA: 500 }, {}]) assert.equal(verdict(retraite({ placements })).probaDure, 1);
+  assert.ok(verdict(retraite({ placements: {} })).revenuConsomme > 2490, "revenu possible : au moins la pension");
+});
+test("retraite : un besoin non couvert échoue, une fois les placements épuisés", () => {
+  const R = verdict(retraite({}, { revenu: 3000 })); assert.equal(R.probaDure, 0); assert.equal(R.manqueA, 70, "500 € ne paient pas une année");
+});
+test("retraite : arrêter avant la pension sans de quoi tenir jusque-là échoue, même si la pension suffit ensuite", () => {
+  const p = retraite({ age: 60, statutPro: "stable", placements: { livretA: 10000 } }, { revenu: 1800, ageDepart: 60, pension: 2500, agePension: 64 });
+  assert.equal(verdict(p).probaDure, 0);
+});
+test("retraite : une dépense que ni la pension ni les placements ne paient compte comme un manque", () => {
+  const voiture = (montant) => retraite({ evenements: [{ libelle: "Voiture", type: "depense", age: 80, montant, annees: 1 }] });
+  assert.equal(verdict(voiture(60000)).probaDure, 0); assert.equal(verdict(voiture(5000)).probaDure, 1, "le surplus de pension de l'année la paie");
+});
+test("retraite : même règle pour l'âge de départ, le capital nécessaire et les périodes passées", () => {
+  const p = retraite({ evenements: [{ libelle: "Voiture", type: "depense", age: 80, montant: 5000, annees: 1 }] }); // vide les placements, sans manque
+  assert.equal(evaluerRetraite(contexteRetraite(PLAN, p), { age: 70, scenarios: 50 }).dure, true);
+  assert.equal(evaluerRetraite(contexteRetraite(PLAN, p), { age: 70 }).dure, true);
+  assert.ok(capitalNecessaire(PLAN, p).capital < 1);
 });
