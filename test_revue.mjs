@@ -5,9 +5,9 @@ import assert from "node:assert/strict";
 import { PLAN } from "./plan.js";
 import { ventesFaites, analyser, comptesBloques, eur, mouvementsDuMois, normaliserFoyer, reequilibrage, achatResidence, repartirEnEnveloppes } from "./moteur.js";
 import { evaluerRetraite, contexteRetraite, parametresRetraite, projeterCentral } from "./projection.js";
-import { pensionAutomatique, planifierRetraits } from "./pension.js";
+import { pensionAutomatique, planifierRetraits, estimerPension, pensionConjointNette } from "./pension.js";
 import { simulerSuccession } from "./succession.js";
-import { FISCALITE, PFU, enTaux, decomposerSalaire, foyerFiscal, impotBareme } from "./fiscal.js";
+import { FISCALITE, PFU, enTaux, decomposerSalaire, foyerFiscal, impotBareme, pensionsApresImpot, revenuImposablePension } from "./fiscal.js";
 import { CLE_SUPPRESSIONS, appliquerInstantane, daterSuivi, fusionnerInstantanes } from "./sync.js";
 import { FICHES } from "./fiches.js";
 import { PROFIL_VIDE, validerProfil } from "./ui/commun.js";
@@ -267,4 +267,29 @@ test("Livret Jeune : plafond compté pour les seules personnes de 25 ans ou moin
   assert.equal(place(couple(24, 40)), 1600);
   assert.equal(place(couple(24, 23)), 3200);
   assert.equal(place(couple(40, 41)), 0);
+});
+
+// ---------------------------------------------------------------- impôt des pensions : calculé pour le foyer
+test("pensions : un couple imposé ensemble additionne ses pensions, avec deux parts", () => {
+  const seule = pensionsApresImpot([3000], { commun: false })[0];
+  const [toi, conjoint] = pensionsApresImpot([3000, 0], { commun: true });
+  assert.ok(toi > seule + 50, `à deux ${toi}, seul ${seule}`);
+  assert.equal(conjoint, 0);
+  const impot = impotBareme(revenuImposablePension(48000, { pensionnes: 2 }), 2).impot;
+  for (const x of pensionsApresImpot([2000, 2000], { commun: true })) proche(x, 2000 - impot / 24, 0.01, "moitié de l'impôt chacun");
+  const [a, b] = pensionsApresImpot([3000, 1000], { commun: true });
+  proche((3000 - a) / 3, 1000 - b, 0.01, "impôt au prorata des pensions");
+  assert.deepEqual(pensionsApresImpot([3000, 1000], { commun: false }), [seule, pensionsApresImpot([1000], { commun: false })[0]], "concubins : chacun de son côté");
+  assert.deepEqual(pensionsApresImpot([0, 0], { commun: true }), [0, 0]);
+});
+test("pensions : l'estimation automatique et le tableau détaillé donnent le même montant", () => {
+  const p = (statut, salaire) => profil({ age: 45, salaireNetMensuel: 4500, foyer: { actif: true, statut }, conjoint: { ...PROFIL_VIDE.conjoint, age: 43, salaireNetMensuel: salaire } });
+  for (const [statut, salaire] of [["marie", 0], ["marie", 1800], ["concubin", 1800]]) {
+    const q = p(statut, salaire), auto = pensionAutomatique(PLAN, q);
+    const est = estimerPension(PLAN, q, { ageArret: 64, netConjoint: pensionConjointNette(PLAN, q, 64) });
+    proche(auto.pension - auto.pensionConjoint, est.demande.apres, 5.01, `${statut}, conjoint à ${salaire} €`);
+  }
+  const marie = pensionAutomatique(PLAN, p("marie", 1800)), concubin = pensionAutomatique(PLAN, p("concubin", 1800));
+  assert.ok(marie.pension > concubin.pension, "marié avec des pensions inégales : moins d'impôt");
+  assert.ok(estimerPension(PLAN, p("marie", 0), { ageArret: 64 }).demande.apres > estimerPension(PLAN, profil({ age: 45, salaireNetMensuel: 4500 }), { ageArret: 64 }).demande.apres * 0.99);
 });

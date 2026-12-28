@@ -9,7 +9,7 @@ import { fluxLocatif } from "../projection.js";
 import { FICHES as CONTENU_FICHES } from "../fiches.js";
 import { LEXIQUE } from "../lexique.js";
 import { DEPARTEMENTS, chargerPrix, chargerDepartement, departementCharge, departementDe, prixCharges, estimer, estimerLoyer, libelleCommune, chercherCommunes, codeCommune } from "../immobilier.js";
-import { estimerPension, pensionAutomatique, ageEnTexte } from "../pension.js";
+import { estimerPension, pensionAutomatique, pensionConjointNette, ageEnTexte } from "../pension.js";
 import { decomposerSalaire, foyerFiscal, impotBareme, tauxMarginalEffectif, BAREME, PLAFONDS, PLUS_VALUES_IMMO, LOCATIF, TAUX_LIVRETS, PRELEVEMENTS, enTaux } from "../fiscal.js";
 import { plafondPEREstime, revenuImposableDe, economieInteressement, lepEstime, simulerIndependant, releveDepuisImport } from "../moteur.js";
 import { TYPES_CREDIT, creditsDuProfil, mensualitesConso, prioriserCredits, arbitrerRemboursement } from "../credits.js";
@@ -956,7 +956,7 @@ function afficherEtatsProfil() {
 function estimerPensionProfil() {
   const plan = etat.brouillon, p0 = normaliserProfil(etat.profil), rr = p0.retraite ?? {};
   const ageArret = Number(rr.ageDepart) || Math.max(plan.hypotheses.ageRetraite ?? 64, Math.ceil(Number(p0.age) || 0));
-  const est = estimerPension(plan, p0, { ageDebut: rr.ageDebutCarriere, trimestresDeja: rr.trimestresDeja, ageArret, ageDemande: rr.ageDemande, trimestresEnfants: rr.trimestresEnfants });
+  const est = estimerPension(plan, p0, { ageDebut: rr.ageDebutCarriere, trimestresDeja: rr.trimestresDeja, ageArret, ageDemande: rr.ageDemande, trimestresEnfants: rr.trimestresEnfants, netConjoint: pensionConjointNette(plan, p0, ageArret) });
   return { est, ageArret, montant: pensionAutomatique(plan, p0).pension, age: Math.ceil(est.demande.age) };
 }
 export function majAideRetraite0() {
