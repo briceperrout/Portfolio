@@ -31,18 +31,20 @@ export function compilerRegles(R = REGLES) {
 const DEFAUT = compilerRegles();
 
 const ESPACE = "[ \\u00a0\\u202f\\u2011-]+", NOMBRE_MAX = 1e12;
-/** Motif d'un montant en lettres : nombres (g. 1), « et demi » (g. 2), puis euro(s), € ou balles. « 3 mille » est reconnu aussi. */
+/** Motif d'un montant en lettres : nombres (g. 1), « et demi » (g. 2), puis euro(s), € ou balles (g. 3).
+ * L'unité est facultative dans le motif : une suite de nombres sans unité est lue une seule fois, le temps reste proportionnel au texte. */
 function motifLettres(R) {
   const L = R.bordureListe, mots = Object.keys(R.nombres).sort((a, b) => b.length - a.length).join("|");
   const nombre = `(?:(?:${mots})(?![${L}])|[0-9]{1,3}(?=${ESPACE}(?:mille|millions?|milliards?)(?![${L}])))`;
-  return `(?<![${L}])(?<![0-9][.,])(${nombre}(?:${ESPACE}(?:et${ESPACE})?${nombre})*)(${ESPACE}et${ESPACE}demie?)?(?:${ESPACE}(?:d['’][ ]?|de${ESPACE})?)?(?:euros?|€|balles)(?![${L}])`;
+  return `(?<![${L}])(?<![0-9][.,])(${nombre}(?:${ESPACE}(?:et${ESPACE})?${nombre})*)(?:(${ESPACE}et${ESPACE}demie?)?(?:${ESPACE}(?:d['’][ ]?|de${ESPACE})?)?(euros?|€|balles)(?![${L}]))?`;
 }
 const RE_LETTRES = new RegExp(motifLettres(REGLES), "giu");
 /** @type {Record<string, number>} */
 const NOMBRES = REGLES.nombres;
 /** « trois cent mille euros » → « 300000 euros ». Seulement devant euro(s), € ou balles ; « un euro » seul (exemple général) reste tel quel. */
 export function chiffrerLettres(texte) {
-  return String(texte ?? "").replace(RE_LETTRES, (m, suite, demi) => {
+  return String(texte ?? "").replace(RE_LETTRES, (m, suite, demi, unite) => {
+    if (!unite) return m;
     const mots = suite.toLowerCase().split(/[ \u00a0\u202f\u2011-]+/).filter((x) => x !== "et");
     if ((mots.length === 1 && NOMBRES[mots[0]] === 1 && !demi) || /^(?:millions|milliards)$/.test(mots[0])) return m; // « des millions d'euros » : aucun nombre
     let total = 0, cours = 0, rang = 1, avant = 0;

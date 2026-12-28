@@ -52,9 +52,9 @@ export function monterDonnees() {
       importEnAttente = data;
       const nCorr = validerProfil(data.profil, versionImport(data)).corrections.length, sC = nCorr > 1 ? "s" : "";
       const exporteLe = new Date(data.exporteLe), dateExport = Number.isNaN(exporteLe.getTime()) ? "à une date inconnue" : `le ${exporteLe.toLocaleDateString("fr-FR")}`;
-      const suiviIllisible = data.suivi !== undefined && !suiviImportable(data.suivi);
+      const suiviIllisible = data.suivi != null && !suiviImportable(data.suivi);
       const nReleves = suiviIllisible ? 0 : (data.suivi?.releves?.length ?? 0);
-      $("#msg-donnees").innerHTML = `Fichier de « ${echapper(String(data.nom ?? "profil"))} », exporté ${dateExport} : ${nReleves} relevé(s).${suiviIllisible ? " Son Suivi est illisible : il sera ignoré." : ""}${nCorr ? ` ${nCorr} champ${sC} invalide${sC} y ser${nCorr > 1 ? "ont" : "a"} corrigé${sC}.` : ""} Il remplacera le profil affiché${proches.courant.col === "exemple" ? " (l'Exemple, sans rien enregistrer)" : ""} et ses relevés. ${planImportable(data) ? `<label class="coche"><input type="checkbox" id="import-plan"> Ce fichier contient aussi un plan personnalisé : remplacer mes réglages de « Mon plan » par les siens</label> ` : ""}<button type="button" class="principal" id="btn-import-ok">Remplacer par ce fichier</button> <button type="button" class="lien" id="btn-import-annuler">Annuler</button>`;
+      $("#msg-donnees").innerHTML = `Fichier de « ${echapper(String(data.nom ?? "profil"))} », exporté ${dateExport} : ${nReleves} relevé(s).${suiviIllisible ? " Son Suivi est illisible : il sera ignoré." : ""}${nCorr ? ` ${nCorr} champ${sC} invalide${sC} y ser${nCorr > 1 ? "ont" : "a"} corrigé${sC}.` : ""} Il remplacera le profil affiché${proches.courant.col === "exemple" ? " (l'Exemple, sans rien enregistrer)" : ""} et ses relevés. ${planImportable(data) ? `<label class="coche"><input type="checkbox" id="import-plan"> Ce fichier contient aussi des réglages du plan : remplacer les miens par les siens</label> ` : ""}<button type="button" class="principal" id="btn-import-ok">Remplacer par ce fichier</button> <button type="button" class="lien" id="btn-import-annuler">Annuler</button>`;
     } catch (err) { importEnAttente = null; $("#msg-donnees").textContent = `Import impossible : ${err.message}.`; }
   });
   $("#msg-donnees").addEventListener("click", async (e) => {
@@ -79,8 +79,8 @@ export function monterDonnees() {
     noterSauvegarde(new Date(data.exporteLe)); // le fichier importé est une sauvegarde
     rendreChampsPlacements(); remplirProfil(); apresSaisieProfil(); rendreEtatSauvegarde();
     if (!echecSuivi && !echecPlan) confirmer("Données importées");
-    $("#msg-donnees").textContent = echecSuivi ? `Profil et scénarios importés, mais pas les relevés : enregistrement impossible (${echecSuivi}). Libère de la place dans ce navigateur, puis recommence l'import.` : echecPlan ? "Profil, relevés et scénarios importés, mais pas « Mon plan » : enregistrement impossible. Libère de la place dans ce navigateur, puis recommence l'import."
-      : `Données importées : profil, relevés et scénarios remplacés${avecPlan ? ", « Mon plan » aussi" : planImportable(data) ? ". Tes réglages de « Mon plan » n'ont pas changé" : ""}.`;
+    $("#msg-donnees").textContent = echecSuivi ? `Profil et scénarios importés, mais pas les relevés : enregistrement impossible (${echecSuivi}). Libère de la place dans ce navigateur, puis recommence l'import.` : echecPlan ? "Profil, relevés et scénarios importés, mais pas les réglages du plan : enregistrement impossible. Libère de la place dans ce navigateur, puis recommence l'import."
+      : `Données importées : profil, relevés et scénarios remplacés${avecPlan ? ", réglages du plan aussi" : planImportable(data) ? ". Tes réglages du plan n'ont pas changé" : ""}.`;
   });
 
 }

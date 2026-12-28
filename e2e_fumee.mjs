@@ -788,12 +788,14 @@ try {
     await page.click("#btn-enregistrer");
     await pause(300);
     verifier((await lirePlan()).ecran === defaut && (await lirePlan()).enregistre === null, c, "retour au plan par défaut enregistré");
+    fichier.suivi = null; // ce que l'app écrit pour un profil sans relevé
     fichier.plan.plan.classes.bourse.libelle = "<img src=x onerror=alert(1)>";
     const importer = async (remplacer) => {
       await page.click("#lien-profil");
       await page.setInputFiles("#fichier-import", { name: "plan.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(fichier)) });
       await page.waitForSelector("#import-plan");
       if (remplacer) await page.check("#import-plan");
+      else verifier(!/illisible/.test((await page.textContent("#msg-donnees")) ?? ""), c, "sauvegarde sans relevé : son Suivi n'est pas dit illisible");
       await page.click("#btn-import-ok");
       await pause(500);
       return (await page.textContent("#msg-donnees")) ?? "";
@@ -801,7 +803,7 @@ try {
     const sans = await importer(false);
     verifier((await lirePlan()).ecran === defaut && /n'ont pas changé/.test(sans), c, `case non cochée : le plan actuel est gardé (« ${sans} »)`);
     const avec = await importer(true), apres = await lirePlan();
-    verifier(apres.ecran === 4.2 && apres.enregistre === 4.2 && /«\sMon plan\s» aussi/.test(avec), c, `case cochée : le plan du fichier est repris (« ${avec} », ${JSON.stringify(apres)})`);
+    verifier(apres.ecran === 4.2 && apres.enregistre === 4.2 && /réglages du plan aussi/.test(avec), c, `case cochée : le plan du fichier est repris (« ${avec} », ${JSON.stringify(apres)})`);
     verifier(!apres.libelle.includes("<"), c, `libellé piégé remplacé (« ${apres.libelle} »)`);
     await page.click("#lien-plan");
     verifier(/1 réglage illisible/.test(await page.innerText("#plan-corrections")), c, "réglage remplacé annoncé dans « Mon plan »");

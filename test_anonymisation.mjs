@@ -62,8 +62,11 @@ for (const t of ["un euro", "dans dix ans", "deux enfants", "des millions d'euro
 {
   const table = {};
   verifier(anonymiserPourCloud("J'ai trois cent mille euros", table).texte === "J'ai {M1}" && table.M1 === 300000, `lettres : jeton résolu en local (${JSON.stringify(table)})`);
-  const t0 = performance.now(); chiffrerLettres("vingt et un mille ".repeat(1500));
-  verifier(performance.now() - t0 < 1000, "lettres : temps borné sur un long texte sans euro");
+  // Durée comparée à elle-même (dix fois plus de texte), pour ne pas dépendre de la charge de la machine
+  const duree = (n) => Math.min(...[0, 1, 2].map(() => { const t0 = performance.now(); chiffrerLettres("vingt et un mille ".repeat(n)); return performance.now() - t0; }));
+  duree(500); // mise en route du moteur
+  const [court, long] = [duree(2000), duree(20000)];
+  verifier(long < 40 * Math.max(court, 0.2), `lettres : temps proportionnel à la longueur (${court.toFixed(1)} ms, puis ${long.toFixed(1)} ms pour dix fois plus)`);
 }
 
 // ---------------------------------------------------------------- navigateur : requête complète

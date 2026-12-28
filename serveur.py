@@ -263,8 +263,8 @@ def _motif_lettres(R: dict) -> str:
     """Portage de motifLettres (anonymisation.js)."""
     L, mots = R["bordureListe"], "|".join(sorted(R["nombres"], key=len, reverse=True))
     nombre = f"(?:(?:{mots})(?![{L}])|[0-9]{{1,3}}(?={_ESPACE}(?:mille|millions?|milliards?)(?![{L}])))"
-    return (f"(?<![{L}])(?<![0-9][.,])({nombre}(?:{_ESPACE}(?:et{_ESPACE})?{nombre})*)({_ESPACE}et{_ESPACE}demie?)?"
-            f"(?:{_ESPACE}(?:d['’][ ]?|de{_ESPACE})?)?(?:euros?|€|balles)(?![{L}])")
+    return (f"(?<![{L}])(?<![0-9][.,])({nombre}(?:{_ESPACE}(?:et{_ESPACE})?{nombre})*)(?:({_ESPACE}et{_ESPACE}demie?)?"
+            f"(?:{_ESPACE}(?:d['’][ ]?|de{_ESPACE})?)?(euros?|€|balles)(?![{L}]))?")
 
 
 _RE_LETTRES = re.compile(_motif_lettres(REGLES_ANONYMISATION), re.IGNORECASE)
@@ -274,6 +274,8 @@ _NOMBRES = REGLES_ANONYMISATION["nombres"]
 def chiffrer_lettres(texte: str) -> str:
     """« trois cent mille euros » → « 300000 euros » : portage exact de chiffrerLettres (anonymisation.js)."""
     def convertir(m: re.Match) -> str:
+        if not m.group(3):
+            return m.group(0)
         mots = [x for x in re.split("[ \u00a0\u202f\u2011-]+", m.group(1).lower()) if x != "et"]
         if (len(mots) == 1 and _NOMBRES.get(mots[0]) == 1 and not m.group(2)) or mots[0] in ("millions", "milliards"):
             return m.group(0)
