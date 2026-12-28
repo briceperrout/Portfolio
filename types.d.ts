@@ -89,6 +89,34 @@ export interface Logement {
   surface?: number | null;
 }
 
+/** Projet d'investissement locatif à crédit. */
+export interface ProjetLocatif {
+  actif?: boolean;
+  age?: number | null;
+  type?: string;
+  prix?: number | null;
+  travaux?: number | null;
+  apport?: number | null;
+  duree?: number | null;
+  loyer?: number | null;
+  charges?: number | null;
+  /** Mois sans locataire par an */
+  vacance?: number | null;
+  regime?: RegimeLocatif;
+  typeMeuble?: string;
+}
+
+export interface RetraiteProfil {
+  ageDepart?: number | null;
+  agePension?: number | null;
+  ageDemande?: number | null;
+  ageDebutCarriere?: number | null;
+  trimestresDeja?: number | null;
+  trimestresEnfants?: number | null;
+  mode?: string;
+  pension?: number | null;
+}
+
 export interface SuccessionProfil {
   union?: "mariage" | "pacs";
   regime?: "communaute_legale" | "separation" | "communaute_universelle";
@@ -148,12 +176,17 @@ export interface Profil {
   foyer?: Foyer;
   conjoint?: Conjoint;
   succession?: SuccessionProfil;
-  /** Les autres sections du schéma (futur, projetRP, projetLocatif, abondement, independant, retraite, simulationDepart)
+  projetLocatif?: ProjetLocatif;
+  retraite?: RetraiteProfil;
+  independant?: { forme?: string; ca?: number; resultat?: number; remunerationNette?: number; capital?: number; distribution?: number; vl?: boolean };
+  /** Les autres sections du schéma (futur, projetRP, abondement, simulationDepart)
    *  ne sont lues par aucun module vérifié : à typer quand un module qui les lit passe sous @ts-check. */
 
   // Champs dérivés (moteur.js : normaliserFoyer, completerProfil ; jamais saisis)
   /** Profil ramené au foyer : salaires et placements du couple additionnés. */
   couple?: boolean;
+  /** Couple marié ou pacsé (vendeurs à parts égales pour la surtaxe des plus-values). */
+  marie?: boolean;
   /** Foyer d'origine conservé par normaliserFoyer quand un concubin est vu « moi ». */
   foyerSuccession?: Foyer;
   /** Tranche marginale estimée par l'application plutôt que saisie. */
@@ -189,10 +222,22 @@ export interface HypothesesPlan {
   simulations?: number;
 }
 
+export interface AchatPlan {
+  tauxCredit?: number;
+  tauxAssuranceEmprunteur?: number;
+  fraisNotairePourcent?: Record<string, number>;
+}
+
 export interface Plan {
   version?: number;
   misAJourLe?: string;
   classes?: Record<string, ClassePlan>;
   remplissage?: Record<string, EnveloppePlan[]>;
   hypotheses?: HypothesesPlan;
+  achatRP?: AchatPlan;
+  /** Paramètres des régimes de retraite, tous facultatifs (valeurs de repli dans pension.js). */
+  retraitePublique?: Record<string, any>;
+  retraite?: { ageDepartMax?: number };
+  /** Règles modifiées par une simulation d'évolution fiscale. */
+  fiscalite?: { locatif?: { dPS?: number; amortissementLMNP?: boolean } };
 }
