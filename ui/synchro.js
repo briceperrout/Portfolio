@@ -1,7 +1,7 @@
 // Synchronisation multi-appareils (chiffrée de bout en bout, voir sync.js) : bloc « Synchronisation » du Profil et envois automatiques.
 // Aucun effet de bord au niveau du module : réglage lu, crochet d'écriture et écouteurs posés par monterSynchro(), appelée une fois par app.js.
 import { genererCode, extraireCode, formaterCode, creerLien, estCleSynchronisable, CLE_PLAN, synchroniser, effacerDistant, oublierCles, deriverCle, identifiant } from "../sync.js";
-import { $, memo, etat, crochets, proches, echapper, icone, confirmer, montrer, poserCle } from "./commun.js";
+import { $, memo, crochets, proches, echapper, icone, confirmer, montrer, poserCle } from "./commun.js";
 import { chargerLocal, profilModifie, sauverProfilCourant } from "./proches.js";
 import { rendreVue, rechargerPlan } from "../app.js";
 // ---------------------------------------------------------------- synchronisation multi-appareils (chiffrée de bout en bout, voir sync.js)

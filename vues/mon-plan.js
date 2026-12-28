@@ -8,7 +8,7 @@ import { $, etat, memo, clone, lire, ecrire, echapper, confirmer, ouvrirPli, pos
 import { saisieNumerique, brutDe, uniteDe, bornesDe } from "../ui/saisie.js";
 import { rendreChoixEtablissements, rendreChoixProfil } from "./profil.js";
 import { planifierTrajectoire } from "./trajectoire.js";
-import { modifie, rendreStatut, rendreResultats } from "../app.js";
+import { rendreStatut, rendreResultats } from "../app.js";
 
 const sansBalise = (t) => t.replace(/</g, "‹").replace(/>/g, "›").replace(/"/g, "”");
 // cle : le réglage principal du groupe, affiché dans le titre de la section repliée

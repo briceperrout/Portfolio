@@ -4,7 +4,7 @@ import { PLAN } from "../plan.js";
 import { capitalDe, profilDepuisDecouverte } from "../moteur.js";
 import { NIVEAUX, nomsAuNiveau } from "../niveaux.js";
 import { $, clone, memo, etat, proches, echapper, PROFIL_VIDE, estExempleIntact } from "./commun.js";
-import { profilModifie, sauverProfilCourant, nouvelId, ecrireDoc, choisirProfil, chargerDansFormulaire, rendreEtatProfil } from "./proches.js";
+import { profilModifie, sauverProfilCourant, nouvelId, ecrireDoc, choisirProfil, rendreEtatProfil } from "./proches.js";
 import { niveauCourant, appliquerNiveau, rendreVue } from "../app.js";
 // ---------------------------------------------------------------- parcours « Mon plan en 5 questions »
 // 5 questions → un nouveau profil « Découverte » pré-rempli avec des hypothèses prudentes (les autres profils ne sont jamais modifiés).

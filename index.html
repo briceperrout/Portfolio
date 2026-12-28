@@ -264,7 +264,7 @@ legend { font-family: var(--font-display); font-weight: 700; padding: 0; margin-
 .ligne-actions input.texte { flex: 1 1 140px; }
 .champ-texte { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 input.texte { box-sizing: border-box; border: 1px solid var(--bord-champ); border-radius: 8px; background: var(--bg); color: var(--fg); padding: 7px 8px; font: inherit; width: 100%; min-width: 0; }
-select { border: 1px solid var(--bord-champ); border-radius: 8px; background: var(--bg); color: var(--fg); padding: 6px 8px; font: inherit; width: 100%; min-width: 0; }
+select { overflow: hidden; /* Safari : un choix long élargirait la page */ border: 1px solid var(--bord-champ); border-radius: 8px; background: var(--bg); color: var(--fg); padding: 6px 8px; font: inherit; width: 100%; min-width: 0; }
 input[type=month] { border: 1px solid var(--bord-champ); border-radius: 8px; background: var(--bg); color: var(--fg); padding: 6px 8px; font: inherit; width: 100%; min-width: 0; }
 
 /* Allocation */
@@ -1034,7 +1034,7 @@ details.methode { margin-top: 10px; }
           <div class="panneau"><details class="pli pli-tel" data-pli="p-toi" open>
             <summary><h2 id="titre-p-toi">Toi</h2><span class="pli-cle" id="cle-p-toi"></span></summary><fieldset aria-labelledby="titre-p-toi">
             <div class="champ"><label for="p-age">Âge</label><div class="saisie"><input id="p-age" type="number" min="18" max="120" step="1" data-p="age"><span>ans</span></div></div>
-            <div class="champ" data-min="intermediaire"><label for="p-situation">Situation familiale</label><select id="p-situation" data-p="foyer.situation"><option value="seul">Seul(e)</option><option value="marie">En couple, marié(e) ou pacsé(e)</option><option value="concubin">En couple, sans être mariés ni pacsés (concubinage)</option></select></div>
+            <div class="champ large" data-min="intermediaire"><label for="p-situation">Situation familiale</label><select id="p-situation" data-p="foyer.situation"><option value="seul">Seul(e)</option><option value="marie">En couple, marié(e) ou pacsé(e)</option><option value="concubin">En couple, sans être mariés ni pacsés (concubinage)</option></select></div>
             <p class="note" id="aide-situation" data-min="intermediaire" style="margin:-4px 0 0"></p>
             <div class="champ" data-min="intermediaire"><label for="p-risque">Profil de risque</label><select id="p-risque" data-p="profilRisque"></select></div>
             <p class="note" id="aide-risque" data-min="intermediaire" style="margin:-4px 0 0"></p>
