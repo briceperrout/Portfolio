@@ -793,6 +793,18 @@ try {
       verifier(etatApres.salaire >= 0 && !(etatApres.pea < 0) && etatApres.retraite === "object" && etatApres.credits, c, `fichier piégé : profil assaini (${JSON.stringify(etatApres)})`);
       await parcourir(page, "intermediaire", c, false);
     }
+    // Événements de vie mal formés : l'application démarre encore, et rien du fichier n'est lu comme du HTML
+    const html = '"><img class="pirate" src="x">';
+    for (const [cas, evenements] of [["texte", "n'importe quoi"], ["liste de vides", [null]], ["HTML", [{ libelle: html, type: html, age: html, montant: html, annees: html }]]]) {
+      await importer("evenements.json", JSON.stringify({ app: "plan-patrimoine", version: 2, nom: `Événements ${cas}`, profil: { age: 40, salaireNetMensuel: 2500, evenements } }));
+      if (await page.isVisible("#btn-import-ok")) await page.click("#btn-import-ok");
+      await pause(600);
+      await page.reload({ waitUntil: "load" });
+      const demarre = await page.waitForSelector('a[id^="lien-"]', { state: "visible", timeout: 8000 }).then(() => true, () => false);
+      const vu = await page.evaluate(() => ({ secours: !!document.querySelector("#ecran-secours:not([hidden])"), pirate: document.querySelectorAll("img.pirate").length, lignes: document.querySelectorAll("#liste-evenements .evenement").length }));
+      verifier(demarre && !vu.secours && vu.pirate === 0 && vu.lignes === (cas === "HTML" ? 1 : 0), c, `événements « ${cas} » : application démarrée, fichier assaini (${JSON.stringify({ demarre, ...vu })})`);
+      if (await page.isVisible("#lien-profil")) await page.click("#lien-profil");
+    }
     await ctx.close();
   }
 
@@ -1321,6 +1333,38 @@ try {
     await ctx.close();
   }
 
+  // Mois tapés à la main : Safari sur Mac n'a pas de sélecteur de mois, le champ y est un texte libre (simulé ici par type="text")
+  {
+    const c = "mois tapés (Safari sur Mac)", ici = new Date(), mm = String(ici.getMonth() + 1).padStart(2, "0"), an = ici.getFullYear();
+    const profil = { age: 42, statutPro: "stable", salaireNetMensuel: 3000, epargneMensuelle: 500, depensesMensuelles: 2500, placements: { livretA: 10000, pea: 20000 }, pea: { ouvert: true, versements: 10000 }, credits: [{ id: "k", type: "conso", capitalRestant: 5000, taux: 4, finCredit: null }] };
+    const { ctx, page } = await nouvellePage(browser, "avance", c, null, {
+      "local-profils": { e2e: { nom: "Mois", profil, majLe: "2026-11-01T00:00:00Z" } }, "profil-courant": { col: "profils", id: "e2e" }, "profil-v2": profil, "profil-v2-de": "profils:e2e" });
+    await page.goto(`${BASE}/#mon-profil`, { waitUntil: "load" });
+    await attendre(page, () => document.documentElement.dataset.demarre === "1"); await pause(500);
+    const taper = async (sel, texte) => {
+      await page.evaluate((s) => { const e = document.querySelector(s); for (let d = e.closest("details"); d; d = d.parentElement.closest("details")) d.open = true; e.type = "text"; }, sel);
+      await page.locator(sel).selectText(); await page.locator(sel).pressSequentially(texte); // tapé par-dessus la date
+      await page.press(sel, "Tab"); await pause(250);
+      return page.evaluate((s) => { const e = document.querySelector(s); return { valeur: e.value, erreur: e.getAttribute("aria-invalid") === "true", message: document.getElementById(e.dataset.erreurId ?? "")?.textContent ?? "" }; }, sel);
+    };
+    const lu = () => page.evaluate(async () => { const { etat } = await import("./ui/commun.js"); return { pea: etat.profil.pea.dateOuverture ?? null, credit: etat.profil.credits[0].finCredit }; });
+    const bon = await taper("#p-pea-date", "03/2012");
+    verifier(bon.valeur === "2012-03" && !bon.erreur && (await lu()).pea === "2012-03", c, `« 03/2012 » compris comme mars 2012 (${JSON.stringify([bon, await lu()])})`);
+    const mauvais = await taper("#p-pea-date", "en mars");
+    verifier(mauvais.erreur && /03\/2012/.test(mauvais.message) && (await lu()).pea === "2012-03", c, `mois illisible : message sous le champ, date d'avant gardée (${JSON.stringify([mauvais, await lu()])})`);
+    const credit = await taper('[data-cr="finCredit"]', "05/2031");
+    verifier(!credit.erreur && (await lu()).credit === "2031-05", c, `fin de crédit « 05/2031 » enregistrée (${JSON.stringify([credit, await lu()])})`);
+    await pause(2000); // profil enregistré : plus aucun nouveau rendu en attente
+    await page.evaluate(() => { location.hash = "suivi"; }); await pause(700);
+    const releves = () => page.evaluate(() => (JSON.parse(localStorage.getItem("local-profils")).e2e.suivi?.releves ?? []).map((r) => r.date).join());
+    await taper("#suivi-mois", "le mois dernier"); await page.click("#btn-releve"); await pause(500);
+    verifier((await releves()) === "" && /03\/2012/.test(await page.innerText("#contenu-suivi")), c, `mois du relevé illisible : rien n'est noté, et c'est dit (${await releves()})`);
+    await taper("#suivi-mois", `${mm}/${an}`); await page.click("#btn-releve"); await pause(700);
+    const texte = await page.innerText("#contenu-suivi");
+    verifier((await releves()) === `${an}-${mm}` && !/Invalid|NaN/.test(texte), c, `relevé du ${mm}/${an} noté au bon mois (${await releves()})`);
+    await ctx.close();
+  }
+
   // Saisie agréable : montants lisibles hors saisie, curseurs, résultat visible pendant qu'on remplit le profil
   for (const [niveau, largeur] of [["debutant", 375], ["avance", 375], ["avance", 1280]]) {
     const c = `saisie agréable (${niveau}, ${largeur} px)`;
@@ -1547,6 +1591,49 @@ try {
     await page.reload({ waitUntil: "load" });
     await attendre(page, () => document.documentElement.dataset.demarre === "1");
     verifier(!/Pense à sauvegarder/.test(await page.textContent("#bloc-alertes")), c, "pas de rappel à la visite suivante");
+    await ctx.close();
+  }
+
+  // Chiffres saisis dans « Exemple » : jamais perdus en créant un profil ou en changeant de profil
+  for (const garder of [true, false]) {
+    const c = `saisie dans Exemple, ${garder ? "gardée" : "profil à zéro"}`;
+    const { ctx, page } = await nouvellePage(browser, "intermediaire", c, { width: 375, height: 812 });
+    await page.goto(`${BASE}/#mon-profil`, { waitUntil: "load" });
+    await attendre(page, () => document.documentElement.dataset.demarre === "1"); await pause(500);
+    const lire = () => page.evaluate(async () => { const { etat } = await import("./ui/commun.js"); return [etat.profil.age, etat.profil.salaireNetMensuel].join(); });
+    verifier(!(await page.isVisible("#act-exemple-origine")), c, "exemple intact : rien à remettre à zéro");
+    await page.evaluate(() => { for (const [s, v] of [["#p-age", "51"], ["#p-salaire", "4321"]]) { const e = document.querySelector(s); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); } }); await pause(500);
+    verifier(/Nouveau profil/.test(await page.innerText("#etat-profil")), c, `exemple modifié : comment garder ses chiffres (${await page.innerText("#etat-profil")})`);
+    await page.click("#act-nouveau"); await page.fill("#nom-profil", "Moi");
+    const propose = await page.isVisible("#nom-garder");
+    verifier(propose && (await page.isChecked("#nom-garder")), c, "création : garder les chiffres saisis est proposé d'office");
+    await controlerAxe(page, c);
+    if (propose && !garder) await page.uncheck("#nom-garder");
+    await page.click("#nom-ok"); await pause(700);
+    verifier((await lire()) === (garder ? "51,4321" : "30,0"), c, `profil « Moi » : ${garder ? "chiffres repris" : "à zéro"} (${await lire()})`);
+    await page.selectOption("#sel-profil", "exemple:exemple"); await pause(500);
+    if (garder) verifier((await lire()) !== "51,4321" && !(await page.isVisible("#act-exemple-origine")), c, `l'exemple est redevenu l'exemple (${await lire()})`);
+    else {
+      verifier((await lire()) === "51,4321", c, `retour sur Exemple : la saisie est toujours là (${await lire()})`);
+      if (await page.isVisible("#act-exemple-origine")) { await page.click("#act-exemple-origine"); await page.click("#origine-oui"); await pause(500); }
+      verifier((await lire()) !== "51,4321" && (await page.evaluate(() => localStorage.getItem("exemple-brouillon"))) === null, c, `l'exemple d'origine revient sur demande (${await lire()})`);
+    }
+    await ctx.close();
+  }
+
+  // Couple d'âges différents : le tableau « Tous les 5 ans » donne ton âge, et l'écart avec l'âge du calcul est dit
+  {
+    const c = "âges du couple";
+    const profil = { age: 50, statutPro: "stable", salaireNetMensuel: 3000, epargneMensuelle: 800, depensesMensuelles: 3700, placements: { livretA: 30000 }, foyer: { actif: true, statut: "marie", situation: "marie" }, conjoint: { age: 40, salaireNetMensuel: 1500 }, evenements: [{ libelle: "Don de mes parents", type: "entree", age: 55, montant: 100000, annees: 1 }] };
+    const { ctx, page } = await nouvellePage(browser, "avance", c, null, { "profil-v2": profil });
+    await page.goto(`${BASE}/#trajectoire`, { waitUntil: "load" });
+    await attendre(page, () => document.querySelector("#tr-tranches tbody tr") && !document.querySelector('#vue-trajectoire [aria-busy="true"]'));
+    const T = await page.evaluate(() => { const t = document.querySelector("#tr-tranches"); return { ages: [...t.querySelectorAll("tbody tr")].slice(0, 3).map((e) => e.cells[1].textContent).join(), texte: t.textContent.replace(/\s+/g, " ") }; });
+    verifier(T.ages === "50 ans,55 ans,60 ans" && /55 ans : Don de mes parents/.test(T.texte) && /tiens/.test(T.texte), c, `tableau « Tous les 5 ans » à ton âge (${T.ages})`);
+    await page.evaluate(() => { location.hash = "retraite"; });
+    await attendre(page, () => document.querySelector("#r-age-apercu")?.textContent && !document.querySelector('#vue-retraite [aria-busy="true"]'));
+    const note = (await page.textContent("#r-age-apercu")).replace(/\s+/g, " ");
+    verifier(/moyenne de vos deux âges : tu auras alors 69 ans/.test(note), c, `âge de départ : écart annoncé (« ${note} »)`);
     await ctx.close();
   }
 

@@ -3,14 +3,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { PLAN } from "./plan.js";
-import { ventesFaites, analyser, comptesBloques, eur, mouvementsDuMois, normaliserFoyer, reequilibrage, achatResidence, repartirEnEnveloppes, tauxGains } from "./moteur.js";
-import { evaluerRetraite, contexteRetraite, parametresRetraite, projeterCentral, impotsReequilibrage } from "./projection.js";
+import { ecartAgeFoyer, ventesFaites, analyser, comptesBloques, eur, mouvementsDuMois, normaliserFoyer, reequilibrage, achatResidence, repartirEnEnveloppes, tauxGains } from "./moteur.js";
+import { capitalNecessaire, evaluerRetraite, projeter, contexteRetraite, parametresRetraite, projeterCentral, impotsReequilibrage } from "./projection.js";
 import { pensionAutomatique, planifierRetraits, estimerPension, pensionConjointNette } from "./pension.js";
-import { simulerSuccession } from "./succession.js";
-import { FISCALITE, PFU, TAUX_LIVRETS, enTaux, decomposerSalaire, foyerFiscal, impotBareme, pensionsApresImpot, revenuImposablePension } from "./fiscal.js";
+import { entreeDepuisProfil, reserveAVTransmissible, simulerSuccession } from "./succession.js";
+import { FISCALITE, PFU, TAUX_LIVRETS, enTaux, decomposerSalaire, foyerFiscal, nombreEnfants, impotBareme, pensionsApresImpot, revenuImposablePension } from "./fiscal.js";
 import { CLE_SUPPRESSIONS, appliquerInstantane, daterSuivi, fusionnerInstantanes } from "./sync.js";
 import { FICHES } from "./fiches.js";
-import { PROFIL_VIDE, validerProfil, vieillirProfil, validerPlan, mettreDeCoteIllisibles } from "./ui/commun.js";
+import { PROFIL_VIDE, TYPES_EV, incoherencesProfil, lireMois, lireSuivi, validerProfil, vieillirProfil, validerPlan, mettreDeCoteIllisibles } from "./ui/commun.js";
 import { capitalRestantLogement, dureeCredit } from "./locatif.js";
 import { mensualitesConsoAn } from "./credits.js";
 
@@ -417,4 +417,133 @@ test("plan : illisible, il est mis de côté au lieu d'être écrasé", () => {
     assert.equal(mettreDeCoteIllisibles(s).copies.length, 1, brut); assert.equal(s.getItem("planLocal"), null); assert.ok([...s.m.values()].includes(brut));
   }
   for (const v of [{ plan: null, majLe: "2026-12-28" }, { plan: { version: 3 } }]) assert.equal(mettreDeCoteIllisibles(faux({ planLocal: JSON.stringify(v) })).copies.length, 0);
+});
+
+// ---------------------------------------------------------------- profils importés : champs autrefois absents du schéma
+test("import : des événements de vie illisibles ne bloquent plus l'application", () => {
+  for (const [brut, attendu] of [["n'importe quoi", []], [[null], []], [{ 0: "x" }, []], [[null, { libelle: "Voiture", type: "depense", age: 40, montant: 9000, annees: 1 }], [{ libelle: "Voiture", type: "depense", age: 40, montant: 9000, annees: 1 }]]]) {
+    const { profil: p, corrections } = validerProfil({ ...PROFIL_VIDE, evenements: brut });
+    assert.deepEqual(p.evenements, attendu, JSON.stringify(brut));
+    assert.ok(corrections.some((c) => c.chemin.startsWith("evenements")), "correction signalée");
+  }
+});
+test("import : un événement de vie ne peut porter ni HTML ni valeur hors bornes", () => {
+  const html = '"><img src=x onerror=alert(1)>';
+  const [e] = validerProfil({ evenements: [{ libelle: "x", type: html, age: html, montant: html, annees: html }] }).profil.evenements;
+  assert.deepEqual(e, { libelle: "x", type: "depense", age: null, montant: null, annees: null });
+  const [f] = validerProfil({ evenements: [{ libelle: "x", type: "entree", age: 300, montant: 1e300, annees: -4 }] }).profil.evenements;
+  assert.deepEqual(f, { libelle: "x", type: "entree", age: 120, montant: 100_000_000, annees: 1 });
+});
+test("import : un événement de vie valide, même à moitié rempli, n'est pas corrigé", () => {
+  const evenements = TYPES_EV.map(([type]) => ({ libelle: "", type, montant: null, annees: null, age: null }));
+  const r = validerProfil({ evenements });
+  assert.deepEqual(r.corrections, []); assert.deepEqual(r.profil.evenements, evenements);
+});
+test("import : les champs de carrière de la retraite sont contrôlés comme les autres", () => {
+  const r = validerProfil({ retraite: { ageDebutCarriere: "abc", trimestresDeja: 5000, trimestresEnfants: -8, agePension: "<b>", pensionConjoint: -50 } }).profil.retraite;
+  assert.deepEqual(r, { ageDebutCarriere: null, trimestresDeja: 200, trimestresEnfants: 0, agePension: null, pensionConjoint: 0 });
+  const bon = { ageDebutCarriere: 22, trimestresDeja: 80, trimestresEnfants: null, agePension: 64, pensionConjoint: 900 };
+  assert.deepEqual(validerProfil({ retraite: bon }), { profil: { retraite: bon }, corrections: [] });
+});
+
+// ---------------------------------------------------------------- mois tapés à la main (Safari sur Mac : champ de texte libre)
+test("mois : les écritures courantes sont comprises, le reste est refusé", () => {
+  for (const [brut, attendu] of [["2012-03", "2012-03"], ["03/2012", "2012-03"], ["3/2012", "2012-03"], [" 03 / 2012 ", "2012-03"], ["03-2012", "2012-03"], ["2012/3", "2012-03"], ["15/03/2012", "2012-03"], ["2012-03-15", "2012-03"],
+    ["", null], ["2012", null], ["13/2012", null], ["00/2012", null], ["03/12", null], ["0012-03", null], ["mars 2012", null], [null, null], [201203, null], ["99/03/2012", null]]) assert.equal(lireMois(brut), attendu, String(brut));
+});
+test("mois : une date d'ouverture tapée autrement est convertie, une date illisible retirée, et c'est signalé", () => {
+  const brut = { pea: { dateOuverture: "03/2012" }, assuranceVie: { dateOuverture: "un jour" }, conjoint: { pea: { dateOuverture: "7/2020" } }, credits: [{ id: "a", finCredit: "05/2031" }] };
+  const { profil: p, corrections } = validerProfil(brut);
+  assert.equal(p.pea.dateOuverture, "2012-03"); assert.equal(p.assuranceVie.dateOuverture, undefined);
+  assert.equal(p.conjoint.pea.dateOuverture, "2020-07"); assert.equal(p.credits[0].finCredit, "2031-05");
+  assert.deepEqual(corrections.map((c) => c.chemin).sort(), ["assuranceVie.dateOuverture", "conjoint.pea.dateOuverture", "credits[0].finCredit", "pea.dateOuverture"]);
+});
+test("mois : une date d'ouverture vidée n'est pas une erreur", () => {
+  for (const v of ["", null]) assert.deepEqual(validerProfil({ pea: { dateOuverture: v } }), { profil: { pea: { dateOuverture: v } }, corrections: [] });
+});
+test("suivi : les relevés datés « 11/2026 » redeviennent lisibles, à leur place dans l'ordre", () => {
+  const releves = [{ date: "11/2026", total: 3 }, { date: "2026-09", total: 1 }, { date: "2026-10", total: 2 }];
+  const s = lireSuivi({ reference: { date: "9/2026", points: [] }, releves });
+  assert.deepEqual(s.releves.map((r) => [r.date, r.total]), [["2026-09", 1], ["2026-10", 2], ["2026-11", 3]]);
+  assert.equal(s.reference.date, "2026-09"); assert.equal(releves[0].date, "11/2026", "l'original n'est pas modifié");
+  const sain = { reference: null, releves: [{ date: "2026-09" }] }; assert.equal(lireSuivi(sain), sain); assert.equal(lireSuivi(null), null);
+});
+test("mois : chaque champ de mois porte la garde de saisie (data-mois) et un exemple d'écriture", async () => {
+  const { readFileSync } = await import("node:fs");
+  for (const f of ["index.html", "vues/suivi.js", "vues/profil.js"]) {
+    const L = readFileSync(new URL(f, import.meta.url), "utf8").match(/<input[^>]*type="month"[^>]*>|nd\("input", \{ type: "month"[^}]*\}/g) ?? [];
+    assert.ok(L.length > 0, f); for (const x of L) assert.ok(/data-mois/.test(x) && /placeholder/.test(x), `${f} : ${x}`);
+  }
+});
+
+// ---------------------------------------------------------------- enfants : à charge (impôt) ou en tout (succession, retraite)
+test("enfants : partis du foyer, ils héritent et comptent pour la retraite, sans donner de part d'impôt", () => {
+  const p = profil({ age: 60, salaireNetMensuel: 3000, enfants: 0, nombreEnfants: 3, placements: { livretA: 20000, cto: 600000 } }), sans = { ...p, nombreEnfants: null };
+  assert.equal(entreeDepuisProfil(p).enfants, 3); assert.equal(entreeDepuisProfil(sans).enfants, 0);
+  assert.equal(reserveAVTransmissible(p), 3 * 152500);
+  assert.equal(foyerFiscal(p).parts, 1);
+  const est = (q) => estimerPension(PLAN, q, { ageArret: 64 }).demande.net;
+  proche(est(p) / est(sans), 1.1, 0.001, "+10 % pour trois enfants");
+});
+test("enfants : sans nombre total saisi, ce sont les enfants à charge, comme avant", () => {
+  for (const vide of [undefined, null, ""]) assert.equal(nombreEnfants({ enfants: 2, nombreEnfants: vide }), 2);
+  assert.equal(nombreEnfants({ enfants: 2, nombreEnfants: 0 }), 0, "zéro saisi est une réponse (enfants du conjoint)"); assert.equal(nombreEnfants({}), 0);
+});
+test("enfants : moins d'enfants en tout que d'enfants à charge est signalé, sans rien changer", () => {
+  const signale = (o) => incoherencesProfil(profil(o)).some((i) => i.chemin === "nombreEnfants");
+  assert.ok(signale({ enfants: 3, nombreEnfants: 1 })); assert.ok(!signale({ enfants: 1, nombreEnfants: 3 })); assert.ok(!signale({ enfants: 3, nombreEnfants: null }));
+});
+const retraits = (o) => {
+  const p = validerProfil({ ...PROFIL_VIDE, age: 45, statutPro: "stable", salaireNetMensuel: 4500, epargneMensuelle: 1200, depensesMensuelles: 2500, placements: { per: 150000, pea: 80000, livretA: 20000 },
+    pea: { ouvert: true, versements: 60000, dateOuverture: "2015-01" }, retraite: { revenu: 4500, modePension: "manuel", pension: 2200 }, ...o }).profil;
+  return projeterCentral(PLAN, p).central.filter((x) => x.impotRetraits != null).map((x) => x.impotRetraits);
+};
+test("retraite : un enfant à charge à 45 ans ne donne plus de part d'impôt vingt ans plus tard", () => {
+  const total = (enfants) => retraits({ enfants, nombreEnfants: 0 }).reduce((s, x) => s + x, 0);
+  assert.ok(total(0) > 1000, "le cas paie bien de l'impôt"); proche(total(2), total(0), 1); proche(total(3), total(0), 1);
+});
+test("retraite : un enfant encore à charge au moment du départ compte pour les premières années", () => {
+  const retraite = { age: 64, statutPro: "retraite", epargneMensuelle: 0, placements: { per: 500000, livretA: 20000 } };
+  assert.ok(retraits({ ...retraite, enfants: 2, nombreEnfants: 0 })[0] < retraits({ ...retraite, enfants: 0 })[0] - 50);
+});
+
+// ---------------------------------------------------------------- « ta retraite tient » : le besoin est couvert, pas « il reste des placements »
+const retraite = (o = {}, r = {}) => validerProfil({ ...PROFIL_VIDE, age: 70, statutPro: "retraite", salaireNetMensuel: 2500, epargneMensuelle: 0, depensesMensuelles: 1800, placements: { livretA: 500 },
+  retraite: { revenu: 1800, modePension: "manuel", pension: 2500, ...r }, ...o }).profil;
+const verdict = (p) => projeter(PLAN, p, { tirages: 100 }).retraite;
+test("retraite : une pension qui couvre le besoin suffit, même sans aucun placement", () => {
+  for (const placements of [{ livretA: 500 }, {}]) assert.equal(verdict(retraite({ placements })).probaDure, 1);
+  assert.ok(verdict(retraite({ placements: {} })).revenuConsomme > 2490, "revenu possible : au moins la pension");
+});
+test("retraite : un besoin non couvert échoue, une fois les placements épuisés", () => {
+  const R = verdict(retraite({}, { revenu: 3000 })); assert.equal(R.probaDure, 0); assert.equal(R.manqueA, 70, "500 € ne paient pas une année");
+});
+test("retraite : arrêter avant la pension sans de quoi tenir jusque-là échoue, même si la pension suffit ensuite", () => {
+  const p = retraite({ age: 60, statutPro: "stable", placements: { livretA: 10000 } }, { revenu: 1800, ageDepart: 60, pension: 2500, agePension: 64 });
+  assert.equal(verdict(p).probaDure, 0);
+});
+test("retraite : une dépense que ni la pension ni les placements ne paient compte comme un manque", () => {
+  const voiture = (montant) => retraite({ evenements: [{ libelle: "Voiture", type: "depense", age: 80, montant, annees: 1 }] });
+  assert.equal(verdict(voiture(60000)).probaDure, 0); assert.equal(verdict(voiture(5000)).probaDure, 1, "le surplus de pension de l'année la paie");
+});
+test("retraite : même règle pour l'âge de départ, le capital nécessaire et les périodes passées", () => {
+  const p = retraite({ evenements: [{ libelle: "Voiture", type: "depense", age: 80, montant: 5000, annees: 1 }] }); // vide les placements, sans manque
+  assert.equal(evaluerRetraite(contexteRetraite(PLAN, p), { age: 70, scenarios: 50 }).dure, true);
+  assert.equal(evaluerRetraite(contexteRetraite(PLAN, p), { age: 70 }).dure, true);
+  assert.ok(capitalNecessaire(PLAN, p).capital < 1);
+});
+
+// ---------------------------------------------------------------- couple : le calcul suit l'âge moyen, les âges saisis sont les tiens
+test("couple : un événement prévu à ton âge arrive à ton âge, pas à l'âge moyen", () => {
+  const recu = (ageConjoint) => {
+    const p = validerProfil({ ...PROFIL_VIDE, age: 50, statutPro: "stable", salaireNetMensuel: 3000, epargneMensuelle: 800, depensesMensuelles: 3700, placements: { livretA: 30000 }, foyer: { actif: true, statut: "marie" },
+      conjoint: { age: ageConjoint, salaireNetMensuel: 1500 }, evenements: [{ libelle: "Don", type: "entree", age: 55, montant: 100000, annees: 1 }] }).profil;
+    const c = projeterCentral(PLAN, p).central; return 50 + c.findIndex((x, i) => i && x.financier - c[i - 1].financier > 90000) - 1;
+  };
+  assert.deepEqual([50, 40, 60, 47].map(recu), [55, 55, 55, 55]);
+});
+test("couple : écart entre ton âge et l'âge moyen utilisé par le calcul", () => {
+  const p = (o) => ({ age: 50, conjoint: { age: 40 }, foyer: { actif: true, statut: "marie" }, ...o });
+  assert.equal(ecartAgeFoyer(PLAN, p()), 5); assert.equal(ecartAgeFoyer(PLAN, p({ foyer: { actif: false } })), 0);
+  assert.equal(ecartAgeFoyer(PLAN, p({ foyer: { actif: true, statut: "concubin", vue: "moi" } })), 0, "calcul pour toi seul");
 });

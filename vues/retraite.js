@@ -3,10 +3,10 @@
 // fonctions (jamais de const/let) d'app.js : import circulaire sûr car ces fonctions sont hissées.
 import { nomVue } from "../niveaux.js";
 import { $, ouvrirPli, poserCle, suivrePlis, methode, etat, memo, echapper, keur, ORDRE, COULEUR } from "../ui/commun.js";
-import { eur, pct } from "../moteur.js";
+import { ecartAgeFoyer, eur, libelleAgeFoyer, pct } from "../moteur.js";
 import { eurArrondi, eurEnviron, formulerChances, pourcentChances } from "../utilitaires.js";
 import { libertePatrimoine, capitalNecessaire, contexteRetraite, evaluerRetraite } from "../projection.js";
-import { ABATTEMENT_AV, AV_DECES, MILLESIME, PRELEVEMENTS, PFU, SEUIL_PRIMES_AV, enTaux, foyerFiscal } from "../fiscal.js";
+import { ABATTEMENT_AV, ANNEES_ENFANT_A_CHARGE, AV_DECES, MILLESIME, PRELEVEMENTS, PFU, SEUIL_PRIMES_AV, enTaux, foyerFiscal } from "../fiscal.js";
 import { reserveAVTransmissible } from "../succession.js";
 import { estimerPension, pensionAutomatique, pensionConjointNette, ageEnTexte } from "../pension.js";
 import { projectionCourante, projectionEnCache, obtenirProjection, marquerCalculEnCours, finCalcul, graphiqueEventail, blocObjectifs } from "./projection-commune.js";
@@ -102,7 +102,9 @@ const phraseCommencee = (R) => `${dejaRetraite() ? "Tu es déjà à la retraite"
 // se recalcule. Aucun rendu tant que le curseur est tenu : remplacer l'élément interromprait le geste.
 const curseurTenu = { oui: false };
 let minuteurApercu = null;
-const texteApercuAge = (age, R) => `À ${age} ans : <b>${VERDICT_RETRAITE[verdictRetraite(R.probaDure)].toLowerCase()}</b>, ${formulerChances(R.probaDure)}.`;
+// Couple d'âges différents : le calcul avance selon l'âge de référence du foyer, l'écart avec ton âge est dit là où tu choisis l'âge de départ
+const noteAgeCouple = (age) => { const e = ecartAgeFoyer(etat.brouillon, profilPourMoteur()); return e ? ` En couple, le calcul suit ${libelleAgeFoyer(etat.brouillon)} : tu auras alors ${age + e} ans.` : ""; };
+const texteApercuAge = (age, R) => `À ${age} ans : <b>${VERDICT_RETRAITE[verdictRetraite(R.probaDure)].toLowerCase()}</b>, ${formulerChances(R.probaDure)}.${noteAgeCouple(age)}`;
 function curseurAge(libelle, min, max, age, R) {
   if (!(max > min)) return "";
   return `<div class="champ-curseur"><label for="r-age">${libelle}</label><output for="r-age" id="r-age-txt">${age} ans</output>
@@ -187,7 +189,7 @@ export function rendreRetraite() {
     <p class="ac-total"><b>${VERDICT_RETRAITE[verdictRetraite(R.probaDure)]}</b></p>
     <p class="verdict ${ok ? "ok" : "ko"}">Avec ${eur(R.revenu)} par mois (en euros d'aujourd'hui)${R.pension >= R.revenu ? `, couverts par ${p0.retraite?.pensionConjoint > 0 ? "vos deux retraites publiques" : "ta retraite publique"} (${eur(R.pension)})${desQuand(R)}` : R.pension > 0 ? `, dont ${eur(R.pension)} de retraite publique${desQuand(R)}` : ""}, il y a ${probaTxt} que l'argent dure jusqu'à ${C[iF].age} ans (scénarios simulés).${ok ? "" : ` ${R.commencee ? "Leviers : viser un revenu plus bas, ou garder une part de bourse plus importante." : "Leviers : épargner plus, partir plus tard, viser un revenu plus bas, ou garder une part de bourse plus importante à la retraite."}`}</p>
   </section>`;
-  const verdict = `<p class="small" style="margin:10px 0 0">${R.epuiseA ? ` Dans le scénario central, les placements sont épuisés à ${R.epuiseA} ans.` : ` Dans le scénario central, il reste ${eur(Math.max(0, capF))} (en euros d'aujourd'hui) à ${C[iF].age} ans.`}${R.revenuPreserve != null ? ` Pour transmettre au moins le capital de départ (${eur(capR)}), le revenu possible est d'environ ${eur(R.revenuPreserve)} par mois.` : ""}</p>`;
+  const verdict = `<p class="small" style="margin:10px 0 0">${R.epuiseA ? ` Dans le scénario central, les placements sont épuisés à ${R.epuiseA} ans${R.manqueA == null ? ", mais ta retraite publique couvre ensuite le revenu voulu" : ""}.` : ` Dans le scénario central, il reste ${eur(Math.max(0, capF))} (en euros d'aujourd'hui) à ${C[iF].age} ans.`}${R.revenuPreserve != null ? ` Pour transmettre au moins le capital de départ (${eur(capR)}), le revenu possible est d'environ ${eur(R.revenuPreserve)} par mois.` : ""}</p>`;
 
   // Évolution pendant la retraite (en euros d'aujourd'hui)
   const defl = (i) => Math.pow(1 + infl, -(i + iR));
@@ -270,7 +272,7 @@ ${economieRetraitsHtml(D)}
         <li>Droits de succession, abattements, donations : <a class="lien-fiche" href="#fiche-heritage">tout sur l'héritage</a>. Pour aller plus loin : <a class="lien-fiche" href="#fiche-optimisation-fiscale">optimisation fiscale</a>.</li>
       </ul>
       ${blocDroitsSuccession(D, priorite)}
-      <p class="note" style="margin:10px 0 0">Limites : simulation fondée sur les rendements du plan ; elle ne compte ni la dépendance (maison de retraite), ni une éventuelle retraite publique si tu la laisses à 0 €. Les droits de succession sont une estimation (barèmes ${MILLESIME}, euros d'aujourd'hui) : le détail et les hypothèses sont dans l'onglet Transmission.</p>
+      <p class="note" style="margin:10px 0 0">Limites : ${Number(etat.profil.enfants) > 0 ? `tes enfants à charge donnent des parts d'impôt pendant ${ANNEES_ENFANT_A_CHARGE} ans, puis plus aucune (leur âge n'est pas demandé) ; ` : ""}simulation fondée sur les rendements du plan ; elle ne compte ni la dépendance (maison de retraite), ni une éventuelle retraite publique si tu la laisses à 0 €. Les droits de succession sont une estimation (barèmes ${MILLESIME}, euros d'aujourd'hui) : le détail et les hypothèses sont dans l'onglet Transmission.</p>
 </details></section>`;
   majPension();
   lancerPessimiste();
@@ -430,7 +432,7 @@ function majPension() {
     ${est.alertes?.length ? `<ul class="note attention" style="margin:0 0 8px">${est.alertes.map((a) => `<li>${echapper(a)}</li>`).join("")}</ul>` : ""}
     ${ageArret < est.regles.ageLegal ? `<p class="verdict ko" style="margin:0 0 8px"><b>Tu arrêtes à ${ageArret} ans : la retraite publique n'est versée qu'à partir de ${ageEnTexte(est.regles.ageLegal)} au plus tôt.</b> Entre les deux, tes placements doivent tout payer, et tu ne valides plus de trimestres.</p>` : ""}
     <div class="table-wrap"><table><thead><tr><th>Si tu la demandes</th><th class="m">Taux</th><th class="m">Base (net)</th><th class="m">${est.libelleComplementaire ?? "Agirc-Arrco"} (net)</th><th class="m">Total net / mois</th><th class="m">Après impôt</th></tr></thead><tbody>${tab}</tbody></table></div>
-    <p class="note" style="margin:8px 0 0">En euros d'aujourd'hui. Approximations : ${est.regime === "ssi" ? `trimestres validés selon le revenu (150 h au SMIC = ${eur(Math.round(((RP.independants?.smicHoraire ?? 12.02) * (RP.independants?.heuresParTrimestre ?? 150))))} par trimestre)` : "4 trimestres par année travaillée"}, salaires passés déduits de ton profil de carrière, trimestres pour enfants seulement si tu les indiques, pas de trimestres pour chômage ou maladie, complémentaire réduite comme la base en cas de décote. Surcote de 1,25 % par trimestre travaillé après l'âge légal au-delà de la durée requise ; +10 % sur la base et la complémentaire avec au moins 3 enfants (champ « Enfants à charge » de « Mon profil » ; compte aussi les enfants élevés, même plus à charge) ; plus de malus Agirc-Arrco depuis décembre 2023. « Après impôt » : barème 2026 ${foyerFiscal(p0).commun ? "pour un couple imposé en commun (vos deux pensions additionnées, ta part de l'impôt)" : "pour une personne seule"}, abattement de 10 % compris (<a class="lien-fiche" href="#fiche-net-impot">net avant ou après impôt ?</a>). Les règles peuvent encore changer d'ici ta retraite.</p>
+    <p class="note" style="margin:8px 0 0">En euros d'aujourd'hui. Approximations : ${est.regime === "ssi" ? `trimestres validés selon le revenu (150 h au SMIC = ${eur(Math.round(((RP.independants?.smicHoraire ?? 12.02) * (RP.independants?.heuresParTrimestre ?? 150))))} par trimestre)` : "4 trimestres par année travaillée"}, salaires passés déduits de ton profil de carrière, trimestres pour enfants seulement si tu les indiques, pas de trimestres pour chômage ou maladie, complémentaire réduite comme la base en cas de décote. Surcote de 1,25 % par trimestre travaillé après l'âge légal au-delà de la durée requise ; +10 % sur la base et la complémentaire avec au moins 3 enfants (champ « Enfants en tout » de « Mon profil », y compris ceux qui ne sont plus à charge) ; plus de malus Agirc-Arrco depuis décembre 2023. « Après impôt » : barème 2026 ${foyerFiscal(p0).commun ? "pour un couple imposé en commun (vos deux pensions additionnées, ta part de l'impôt)" : "pour une personne seule"}, abattement de 10 % compris (<a class="lien-fiche" href="#fiche-net-impot">net avant ou après impôt ?</a>). Les règles peuvent encore changer d'ici ta retraite.</p>
     <div class="ligne-actions" style="margin-top:10px">
       ${(rr.modePension ?? "auto") === "auto"
         ? `<span class="small"><b>✓ Comptée automatiquement</b> : ${eur(auto.pension)} par mois à partir de ${agePension} ans, recalculée si tu changes l'âge d'arrêt.${detailPensionCouple(auto)}</span><button type="button" class="lien" data-pension="0" data-age-pension="">Ne pas la compter (prudence)</button>`

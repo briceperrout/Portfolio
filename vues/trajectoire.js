@@ -3,7 +3,7 @@
 // fonctions (jamais de const/let) d'app.js : import circulaire sûr car ces fonctions sont hissées.
 import { $, confirmer, etat, memo, echapper, keur, cleProfilCourant, GEOM, graduation, repereAge, ORDRE, COULEUR, TYPES_EV, ouvrirPli, poserCle, suivrePlis, methode } from "../ui/commun.js";
 import { eurArrondi, eurEnviron, pourcentChances } from "../utilitaires.js";
-import { eur, pct, diagnosticAchat, carriereDe, tauxGains, profilRisque } from "../moteur.js";
+import { ecartAgeFoyer, libelleAgeFoyer, eur, pct, diagnosticAchat, carriereDe, tauxGains, profilRisque } from "../moteur.js";
 import { libertePatrimoine, moisPrecaution, CRISES, simulerCrise, backtesterHistorique, scenarioInflation, SCENARIO_INFLATION, resumerScenario, ECARTS_SENSIBILITE } from "../projection.js";
 import { HISTORIQUE } from "../historique.js";
 import { NEUTRE, SCENARIOS_FISCAUX, optionFiscale, comparerTaux } from "../evolution-fiscale.js";
@@ -238,7 +238,7 @@ export function rendreTrajectoire() {
       <div style="margin-top:10px">${graphiqueTrajectoire(C, defl, r, iR)}</div>
       <p class="small" style="margin:6px 0 0" id="tr-ligne-retraite">À ${C[iR].age} ans${r.retraite?.commencee ? "" : " (retraite)"} : patrimoine net <b class="num">${eur(C[iR].net * defl(iR))}</b>, dont ${eur(C[iR].financier * defl(iR))} de placements. Glisse sur le graphique pour lire chaque âge.</p>
       ${infoAchat}${infoPER}
-      ${methode(`${etat.profil.foyer?.actif ? "Foyer : les âges affichés sont l'âge de référence du couple. " : ""}Chaque année, le plan est réappliqué : paliers, âge, protection de l'apport. L'épargne suit le salaire (${normaliserProfil(etat.profil).salaireDans10Ans > 0 ? "selon ton salaire espéré dans 10 ans, puis ta carrière" : `carrière « ${echapper((carriereDe(plan, etat.profil).libelle ?? "").split(" :")[0])} »`}) et s'arrête à ${r.retraite?.age ?? H.ageRetraite} ans. Montants ${unite}.`)}
+      ${methode(`${etat.profil.foyer?.actif ? "Foyer : les âges affichés sont l'âge de référence du couple, sauf dans « Tous les 5 ans » (le tien). " : ""}Chaque année, le plan est réappliqué : paliers, âge, protection de l'apport. L'épargne suit le salaire (${normaliserProfil(etat.profil).salaireDans10Ans > 0 ? "selon ton salaire espéré dans 10 ans, puis ta carrière" : `carrière « ${echapper((carriereDe(plan, etat.profil).libelle ?? "").split(" :")[0])} »`}) et s'arrête à ${r.retraite?.age ?? H.ageRetraite} ans. Montants ${unite}.`)}
     </section>
     ${siNiveau("intermediaire", () => `<div id="tr-objectifs" data-min="intermediaire">${blocObjectifs(r)}</div>`)}
     ${siNiveau("intermediaire", () => blocTranches(r, defl, unite))}
@@ -786,7 +786,7 @@ function basculesDuPlan(r) {
     if (fin < C.length) ev.push({ y: fin, court: "Fin du crédit", texte: "Fin du crédit immobilier : la mensualité redevient de l'épargne." });
   }
   const yR = (r.retraite?.age ?? H.ageRetraite ?? 64) - C[0].age;
-  if (yR > 0 && yR < C.length) ev.push({ y: yR, court: "Retraite", texte: `Retraite : l'épargne s'arrête et tu te verses ${eur(r.retraite?.revenu ?? 0)} par mois (en euros d'aujourd'hui) pris sur tes placements. Détail dans l'onglet « 4. Retraite ».` });
+  if (yR > 0 && yR < C.length) ev.push({ y: yR, court: "Retraite", texte: `Retraite : l'épargne s'arrête et tu te verses ${eur(r.retraite?.revenu ?? 0)} par mois (en euros d'aujourd'hui) pris sur tes placements. ${ecartAgeFoyer(plan, profilPourMoteur()) ? ` En couple, ce départ suit ${libelleAgeFoyer(plan)} : ${C[yR].age} ans.` : ""} Détail dans l'onglet « 4. Retraite ».` });
   // Investissement locatif
   const iL = C.findIndex((p) => p.locatif);
   if (iL >= 0) ev.push({ y: iL, court: "Locatif", texte: {
@@ -796,7 +796,7 @@ function basculesDuPlan(r) {
   }[C[iL].locatif] });
   // Événements de vie saisis dans « Mon profil »
   for (const e of etat.profil.evenements ?? []) {
-    const yE = Math.round(Number(e.age) || 0) - C[0].age;
+    const yE = Math.round(Number(e.age) || 0) - C[0].age - ecartAgeFoyer(plan, profilPourMoteur()); // âge saisi : le tien
     if (!(yE >= 0 && yE < C.length)) continue;
     const n = Math.max(1, Number(e.annees) || 1), lib = e.libelle || TYPES_EV.find(([v]) => v === e.type)?.[1] || "Événement";
     ev.push({ y: yE, court: lib, texte: e.type === "pause" ? `${lib} : pas d'épargne pendant ${n} an(s).` : `${lib} : ${e.type === "entree" ? "+" : "−"}${eur(Number(e.montant) || 0)}${n > 1 ? ` par an pendant ${n} ans` : ""} (euros d'aujourd'hui).` });
@@ -806,26 +806,26 @@ function basculesDuPlan(r) {
 
 function blocTranches(r, defl, unite) {
   const plan = etat.brouillon, C = r.central;
-  const ev = basculesDuPlan(r);
+  const ev = basculesDuPlan(r), ecart = ecartAgeFoyer(plan, profilPourMoteur()), tonAge = (y) => C[y].age + ecart; // couple : le calcul avance en âge moyen
   const pas = [0, 5, 10, 15, 20, 25, 30].filter((k) => k < C.length);
   const lignes = pas.map((k, j) => {
     const pt = C[k], f = defl(k);
     const total = pt.financier || 1;
     const classes = ORDRE.filter((c) => (pt.classes?.[c] ?? 0) > 0.5);
-    const barre = `<div class="mini-barre" data-bulle="${echapper(`À ${pt.age} ans · ${eur(pt.financier * f)}\n` + classes.map((c) => `${plan.classes[c].libelle} : ${eur(pt.classes[c] * f)} (${pct((100 * pt.classes[c]) / total)})`).join("\n"))}">${classes.map((c) => `<span style="flex-grow:${pt.classes[c]};background:var(${COULEUR[c]})"></span>`).join("")}</div>`;
+    const barre = `<div class="mini-barre" data-bulle="${echapper(`À ${tonAge(k)} ans · ${eur(pt.financier * f)}\n` + classes.map((c) => `${plan.classes[c].libelle} : ${eur(pt.classes[c] * f)} (${pct((100 * pt.classes[c]) / total)})`).join("\n"))}">${classes.map((c) => `<span style="flex-grow:${pt.classes[c]};background:var(${COULEUR[c]})"></span>`).join("")}</div>`;
     const avant = j === 0 ? -1 : pas[j - 1];
     const changes = ev.filter((e) => (j === 0 ? e.y === 0 : e.y > avant && e.y <= k));
-    return `<tr><td>${k === 0 ? "Aujourd'hui" : `Dans ${k} ans`}</td><td class="m">${pt.age} ans</td><td class="m">${pt.salaire > 0 ? eur(pt.salaire * f) : "retraite"}</td><td class="m">${eur(Math.max(0, pt.epargne ?? 0) * f)}</td><td class="m"><b>${eur(pt.financier * f)}</b></td><td>${barre}</td>
-      <td class="bascules">${changes.map((e) => `<div>${C[e.y].age} ans : ${echapper(e.court)}</div>`).join("") || "—"}</td></tr>`;
+    return `<tr><td>${k === 0 ? "Aujourd'hui" : `Dans ${k} ans`}</td><td class="m">${tonAge(k)} ans</td><td class="m">${pt.salaire > 0 ? eur(pt.salaire * f) : "retraite"}</td><td class="m">${eur(Math.max(0, pt.epargne ?? 0) * f)}</td><td class="m"><b>${eur(pt.financier * f)}</b></td><td>${barre}</td>
+      <td class="bascules">${changes.map((e) => `<div>${tonAge(e.y)} ans : ${echapper(e.court)}</div>`).join("") || "—"}</td></tr>`;
   }).join("");
   const legende = ORDRE.filter((c) => pas.some((k) => (C[k].classes?.[c] ?? 0) > 0.5)).map((c) => `<span><span class="pastille" style="background:var(${COULEUR[c]})"></span>${plan.classes[c].libelle}</span>`).join("");
   const p0 = normaliserProfil(etat.profil);
   const hausse = p0.salaireDans10Ans > 0 ? `selon ton salaire espéré dans 10 ans (${eur(p0.salaireDans10Ans)}), puis ta carrière` : `selon ta carrière : ${echapper((carriereDe(plan, p0).libelle ?? "").toLowerCase())}, en plus de l'inflation (${pct(plan.hypotheses.inflation ?? 0)})`;
   return `<section class="panneau" id="tr-tranches" data-min="intermediaire"><h2>Tous les 5 ans</h2>
-    <p class="note" style="margin:4px 0 8px">Scénario central, en suivant le plan. Salaire ${hausse} ; l'épargne suit le salaire. Montants ${unite}. Touche une barre pour le détail.</p>
+    <p class="note" style="margin:4px 0 8px">Scénario central, en suivant le plan. Salaire ${hausse} ; l'épargne suit le salaire.${ecart ? ` Les âges de ce tableau sont les tiens ; les graphiques suivent ${libelleAgeFoyer(plan)}.` : ""} Montants ${unite}. Touche une barre pour le détail.</p>
     <div class="table-wrap"><table class="col-fixe"><thead><tr><th><span class="sr">Année</span></th><th class="m">Âge</th><th class="m">Salaire net</th><th class="m">Épargne / mois</th><th class="m">Placements</th><th>Répartition</th><th>Ce qui change</th></tr></thead><tbody>${lignes}</tbody></table></div>
     <div class="legende-g">${legende}</div>
-    ${ev.length ? `${ouvrirPli("tr-bascules", "Les bascules du plan", `${ev.length} étape${ev.length > 1 ? "s" : ""}`)}<ul class="bascules">${ev.map((e) => `<li><b class="quand">${C[e.y].age} ans</b><span>${texteLie(e.texte)}</span></li>`).join("")}</ul></details>` : ""}
+    ${ev.length ? `${ouvrirPli("tr-bascules", "Les bascules du plan", `${ev.length} étape${ev.length > 1 ? "s" : ""}`)}<ul class="bascules">${ev.map((e) => `<li><b class="quand">${tonAge(e.y)} ans</b><span>${texteLie(e.texte)}</span></li>`).join("")}</ul></details>` : ""}
   </section>`;
 }
 

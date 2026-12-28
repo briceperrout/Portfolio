@@ -160,6 +160,7 @@ const REGLES = [
   { libelle: "Salaire espéré dans 10 ans saisi", niveauRequis: A, actif: (p, d) => !vide(p.salaireDans10Ans) && !egal(p.salaireDans10Ans, d.salaireDans10Ans) },
   { libelle: "Conjoint et foyer pris en compte", niveauRequis: I, actif: (p, d) => !!p.foyer?.actif && !d.foyer?.actif },
   { libelle: "Enfants à charge renseignés", niveauRequis: I, actif: (p, d) => nombre(p.enfants) > nombre(d.enfants) },
+  { libelle: "Nombre total d'enfants renseigné", niveauRequis: I, actif: (p, d) => !vide(p.nombreEnfants) && !egal(p.nombreEnfants, d.nombreEnfants) },
   { libelle: "Mensualités de crédits en cours", niveauRequis: I, actif: (p, d) => nombre(p.creditsMensuels) > nombre(d.creditsMensuels) },
   { libelle: "Abondement de l'employeur actif", niveauRequis: I, actif: (p, d) => !!p.abondement?.actif && !d.abondement?.actif },
   { libelle: "Événements de vie prévus", niveauRequis: I, actif: (p, d) => Array.isArray(p.evenements) && p.evenements.length > (Array.isArray(d.evenements) ? d.evenements.length : 0) },

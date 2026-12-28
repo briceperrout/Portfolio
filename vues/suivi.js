@@ -1,7 +1,7 @@
 // Règle d'architecture : une vue exporte rendre<Nom>() et monter<Nom>() (écouteurs, appelée une seule fois par app.js
 // au démarrage) et n'a aucun effet de bord au niveau module. Elle importe ui/commun.js et les modules métier, et des
 // fonctions (jamais de const/let) d'app.js : import circulaire sûr car ces fonctions sont hissées.
-import { $, confirmer, montrer, ouvrirPli, suivrePlis, clone, fusion, memo, etat, echapper, keur, proches, cle, docCourant, GEOM, graduation, PROFIL_VIDE, PROFIL_EXEMPLE } from "../ui/commun.js";
+import { $, MESSAGE_MOIS, lireMois, lireSuivi, confirmer, montrer, ouvrirPli, suivrePlis, clone, fusion, memo, etat, echapper, keur, proches, cle, docCourant, GEOM, graduation, PROFIL_VIDE, PROFIL_EXEMPLE } from "../ui/commun.js";
 import { referenceSuivi, moisEntre, prevuA } from "../projection.js";
 import { releveDepuisImport, lireReleveColle, eur, pct, COMPTES_PRU, analyser, comparerReleve, etatReleve, calculerPRU } from "../moteur.js";
 import { nomVue, texteAuNiveau } from "../niveaux.js";
@@ -27,7 +27,7 @@ function evenementsCalendrier() {
     for (const d of [...proches.liste, ...proches.situations]) {
       try {
         const p = normaliserProfil(fusion(PROFIL_VIDE, d.profil));
-        ev.push(...echeancesProfil(plan, p, { releves: d.suivi?.releves ?? [] }).map((e) => ({ ...e, qui: d.nom })));
+        ev.push(...echeancesProfil(plan, p, { releves: lireSuivi(d.suivi)?.releves ?? [] }).map((e) => ({ ...e, qui: d.nom })));
       } catch (err) { console.error(err); }
     }
   } else {
@@ -114,7 +114,7 @@ export function suiviCourant() {
     return { suivi: suivisTest.get(k), test: true, exemple: true, doc: null };
   }
   const d = docCourant();
-  if (d && proches.mode !== "lecture") return { suivi: d.suivi ?? null, test: false, exemple: false, doc: d };
+  if (d && proches.mode !== "lecture") return { suivi: lireSuivi(d.suivi ?? null), test: false, exemple: false, doc: d };
   return { suivi: suivisTest.get(k) ?? null, test: true, exemple: false, doc: d };
 }
 
@@ -185,7 +185,8 @@ async function actionSuivi(e) {
   const retenir = () => ({ profil: cle(proches.courant), suivi: clone(actuel), placements: clone(etat.profil.placements ?? {}) });
   try {
     if (t.id === "btn-releve") {
-      const date = $("#suivi-mois").value || moisCourant();
+      const saisi = $("#suivi-mois").value, date = saisi ? lireMois(saisi) : moisCourant();
+      if (!date) { messageSuivi = `Mois du relevé illisible : rien n'a été noté. ${MESSAGE_MOIS}`; rendreSuivi(); return; }
       if (date > moisCourant()) { messageSuivi = `Le mois du relevé (${libMois(date)}) est dans le futur : choisis ${libMois(moisCourant())} ou un mois passé.`; rendreSuivi(); return; }
       const remplace = suivi.releves.some((r) => r.date === date);
       const placements = placementsBrouillon();
@@ -393,7 +394,7 @@ export function rendreSuivi() {
       return `<span class="muted">Prochain relevé conseillé : ${libMois(er.prochain)}.</span>`;
     })()}</p>
     <p class="note" style="margin:4px 0 10px">Les montants sont pré-remplis avec ceux de ton profil : corrige ceux qui ont changé, puis note le relevé.</p>
-    <div class="ligne-actions" style="margin-bottom:8px"><label for="suivi-mois" class="small">Mois du relevé</label><input type="month" id="suivi-mois" max="${moisCourant()}" value="${moisReleve ?? moisCourant()}" style="width:auto"></div>
+    <div class="ligne-actions" style="margin-bottom:8px"><label for="suivi-mois" class="small">Mois du relevé</label><input type="month" data-mois placeholder="AAAA-MM" id="suivi-mois" max="${moisCourant()}" value="${moisReleve ?? moisCourant()}" style="width:auto"></div>
     <div class="table-wrap"><table class="saisie-releve"><thead><tr><th>Compte</th><th class="m">${der ? `Relevé de ${libMois(der.date)}` : "Dernier relevé"}</th><th class="m">Solde aujourd'hui</th></tr></thead>
       <tbody>${lignesSaisie || '<tr><td colspan="3" class="muted">Aucun compte avec un montant : affiche tous les comptes.</td></tr>'}</tbody>
       <tfoot><tr><td><b>Total</b></td><td class="m muted">${der ? eur(der.total) : "—"}</td><td class="m"><b class="num" id="releve-total">${eur(totalPlacements(montants))}</b></td></tr></tfoot></table></div>

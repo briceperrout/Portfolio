@@ -10,7 +10,7 @@
 //  Ne remplace pas le relevé officiel (info-retraite.fr).
 // =====================================================================
 import { facteurSalaire, carriereDe, hausseReelle, normaliserFoyer, simulerIndependant } from "./moteur.js";
-import { decomposerSalaire, foyerFiscal, pensionsApresImpot, ABATTEMENT_AV, PRELEVEMENTS, PLAFONDS, impotBaremeIndexe, margeTranche, impotRachatAV, impotRetraitPEA, impotRetraitCTO, impotRetraitPER } from "./fiscal.js";
+import { decomposerSalaire, foyerFiscal, nombreEnfants, pensionsApresImpot, ABATTEMENT_AV, PRELEVEMENTS, PLAFONDS, impotBaremeIndexe, margeTranche, impotRachatAV, impotRetraitPEA, impotRetraitCTO, impotRetraitPER } from "./fiscal.js";
 
 // Âge légal et trimestres requis selon l'année de naissance (réforme 2023,
 // suspendue par la loi de financement de la Sécurité sociale pour 2026)
@@ -80,7 +80,7 @@ export function estimerPension(plan, profilSaisi, { ageDebut, trimestresDeja = n
   const trimestres = Math.round(passes + futurs + trimEnfants);
   // Trimestres travaillés après l'âge légal (seuls ceux-là ouvrent droit à la surcote)
   const trimApresLegal = Math.max(0, Math.round((ageArret - regles.ageLegal) * 4));
-  const enfants = Math.max(0, Math.round(Number(profilSaisi.enfants) || 0));
+  const enfants = nombreEnfants(profilSaisi);
   const brut = (net) => (net * 12) / ((R.netSurBrutSalaire ?? 78) / 100);
   // Base : 25 meilleures années, plafonnées au PASS
   const plafonnes = annees.map((x) => Math.min(ssi ? baseSsi(x.net) : brut(x.net), PASS)).sort((a, b) => b - a);

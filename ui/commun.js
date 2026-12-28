@@ -304,13 +304,35 @@ const capital = (o) => nombre(0, BORNES_PROFIL.capitalMax, o);
 const pourcent = (o) => nombre(0, 100, o);
 const age = (o) => nombre(18, 120, o);
 const BOOLEEN = { t: "booleen" }, TEXTE = { t: "texte" };
-const MOIS = { t: "mois" }; // « AAAA-MM » ; toute autre valeur est retirée
+const MOIS = { t: "mois" }; // « AAAA-MM » ; un mois écrit autrement est converti (lireMois), le reste est retiré
+const MOIS_VIDE = { t: "mois", vide: true }; // champ que l'utilisateur peut vider : "" et null gardés tels quels
 const FIN = { t: "fin" }; // fin de crédit : année (nombre), « AAAA-MM » ou null
+/**
+ * Mois écrit à la main → « AAAA-MM », ou null s'il est illisible. Safari sur Mac n'a pas de sélecteur de mois : le champ y est un texte libre.
+ * Compris : 2012-03, 03/2012, 15/03/2012, 2012-03-15 (tiret, barre, point ou espace), de 1900 à 2199. @param {unknown} brut @returns {string | null}
+ */
+export function lireMois(brut) {
+  const t = typeof brut === "string" ? brut.trim() : "", s = "\\s*[-/. ]\\s*", jour = "(?:0?[1-9]|[12]\\d|3[01])", mois = "(0?[1-9]|1[0-2])", an = "((?:19|20|21)\\d{2})";
+  const a = t.match(new RegExp(`^${an}${s}${mois}(?:${s}${jour})?$`)), b = t.match(new RegExp(`^(?:${jour}${s})?${mois}${s}${an}$`));
+  return a ? `${a[1]}-${a[2].padStart(2, "0")}` : b ? `${b[2]}-${b[1].padStart(2, "0")}` : null;
+}
+export const MESSAGE_MOIS = "Indique un mois et une année, par exemple 03/2012.";
+/** Suivi dont les mois mal écrits (« 11/2026 », tapés sous Safari) sont remis en « AAAA-MM » et reclassés ; renvoyé tel quel s'il n'y a rien à corriger. */
+export function lireSuivi(suivi) {
+  const mal = (x) => typeof x?.date === "string" && lireMois(x.date) !== null && lireMois(x.date) !== x.date;
+  const L = Array.isArray(suivi?.releves) ? suivi.releves : [];
+  if (!mal(suivi?.reference) && !L.some(mal)) return suivi;
+  const corriger = (x) => (mal(x) ? { ...x, date: lireMois(x.date) } : x);
+  return { ...suivi, ...(suivi.reference ? { reference: corriger(suivi.reference) } : {}), releves: L.map(corriger).sort((a, b) => String(a?.date).localeCompare(String(b?.date))) };
+}
 // Liste fermée : un nombre est accepté s'il s'écrit comme l'une des valeurs (tmi 30 ↔ "30", tranche PTZ 2 ↔ "2")
-const choix = (valeurs, o = {}) => ({ t: "choix", valeurs, nul: !!o.nul });
+// defaut : valeur de remplacement quand PROFIL_VIDE n'en donne pas (sinon le champ est retiré)
+const choix = (valeurs, o = {}) => ({ t: "choix", valeurs, nul: !!o.nul, ...(o.defaut ? { defaut: o.defaut } : {}) });
 const objet = (champs) => ({ t: "objet", champs });
 const liste = (element) => ({ t: "liste", element });
 const carte = (valeur) => ({ t: "carte", valeur }); // clés libres, valeurs du même type (placements, frais…)
+// Types d'événements de vie (schéma, menu et libellés des bascules du plan)
+export const TYPES_EV = [["entree", "Rentrée d'argent"], ["depense", "Dépense"], ["pause", "Pause d'épargne"]];
 const REGIMES_LOCATIFS = ["micro", "reel", "lmnp-micro", "lmnp-reel"];
 const TYPES_MEUBLE = ["longueDuree", "tourismeClasse", "tourismeNonClasse"]; // même liste que TYPES_MEUBLE de locatif.js (vérifié par test_immobilier.mjs)
 const geler = (o) => { for (const v of Object.values(o)) if (v && typeof v === "object") geler(v); return Object.freeze(o); };
@@ -318,7 +340,7 @@ const geler = (o) => { for (const v of Object.values(o)) if (v && typeof v === "
 // Champs absents du schéma : conservés tels quels (nettoyés des clés interdites), pour ne perdre aucune donnée.
 export const SCHEMA_PROFIL = geler(objet({
   age: age(), ageSaisiLe: MOIS, salaireNetMensuel: mensuel(), epargneMensuelle: mensuel(), depensesMensuelles: mensuel(), creditsMensuels: mensuel(), loyerMensuel: mensuel(),
-  salaireDans10Ans: mensuel(NUL), plafondPER: capital(NUL), impotGainsPays: nombre(0, 60, NUL), enfants: nombre(0, 15, NUL_ENTIER), avPartEuros: pourcent(),
+  salaireDans10Ans: mensuel(NUL), plafondPER: capital(NUL), impotGainsPays: nombre(0, 60, NUL), enfants: nombre(0, 15, NUL_ENTIER), nombreEnfants: nombre(0, 15, NUL_ENTIER), avPartEuros: pourcent(),
   tmi: choix(["", "0", "11", "30", "41", "45"], NUL),
   statutPro: choix(["", "stable", "precaire", "independant", "etudiant", "retraite"]),
   pays: TEXTE, profilRisque: TEXTE, carriere: TEXTE, rythmeReequilibrage: TEXTE,
@@ -329,11 +351,12 @@ export const SCHEMA_PROFIL = geler(objet({
     id: TEXTE, type: TEXTE, libelle: TEXTE, usage: TEXTE, capitalRestant: capital(), taux: nombre(0, 30, NUL), finCredit: FIN,
     mensualite: mensuel(NUL), assuranceMensuelle: mensuel(), tauxVariable: BOOLEEN, regimeReel: BOOLEEN,
   })),
+  evenements: liste(objet({ libelle: TEXTE, type: choix(TYPES_EV.map(([v]) => v), { defaut: "depense" }), age: age(NUL), montant: capital(NUL), annees: nombre(1, 40, NUL) })),
   comptesEtrangers: liste(objet({ id: TEXTE, type: TEXTE, devise: TEXTE, solde: capital(), libelle: TEXTE })),
   scpiDetail: objet({ partEtrangere: pourcent(NUL), impotEtranger: nombre(0, 60, NUL), delaiJouissanceMois: nombre(0, 12, NUL) }),
   futur: objet({ actif: BOOLEEN, age: age(NUL), capital: capital(NUL), salaire: mensuel(NUL), epargne: mensuel(NUL) }),
-  pea: objet({ ouvert: BOOLEEN, dateOuverture: TEXTE, versements: capital(), etablissement: TEXTE }),
-  assuranceVie: objet({ ouverte: BOOLEEN, dateOuverture: TEXTE, type: TEXTE, versementsApres70: capital(NUL) }),
+  pea: objet({ ouvert: BOOLEEN, dateOuverture: MOIS_VIDE, versements: capital(), etablissement: TEXTE }),
+  assuranceVie: objet({ ouverte: BOOLEEN, dateOuverture: MOIS_VIDE, type: TEXTE, versementsApres70: capital(NUL) }),
   projetRP: objet({
     actif: BOOLEEN, prix: capital(), type: choix(["ancien", "neuf"]), imperatif: BOOLEEN, horizonAnnees: nombre(0, 30), aideFamiliale: capital(),
     ageChoisi: age(NUL), departement: TEXTE, commune: TEXTE, typeLogement: TEXTE, surface: nombre(0, 100_000, NUL),
@@ -365,11 +388,13 @@ export const SCHEMA_PROFIL = geler(objet({
   foyer: objet({ actif: BOOLEEN, statut: choix(["marie", "concubin"]), situation: choix(["seul", "marie", "concubin"]), vue: choix(["moi", "foyer"]) }),
   conjoint: objet({
     prenom: TEXTE, age: age(), ageSaisiLe: MOIS, salaireNetMensuel: mensuel(), epargneMensuelle: mensuel(), depensesMensuelles: mensuel(), partCharges: pourcent(NUL),
-    pea: objet({ ouvert: BOOLEEN, dateOuverture: TEXTE, versements: capital(), etablissement: TEXTE }),
+    pea: objet({ ouvert: BOOLEEN, dateOuverture: MOIS_VIDE, versements: capital(), etablissement: TEXTE }),
   }),
   retraite: objet({
     revenu: mensuel(NUL), ageDepart: age(NUL), ageDemande: age(NUL), modePension: choix(["auto", "manuel", "zero"]), pension: mensuel(NUL),
     compterLoyers: BOOLEEN, vendreOr: BOOLEEN, priorite: choix(["transmettre", "consommer"]),
+    ageDebutCarriere: nombre(14, 40, NUL), trimestresDeja: nombre(0, 200, NUL), trimestresEnfants: nombre(0, 80, NUL), // vues/retraite.js
+    agePension: age(NUL), pensionConjoint: mensuel(NUL),
   }),
   succession: objet({
     union: choix(["mariage", "pacs"]), regime: choix(["communaute_legale", "separation", "communaute_universelle"]),
@@ -436,7 +461,7 @@ function repli(noeud, chemin) {
     case "texte": return typeof d === "string" ? d : "";
     case "fin": return null;
     case "mois": return ABSENT;
-    case "choix": return accepteChoix(noeud, d) ? d : ABSENT;
+    case "choix": return accepteChoix(noeud, d) ? d : noeud.defaut ?? ABSENT;
     case "liste": return Array.isArray(d) ? d : [];
     default: return estObjet(d) ? d : {};
   }
@@ -478,11 +503,20 @@ function validerNoeud(noeud, v, chemin, corr, profondeur) {
       if ((typeof v === "number" && Number.isFinite(v)) || typeof v === "boolean") { const t = String(v); corriger(corr, chemin, v, t, "type"); return t; }
       return remplacer("type");
     }
-    case "fin":
+    case "fin": {
       if (v === null || (Number.isInteger(v) && v >= 1900 && v <= 2200) || (typeof v === "string" && /^\d{4}(-(0[1-9]|1[0-2]))?$/.test(v))) return v;
-      return remplacer("type");
-    case "mois":
-      return typeof v === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(v) ? v : remplacer("type");
+      const m = lireMois(v);
+      if (m === null) return remplacer("type");
+      corriger(corr, chemin, v, m, "type");
+      return m;
+    }
+    case "mois": {
+      if (noeud.vide && (v === "" || v === null)) return v;
+      const m = lireMois(v);
+      if (m === null) return remplacer("type");
+      if (m !== v) corriger(corr, chemin, v, m, "type");
+      return m;
+    }
     case "choix":
       return accepteChoix(noeud, v) ? v : remplacer("choix");
     case "liste": {
@@ -674,6 +708,7 @@ export function incoherencesProfil(p) {
       if (source === "inconnue") ajouter("logement.finCredit", `Indique l'année de fin ou la mensualité : sans elles, le calcul suppose un crédit remboursé en ${DUREE_CREDIT_SUPPOSEE} ans.`);
       if (source === "insuffisante") ajouter("logement.finCredit", `Avec cette mensualité et ce taux, le crédit ne se rembourse pas : vérifie-les ou indique l'année de fin. En attendant, le calcul suppose ${DUREE_CREDIT_SUPPOSEE} ans.`);
     }
+    if (p.nombreEnfants != null && p.nombreEnfants !== "" && num(p.nombreEnfants) < num(p.enfants)) ajouter("nombreEnfants", "C'est moins que tes enfants à charge : normal si certains sont ceux de ton conjoint, sinon corrige l'un des deux.");
     // Âges
     const age = num(p.age), R = estObjet(p.retraite) ? p.retraite : {}, F = estObjet(p.futur) ? p.futur : {}, PL = estObjet(p.projetLocatif) ? p.projetLocatif : {};
     if (R.ageDepart != null && R.ageDepart !== "" && num(R.ageDepart) < age && p.statutPro !== "retraite") ajouter("retraite.ageDepart", `Cet âge est déjà passé : indique un âge d'arrêt d'au moins ${age} ans.`);
@@ -787,9 +822,6 @@ export const COULEUR = { bourse: "--s1", bitcoin: "--s2", prudent: "--s3", or: "
 /** Méthode de calcul, repliée sous le résultat : rien n'est retiré, mais la réponse se lit d'abord. */
 export const methode = (html, titre = "Comment c'est calculé") => `<details class="pourquoi methode"><summary>${titre}</summary><p>${html}</p></details>`;
 export const COULEUR_FAMILLE = { abri: "--s6", prudent: "--s4", dynamique: "--s1" }; // les trois familles (grouperAllocation)
-
-// Types d'événements de vie (menu et libellés des bascules du plan)
-export const TYPES_EV = [["entree", "Rentrée d'argent"], ["depense", "Dépense"], ["pause", "Pause d'épargne"]];
 
 // Cède la main au navigateur entre deux calculs longs
 export const pause = () => new Promise((r) => setTimeout(r, 0));

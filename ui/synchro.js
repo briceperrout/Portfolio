@@ -101,7 +101,7 @@ async function lancerSync(manuel, options = {}) {
     if (r.conflits.length) confirmer("Ce profil a été modifié sur deux appareils. Les deux versions sont gardées.");
     if (r.changeLocal && proches.mode === "local") chargerLocal(); // fiches mises à jour depuis un autre appareil
     messageSync(r.rev === 0
-      ? "Synchronisation active. Aucune donnée enregistrée pour l'instant : crée un profil (« Nouveau proche ») pour qu'il soit envoyé."
+      ? "Synchronisation active. Aucune donnée enregistrée pour l'instant : crée un profil (« Nouveau profil ») pour qu'il soit envoyé."
       : `✓ Synchronisé à ${heureFR(SYNC.cfg.derniere)}${r.changeLocal ? " — données mises à jour depuis un autre appareil" : ""}.`);
     ok = true;
   } catch (e) {

@@ -51,7 +51,7 @@ export const FICHES = [
         ],
       } },
       { titre: "Les profils de tes proches", points: [
-        "« Nouveau proche » crée un profil de plus dans ton navigateur : c'est toi qui saisis ses montants, et rien ne lui est envoyé.",
+        "« Nouveau profil » crée un profil de plus dans ton navigateur : c'est toi qui saisis ses montants, et rien ne lui est envoyé.",
         "Un proche qui préfère garder ses montants pour lui ouvre le site chez lui et crée son propre profil : vous ne voyez pas les données l'un de l'autre.",
         "Supprimer un profil supprime aussi ses relevés et ses scénarios, sur tous les appareils synchronisés. Exporte-le avant si tu veux en garder une copie.",
       ] },
@@ -66,13 +66,13 @@ export const FICHES = [
       ] },
       { titre: "Pour découvrir le site", points: [
         "Regarder le profil « Exemple » pour comprendre les écrans.",
-        "Dans « 1. Mon profil », cliquer sur « Nouveau proche », donner un nom au profil et remplir sa situation. Ensuite, chaque modification s'enregistre toute seule.",
+        "Dans « 1. Mon profil », cliquer sur « Nouveau profil », donner un nom au profil et remplir sa situation. Ensuite, chaque modification s'enregistre toute seule.",
         "Passer à « 2. Rééquilibrage » : regarder les pistes « À étudier » dans l'ordre, lire les fiches liées, et télécharger son récapitulatif pour le garder.",
         "Chaque mois, dans « Suivi » : recopier le solde de chaque compte pour savoir quoi verser le mois suivant.",
       ] },
     ],
     etapes: [
-      "Créer un profil à ton nom (« Nouveau proche » dans « Mon profil »), puis un par proche si tu les aides.",
+      "Créer un profil à ton nom (« Nouveau profil » dans « Mon profil »), puis un par proche si tu les aides.",
       "Au niveau Avancé : vérifier les règles dans « Mon plan » et, si tu les changes, cliquer sur « Enregistrer le plan ».",
       "Saisir les montants compte par compte et les dates d'ouverture ; suivre les consignes et télécharger le récapitulatif.",
       "Chaque mois (ou chaque trimestre) : noter un relevé de chaque compte dans l'onglet Suivi, puis suivre les versements proposés.",
