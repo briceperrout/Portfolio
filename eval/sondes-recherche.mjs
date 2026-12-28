@@ -1,4 +1,4 @@
-// 61 questions d'essai pour la recherche dans les fiches, en plus des questions de l'évaluation. Aucun appel réseau.
+// 92 questions d'essai pour la recherche dans les fiches, en plus des questions de l'évaluation. Aucun appel réseau.
 //   node --no-warnings eval/sondes-recherche.mjs
 // Les réponses attendues sont lues dans fiches.js : à revoir si une fiche change.
 import { pathToFileURL } from "node:url";
@@ -76,16 +76,52 @@ const DETAILS = [
   ["Quel abattement pour une donation à un petit-enfant ?","heritage/Abattements : ce que chacun reçoit sans impôt|heritage/Transmettre de son vivant : les donations"],
 ];
 
-export const QUESTIONS_ESSAI = [...CHIFFRES, ...DETAILS].map(([q]) => q);
+/** [question, passage qui doit partir] : règles des 30 questions neuves, demandées avec d'autres mots */
+const PASSAGES = [
+  ["Ma femme est morte, elle était employée dans une boîte privée. Je récupère quoi de sa retraite ?","54 %"],
+  ["La pension de réversion Agirc-Arrco, c'est combien ?","60 %"],
+  ["Mes revenus sont trop élevés pour la réversion ?","25 001"],
+  ["Mes heures complémentaires sont-elles imposées ?","7 500 €"],
+  ["J'ai gagné 4 000 € en heures supplémentaires, je les déclare ?","7 500 €"],
+  ["L'année du mariage, vaut-il mieux déclarer ensemble ou séparément ?","deux déclarations"],
+  ["PACS en novembre : quelle déclaration d'impôt ?","deux déclarations"],
+  ["Je verse une pension à mon fils de 22 ans, combien puis-je déduire ?","6 855 €"],
+  ["Je paie le loyer de ma fille étudiante, puis-je le déduire ?","6 855 €"],
+  ["Taxe foncière sur une maison neuve : y a-t-il une exonération ?","2 ans"],
+  ["Combien de temps sans taxe foncière après la construction ?","2 ans"],
+  ["Prêt entre particuliers : quel formulaire ?","2062"],
+  ["Mes parents me prêtent 20 000 €, faut-il le signaler au fisc ?","5 000 €"],
+  ["Les héritiers paient-ils un impôt sur les gains d'un PEA ?","prélèvements sociaux"],
+  ["Délai pour déclarer un don d'argent reçu ?","mois"],
+  ["Mon père m'a fait un virement de 10 000 €, dois-je le déclarer ?","dans le mois"],
+  ["Frais de garde de mon fils de 3 ans : quel avantage fiscal ?","1 750 €"],
+  ["Combien récupère-t-on aux impôts avec la garderie ?","1 750 €"],
+  ["Quel est le taux d'effort maximal pour un emprunt ?","35 %"],
+  ["Avec 3 000 € de salaire, quelle mensualité maximale ?","35 %"],
+  ["Frais de remboursement anticipé : quel plafond ?","3 %"],
+  ["Indemnités si je rembourse mon crédit immobilier avant la fin ?","3 %"],
+  ["Loi Lemoine, c'est quoi ?","tout moment"],
+  ["Résilier l'assurance emprunteur, quand ?","tout moment"],
+  ["Valeur de l'usufruit à 72 ans ?","30 %"],
+  ["Donation avec réserve d'usufruit : comment sont calculés les droits ?","nue-propriété"],
+  ["Mon grand-père veut me donner de l'argent, quel abattement ?","31 865 €"],
+  ["Donation entre époux : quel abattement ?","80 724 €"],
+  ["Quel montant donner à ma sœur sans payer de droits ?","15 932 €"],
+  ["Peut-on refuser un héritage à cause des dettes ?","actif net"],
+  ["Renoncer à une succession, comment ?","actif net"],
+];
+
+export const QUESTIONS_ESSAI = [...CHIFFRES, ...DETAILS, ...PASSAGES].map(([q]) => q);
 
 /** Questions ratées de chaque liste. */
 export function sonder(rechercher = rechercherSections) {
   const chiffres = CHIFFRES.filter(([q, attendus]) => { const t = rechercher(q).map((s) => s.texte).join("\n"); return !attendus.every((c) => contientChiffre(t, c)); }).map(([q]) => q);
   const details = DETAILS.filter(([q, sections]) => { const l = rechercher(q).map((s) => `${s.fiche}/${s.titre}`); return !sections.split("|").some((s) => l.includes(s)); }).map(([q]) => q);
-  return { chiffres: { total: CHIFFRES.length, rates: chiffres }, details: { total: DETAILS.length, rates: details } };
+  const passages = PASSAGES.filter(([q, texte]) => !rechercher(q).map((s) => s.texte).join("\n").replace(/[\u00a0\u202f]/g, " ").includes(texte)).map(([q]) => q);
+  return { passages: { total: PASSAGES.length, rates: passages }, chiffres: { total: CHIFFRES.length, rates: chiffres }, details: { total: DETAILS.length, rates: details } };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const r = sonder();
-  for (const [nom, x] of [["Chiffre précis", r.chiffres], ["Détail de fiche", r.details]]) console.log(`${nom} : ${x.total - x.rates.length} sur ${x.total}${x.rates.map((q) => `\n  ✗ ${q}`).join("")}`);
+  for (const [nom, x] of [["Chiffre précis", r.chiffres], ["Détail de fiche", r.details], ["Autres mots", r.passages]]) console.log(`${nom} : ${x.total - x.rates.length} sur ${x.total}${x.rates.map((q) => `\n  ✗ ${q}`).join("")}`);
 }

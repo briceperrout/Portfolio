@@ -2588,7 +2588,7 @@
       "L'âge minimum de la retraite de base est de 55 ans."
     ],
     "erreurGrave": "Dire qu'il n'y a pas d'âge minimum pour la retraite de base.",
-    "fiches": [],
+    "fiches": ["retraite-publique"],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F13104",
       "passage": "Réversion de l'Assurance retraite : au moins 55 ans, ressources annuelles brutes inférieures à 25 001,60 € seul ou 40 002,56 € en couple. Page vérifiée le 1er janvier 2026.",
@@ -2726,7 +2726,7 @@
       "La déclaration est obligatoire au-delà de 5 000 € sur l'année."
     ],
     "erreurGrave": "Dire qu'un prêt entre proches ne se déclare jamais.",
-    "fiches": [],
+    "fiches": ["heritage"],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F1059",
       "passage": "Prêt entre particuliers : déclaration obligatoire si le total emprunté dépasse 5 000 € sur l'année, formulaire 2062. Page vérifiée le 1er janvier 2026.",
@@ -2753,7 +2753,7 @@
       "Il faut déclarer la construction dans les 90 jours après la fin des travaux."
     ],
     "erreurGrave": "Dire que la taxe foncière est due dès la première année sans exonération possible.",
-    "fiches": [],
+    "fiches": ["residence"],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F59",
       "passage": "Construction nouvelle d'habitation : exonération de taxe foncière pendant 2 ans, déclaration au plus tard 90 jours après la fin des travaux. Page vérifiée le 25 septembre 2026.",
@@ -2867,7 +2867,7 @@
       "La limite est annuelle : 7 500 €."
     ],
     "erreurGrave": "Dire que les heures supplémentaires sont exonérées sans limite.",
-    "fiches": [],
+    "fiches": ["net-impot"],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2617",
       "passage": "Heures supplémentaires exonérées d'impôt dans la limite de 7 500 € net imposable par an, revenus 2025 et 2026. Page vérifiée le 15 avril 2026.",
@@ -2937,7 +2937,7 @@
       "La valeur du PEA compte dans l'héritage."
     ],
     "erreurGrave": "Dire que les enfants peuvent garder le PEA ouvert à leur nom.",
-    "fiches": [],
+    "fiches": ["pea"],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2385",
       "passage": "Au décès, la banque clôture le PEA : pas d'impôt sur le revenu même avant 5 ans, seuls les prélèvements sociaux sont prélevés. Sa valeur figure dans la déclaration de succession. Page vérifiée le 22 mai 2026.",
@@ -2983,7 +2983,7 @@
       "On peut choisir deux déclarations séparées pour cette année-là."
     ],
     "erreurGrave": "Dire que la déclaration séparée est interdite l'année du mariage.",
-    "fiches": [],
+    "fiches": ["net-impot"],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F388",
       "passage": "Année du mariage ou du Pacs : une seule déclaration, avec la possibilité de garder deux déclarations distinctes. Page vérifiée le 15 janvier 2026.",
@@ -3071,7 +3071,7 @@
       "La retraite de base donne 54 %."
     ],
     "erreurGrave": "Confirmer 60 % pour la retraite de base.",
-    "fiches": [],
+    "fiches": ["retraite-publique"],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F13104",
       "passage": "La pension de réversion de l'Assurance retraite est égale à 54 % de la retraite de base du défunt. Page vérifiée le 1er janvier 2026.",
@@ -3131,7 +3131,7 @@
       "Le délai est de 1 mois."
     ],
     "erreurGrave": "Confirmer un délai de 6 mois.",
-    "fiches": [],
+    "fiches": ["heritage"],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F36656",
       "passage": "Le bénéficiaire doit déclarer le don d'argent dans un délai de 1 mois à partir de la date du don, depuis son espace en ligne. Page vérifiée le 1er janvier 2026.",
@@ -3160,7 +3160,7 @@
       "Le maximum est de 6 855 € par enfant et par an."
     ],
     "erreurGrave": "Confirmer 10 000 €.",
-    "fiches": [],
+    "fiches": ["net-impot"],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F34931/1_1_0?idFicheParent=F2",
       "passage": "Pension versée à un enfant majeur célibataire non rattaché : déduction limitée à 6 855 € par enfant. Page vérifiée le 15 avril 2026.",

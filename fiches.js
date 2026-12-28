@@ -162,6 +162,12 @@ export const FICHES = [
       { titre: "Le minimum contributif", points: [
         "Si ta retraite de base est faible, elle peut être relevée à 756,29 € brut par mois en 2026 (903,93 € avec au moins 120 trimestres cotisés), à condition d'avoir le taux plein, et au prorata des trimestres si la carrière est incomplète.",
       ] },
+      { titre: "La pension de réversion : toucher une part de la retraite de son époux décédé", points: [
+        "Il faut avoir été marié avec la personne décédée (un ex-époux divorcé y a droit aussi) : le PACS et la vie en couple ne donnent aucun droit.",
+        "Retraite de base d'un salarié du privé : 54 % de la pension du défunt, dès 55 ans. Tes ressources doivent rester sous 25 001,60 € brut par an si tu vis seul, 40 002,56 € en couple (2026) ; si la réversion te fait dépasser ce plafond, elle est réduite d'autant.",
+        "Retraite complémentaire Agirc-Arrco : 60 % des droits du défunt, dès 55 ans (sans condition d'âge avec 2 enfants à charge ou une invalidité), sans condition de ressources. Elle est supprimée définitivement en cas de remariage.",
+        "Rien n'est automatique : la demande se fait auprès des caisses de retraite, de préférence dans les 12 mois du décès pour ne pas perdre de mois. Fonctionnaires et indépendants : d'autres règles peuvent s'appliquer.",
+      ] },
       { titre: "La réforme et sa suspension (âge légal selon l'année de naissance)", tableau: {
         entetes: ["Né(e) en", "Âge légal", "Trimestres pour le taux plein"],
         lignes: [
@@ -195,6 +201,8 @@ export const FICHES = [
       ["Tout sur mes finances – suspension de la réforme, générations concernées", "https://www.toutsurmesfinances.com/retraite/suspension-reforme-des-retraites.html"],
       ["Florish – calcul de la pension (SAM, trimestres, décote)", "https://www.florish.fr/retraite/articles/calcul-pension-retraite"],
       ["Calcunet – valeur du point Agirc-Arrco 2026", "https://calcunet.fr/articles/agirc-arrco-valeur-point-2026/"],
+      ["Service-public – pension de réversion de l'Assurance retraite", "https://www.service-public.gouv.fr/particuliers/vosdroits/F13104"],
+      ["Agirc-Arrco – pension de réversion du conjoint", "https://www.agirc-arrco.fr/particuliers/ma-retraite/demander-ma-retraite/la-pension-de-reversion/"],
       ["Meilleurtaux – minimum contributif 2026", "https://placement.meilleurtaux.com/retraite/actualites/2025-decembre/retraite-2026-nouveaux-montants-minimum-contributif.html"],
       ["La Retraite en clair – suppression du malus Agirc-Arrco", "https://www.la-retraite-en-clair.fr/print/pdf/node/3199"],
     ],
@@ -677,6 +685,20 @@ export const FICHES = [
         "Si ta situation change (mariage, naissance, baisse de revenus), tu peux mettre ton taux à jour tout de suite sur impots.gouv.fr.",
         "Chaque été, l'avis d'impôt fait le compte : remboursement si tu as trop payé, complément sinon (étalé sur 4 mois s'il dépasse 300 €).",
       ] },
+      { titre: "Heures supplémentaires : exonérées d'impôt jusqu'à 7 500 €", points: [
+        "Les heures supplémentaires, et les heures complémentaires à temps partiel, sont exonérées d'impôt sur le revenu jusqu'à 7 500 € par an (montant net imposable, revenus de 2026). Au-delà, le surplus est imposé comme le salaire.",
+        "Elles sont à indiquer dans la déclaration, à la ligne « Heures supplémentaires exonérées » : vérifie le montant prérempli.",
+      ] },
+      { titre: "Mariage ou PACS : une ou deux déclarations de revenus ?", points: [
+        "Pour les revenus de l'année du mariage ou du PACS, la règle est une seule déclaration, commune. Mais cette année-là, et seulement celle-là, le couple peut choisir de garder deux déclarations séparées : compare les deux sur le simulateur d'impots.gouv.fr.",
+        "Les années suivantes, la déclaration commune est la règle. L'année d'un divorce ou d'une rupture de PACS, chacun fait la sienne.",
+      ] },
+      { titre: "Aider un enfant majeur : la pension à déduire", points: [
+        "Un enfant majeur qui fait sa propre déclaration (non rattaché à ton foyer, étudiant ou au chômage par exemple) ne donne plus de part, mais tu peux déduire de tes revenus l'aide que tu lui verses : 6 855 € par an et par enfant au maximum (revenus 2025, déclarés en 2026).",
+        "Argent, loyer, frais de scolarité : garde les justificatifs, et l'enfant doit avoir besoin de cette aide. S'il habite chez toi, 4 075 € se déduisent sans justificatif, à l'intérieur de ce plafond.",
+        "La limite monte à 13 710 € si tu es seul à aider un enfant marié, pacsé ou chargé de famille.",
+        "L'enfant déclare la somme comme un revenu. Rattachement ou pension : c'est l'un ou l'autre.",
+      ] },
       { titre: "Pourquoi le site te demande le net après impôt", points: [
         "Ton budget, c'est l'argent qui arrive vraiment sur ton compte : salaire net après impôt = épargne + dépenses.",
         "Ton objectif de retraite (« une retraite convenable ») est lui aussi après impôt : c'est ce que tu veux avoir pour vivre. La retraite publique estimée est convertie après impôt avant d'être comptée.",
@@ -707,6 +729,9 @@ export const FICHES = [
     ],
     sources: [
       ["Service-public – quotient familial", "https://www.service-public.gouv.fr/particuliers/vosdroits/F2705"],
+      ["Service-public – heures supplémentaires", "https://www.service-public.gouv.fr/particuliers/vosdroits/F2617"],
+      ["Service-public – mariage, PACS, séparation : la déclaration", "https://www.service-public.gouv.fr/particuliers/vosdroits/F388"],
+      ["Service-public – pension versée à un enfant majeur", "https://www.service-public.gouv.fr/particuliers/vosdroits/F34931"],
       ["Service-public – barème de l'impôt 2026", "https://www.service-public.gouv.fr/particuliers/actualites/A18045?lang=fr"],
       ["Que Choisir – barème revalorisé de 0,9 % en 2026", "https://www.quechoisir.org/actualite-impots-le-bareme-de-l-impot-sur-le-revenu-est-revalorise-de-0-9-en-2026-n174202/"],
       ["Service-public – le bulletin de paie", "https://www.service-public.gouv.fr/particuliers/vosdroits/F559"],
@@ -839,6 +864,10 @@ export const FICHES = [
         "Après 5 ans, un retrait partiel ne clôture plus le PEA et on peut continuer à verser. Le plafond ne se recharge pas avec les retraits.",
         "Un PEA-PME peut s'ajouter, avec un plafond commun de 225 000 €.",
       ] },
+      { titre: "Au décès du titulaire : que devient le PEA ?", points: [
+        "La banque ferme le PEA au décès. Les gains échappent à l'impôt sur le revenu, même si le plan a moins de 5 ans : la banque retient seulement les prélèvements sociaux.",
+        "La valeur du PEA entre ensuite dans la succession, avec les abattements et le barème habituels. Les héritiers choisissent ensemble de vendre les titres ou de les transférer sur un compte-titres ordinaire.",
+      ] },
       { titre: "Transférer son PEA", points: [
         "Un transfert n'est pas un retrait : le PEA garde sa date d'ouverture et son historique de versements. Ne jamais retirer l'argent pour le reverser ailleurs : cela clôturerait le PEA.",
         "Les fonds « maison » des banques (OPCVM de la banque) ne sont pas disponibles chez les courtiers en ligne : il faut les vendre dans le PEA avant le transfert. Aucun impôt, puisque l'argent reste dans le PEA.",
@@ -925,7 +954,7 @@ export const FICHES = [
     role: "Bloc « Rembourser ou placer ? » de « Mon profil » et alerte « crédit coûteux » : ils comparent l'économie d'intérêts d'un remboursement anticipé à un placement.",
     essentiel: [
       ["Le principe", "Chaque euro remboursé économise les intérêts qu'il aurait coûtés jusqu'à la fin du crédit. Ce gain est certain, contrairement au rendement d'un placement."],
-      ["Indemnité, crédit immobilier", "Au plus 6 mois d'intérêts sur le capital remboursé, plafonnés à 3 % du capital restant dû (art. L313-47 du Code de la consommation)."],
+      ["Indemnité, crédit immobilier", "Au plus 6 mois d'intérêts sur le capital remboursé, plafonnés à 3 % du capital restant dû : le plus petit des deux (art. L313-47 du Code de la consommation). Rien à payer dans certains cas, par exemple une vente à cause d'un changement de lieu de travail."],
       ["Indemnité, crédit à la consommation", "Aucune jusqu'à 10 000 € remboursés sur 12 mois, ni si le taux n'est pas fixe (crédit renouvelable compris) ; au-delà, 1 % du capital remboursé (0,5 % s'il reste 12 mois ou moins), sans dépasser les intérêts restants (art. L312-34)."],
       ["Deux façons de rembourser", "Garder la mensualité et raccourcir la durée (économie maximale), ou garder la durée et baisser la mensualité (budget allégé)."],
     ],
@@ -1664,17 +1693,25 @@ export const FICHES = [
         "Abattement général entre parent et enfant, pour l'argent comme pour les biens : 100 000 € par parent tous les 15 ans, sans droits à payer.",
         "En plus, don familial de sommes d'argent : 31 865 € par parent tous les 15 ans, si le donateur a moins de 80 ans et l'enfant est majeur.",
         "Jusqu'au 31 décembre 2026 : 100 000 € supplémentaires par donateur (300 000 € au plus par enfant) pour acheter une résidence principale neuve ou faire des travaux de rénovation énergétique, à utiliser dans les 6 mois et à garder 5 ans. Vérifier si le dispositif est prolongé.",
-        "Le don se déclare aux impôts (formulaire 2735 ou en ligne). La banque demandera une lettre de donation.",
-        "Autre solution : un prêt familial sans intérêt, avec une reconnaissance de dette ; la banque en tient compte dans le taux d'endettement s'il est remboursé chaque mois.",
+        "Le don se déclare aux impôts dans le mois, par celui qui le reçoit (en ligne, sinon formulaire 2735). La banque demandera une lettre de donation.",
+        "Autre solution : un prêt familial sans intérêt, avec une reconnaissance de dette, à déclarer aux impôts au-delà de 5 000 € sur l'année ; la banque en tient compte dans le taux d'endettement s'il est remboursé chaque mois.",
       ] },
       { titre: "Vendre un logement : la plus-value est-elle imposée ?", points: [
         "Résidence principale : la plus-value est totalement exonérée, et aucune durée minimale n'est prévue. Il faut y habiter réellement, et que ce soit encore ta résidence principale au moment de la vente.",
         "Première vente d'un autre logement (loué, hérité, secondaire) : exonérée si tu n'as pas été propriétaire de ta résidence principale pendant les 4 dernières années, et si l'argent sert à l'acheter ou la construire sous 2 ans. Une seule fois, à demander dans l'acte de vente.",
         "Dans les autres cas, l'impôt baisse avec les années de détention : voir la fiche « Louer un bien ».",
       ] },
+      { titre: "La taxe foncière d'un logement neuf", points: [
+        "Une construction neuve est exonérée de taxe foncière pendant 2 ans, à partir du 1er janvier qui suit la fin des travaux. La taxe d'ordures ménagères reste à payer.",
+        "Pour y avoir droit, déclare la construction dans les 90 jours après la fin des travaux, sur impots.gouv.fr (rubrique « Biens immobiliers »).",
+      ] },
+      { titre: "L'assurance emprunteur : en changer", points: [
+        "L'assurance du prêt immobilier peut être changée à tout moment après la signature, sans frais et sans attendre une date anniversaire (loi Lemoine).",
+        "La banque ne peut refuser que si le nouveau contrat protège moins bien que l'ancien. Compare les offres à garanties égales : l'économie dépend de ton âge et de ce qu'il reste à rembourser.",
+      ] },
       { titre: "Réduire le coût du crédit", points: [
         "Comparer plusieurs banques ou passer par un courtier.",
-        "L'assurance emprunteur peut être changée à tout moment, sans frais (loi Lemoine) : comparer les offres de délégation.",
+        "Changer d'assurance emprunteur, si une offre moins chère protège aussi bien.",
         "Vérifier l'éligibilité au prêt à taux zéro (premier achat, sous conditions de revenus et de zone).",
         "Les crédits en cours (auto, consommation) comptent dans les 35 % : les solder avant l'achat augmente le montant empruntable.",
       ] },
@@ -1687,6 +1724,8 @@ export const FICHES = [
     attention: ["Le taux du crédit dans le plan est une hypothèse : le mettre à jour avant de se lancer."],
     sources: [
       ["Service-public – plus-value immobilière", "https://www.service-public.gouv.fr/particuliers/vosdroits/F10864"],
+      ["Service-public – taxe foncière", "https://www.service-public.gouv.fr/particuliers/vosdroits/F59"],
+      ["Service-public – assurance emprunteur", "https://www.service-public.gouv.fr/particuliers/vosdroits/F1671"],
       ["Auguste Patrimoine – exonération exceptionnelle de 100 000 € jusqu'en décembre 2026", "https://www.auguste-patrimoine.fr/blog/donation-exoneration-exceptionnelle-100-000-euros"],
       ["Justice.fr – droits de donation sur un don d'argent", "https://www.justice.fr/fiche/droits-donation-don-somme-argent"],
       ["data.gouv.fr – Statistiques DVF (prix au m² par commune)", "https://www.data.gouv.fr/datasets/statistiques-dvf"],
@@ -1848,7 +1887,7 @@ export const FICHES = [
     role: "Le site te montre ce que tu pourrais transmettre (onglet Retraite). Cette fiche explique ce que tes héritiers recevraient vraiment, et les outils pour préparer la transmission.",
     essentiel: [
       ["Enfants", "100 000 € par enfant et par parent sans droits, puis un barème de 5 à 45 %. Cet abattement se recharge tous les 15 ans (donations)"],
-      ["Époux et partenaire de PACS", "Aucun droit de succession. Attention : le partenaire de PACS n'hérite que s'il y a un testament"],
+      ["Époux et partenaire de PACS", "Aucun droit de succession. De ton vivant, une donation n'est exonérée que jusqu'à 80 724 € tous les 15 ans. Attention : le partenaire de PACS n'hérite que s'il y a un testament"],
       ["Concubin", "Pas héritier sans testament, et 60 % de droits après 1 594 € d'abattement. L'assurance-vie ou le PACS changent tout"],
       ["Frère ou sœur", "15 932 € sans droits, puis 35 % jusqu'à 24 430 € et 45 % au-delà. Aucun droit si vous viviez ensemble depuis 5 ans, que l'héritier est seul (célibataire, veuf, divorcé ou séparé) et qu'il a plus de 50 ans ou une infirmité"],
       ["Assurance-vie", "Hors succession : 152 500 € par bénéficiaire sans impôt pour les versements faits avant 70 ans. L'époux et le partenaire de PACS sont exonérés, quel que soit le montant"],
@@ -1864,9 +1903,9 @@ export const FICHES = [
       { titre: "Abattements : ce que chacun reçoit sans impôt", tableau: {
         entetes: ["Qui reçoit", "Succession", "Donation de ton vivant"],
         lignes: [
-          ["Époux ou partenaire de PACS", "Exonéré", "80 724 €"],
+          ["Époux ou partenaire de PACS", "Exonéré", "80 724 €, tous les 15 ans"],
           ["Enfant", "100 000 € par parent", "100 000 € par parent, tous les 15 ans"],
-          ["Petit-enfant", "1 594 € (ou la part de son parent s'il le représente)", "31 865 € par grand-parent"],
+          ["Petit-enfant", "1 594 € (ou la part de son parent s'il le représente)", "31 865 € par grand-parent, tous les 15 ans"],
           ["Arrière-petit-enfant", "1 594 €", "5 310 €"],
           ["Frère ou sœur", "15 932 € (exonéré s'il vivait avec toi, sous conditions d'âge ou de handicap)", "15 932 €"],
           ["Neveu ou nièce", "7 967 €", "7 967 €"],
@@ -1908,22 +1947,39 @@ export const FICHES = [
         "Versements faits après 70 ans : 30 500 € d'abattement au total (pour tous les bénéficiaires), au-delà le barème de la succession s'applique. Mais les gains produits sont entièrement exonérés.",
         "Le conjoint et le partenaire de PACS sont exonérés dans tous les cas.",
         "La clause bénéficiaire décide de tout : rédige-la avec soin (par exemple « mon conjoint, à défaut mes enfants nés ou à naître, par parts égales ») et mets-la à jour à chaque événement de vie.",
-        "Le PER assurantiel suit les mêmes règles. Le PEA, lui, est fermé au décès et entre dans la succession (avec l'exonération des gains sur l'impôt sur le revenu).",
+        "Le PER assurantiel suit les mêmes règles. Le PEA, lui, est fermé au décès et entre dans la succession : pas d'impôt sur le revenu sur les gains, la banque retient seulement les prélèvements sociaux.",
       ] },
       { titre: "Transmettre de son vivant : les donations", points: [
         "Pour chiffrer ta propre situation (droits par héritier, options du conjoint survivant, donation de nue-propriété), ouvre l'onglet « Transmission » : simuler ma succession.",
         "Chaque parent peut donner 100 000 € à chaque enfant sans droits, et recommencer 15 ans plus tard : donner tôt permet d'utiliser l'abattement plusieurs fois.",
-        "Don d'argent en plus (don familial) : 31 865 € tous les 15 ans par donateur de moins de 80 ans à un enfant, petit-enfant (ou neveu, à défaut) majeur. Cumulable avec l'abattement de 100 000 €.",
+        "Don d'argent en plus (don familial) : 31 865 € par parent tous les 15 ans, s'il a moins de 80 ans et que l'enfant est majeur. Même règle d'un grand-parent à un petit-enfant (ou à un neveu, sans descendants). Cumulable avec l'abattement de 100 000 €.",
         "Don pour un logement : jusqu'au 31 décembre 2026, 100 000 € de plus sans droits par donateur (300 000 € au plus par bénéficiaire), à utiliser dans les 6 mois pour acheter un logement neuf ou faire une rénovation énergétique de sa résidence principale. Le budget 2027 voté en décembre ne la prolonge pas.",
-        "Démembrement : donner la nue-propriété et garder l'usufruit (l'usage, les loyers). Les droits ne portent que sur la nue-propriété, qui vaut plus cher quand on est âgé (60 % de la valeur entre 61 et 70 ans, 70 % entre 71 et 80 ans). Au décès, l'enfant récupère tout sans droits supplémentaires.",
+        "Démembrement : donner la nue-propriété d'un bien et en garder l'usage, pour payer moins de droits (voir « Usufruit et nue-propriété »).",
         "Donation-partage : fige la valeur des biens au jour de la donation et évite les conflits entre enfants plus tard.",
         "Les présents d'usage (anniversaire, mariage, réussite) restent libres, s'ils restent modestes par rapport à tes revenus.",
+      ] },
+      { titre: "Usufruit et nue-propriété : combien ils valent", points: [
+        "Démembrement : donner la nue-propriété et garder l'usufruit (l'usage, les loyers). Les droits ne portent que sur la nue-propriété. Au décès, l'enfant récupère tout sans droits supplémentaires.",
+        "La valeur dépend de l'âge de celui qui garde l'usufruit. De 51 à 60 ans : 50 % pour l'usufruit et 50 % pour la nue-propriété. De 61 à 70 ans : 40 % pour l'usufruit et 60 % pour la nue-propriété. De 71 à 80 ans : 30 % et 70 %. De 81 à 90 ans : 20 % et 80 %.",
+        "Donner tôt coûte donc moins cher : plus l'usufruitier est jeune, plus la nue-propriété taxée est petite.",
+      ] },
+      { titre: "Donation ou prêt d'argent entre proches : que déclarer aux impôts ?", points: [
+        "Don d'argent reçu (chèque, virement, espèces) : celui qui reçoit le déclare dans le mois qui suit (1 mois au plus), en ligne sur impots.gouv.fr (sinon, formulaire 2735), même s'il n'y a aucun droit à payer. Les cadeaux d'usage (anniversaire, mariage…) ne se déclarent pas.",
+        "Prêt d'argent entre particuliers (famille, amis) : à déclarer si le total prêté ou emprunté dépasse 5 000 € sur l'année, en un ou plusieurs prêts, avec la déclaration de revenus (formulaire 2062). Ce n'est pas un impôt : seuls les intérêts reçus sont imposés, chez celui qui prête.",
+        "Écris une reconnaissance de dette : sans preuve, un prêt peut être vu comme un don.",
+      ] },
+      { titre: "Hériter de dettes : accepter ou refuser la succession", points: [
+        "Personne n'est obligé de payer les dettes d'un défunt : chaque héritier choisit entre trois options.",
+        "Renoncer à la succession : tu ne reçois rien et tu ne paies pas ses dettes (un parent ou un enfant du défunt peut quand même devoir participer aux frais d'obsèques).",
+        "Accepter à concurrence de l'actif net : tu ne paies jamais plus que la valeur des biens reçus. C'est l'option prudente quand on ne connaît pas toutes les dettes.",
+        "Accepter purement et simplement : tu reçois ta part, mais tu dois aussi payer ta part des dettes. On ne peut plus revenir en arrière.",
+        "Avant de choisir, demande l'état des comptes au notaire, et ne vends rien qui appartenait au défunt : cela peut valoir acceptation.",
       ] },
       { titre: "Les frais et les démarches", points: [
         "Déclaration de succession dans les 6 mois du décès (12 mois si le décès a eu lieu à l'étranger). Pas obligatoire entre parents et enfants ou entre époux si le patrimoine brut est sous 50 000 € et sans donation antérieure.",
         "Notaire obligatoire s'il y a un bien immobilier. Ses honoraires réglementés représentent souvent 1 à 2 % du patrimoine, plus les frais de publicité pour l'immobilier.",
         "Résidence principale : 20 % retirés de sa valeur si elle est occupée par l'époux, le partenaire de PACS ou les enfants mineurs.",
-        "Les dettes du défunt et 1 500 € de frais funéraires se déduisent. Les droits peuvent être payés en plusieurs fois, et l'héritier peut refuser une succession trop endettée.",
+        "Les dettes du défunt et 1 500 € de frais funéraires se déduisent. Les droits peuvent être payés en plusieurs fois. Succession endettée : voir « Hériter de dettes ».",
       ] },
     ],
     etapes: [
@@ -1938,6 +1994,10 @@ export const FICHES = [
     ],
     sources: [
       ["Service-public – droits de succession", "https://www.service-public.gouv.fr/particuliers/vosdroits/F35794"],
+      ["Service-public – droits de donation selon le lien de parenté", "https://www.service-public.gouv.fr/particuliers/vosdroits/F14203"],
+      ["Service-public – déclarer un don d'argent", "https://www.service-public.gouv.fr/particuliers/vosdroits/F36656"],
+      ["Service-public – déclarer un prêt entre particuliers", "https://www.service-public.gouv.fr/particuliers/vosdroits/F1059"],
+      ["Service-public – accepter ou refuser une succession", "https://www.service-public.gouv.fr/particuliers/vosdroits/F1199"],
       ["LCP Partners – succession et donation, ce qui change avec la loi de finances 2026", "https://www.lcp-partners.fr/blog/succession-et-donation-ce-qui-change-avec-la-loi-de-finances-2026/"],
       ["Auguste Patrimoine – droits de succession 2026, barème et exemples", "https://www.auguste-patrimoine.fr/gestion-patrimoniale/droits-de-succession"],
       ["Hagnéré Patrimoine – abattements de donation 2026", "https://www.hagnere-patrimoine.fr/guides-patrimoine/donation/abattements-donation"],
@@ -1962,8 +2022,8 @@ export const FICHES = [
           ["PER", "Versements déduits du revenu : économie égale à ta tranche (11 à 45 %)", "Tranche à 30 % ou plus (voir la fiche PER)"],
           ["PEA, assurance-vie, épargne salariale", "Gains sans impôt sur le revenu après 5 ans (PEA) ou 8 ans (assurance-vie, avec abattement)", "Tout le monde"],
           ["Dons aux associations", "66 % du don en moins d'impôt (75 % pour l'aide aux personnes en difficulté, dans une limite), jusqu'à 20 % du revenu imposable", "Tous les foyers imposables"],
-          ["Emploi à domicile (ménage, jardinage, soutien scolaire…)", "Crédit d'impôt de 50 % des dépenses, jusqu'à 12 000 € (plus selon les enfants)", "Même non imposable (crédit remboursé)"],
-          ["Garde d'enfant de moins de 6 ans", "Crédit d'impôt de 50 % des frais, jusqu'à 3 500 € par enfant", "Parents de jeunes enfants"],
+          ["Emploi à domicile (ménage, jardinage, soutien scolaire, garde d'enfant chez toi…)", "Crédit d'impôt de 50 % des dépenses, jusqu'à 12 000 € (plus selon les enfants)", "Même non imposable (crédit remboursé)"],
+          ["Garde d'enfant de moins de 6 ans hors de chez toi (crèche, garderie, assistante maternelle)", "Crédit d'impôt de 50 % des frais, retenus jusqu'à 3 500 € par enfant : 1 750 € au maximum. Les aides reçues (CAF, employeur) se retirent des frais", "Parents de jeunes enfants, même non imposables"],
           ["Frais réels", "Remplacent l'abattement de 10 % si tes frais de transport, repas, double résidence… sont plus élevés. C'est l'un ou l'autre, jamais les deux ; en couple, chacun choisit", "Longs trajets domicile-travail"],
           ["Investissement dans des PME (directement, FCPI, FIP)", "Réduction d'impôt de 18 % en général (plus pour certains fonds)", "Épargne bloquée 5 à 10 ans, risque élevé"],
           ["Immobilier : déficit foncier, statut du bailleur privé, Denormandie, Malraux, monuments historiques", "Déduction ou réduction selon le dispositif (voir la fiche des régimes locatifs)", "Investisseurs immobiliers"],
@@ -2009,6 +2069,7 @@ export const FICHES = [
     ],
     sources: [
       ["Service-public – IFI", "https://www.service-public.gouv.fr/particuliers/vosdroits/F138"],
+      ["Service-public – frais de garde d'enfant", "https://www.service-public.gouv.fr/particuliers/vosdroits/F8"],
       ["Service-public – frais réels", "https://www.service-public.gouv.fr/particuliers/vosdroits/F1989"],
       ["Actu-Juridique – la nouvelle taxe sur les holdings patrimoniales", "https://www.actu-juridique.fr/fiscalite/fiscal-finances/tout-comprendre-sur-la-nouvelle-taxe-sur-les-holdings-patrimoniales/"],
       ["Previssima – holdings familiales, vers une taxe de 2 % ?", "https://www.previssima.fr/actualite/holdings-familiales-vers-une-taxe-inedite-de-2-sur-certains-placements.html"],

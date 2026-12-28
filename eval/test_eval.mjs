@@ -128,20 +128,21 @@ test("mesurerRecherche : la question est cherchée telle quelle, dans tous les e
 });
 // Lot 1 seulement : une question du lot 2 absente de nos fiches est un résultat de l'évaluation, pas une panne.
 const lot1 = () => chargerQuestions().filter((q) => q.lot === 1);
-test("recherche réelle : le bon chiffre part toujours, et les 61 questions d'essai ne reculent pas", () => {
-  const { trouves, total } = mesurerRecherche(lot1()).chiffre, { chiffres, details } = sonder();
+test("recherche réelle : le bon chiffre part toujours, et les 92 questions d'essai ne reculent pas", () => {
+  const { trouves, total } = mesurerRecherche(lot1()).chiffre, { chiffres, details, passages } = sonder();
   assert.equal(trouves, total);
-  assert.ok(chiffres.rates.length <= 2, `chiffres ratés : ${chiffres.rates.join(" | ")}`);
-  assert.ok(details.rates.length <= 6, `détails ratés : ${details.rates.join(" | ")}`);
+  assert.deepEqual(passages.rates, []);
+  assert.ok(chiffres.rates.length <= 1, `chiffres ratés : ${chiffres.rates.join(" | ")}`);
+  assert.ok(details.rates.length <= 5, `détails ratés : ${details.rates.join(" | ")}`);
 });
 test("mesurerRecherche : aucune question concernée", () => assert.deepEqual(mesurerRecherche([]).fiche, { trouves: 0, total: 0 }));
 
-// Mesuré le 27 décembre 2026 sur les 100 questions, après correction des fiches : 79 sur 79. Alerte en cas de recul, pas un objectif de qualité.
+// Mesuré le 27 décembre 2026 sur les 100 questions : 79 sur 79 ; le 28 décembre, avec les 30 neuves : 103 sur 103. Alerte en cas de recul, pas un objectif de qualité.
 const PLANCHER_FICHES = 0.97;
 test("recherche : pas de recul sur les questions validées", () => {
-  // Lot 3 exclu : ce que la recherche y manque est un résultat à mesurer, pas un recul.
-  const validees = chargerQuestions().filter((q) => q.valide && q.lot !== 3), { trouves, total } = mesurerRecherche(validees).fiche;
-  assert.ok(total >= 79, `${total} question(s) validée(s) avec une fiche attendue`);
+  // Lot 3 compris : depuis la correction du 28 décembre 2026, il a servi à régler la recherche (eval/RESULTATS-30.md).
+  const validees = chargerQuestions().filter((q) => q.valide), { trouves, total } = mesurerRecherche(validees).fiche;
+  assert.ok(total >= 103, `${total} question(s) validée(s) avec une fiche attendue`);
   assert.ok(trouves / total >= PLANCHER_FICHES, `bonne fiche trouvée : ${trouves} sur ${total}`);
 });
 

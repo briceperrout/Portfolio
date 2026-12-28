@@ -1848,6 +1848,25 @@ for (const [libelle, texte] of [["forme brute", "Les frais d'entrée sont variab
     ["Combien d'années mon épargne reste-t-elle coincée sur un PEE ?", "sauf cas de déblocage anticipé"], ["Quel abondement maximum sur un PERECO ?", "peut fixer moins, jamais plus"], ["Mon intéressement arrive, je le mets où ?", "versé sur ton compte bancaire, il est imposable"],
     ["Quel don d'argent mes parents peuvent-ils me faire sans impôt ?", "31 865 € par parent tous les 15 ans"], ["Quel abattement en micro-BIC pour un meublé de tourisme classé ?", "en longue durée comme en meublé de tourisme classé"],
   ]) contient(q, texte);
+  // 30 questions neuves (eval/RESULTATS-30.md) : règle absente des fiches, puis règle écrite mais jamais envoyée ; chaque cas avec d'autres mots
+  for (const [q, texte] of [
+    ["À partir de quel âge on peut toucher la pension de réversion de son mari ? Il était salarié du privé.", "dès 55 ans"], ["La réversion de la retraite de base d'un salarié, c'est 60 % de sa pension, c'est bien ça ?", "54 %"], ["Mon mari est décédé, est-ce que je touche une partie de sa retraite ?", "54 %"], ["On est pacsés : aurai-je droit à la réversion ?", "le PACS et la vie en couple ne donnent aucun droit"],
+    ["Mes heures sup sont exonérées d'impôt jusqu'à combien par an ?", "7 500 €"], ["Je fais des heures supplémentaires, elles sont imposables ?", "7 500 €"],
+    ["On se marie cette année. On doit forcément faire une seule déclaration de revenus ?", "deux déclarations séparées"], ["On s'est pacsés en mai, comment on déclare nos revenus ?", "deux déclarations séparées"],
+    ["Mon fils étudiant fait sa propre déclaration. Je peux déduire jusqu'à 10 000 € par an pour l'aider, c'est ça ?", "6 855 €"], ["J'aide ma fille majeure qui n'est plus à ma charge, est-ce déductible de mes impôts ?", "6 855 €"],
+    ["Si on fait construire sa maison, on est dispensé de taxe foncière pendant combien de temps ?", "pendant 2 ans"], ["J'achète un appartement neuf, je paie la taxe foncière tout de suite ?", "pendant 2 ans"],
+    ["Mon frère me prête de l'argent. À partir de quelle somme il faut le dire aux impôts ?", "5 000 €"], ["Je prête de l'argent à un ami, dois-je le déclarer ?", "5 000 €"],
+    ["Si je meurs, il se passe quoi pour mon PEA ? Mes enfants paieront de l'impôt sur les gains ?", "la banque retient seulement les prélèvements sociaux"], ["Que devient un PEA au décès de son titulaire ?", "la banque retient seulement les prélèvements sociaux"],
+    ["Mes parents m'ont donné de l'argent. J'ai 6 mois pour le déclarer aux impôts, non ?", "dans le mois"], ["J'ai reçu un don de ma grand-mère, comment le déclarer ?", "dans le mois"],
+    ["La crèche de ma fille de 2 ans me fait gagner combien d'impôt au maximum ?", "1 750 €"], ["Quel crédit d'impôt pour une assistante maternelle ?", "1 750 €"], ["Je paie une nounou pour mon bébé, j'ai droit à une aide des impôts ?", "1 750 €"],
+    ["Pour un prêt immobilier, les banques acceptent quel taux d'endettement au maximum ?", "35 % des revenus"], ["Quelle mensualité maximum la banque accepte-t-elle par rapport à mon salaire ?", "35 % des revenus"],
+    ["Quelle pénalité maximum la banque peut demander si on rembourse un prêt immobilier en avance ?", "3 % du capital restant dû"], ["Je veux solder mon crédit maison plus tôt, ça me coûte quoi ?", "3 % du capital restant dû"],
+    ["On peut changer l'assurance d'un prêt immobilier en cours de route, ou il faut attendre une date précise ?", "à tout moment"], ["Mon assurance de crédit est trop chère, je peux en prendre une autre ?", "à tout moment"],
+    ["À 65 ans, l'usufruit d'un bien compte pour 50 % de sa valeur aux yeux des impôts, non ?", "40 % pour l'usufruit"], ["Je donne la nue-propriété de ma maison à 75 ans, elle est évaluée à combien ?", "70 %"],
+    ["Une grand-mère peut donner combien à son petit-fils sans droits à payer ? Je parle de l'abattement normal.", "31 865 € par grand-parent"], ["Combien puis-je donner à mes petits-enfants sans impôt ?", "31 865 € par grand-parent"],
+    ["De mon vivant, je peux donner jusqu'à 150 000 € à ma femme sans droits à payer, c'est exact ?", "80 724 €"], ["Je veux faire un don à mon mari, quel montant sans impôt ?", "80 724 €"], ["Combien puis-je donner à mon neveu sans droits ?", "7 967 €"], ["Quel montant donner à ma sœur sans payer de droits ?", "15 932 €"],
+    ["Mon oncle est mort avec plus de dettes que de biens et j'hérite de lui. Je suis obligé de payer ?", "à concurrence de l'actif net"], ["Mon père laisse des crédits à sa mort, est-ce que je dois les rembourser ?", "à concurrence de l'actif net"],
+  ]) contient(q, texte);
   verifier(!extraits("Quel abattement pour un Airbnb non classé ?").includes("non classé : 70 %)"), "fiche des régimes : la part imposée n'est plus écrite comme un abattement");
 }
 
