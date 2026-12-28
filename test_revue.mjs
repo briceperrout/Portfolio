@@ -5,14 +5,14 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { PLAN } from "./plan.js";
 import { ecartAgeFoyer, ventesFaites, analyser, comptesBloques, eur, mouvementsDuMois, normaliserFoyer, reequilibrage, achatResidence, repartirEnEnveloppes, tauxGains } from "./moteur.js";
-import { capitalNecessaire, evaluerRetraite, projeter, contexteRetraite, parametresRetraite, projeterCentral, impotsReequilibrage } from "./projection.js";
+import { capitalNecessaire, evaluerRetraite, projeter, contexteRetraite, parametresRetraite, projeterCentral, impotsReequilibrage, libertePatrimoine } from "./projection.js";
 import { pensionAutomatique, planifierRetraits, estimerPension, pensionConjointNette } from "./pension.js";
 import { entreeDepuisProfil, reserveAVTransmissible, simulerSuccession } from "./succession.js";
 import { FISCALITE, PFU, TAUX_LIVRETS, enTaux, decomposerSalaire, foyerFiscal, nombreEnfants, impotBareme, pensionsApresImpot, revenuImposablePension, salaireImposable, pensionImposable } from "./fiscal.js";
 import { CLE_SUPPRESSIONS, appliquerInstantane, daterSuivi, fusionTrois, fusionnerInstantanes, genererCode, lireDistant } from "./sync.js";
 import { FICHES } from "./fiches.js";
 import { PROFIL_VIDE, TYPES_EV, incoherencesProfil, lireMois, lireSuivi, validerProfil, vieillirProfil, validerPlan, mettreDeCoteIllisibles } from "./ui/commun.js";
-import { capitalRestantLogement, dureeCredit, plusValueImmo } from "./locatif.js";
+import { analyseLocatif, capitalRestantLogement, dureeCredit, plusValueImmo, projetLocatifDe, triAnnuel } from "./locatif.js";
 import { mensualitesConsoAn } from "./credits.js";
 
 const profil = (o = {}) => {
@@ -682,4 +682,74 @@ test("synchro : un site sans serveur (404 en HTML) n'est pas pris pour un groupe
   await assert.rejects(lire(rep("<!doctype html>", 404, "text/html")), { code: "sync_absente" });
   await assert.rejects(lire(rep("<!doctype html>", 200, "text/html")), { code: "sync_absente" }); // hébergeur qui répond l'accueil à toute adresse
   await assert.rejects(lire(rep("<html>Bad gateway</html>", 502, "text/html")), { code: "http_502" });
+});
+
+// ---------------------------------------------------------------- achat et retraite
+const avecPension = (o) => { const p = profil(o); p.retraite = { ...PROFIL_VIDE.retraite, ...(o.retraite ?? {}) }; p.retraite = { ...p.retraite, ...pensionAutomatique(PLAN, normaliserFoyer(PLAN, p)) }; return p; };
+const futurAcheteur = (o = {}) => avecPension({ age: 34, salaireNetMensuel: 2900, epargneMensuelle: 600, depensesMensuelles: 2300, loyerMensuel: 0, placements: { livretA: 11000, pea: 14000, assuranceVie: 6000, cto: 3000, pel: 4000 },
+  projetRP: { ...PROFIL_VIDE.projetRP, actif: true, prix: 260000, type: "ancien", horizonAnnees: 5 }, retraite: { ageDepart: 64 }, ...o });
+const enEurosDuJour = (v, i) => v / Math.pow(1 + PLAN.hypotheses.inflation / 100, i);
+
+test("capital nécessaire : égal au capital prévu plus la somme qu'il faudrait vraiment ajouter pour tenir", () => {
+  for (const [nom, p] of [["achat, loyer non saisi", futurAcheteur()], ["achat, loyer 700", futurAcheteur({ loyerMensuel: 700, retraite: { ageDepart: 64, revenu: 3200 } })], ["locataire", avecPension({ loyerMensuel: 800, epargneMensuelle: 100, placements: { livretA: 9000, pea: 30000 }, retraite: { ageDepart: 64, revenu: 3200 } })]]) {
+    const r = projeterCentral(PLAN, p), i = r.iR, age = r.central[i].age;
+    assert.ok(r.retraite.manqueA, `${nom} : l'argent manque, sinon le test ne prouve rien`);
+    // La somme manquante, versée juste avant le départ, cherchée par dichotomie sur la projection normale
+    let bas = 0, haut = 3e6;
+    for (let k = 0; k < 20; k++) { const m = (bas + haut) / 2; const q = { ...p, evenements: [{ type: "entree", age: age - 1, montant: m, annees: 1, libelle: "x" }] }; if (projeterCentral(PLAN, q).retraite.manqueA == null) haut = m; else bas = m; }
+    const attendu = enEurosDuJour(r.central[i].financier, i) + haut, obtenu = enEurosDuJour(capitalNecessaire(PLAN, p).capital, i);
+    proche(obtenu, attendu, 0.05 * attendu, nom);
+  }
+});
+test("retraite : ce que la pension laisse au-delà du revenu voulu paie les charges du logement avant les placements", () => {
+  const p = futurAcheteur({ loyerMensuel: 900, epargneMensuelle: 900 }), pension = p.retraite.pension;
+  const finale = (revenu) => { const r = projeterCentral(PLAN, { ...p, retraite: { ...p.retraite, revenu } }); return enEurosDuJour(r.central.at(-1).financier, r.central.length - 1); };
+  const gain = finale(pension - 200) - finale(pension);
+  assert.ok(gain > 200 * 12 * 20, `200 € de moins dépensés par mois pendant 30 ans se retrouvent dans les placements : ${Math.round(gain)} €`);
+});
+test("liberté financière : les charges du logement comptent, et rien n'est « couvert » si l'argent manque", () => {
+  const p = futurAcheteur(), r = projeterCentral(PLAN, p), L = libertePatrimoine(r, PLAN.hypotheses);
+  assert.ok(r.retraite.manqueA, "l'argent manque avant la fin");
+  assert.ok(r.retraite.chargesLogement > 250 && r.retraite.chargesLogement < 400, `charges mensuelles en euros d'aujourd'hui : ${r.retraite.chargesLogement}`);
+  proche(L.besoinAn, 12 * Math.max(0, r.retraite.revenu + r.retraite.chargesLogement - r.retraite.pension), 1, "besoin annuel");
+  assert.equal(L.couverte, false);
+  const locataire = projeterCentral(PLAN, avecPension({ loyerMensuel: 800, placements: { livretA: 9000, pea: 30000 }, retraite: { ageDepart: 64, revenu: 1000 } }));
+  assert.equal(locataire.retraite.chargesLogement, 0);
+  assert.equal(libertePatrimoine(locataire, PLAN.hypotheses).couverte, true);
+  // Départ avant la retraite publique : elle suffira plus tard, mais il faut tenir jusque-là
+  const tot = projeterCentral(PLAN, avecPension({ age: 50, epargneMensuelle: 0, placements: { livretA: 5000 }, retraite: { ageDepart: 56, revenu: 900 } }));
+  assert.ok(tot.retraite.manqueA && !libertePatrimoine(tot, PLAN.hypotheses).couverte);
+});
+test("achat : l'épargne vidée après l'achat est annoncée, avec le loyer à indiquer s'il manque", () => {
+  const p = futurAcheteur(), r = projeterCentral(PLAN, p);
+  assert.ok(r.achatVide > 38 && r.achatVide < 64, `âge où l'épargne est vide : ${r.achatVide}`);
+  const consigne = (q) => analyser(PLAN, q).consignes.map((c) => c.texte).find((t) => /après l'achat/i.test(t)) ?? "";
+  assert.match(consigne(p), /il manquerait environ .*par mois/);
+  assert.match(consigne(p), /Si tu paies un loyer, indique-le/);
+  const paye = futurAcheteur({ loyerMensuel: 900 });
+  assert.equal(projeterCentral(PLAN, paye).achatVide, null);
+  assert.equal(consigne(paye), "");
+  assert.doesNotMatch(consigne(futurAcheteur({ loyerMensuel: 300 })), /Si tu paies un loyer/);
+});
+test("achat après la retraite : le registre fiscal suit l'argent sorti pour l'apport", () => {
+  const p = avecPension({ age: 60, salaireNetMensuel: 4000, epargneMensuelle: 1000, placements: { livretA: 22950, pea: 200000, cto: 150000 }, pea: { ouvert: true, dateOuverture: "2012-01", versements: 90000 }, retraite: { ageDepart: 63, revenu: 2500 },
+    projetLocatif: { ...PROFIL_VIDE.projetLocatif, actif: true, prix: 120000, apport: 60000, loyer: 700, age: 65 } });
+  const r = projeterCentral(PLAN, p);
+  assert.ok(r.central.some((x) => x.locatif === "achat"), "l'achat locatif a bien lieu à la retraite");
+  const pire = Math.max(...r.central.map((x) => x.ecartRegistre ?? 0));
+  assert.ok(pire < 5, `écart entre le registre et les placements : ${Math.round(pire)} €`);
+});
+test("locatif : pas de rendement inventé quand la mise est nulle ou que le bien se paie tout seul", () => {
+  assert.equal(triAnnuel([0, 100, 100]), null); // aucune mise : le rendement n'a pas de sens
+  assert.equal(triAnnuel([-1, 5000, 5000]), null); // hors des bornes : 100 % serait un plafond, pas un résultat
+  proche(triAnnuel([-100, 10, 110]), 0.1, 1e-9, "TRI normal");
+  const an = (prix, apport, loyer) => { const p = profil({ projetLocatif: { ...PROFIL_VIDE.projetLocatif, actif: true, prix, apport, loyer, age: 45 } }); return analyseLocatif(PLAN, projetLocatifDe(PLAN, normaliserFoyer(PLAN, p)), 20); };
+  for (const apport of [0, 1, 3000]) { const a = an(60000, apport, 1000); assert.equal(a.tri, null, `TRI, apport ${apport}`); assert.equal(a.triPEA, null, `PEA, apport ${apport}`); }
+  const normal = an(200000, 40000, 800); assert.ok(normal.tri > 0 && normal.tri < 0.2 && normal.triPEA > 0, JSON.stringify([normal.tri, normal.triPEA]));
+});
+test("liberté financière : un capital que l'achat va vider n'est pas « déjà atteint »", () => {
+  const L = libertePatrimoine(projeterCentral(PLAN, futurAcheteur()), PLAN.hypotheses);
+  assert.deepEqual([L.fire, L.coast], [null, null]); // 38 000 € aujourd'hui pour 37 800 € visés, mais vidés par l'achat
+  const sans = libertePatrimoine(projeterCentral(PLAN, avecPension({ age: 40, epargneMensuelle: 1500, placements: { livretA: 20000, pea: 60000 }, retraite: { ageDepart: 64, revenu: 2700 } })), PLAN.hypotheses);
+  assert.ok(sans.fire && sans.coast && sans.coast.age <= sans.fire.age, "sans achat, les deux âges restent donnés");
 });

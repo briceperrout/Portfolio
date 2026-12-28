@@ -127,7 +127,9 @@ export function comparerNuePropriete({ montant, dureeAns, tauxDistribution, reva
     revenusNetsPP += revenu;
     fluxPP.push(revenu + (k === n ? parts0 * Math.pow(1 + g, n) : 0));
   }
-  const triPP = triAnnuel(fluxPP) * 100;
+  const tauxPP = triAnnuel(fluxPP);
+  if (tauxPP == null) return null;
+  const triPP = tauxPP * 100;
 
   const avertissements = [
     "À la revente, le prix d'acquisition retenu est celui de la nue-propriété : la décote entre dans la plus-value immobilière imposable (" + String(PRELEVEMENTS.IR_PV_IMMO).replace(".", ",") + " % + prélèvements sociaux, abattements pour durée de détention).",

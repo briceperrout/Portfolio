@@ -71,16 +71,16 @@ function blocMois(res) {
 
 const ligne = (href, titre, valeur, sous) => `<a class="ac-ligne" href="${href}"><span class="ac-ligne-t">${titre}</span><b class="num">${valeur}</b><span class="note">${sous}</span></a>`;
 
-function ligneAchat(res) {
+function ligneAchat(res, r) {
   const titre = "Achat de ta résidence", A = resumeAchat(res);
   if (!A) return ligne("#mon-profil", titre, "Prix à indiquer", "dans ton profil");
-  if (A.ok) return ligne("#trajectoire", titre, `Possible à ${A.age} ans`, A.aVendre > 0.5 ? `en vendant ${eurEnviron(A.aVendre)} de placements` : "apport couvert");
+  if (A.ok) return ligne("#trajectoire", titre, `Possible à ${A.age} ans`, r?.achatVide ? `mais ton épargne serait vide à ${r.achatVide} ans` : A.aVendre > 0.5 ? `en vendant ${eurEnviron(A.aVendre)} de placements` : "apport couvert");
   return ligne("#trajectoire", titre, A.horsPortee ? `Hors de portée avant ${A.horsPortee} ans` : A.age ? `Pas finançable à ${A.age} ans` : "Pas finançable", A.manque > 0 ? `il manque ${eurEnviron(A.manque)} d'apport` : "revois l'âge ou le prix dans ton profil");
 }
 
 // `r` : projection avec tirages, ou null tant qu'elle se calcule
 function lignesAvenir(res, r) {
-  const L = etat.profil.projetRP?.actif ? [ligneAchat(res)] : [];
+  const L = etat.profil.projetRP?.actif ? [ligneAchat(res, r)] : [];
   if (!r) return [...L, '<p class="calcul-en-cours">Calcul de ton avenir en cours…</p>'].join("");
   const { age, placements, total, retraite: R, futur } = chiffresAvenir(r);
   L.push(ligne("#trajectoire", `Tes placements à ${age} ans`, eurEnviron(placements), Math.abs(total - placements) > 500 ? `et ${eurEnviron(total)} en comptant l'immobilier, crédits déduits` : "en suivant le plan"));

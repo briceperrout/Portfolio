@@ -313,3 +313,20 @@ export function objectifDepuisProjet(plan, profil, achat) {
   const mobilisable = achat.surplus + (vise.autresPlacements ?? 0);
   return { montant: Math.min(Math.max(0, vise.apportRequis - apportFutur), mobilisable), horizonAnnees: vise.annees, imperatif: false };
 }
+
+/**
+ * Budget mensuel juste après l'achat `d` (idéal ou choisi) : crédit et charges d'un côté, loyer qui s'arrête et épargne de l'autre.
+ * `manque` > 0 : il faudrait puiser chaque mois dans les placements. `loyerInconnu` : aucun loyer saisi, alors qu'il s'arrêterait.
+ * @param {any} plan @param {any} profil @param {any} d
+ */
+export function effortApresAchat(plan, profil, d) {
+  const pr = profil.projetRP ?? {}, H = plan.hypotheses ?? {}, L = profil.logement ?? {};
+  const charges = chargesProprietaire(plan, { prix: d.prix ?? pr.prix, typeLogement: pr.typeLogement, surface: pr.surface, loyerMarcheMensuel: pr.loyerEquivalent || pr.loyerEstime || null, chargesCoproMensuelles: pr.chargesCoproMensuelles }).totalMensuel;
+  const chezSoi = !!profil.proprietaire && (L.usage ?? "rp") === "rp";
+  const loyer = chezSoi ? 0 : (profil.loyerMensuel ?? 0) * Math.pow(1 + (H.inflation ?? 0) / 100, d.annees ?? 0);
+  // Logement actuel revendu pour acheter : son crédit s'arrête aussi
+  const creditActuel = chezSoi && L.vendrePourAchat && Number(L.creditRestant) > 0 ? Number(L.mensualite) || 0 : 0;
+  const epargne = (profil.epargneMensuelle ?? 0) * (H.epargneSuitLeSalaire ? facteurSalaire(plan, profil, d.annees ?? 0) : 1) + creditActuel;
+  const credit = d.mensualite ?? 0;
+  return { credit, charges, loyer, epargne, manque: Math.max(0, credit + charges - loyer - epargne), loyerInconnu: !profil.proprietaire && !(profil.loyerMensuel > 0) };
+}

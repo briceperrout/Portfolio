@@ -2,7 +2,7 @@ import { PLAFONDS, ABATTEMENT_AV, DMTG, TAUX_LIVRETS, PRELEVEMENTS, enTaux, deco
 import { echapperRegex as echapperRegexp } from "./utilitaires.js";
 import { tauxFiscalScpi } from "./alternatifs.js";
 
-import { achatResidence, objectifDepuisProjet } from "./achat.js";
+import { achatResidence, effortApresAchat, objectifDepuisProjet } from "./achat.js";
 export * from "./achat.js"; // achat de la résidence principale, réexporté pour les autres modules
 // =====================================================================
 //  MOTEUR — applique PLAN à un profil. Aucune valeur financière ici.
@@ -1238,6 +1238,12 @@ export function consignes(plan, profil, { alloc, lignes, reeq, achat, per, abond
     else if (ch.okAvecPlacements && !ch.ok) out.push({ niveau: "info", fiche: "residence", texte: `Achat à ${ch.age} ans : finançable en vendant environ ${eur(ch.aVendre)} de tes autres placements (bourse, assurance-vie…) en plus des livrets, de l'épargne mise de côté${ch.aide > 0 ? ` et de l'aide familiale (${eur(ch.aide)})` : ""}.` });
     else if (!ch.ok) out.push({ niveau: "alerte", fiche: "residence", texte: `Achat à ${ch.age} ans : budget dépassé. Il manquerait environ ${eur(ch.manqueTotal)} d'apport, même en vendant tes autres placements (${eur(ch.apport)} de livrets, d'épargne${ch.aide > 0 ? ` et d'aide familiale` : ""} et ${eur(ch.aVendre)} de placements, pour ${eur(ch.apportRequis)} nécessaires)${ch.limiteParEndettement ? `, car la banque ne prêterait que ${eur(ch.pretMax)} : la mensualité ne doit pas dépasser ${eur(ch.mensualiteMax)}, soit ${plan.achatRP.tauxEndettementMax} % des revenus` : ""}.${achat.ideal ? ` Âge idéal : ${achat.ideal.age} ans.` : ""}` });
     else out.push({ niveau: "info", fiche: "residence", texte: `Achat à ${ch.age} ans : finançable (apport ${eur(ch.apportRequis)}, prêt de ${eur(ch.pret)} sur ${ch.duree} ans, ${eur(ch.mensualite)} par mois).` });
+  }
+  // Apport réuni ne veut pas dire budget tenable : crédit et charges comparés à ce que le ménage aura chaque mois
+  const retenu = achat?.imperatif ? achat.horizon : ch && !ch.horsLimite ? ch : achat?.ideal;
+  if (retenu?.duree >= 1) {
+    const b = effortApresAchat(plan, profil, retenu);
+    if (b.manque > 50) out.push({ niveau: "alerte", fiche: "residence", texte: `Après l'achat à ${retenu.age} ans, la mensualité (${eur(b.credit)}) et les charges du logement (environ ${eur(b.charges)}) dépasseraient ton épargne${b.loyer > 0 ? ` et le loyer que tu ne paierais plus (${eur(b.epargne + b.loyer)})` : ` (${eur(b.epargne)})`} : il manquerait environ ${eur(b.manque)} par mois, à prendre sur tes placements. ${b.loyerInconnu ? "Si tu paies un loyer, indique-le dans ton profil : il s'arrête à l'achat, et ce montant change." : "Leviers : un prix plus bas, un apport plus élevé ou un achat plus tard."}` });
   }
   if (achat?.imperatif && achat.horizon) {
     const hz = achat.horizon;

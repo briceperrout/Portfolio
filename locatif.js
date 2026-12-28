@@ -456,10 +456,12 @@ export function impotPlusValue(prixAchat, prixVente, n, amortissementsReintegres
 }
 
 // Taux de rendement interne annuel (décimal : 0,05 = 5 %) de flux annuels : flux[0] à aujourd'hui (négatif : la mise), flux[k] à la fin de l'année k. Bissection.
-/** @param {number[]} flux */
+// null quand il n'existe pas entre −99 % et +100 % (aucune mise, par exemple) : la borne ne serait pas un résultat.
+/** @param {number[]} flux @returns {number | null} */
 export function triAnnuel(flux) {
   const van = (/** @type {number} */ r) => flux.reduce((t, c, i) => t + c / Math.pow(1 + r, i), 0);
   let bas = -0.99, haut = 1;
+  if (!(flux[0] < 0) || van(bas) < 0 || van(haut) > 0) return null;
   for (let i = 0; i < 80; i++) { const m = (bas + haut) / 2; if (van(m) > 0) bas = m; else haut = m; }
   return (bas + haut) / 2;
 }
@@ -482,15 +484,16 @@ export function analyseLocatif(plan, projet, n = 20) {
   const tri = triDe(cf);
   // Même argent sur un PEA : l'apport, puis chaque année l'effort (cash-flow négatif) ; un cash-flow positif est retiré
   const rb = (plan.hypotheses?.rendements?.bourse ?? 8) / 100;
-  let pea = projet.apport, verse = projet.apport;
+  let pea = projet.apport, verse = projet.apport, aSec = false; // aSec : le PEA ne pourrait pas verser ce que les loyers laissent
   const cfP = [-projet.apport];
   for (let k = 0; k < n; k++) {
     const c = projet.flux(k).cashflow;
+    if (c > pea * (1 + rb) + 0.5) aSec = true;
     pea = Math.max(0, pea * (1 + rb) - c);
     if (c < 0) verse += -c; else verse -= Math.min(verse, c);
     cfP.push(c);
   }
   const peaNet = pea - Math.max(0, pea - verse) * (PRELEVEMENTS.PS_CAPITAL / 100);
   cfP[cfP.length - 1] += peaNet;
-  return { n, tri, triPEA: triDe(cfP), final, vente, dette, impotPV, surtaxePV: PVd.surtaxe, amortissementsReintegres: amortReint, effortTotal, cashflow1: projet.flux(0).cashflow, peaNet };
+  return { n, tri, triPEA: aSec ? null : triDe(cfP), final, vente, dette, impotPV, surtaxePV: PVd.surtaxe, amortissementsReintegres: amortReint, effortTotal, cashflow1: projet.flux(0).cashflow, peaNet };
 }
