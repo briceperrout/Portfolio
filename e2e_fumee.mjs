@@ -190,6 +190,8 @@ async function verifierCharte(page, vue, ctx) {
 
 // Sections repliables : tout ouvrir, pour que les contrôles portent aussi sur leur contenu
 const deplier = async (page, vue) => { await page.$$eval(`${vue} details.pli:not([open])`, (els) => els.forEach((d) => { d.open = true; })); await pause(100); };
+// Une section du profil, repliée au téléphone et déjà ouverte sur grand écran
+const ouvrirSection = async (page, id) => { if (!(await page.$eval(`[data-pli="${id}"]`, (d) => d.open))) await page.click(`[data-pli="${id}"] > summary`); };
 
 async function parcourir(page, niveau, ctx, mobile, { axe = false } = {}) {
   const liste = await onglets(page);
@@ -432,7 +434,8 @@ try {
     verifier(!/Demande à ton employeur|auprès de ton employeur/.test(ideale), c, "Épargne idéale : rien à demander à un employeur");
     await vue("#mon-profil", () => !!document.querySelector("#p-statut-pro")?.checkVisibility());
     verifier(await page.isVisible("#p-statut-pro") && /pension/i.test(await page.textContent('label[for="p-salaire"]')), c, "Mon profil : la situation « Retraité » se règle à tous les niveaux et le salaire devient la pension");
-    verifier(!(await page.locator("#r0-age").isVisible()), c, "Mon profil : plus d'âge de départ à choisir");
+    await ouvrirSection(page, "p-retraite");
+    verifier(await page.isVisible("#r0-revenu") && !(await page.locator("#r0-age").isVisible()), c, "Mon profil : plus d'âge de départ à choisir");
     await ctx.close();
   }
   {
@@ -1264,6 +1267,7 @@ try {
     await page.keyboard.press("Escape"); await pause(200);
     // Bloc redessiné pendant qu'on y est : le focus revient au même champ
     await page.evaluate(() => { location.hash = "mon-profil"; }); await pause(800);
+    await ouvrirSection(page, "p-budget");
     const suivi = await page.evaluate(async () => {
       const e = document.querySelector("#p-salaire"), b = e.closest(".saisie"); e.focus();
       b.replaceWith(b.cloneNode(true)); await new Promise((r) => setTimeout(r, 100));
@@ -1299,6 +1303,7 @@ try {
     const { ctx, page } = await nouvellePage(browser, niveau, c, { width: largeur, height: 812 });
     await page.goto(`${BASE}/#mon-profil`, { waitUntil: "load" });
     await attendre(page, () => document.documentElement.dataset.demarre === "1"); await pause(600);
+    await ouvrirSection(page, "p-budget");
     const lu = (sel) => page.evaluate((s) => { const e = document.querySelector(s), b = getComputedStyle(e.closest(".saisie"), "::before"); return b.display === "none" ? "" : b.content.split(" / ")[0].replace(/["\s\u202f\u00a0]/g, (x) => (x === '"' ? "" : " ")).replace("none", ""); }, sel);
     // Montant affiché avec espaces et montant du champ : toujours le même nombre, sur toutes les pages
     const ecarts = () => page.evaluate(() => [...document.querySelectorAll('.saisie > input[type="number"]')].filter((e) => e.checkVisibility() && e !== document.activeElement && e.closest(".saisie").querySelector(":scope > span")?.textContent.includes("€")).flatMap((e) => {
@@ -1467,6 +1472,7 @@ try {
     const { ctx, page } = await nouvellePage(browser, "debutant", c, { width: 375, height: 812 });
     await page.goto(`${BASE}/#mon-profil`, { waitUntil: "load" });
     await attendre(page, () => document.documentElement.dataset.demarre === "1"); await pause(600);
+    await ouvrirSection(page, "p-placements-debutant");
     const bouton = page.locator("#vue-profil [data-aller-niveau]:visible").first();
     verifier((await bouton.count()) === 1, c, "bouton « Passer en Intermédiaire » présent");
     await bouton.focus(); await page.keyboard.press("Enter"); await pause(500);
