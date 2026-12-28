@@ -107,7 +107,7 @@ export const FICHES = [
         "Données datées que le site ne peut pas vérifier seul (record du bitcoin, taux des livrets, tarifs des courtiers) : chacune porte sa date ; revérifie-les avant d'agir.",
       ] },
       { titre: "Hébergement", points: [
-        "La version publique est un site statique hébergé par Render : l'assistant y répond en mode local et la synchronisation entre appareils n'y est pas disponible.",
+        "La version publique est un site statique hébergé par Cloudflare Pages : l'assistant y répond en mode local et la synchronisation entre appareils n'y est pas disponible.",
         "L'assistant en ligne et la synchronisation demandent une installation avec serveur (Cloudflare Workers, ou le petit serveur Python du projet).",
       ] },
     ],
