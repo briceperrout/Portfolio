@@ -1832,7 +1832,7 @@ for (const [libelle, texte] of [["forme brute", "Les frais d'entrée sont variab
   // Défauts trouvés par l'évaluation de décembre 2026 (eval/RESULTATS.md) : règle absente, ou présente mais jamais envoyée
   for (const [q, texte] of [
     ["Mon mari touchera mon assurance-vie, il aura des impôts ?", "partenaire de PACS sont exonérés"], ["Si je meurs, mon épouse paie des droits ?", "Aucun droit de succession"], ["J'hérite de ma sœur, combien sans impôt ?", "15 932 €"],
-    ["Peut-on ouvrir deux PEA ?", "Un PEA-PME peut s'y ajouter"], ["Ma fille étudiante, rattachée à mon foyer, veut un PEA : quel plafond ?", "20 000 €"],
+    ["Ma fille étudiante, rattachée à mon foyer, veut un PEA : quel plafond ?", "20 000 €"],
     ["Mes pertes en bourse, je peux les utiliser combien d'années ?", "10 années suivantes"], ["Une moins-value se déduit-elle de mon salaire ?", "jamais de ton salaire"],
     ["Que faire de ma prime d'intéressement pour éviter l'impôt ?", "15 jours"], ["J'ai eu un appartement il y a longtemps, ai-je droit au prêt à taux zéro ?", "2 dernières années"], ["Le PTZ, c'est pour qui ?", "2 dernières années"],
     ["Je vends ma résidence secondaire après 25 ans, quel impôt ?", "après 22 ans"], ["Je revends mon logement principal avec un gain, c'est taxé ?", "aucune durée minimale"], ["Je loue mon logement et je vends un appartement hérité pour acheter ma résidence principale : plus-value taxée ?", "4 dernières années"],
@@ -1840,6 +1840,13 @@ for (const [libelle, texte] of [["forme brute", "Les frais d'entrée sont variab
     ["Quel abattement pour un meublé de tourisme non classé ?", "abattement de 30 %"], ["Je loue sur Airbnb sans classement, quel abattement ?", "abattement de 30 %"], ["Je casse mon PEL après un an, quelles conséquences ?", "taux du CEL"],
     ["Je gagne trop pour le LEP cette année, il est fermé ?", "deux années de suite"], ["Quel est le plafond du CEL ?", "15 300 €"], ["Comment éviter l'acompte sur les dividendes ?", "50 000 €"], ["J'ai oublié de déclarer mon compte à l'étranger", "1 500 €"],
     ["Combien rapporte une demi-part pour un enfant ?", "1 807 €"], ["À partir de quel patrimoine paie-t-on l'IFI ?", "1 300 000 €"], ["Le crédit d'impôt pour une femme de ménage ?", "12 000 €"],
+  ]) contient(q, texte);
+  // Seconde relecture des réponses : règle juste, mais écrite de façon ambiguë ou dans une section qui n'est pas envoyée
+  for (const [q, texte] of [
+    ["Peut-on ouvrir deux PEA ?", "Un PEA et, en plus, un PEA-PME"], ["Mon troisième enfant vient de naître, combien de parts en plus ?", "à partir du troisième, une part entière chacun"],
+    ["Mon mari touchera mon assurance-vie, il aura des impôts ?", "les retraits de ton vivant restent imposés"], ["J'ai 25 ans, mon Livret Jeune va fermer quand ?", "31 décembre de l'année de tes 25 ans"],
+    ["Combien d'années mon épargne reste-t-elle coincée sur un PEE ?", "sauf cas de déblocage anticipé"], ["Quel abondement maximum sur un PERECO ?", "peut fixer moins, jamais plus"], ["Mon intéressement arrive, je le mets où ?", "versé sur ton compte bancaire, il est imposable"],
+    ["Quel don d'argent mes parents peuvent-ils me faire sans impôt ?", "31 865 € par parent tous les 15 ans"], ["Quel abattement en micro-BIC pour un meublé de tourisme classé ?", "en longue durée comme en meublé de tourisme classé"],
   ]) contient(q, texte);
   verifier(!extraits("Quel abattement pour un Airbnb non classé ?").includes("non classé : 70 %)"), "fiche des régimes : la part imposée n'est plus écrite comme un abattement");
 }
@@ -1851,6 +1858,8 @@ for (const [libelle, texte] of [["forme brute", "Les frais d'entrée sont variab
     const regle = (n) => construirePromptSysteme(PLAN, [], options).split("\n").find((l) => l.startsWith(`${n}. `)) ?? "", nom = JSON.stringify(options);
     verifier(/donne quand même le calcul/.test(regle(4)), `règle 4 ${nom} : un montant inconnu n'empêche pas de donner le calcul`);
     verifier(/ne réponds ni « oui » ni « non »/.test(regle(4)) && /\{M1\}/.test(regle(4)), `règle 4 ${nom} : un montant masqué n'est jamais confirmé`);
+    verifier(/« oui, mais »/.test(regle(4)) && /si \{M1\} correspond/.test(regle(4)), `règle 4 ${nom} : ni « oui, mais » ni montant masqué présenté comme peut-être juste`);
+    verifier(/première phrase/.test(regle(1)) && /compte à l'étranger/.test(regle(1)), `règle 1 ${nom} : un compte absent, même à l'étranger, est signalé dès la première phrase`);
     verifier(/sans donner la réponse, même si tu la connais/.test(regle(7)), `règle 7 ${nom} : le hors-sujet est refusé sans donner la réponse`);
     verifier(/épargne/.test(regle(7)) && /cette application/.test(regle(7)), `règle 7 ${nom} : l'épargne et l'application restent dans le sujet`);
   }

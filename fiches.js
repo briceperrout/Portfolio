@@ -449,7 +449,7 @@ export const FICHES = [
       ["Plafond", "1 600 € de versements ; les intérêts peuvent s'y ajouter"],
       ["Impôt", "Aucun : intérêts exonérés d'impôt et de prélèvements sociaux"],
       ["Disponibilité", "Retrait à tout moment (avant 16 ans, avec l'accord d'un parent)"],
-      ["Pour qui", "De 12 à 25 ans, résident en France ; un seul par personne"],
+      ["Pour qui", "De 12 à 25 ans, résident en France ; un seul par personne. Il ferme au plus tard le 31 décembre de l'année de tes 25 ans, et l'argent revient sur ton compte"],
     ],
     sections: [
       { titre: "Comment ça marche", points: [
@@ -668,7 +668,7 @@ export const FICHES = [
         "Ta TMI est écrite sur ton avis d'impôt (« taux marginal d'imposition ») ; dans « Mon profil », c'est le champ « Tranche d'imposition ».",
       ] },
       { titre: "Avec des enfants : les parts (quotient familial)", points: [
-        "Chaque enfant à charge ajoute une demi-part, et une part entière à partir du troisième. Couple marié ou pacsé : 2,5 parts avec 1 enfant, 3 avec 2, 4 avec 3.",
+        "Les deux premiers enfants à charge ajoutent une demi-part chacun ; à partir du troisième, une part entière chacun. Couple marié ou pacsé : 2,5 parts avec 1 enfant, 3 avec 2, 4 avec 3.",
         "L'économie d'impôt est limitée à 1 807 € par demi-part en 2026.",
       ] },
       { titre: "Le prélèvement à la source", points: [
@@ -804,7 +804,7 @@ export const FICHES = [
       ["Plafond", "150 000 € de versements (la valeur peut dépasser ce montant grâce aux gains) ; reste à verser : 150 000 € moins le total des versements déjà faits"],
       ["Après 5 ans", "Gains exonérés d'impôt sur le revenu ; seuls 18,6 % de prélèvements sociaux"],
       ["Avant 5 ans", "Un retrait clôture le PEA et les gains sont taxés à 31,4 %"],
-      ["Un seul par personne", "On ne peut pas en avoir deux : pour changer d'établissement, on transfère. Un PEA-PME peut s'y ajouter (225 000 € de versements au total sur les deux). En couple marié ou pacsé, chacun peut avoir les siens"],
+      ["Combien par personne", "Un PEA et, en plus, un PEA-PME : 225 000 € de versements au total sur les deux. Jamais deux PEA : pour changer d'établissement, on transfère. En couple marié ou pacsé, chacun peut avoir les siens"],
       ["Jeune majeur rattaché à ses parents", "Il peut ouvrir un PEA, mais avec un plafond de 20 000 € de versements tant qu'il est rattaché à leur foyer fiscal ; ensuite, 150 000 €"],
     ],
     sections: [
@@ -971,7 +971,7 @@ export const FICHES = [
       ["Plafond", "Aucun"],
       ["Après 8 ans", "Abattement annuel de 4 600 € de gains (9 200 € pour un couple), puis 7,5 % + 17,2 %. Au-delà de 150 000 € versés sur l'ensemble de tes contrats, l'impôt sur la part des gains en plus est de 12,8 % au lieu de 7,5 % (versements faits depuis le 27 septembre 2017)"],
       ["Avant 8 ans", "Gains taxés à 30 % (12,8 % + 17,2 %)"],
-      ["Succession", "Jusqu'à 152 500 € par bénéficiaire hors droits (versements avant 70 ans). L'époux et le partenaire de PACS sont exonérés sans limite"],
+      ["Succession", "Jusqu'à 152 500 € par bénéficiaire hors droits (versements avant 70 ans). À ton décès, l'époux et le partenaire de PACS sont exonérés sans limite ; les retraits de ton vivant restent imposés"],
     ],
     sections: [
       { titre: "Comment ça marche", points: [
@@ -1189,7 +1189,7 @@ export const FICHES = [
       { titre: "L'abondement : l'argent que ton employeur ajoute", points: [
         "Si ton entreprise propose un PER d'entreprise (PERECO, ex-PERCO) ou un PEE (plan d'épargne entreprise), elle peut ajouter de l'argent à chacun de tes versements : c'est l'abondement. Exemple : avec un abondement de 100 %, tu verses 1 000 €, elle en ajoute 1 000 €.",
         "C'est le placement le plus rentable qui existe : un abondement de 50 % rapporte 50 % le jour même, avant tout rendement de la bourse.",
-        "Plafonds légaux en 2026 : l'abondement ne peut pas dépasser 3 fois ton versement, ni 7 689,60 € par an sur un PER d'entreprise (16 % du plafond de la Sécurité sociale), ni 3 844,80 € sur un PEE (8 %). Le règlement de ton plan peut fixer moins.",
+        "Plafonds légaux en 2026 : l'abondement ne peut pas dépasser 3 fois ton versement, ni 7 689,60 € par an sur un PER d'entreprise (16 % du plafond de la Sécurité sociale), ni 3 844,80 € sur un PEE (8 %). Le règlement de ton plan peut fixer moins, jamais plus.",
         "L'abondement n'est pas soumis à l'impôt sur le revenu : seulement 9,7 % de CSG et CRDS.",
         "Sur un PER d'entreprise, tes versements volontaires sont en plus déductibles de ton revenu, comme sur un PER individuel : double avantage.",
         "L'intéressement et la participation placés sur ces plans sont exonérés d'impôt sur le revenu (versés directement, ils sont imposés).",
@@ -1290,8 +1290,8 @@ export const FICHES = [
       ["Frais d'arbitrage", "Gratuits", "Payants au-delà de quelques arbitrages par an"],
     ],
     essentiel: [
-      ["Les deux plans", "PEE (plan d'épargne entreprise) : bloqué 5 ans. PER d'entreprise collectif (PERECOL, souvent appelé PERECO, ex-PERCO) : bloqué jusqu'à la retraite. Dans une petite entreprise, ils peuvent être partagés entre plusieurs entreprises (PEI, PER inter-entreprises)"],
-      ["L'abondement", "Argent ajouté par l'employeur à tes versements, jusqu'à 3 fois ce que tu verses. Plafonds légaux 2026 : 3 844,80 € par an sur un PEE, 7 689,60 € sur un PER d'entreprise, soit jusqu'à 11 534,40 € si ton entreprise propose les deux. En pratique, les grandes entreprises donnent plutôt 500 à 4 000 € par an : voir les exemples plus bas"],
+      ["Les deux plans", "PEE (plan d'épargne entreprise) : chaque versement est bloqué 5 ans, sauf cas de déblocage anticipé (mariage, départ de l'entreprise…). PER d'entreprise collectif (PERECOL, souvent appelé PERECO, ex-PERCO) : bloqué jusqu'à la retraite. Une petite entreprise peut les partager avec d'autres (PEI, PER interentreprises)"],
+      ["L'abondement", "Argent ajouté par l'employeur à tes versements, jusqu'à 3 fois ce que tu verses. Plafonds légaux 2026 : 3 844,80 € par an sur un PEE, 7 689,60 € sur un PER d'entreprise ; ton entreprise peut fixer moins, jamais plus. Les grandes entreprises donnent plutôt 500 à 4 000 € par an : exemples plus bas"],
       ["Impôt", "Abondement, intéressement et participation placés : pas d'impôt sur le revenu, seulement 9,7 % de CSG et CRDS. L'intéressement doit être placé dans les 15 jours (36 045 € au plus en 2026) ; versé sur ton compte bancaire, il est imposable. Gains : pas d'impôt sur le revenu non plus, seulement 18,6 % de prélèvements sociaux au retrait"],
       ["Frais", "Frais de tenue de compte en général payés par l'employeur tant que tu fais partie de l'entreprise. Les fonds (FCPE) ont des frais de gestion, parfois élevés : regarder la liste"],
       ["Qui y a droit", "Tous les salariés de l'entreprise (CDI, CDD, temps partiel), après au plus 3 mois d'ancienneté si l'accord en prévoit. Obligatoire dans les entreprises d'au moins 50 salariés, qui doivent verser de la participation et donc proposer un PEE"],
@@ -1661,8 +1661,8 @@ export const FICHES = [
       ] },
       { titre: "L'aide de la famille", points: [
         "Saisir le montant dans « Aide de la famille pour l'apport » : il s'ajoute à l'apport disponible et rend souvent un bien plus cher finançable plus tôt.",
-        "Don en argent d'un parent à un enfant : abattement de 100 000 € par parent tous les 15 ans, sans droits à payer.",
-        "En plus, don familial de sommes d'argent : 31 865 € par parent, si le donateur a moins de 80 ans et l'enfant est majeur.",
+        "Abattement général entre parent et enfant, pour l'argent comme pour les biens : 100 000 € par parent tous les 15 ans, sans droits à payer.",
+        "En plus, don familial de sommes d'argent : 31 865 € par parent tous les 15 ans, si le donateur a moins de 80 ans et l'enfant est majeur.",
         "Jusqu'au 31 décembre 2026 : 100 000 € supplémentaires par donateur (300 000 € au plus par enfant) pour acheter une résidence principale neuve ou faire des travaux de rénovation énergétique, à utiliser dans les 6 mois et à garder 5 ans. Vérifier si le dispositif est prolongé.",
         "Le don se déclare aux impôts (formulaire 2735 ou en ligne). La banque demandera une lettre de donation.",
         "Autre solution : un prêt familial sans intérêt, avec une reconnaissance de dette ; la banque en tient compte dans le taux d'endettement s'il est remboursé chaque mois.",
@@ -1776,7 +1776,7 @@ export const FICHES = [
         lignes: [
           ["Micro-foncier (vide)", "Loyers jusqu'à 15 000 € par an", "70 % des loyers", "Aucune comptabilité : une case sur la déclaration", "Intérêts, travaux et charges réelles ignorés ; pas de déficit possible"],
           ["Réel foncier (vide)", "Obligatoire au-delà de 15 000 € ; sur option sinon (pour 3 ans)", "Loyers − charges, intérêts, travaux, taxe foncière, assurance", "Déficit foncier : jusqu'à 10 700 € par an déduits de tes autres revenus (hors intérêts)", "Déclaration 2044 à remplir ; pas d'amortissement (sauf statut du bailleur privé)"],
-          ["Micro-BIC (meublé)", "Recettes jusqu'à 83 600 € par an en longue durée ou en meublé de tourisme classé, 15 000 € en meublé de tourisme non classé (revenus 2026) ; régime réel après deux années de suite au-delà", "50 % des loyers (abattement de 50 %). Meublé de tourisme non classé, type Airbnb : abattement de 30 % seulement, donc 70 % des loyers imposés", "Simple, aucune comptabilité", "Souvent moins bon que le réel dès qu'il y a un crédit"],
+          ["Micro-BIC (meublé)", "Recettes jusqu'à 83 600 € par an en longue durée ou en meublé de tourisme classé, 15 000 € en meublé de tourisme non classé (revenus 2026) ; régime réel après deux années de suite au-delà", "50 % des loyers (abattement de 50 %), en longue durée comme en meublé de tourisme classé. Meublé de tourisme non classé, type Airbnb : abattement de 30 % seulement, donc 70 % des loyers imposés", "Simple, aucune comptabilité", "Souvent moins bon que le réel dès qu'il y a un crédit"],
           ["LMNP au réel (meublé)", "Sur option, ou au-delà du seuil du micro-BIC", "Loyers − charges − intérêts − amortissement du bâti (25 à 40 ans) et des meubles (5 à 10 ans)", "Souvent 0 € d'impôt pendant de longues années ; le déficit se reporte sur les loyers suivants", "Comptable conseillé (300 à 600 € par an) ; amortissements ajoutés à la plus-value à la revente depuis 2025"],
         ],
       } },
@@ -1913,7 +1913,7 @@ export const FICHES = [
       { titre: "Transmettre de son vivant : les donations", points: [
         "Pour chiffrer ta propre situation (droits par héritier, options du conjoint survivant, donation de nue-propriété), ouvre l'onglet « Transmission » : simuler ma succession.",
         "Chaque parent peut donner 100 000 € à chaque enfant sans droits, et recommencer 15 ans plus tard : donner tôt permet d'utiliser l'abattement plusieurs fois.",
-        "Don d'argent en plus (don familial) : 31 865 € par donateur de moins de 80 ans à un enfant, petit-enfant (ou neveu, à défaut) majeur. Cumulable avec l'abattement de 100 000 €.",
+        "Don d'argent en plus (don familial) : 31 865 € tous les 15 ans par donateur de moins de 80 ans à un enfant, petit-enfant (ou neveu, à défaut) majeur. Cumulable avec l'abattement de 100 000 €.",
         "Don pour un logement : jusqu'au 31 décembre 2026, 100 000 € de plus sans droits par donateur (300 000 € au plus par bénéficiaire), à utiliser dans les 6 mois pour acheter un logement neuf ou faire une rénovation énergétique de sa résidence principale. Le budget 2027 voté en décembre ne la prolonge pas.",
         "Démembrement : donner la nue-propriété et garder l'usufruit (l'usage, les loyers). Les droits ne portent que sur la nue-propriété, qui vaut plus cher quand on est âgé (60 % de la valeur entre 61 et 70 ans, 70 % entre 71 et 80 ans). Au décès, l'enfant récupère tout sans droits supplémentaires.",
         "Donation-partage : fige la valeur des biens au jour de la donation et évite les conflits entre enfants plus tard.",
