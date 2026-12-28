@@ -7,11 +7,11 @@ import { ecartAgeFoyer, ventesFaites, analyser, comptesBloques, eur, mouvementsD
 import { capitalNecessaire, evaluerRetraite, projeter, contexteRetraite, parametresRetraite, projeterCentral, impotsReequilibrage } from "./projection.js";
 import { pensionAutomatique, planifierRetraits, estimerPension, pensionConjointNette } from "./pension.js";
 import { entreeDepuisProfil, reserveAVTransmissible, simulerSuccession } from "./succession.js";
-import { FISCALITE, PFU, TAUX_LIVRETS, enTaux, decomposerSalaire, foyerFiscal, nombreEnfants, impotBareme, pensionsApresImpot, revenuImposablePension } from "./fiscal.js";
+import { FISCALITE, PFU, TAUX_LIVRETS, enTaux, decomposerSalaire, foyerFiscal, nombreEnfants, impotBareme, pensionsApresImpot, revenuImposablePension, salaireImposable, pensionImposable } from "./fiscal.js";
 import { CLE_SUPPRESSIONS, appliquerInstantane, daterSuivi, fusionnerInstantanes } from "./sync.js";
 import { FICHES } from "./fiches.js";
 import { PROFIL_VIDE, TYPES_EV, incoherencesProfil, lireMois, lireSuivi, validerProfil, vieillirProfil, validerPlan, mettreDeCoteIllisibles } from "./ui/commun.js";
-import { capitalRestantLogement, dureeCredit } from "./locatif.js";
+import { capitalRestantLogement, dureeCredit, plusValueImmo } from "./locatif.js";
 import { mensualitesConsoAn } from "./credits.js";
 
 const profil = (o = {}) => {
@@ -275,7 +275,7 @@ test("pensions : un couple imposé ensemble additionne ses pensions, avec deux p
   const [toi, conjoint] = pensionsApresImpot([3000, 0], { commun: true });
   assert.ok(toi > seule + 50, `à deux ${toi}, seul ${seule}`);
   assert.equal(conjoint, 0);
-  const impot = impotBareme(revenuImposablePension(48000, { pensionnes: 2 }), 2).impot;
+  const impot = impotBareme(revenuImposablePension(pensionImposable(48000), { pensionnes: 2 }), 2).impot;
   for (const x of pensionsApresImpot([2000, 2000], { commun: true })) proche(x, 2000 - impot / 24, 0.01, "moitié de l'impôt chacun");
   const [a, b] = pensionsApresImpot([3000, 1000], { commun: true });
   proche((3000 - a) / 3, 1000 - b, 0.01, "impôt au prorata des pensions");
@@ -546,4 +546,69 @@ test("couple : écart entre ton âge et l'âge moyen utilisé par le calcul", ()
   const p = (o) => ({ age: 50, conjoint: { age: 40 }, foyer: { actif: true, statut: "marie" }, ...o });
   assert.equal(ecartAgeFoyer(PLAN, p()), 5); assert.equal(ecartAgeFoyer(PLAN, p({ foyer: { actif: false } })), 0);
   assert.equal(ecartAgeFoyer(PLAN, p({ foyer: { actif: true, statut: "concubin", vue: "moi" } })), 0, "calcul pour toi seul");
+});
+
+// ================================================================ points 8 à 15 de la revue : calculs et règles
+test("impôt des salaires : la CSG non déductible est imposable, l'abattement de 10 % est plafonné par personne", () => {
+  // 3 000 € nets par mois, une part : t = 1 977,69 + 30 % × (0,9 × 1,03653 × (36 000 + t) − 29 579) → 4 414 €
+  proche(12 * decomposerSalaire(3000).impotMensuel, 4414, 3);
+  const { taux, plafond } = FISCALITE.independants.abattement10, k = 1 + (FISCALITE.csgNonDeductible.taux / 100) * (FISCALITE.csgNonDeductible.assietteSalaire / 100) / 0.78;
+  proche(salaireImposable(30000), 30000 * k * (1 - taux / 100), 0.01);
+  proche(salaireImposable(300000), 300000 * k - plafond, 0.01, "plafond d'une personne");
+  proche(salaireImposable(300000, 0.5), 300000 * k - 2 * plafond, 0.01, "deux salaires égaux : deux plafonds");
+});
+test("impôt des pensions : la CSG non déductible est imposable aussi", () => {
+  const imposable = revenuImposablePension(36000 * (1 + FISCALITE.csgNonDeductible.taux / 90));
+  proche(pensionsApresImpot([3000], { commun: false })[0], 3000 - impotBareme(imposable, 1).impot / 12, 0.01);
+});
+test("retraite de base : 24 ou 23 meilleures années avec des trimestres pour enfant", () => {
+  const p = { ...profil({ age: 40, salaireNetMensuel: 2500 }), enfants: 0 };
+  const est = (o, trimestresEnfants) => estimerPension(PLAN, { ...p, ...o }, { ageDebut: 22, ageArret: 64, trimestresEnfants });
+  assert.equal(est({ nombreEnfants: 0 }, 0).meilleuresAnnees, 25);
+  assert.equal(est({ nombreEnfants: 2 }, 0).meilleuresAnnees, 25, "sans trimestre pour enfant : 25 ans");
+  assert.equal(est({ nombreEnfants: 1 }, 8).meilleuresAnnees, 24);
+  assert.equal(est({ nombreEnfants: 3 }, 24).meilleuresAnnees, 23);
+  assert.equal(est({ nombreEnfants: null }, 16).meilleuresAnnees, 23, "nombre d'enfants non saisi : déduit des trimestres");
+  assert.ok(est({ nombreEnfants: 2 }, 16).demande.base > est({ nombreEnfants: 2 }, 0).demande.base);
+});
+test("revenu voulu à la retraite non saisi : 75 % des salaires du foyer, pas 2 000 € pour tous", () => {
+  const revenu = (o) => projeterCentral(PLAN, validerProfil({ ...PROFIL_VIDE, age: 40, statutPro: "stable", ...o }).profil).retraite.revenu;
+  assert.equal(revenu({ salaireNetMensuel: 2400 }), 1800);
+  assert.equal(revenu({ salaireNetMensuel: 3000, foyer: { actif: true, statut: "marie" }, conjoint: { age: 40, salaireNetMensuel: 2300 } }), 4000);
+  assert.equal(revenu({ salaireNetMensuel: 0 }), PLAN.retraite.revenuMensuelDefaut, "aucun salaire : valeur du plan");
+  assert.equal(revenu({ salaireNetMensuel: 3000, retraite: { revenu: 2100 } }), 2100, "valeur saisie : intacte");
+});
+test("succession : les crédits en cours sont déduits, le crédit du logement une seule fois", () => {
+  const p = validerProfil({ ...PROFIL_VIDE, age: 60, nombreEnfants: 1, placements: { livretA: 300000 }, credits: [{ id: "a", type: "auto", libelle: "Voiture", capitalRestant: 12000, taux: 4 }, { id: "b", type: "conso", capitalRestant: 0 }] }).profil;
+  const d = entreeDepuisProfil(p).dettes;
+  assert.deepEqual(d.map((x) => [x.libelle, x.montant]), [["Voiture", 12000]]);
+  const L = validerProfil({ ...p, proprietaire: true, logement: { valeur: 200000, creditRestant: 50000 }, succession: { quotiteAssuranceEmprunteur: 0 } }).profil;
+  assert.equal(entreeDepuisProfil(L).dettes.reduce((s, x) => s + x.montant, 0), 62000);
+});
+test("plus-value immobilière : forfait travaux au-delà de cinq ans, pas à cinq ans pile", () => {
+  proche(plusValueImmo(100000, 200000, 5).pv, 92500, 0.01);
+  proche(plusValueImmo(100000, 200000, 6).pv, 77500, 0.01);
+});
+const acheteur = (o = {}) => validerProfil({ ...PROFIL_VIDE, age: 40, statutPro: "stable", salaireNetMensuel: 4000, epargneMensuelle: 0, depensesMensuelles: 2000, retraite: { revenu: 1000 },
+  projetRP: { actif: true, prix: 300000, type: "ancien", imperatif: true, horizonAnnees: 0 }, ...o }).profil;
+test("achat impossible : l'ancien logement n'est pas vendu", () => {
+  const p = acheteur({ salaireNetMensuel: 1200, placements: { livretA: 1000 }, proprietaire: true, logement: { valeur: 60000, usage: "rp", vendrePourAchat: true, creditRestant: 0 }, projetRP: { actif: true, prix: 900000, type: "ancien", imperatif: true, horizonAnnees: 1 } });
+  const c = projeterCentral(PLAN, p).central, y = c.findIndex((x) => x.evenement === "achat-impossible");
+  assert.ok(y >= 0, "achat impossible dans ce cas d'essai"); assert.ok(c[y + 1].bien > 50000, "toujours propriétaire");
+});
+test("achat : l'impôt sur les gains vendus pour l'apport est payé", () => {
+  const p = (versements) => acheteur({ placements: { pea: 150000 }, pea: { ouvert: true, dateOuverture: "2015-01", versements } });
+  const apres = (versements) => projeterCentral(PLAN, p(versements)).central.find((x) => x.evenement === "achat").financier;
+  const ecart = apres(150000) - apres(50000);
+  assert.ok(ecart > 1000, `gains de 100 000 € : impôt payé (${Math.round(ecart)} €)`); assert.ok(ecart < 100000 * 0.186 + 1);
+});
+test("achat à date fixée : l'échéance se rapproche avec le temps", () => {
+  const p = { ...profil({ age: 41 }), ageSaisiLe: "2026-12", projetRP: { ...PROFIL_VIDE.projetRP, actif: true, imperatif: true, horizonAnnees: 5, horizonAnneesSaisiLe: "2026-12" } };
+  const le = (a, m) => vieillirProfil(p, new Date(a, m - 1, 15));
+  assert.equal(le(2027, 11).profil.projetRP.horizonAnnees, 5);
+  const r = le(2028, 12); assert.equal(r.profil.projetRP.horizonAnnees, 3); assert.equal(r.profil.projetRP.horizonAnneesSaisiLe, "2028-12");
+  assert.deepEqual(r.changements.find((x) => x.qui === "achat"), { qui: "achat", avant: 5, apres: 3 });
+  assert.equal(le(2040, 1).profil.projetRP.horizonAnnees, 0, "jamais négatif");
+  assert.equal(validerProfil(r.profil).profil.projetRP.horizonAnneesSaisiLe, "2028-12", "date gardée");
+  const libre = vieillirProfil({ ...p, projetRP: { ...p.projetRP, imperatif: false } }, new Date(2028, 11, 15)); assert.equal(libre.profil.projetRP.horizonAnnees, 5, "date non fixée : rien ne bouge");
 });

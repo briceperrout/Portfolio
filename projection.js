@@ -7,7 +7,7 @@
 // =====================================================================
 import { fluxLocatif, projetLocatifDe, echeancier, dureeCredit, capitalRestantLogement } from "./locatif.js";
 import { fraisEntreeScpiEffectifs } from "./alternatifs.js";
-import { PRELEVEMENTS, PFU, PLAFONDS, ANNEES_ENFANT_A_CHARGE, foyerFiscalDans, revenuImposablePension } from "./fiscal.js";
+import { PRELEVEMENTS, PFU, PLAFONDS, ANNEES_ENFANT_A_CHARGE, foyerFiscalDans, pensionImposable, revenuImposablePension } from "./fiscal.js";
 import { planifierRetraits, impotsAuDeces, STRATEGIES_DECUMULATION } from "./pension.js";
 import { droitsSurRegistre, reserveAVTransmissible } from "./succession.js";
 import { totalGroupe, allocationCible, actuelParClasse, repartirEnEnveloppes, tauxGains, capitalDe, achatResidence, analyser, chargesProprietaire, normaliserFoyer, resideEnFrance, paysDe, facteurSalaire, interessementPlace, locatifFinancable } from "./moteur.js";
@@ -556,28 +556,38 @@ function simuler(plan, profil, { achat, gauss, detail, per, retraite = null, cho
   const points = [];
   let registreFinal = null; // registre fiscal à l'horizon (détail seulement), rattaché au dernier point
 
+  // Apport pris sur les placements, des plus sûrs aux plus risqués, puis l'impôt sur les gains vendus, pris de la même façon
+  const retirer = (/** @type {number} */ montant) => {
+    let reste = montant;
+    for (const c of ["projet", "securite", "prudent", "bourse", "or", "bitcoin", "scpi"]) {
+      if (!(v[c] > 0) || reste <= 0) continue;
+      const r = Math.min(v[c], reste);
+      base[c] *= (v[c] - r) / v[c];
+      v[c] -= r; reste -= r;
+    }
+  };
+  const vendrePour = (/** @type {number} */ montant, /** @type {number} */ y) => {
+    const impots = () => impotsSortie(planT(y), v, base, y, profil, tauxDe(planT(y), y), comptes);
+    const avant = impots();
+    retirer(montant); verse -= montant;
+    retirer(Math.max(0, avant - impots()));
+  };
+
   for (let y = 0; y <= nb; y++) {
     const age = profil.age + y;
     let evenement = null;
     if (achat && y === achat.annees && !achete) {
-      // Revente du logement actuel pour financer le nouveau : le produit net (valeur moins crédit restant) rejoint l'apport
-      if (vendreAuAchat && bienEx > 0) {
-        const produit = Math.max(0, bienEx - detteEx);
+      // Revente du logement actuel pour financer le nouveau : le produit net (valeur moins crédit restant) rejoint l'apport.
+      // Achat hors de portée même avec elle : on garde le logement.
+      const pris = Math.max(0, achat.apportRequis - (achat.aide ?? 0)); // l'aide familiale vient de l'extérieur
+      const produit = vendreAuAchat && bienEx > 0 ? Math.max(0, bienEx - detteEx) : 0, possible = somme(v) + produit >= pris;
+      if (possible && vendreAuAchat && bienEx > 0) {
         v.securite += produit; base.securite += produit; verse += produit;
         bienEx = 0; detteEx = 0; venduA = y;
       }
-      const total = somme(v);
-      const pris = Math.max(0, achat.apportRequis - (achat.aide ?? 0)); // l'aide familiale vient de l'extérieur
       // (l'investissement locatif éventuel est traité plus bas)
-      if (total >= pris) {
-        let reste = pris;
-        for (const c of ["projet", "securite", "prudent", "bourse", "or", "bitcoin", "scpi"]) {
-          if (!(c in v) || reste <= 0) continue;
-          const r = Math.min(v[c], reste);
-          if (v[c] > 0) base[c] *= (v[c] - r) / v[c];
-          v[c] -= r; reste -= r;
-        }
-        verse -= pris;
+      if (possible) {
+        vendrePour(pris, y);
         bien = achat.prix; dette = achat.pret; mensualite = achat.mensualite;
         credit = mensualiteCredit(plan, achat.pret, achat.duree);
         finPret = y + (achat.mensualites ? achat.mensualites.length : achat.duree); achete = true; evenement = "achat";
@@ -591,14 +601,7 @@ function simuler(plan, profil, { achat, gauss, detail, per, retraite = null, cho
       const fin = locatifFinancable(plan, profil, { mensualiteRP: achete && y < finPret ? mensualite : 0, sansLogementActuel: venduA != null });
       if (fin && !fin.ok) { acquisL = -1; locatifEtat = "refuse"; }
       else if (tot >= PL.apport) {
-        let reste = PL.apport;
-        for (const c of ["projet", "securite", "prudent", "bourse", "or", "bitcoin", "scpi"]) {
-          if (!(c in v) || reste <= 0) continue;
-          const r = Math.min(v[c], reste);
-          if (v[c] > 0) base[c] *= (v[c] - r) / v[c];
-          v[c] -= r; reste -= r;
-        }
-        verse -= PL.apport; acquisL = y; bienL = PL.prix; detteL = PL.pret;
+        vendrePour(PL.apport, y); acquisL = y; bienL = PL.prix; detteL = PL.pret;
         evenement = evenement ?? "locatif"; locatifEtat = "achat";
       } else { acquisL = -1; evenement = evenement ?? "locatif-impossible"; locatifEtat = "impossible"; }
     }
@@ -719,7 +722,7 @@ function simuler(plan, profil, { achat, gauss, detail, per, retraite = null, cho
       const pensionAn = age >= (retraite.agePension ?? 0) ? 12 * (retraite.pension ?? 0) * indexation : 0;
       const ctx = {
         parts: ff.parts, partsBase: ff.partsBase, isole: ff.isole, indexation, couple: !!profil.marie,
-        revenuImposableAutre: revenuImposablePension(pensionAn, { pensionnes: profil.couple && profil.marie ? 2 : 1, indexation }),
+        revenuImposableAutre: revenuImposablePension(pensionImposable(pensionAn), { pensionnes: profil.couple && profil.marie ? 2 : 1, indexation }),
         anneesRestantesPER: Math.max(1, 85 - age), reserveLivrets: net / 2, garderOr, prelevements: prelevementsAn(y), ordreEtape3: retraite.ordreEtape3 === "ctoDabord" ? "ctoDabord" : "peaDabord",
         reserveTransmissionAV: reserveAVTransmissible(profil),
       };
@@ -855,6 +858,14 @@ const quantile = (/** @type {number[]} */ tri, /** @type {number} */ q) => {
   return tri[b + 1] !== undefined ? tri[b] + r * (tri[b + 1] - tri[b]) : tri[b];
 };
 
+/** Revenu voulu à la retraite quand il n'est pas saisi : les dépenses actuelles d'un retraité, sinon une part des salaires du foyer
+ * (arrondie à 50 €), sinon la valeur du plan. @param {Plan} plan @param {ProfilMoteur} profil profil ramené au foyer */
+export function revenuRetraiteDefaut(plan, profil) {
+  const R = plan.retraite ?? {}, dep = Number(profil.depensesMensuelles) || 0, salaire = Number(profil.salaireNetMensuel) || 0;
+  if (profil.statutPro === "retraite") return dep > 0 ? dep : R.revenuMensuelDefaut ?? 0;
+  return salaire > 0 ? Math.max(50, Math.round((salaire * (R.partSalaireDefaut ?? 75)) / 100 / 50) * 50) : R.revenuMensuelDefaut ?? 0;
+}
+
 // Paramètres de la retraite par capitalisation pour un profil
 /** @param {Plan} plan @param {ProfilMoteur} profil */
 export function parametresRetraite(plan, profil) {
@@ -864,8 +875,7 @@ export function parametresRetraite(plan, profil) {
   // Un départ choisi plus tard (jusqu'à ageDepartMax) : encore en activité jusque-là.
   const choisi = Math.min(R.ageDepartMax ?? 70, Number(profil.retraite?.ageDepart) || 0);
   const ageAuj = Math.ceil(profil.age ?? 0), retraite = profil.statutPro === "retraite", commencee = retraite || (ageAuj > ageLegal && !(choisi > ageAuj));
-  // Revenu non saisi : les dépenses actuelles pour un retraité, sinon la valeur par défaut du plan
-  const defaut = retraite && Number(profil.depensesMensuelles) > 0 ? Number(profil.depensesMensuelles) : R.revenuMensuelDefaut ?? 0;
+  const defaut = revenuRetraiteDefaut(plan, profil);
   const revenu = Math.max(0, Number(profil.retraite?.revenu) > 0 ? Number(profil.retraite.revenu) : defaut);
   const pension = Math.max(0, Number(profil.retraite?.pension) || R.pensionDefaut || 0);
   // Le revenu est versé jusqu'à 94 ans, et pendant au moins 5 ans quand on a déjà dépassé cet âge ou presque

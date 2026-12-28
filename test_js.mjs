@@ -1399,7 +1399,7 @@ for (const [libelle, texte] of [["forme brute", "Les frais d'entrée sont variab
   verifier(projeterCentral(PLAN, avecPension(actif67)).retraite?.iR === 0, "actif de 67 ans : la projection de retraite existe");
   // Inchangé avant l'âge légal
   const actif40 = retraite(40, { statutPro: "stable" });
-  egal(projeterCentral(PLAN, avecPension(actif40)).retraite.revenu, PLAN.retraite.revenuMensuelDefaut, "actif : revenu visé par défaut inchangé");
+  egal(projeterCentral(PLAN, avecPension(actif40)).retraite.revenu, Math.round((0.75 * actif40.salaireNetMensuel) / 50) * 50, "actif : revenu visé par défaut, 75 % du salaire");
   egal([projeterCentral(PLAN, avecPension(actif40)).retraite.commencee, projeterCentral(PLAN, avecPension(actif40)).retraite.age], [false, 64], "actif de 40 ans : départ à 64 ans, inchangé");
   const s72 = sensibilite(PLAN, p72);
   verifier(!s72.leviers.some((l) => l.cle === "age"), "retraité : l'âge de départ n'est plus un levier");

@@ -59,10 +59,12 @@ export const profilDeFiche = (d) => vieillirProfil(fusion(PROFIL_VIDE, d?.profil
 export function signalerAges(changements = []) {
   const b = $("#bandeau-age"); if (!b) return;
   const marque = `${cle(proches.courant)} ${changements.map((c) => `${c.qui}:${c.apres}`).join(" ")}`;
-  const utiles = changements.filter((c) => Number(c.qui === "toi" ? etat.profil.age : etat.profil.conjoint?.age) === c.apres);
+  const utiles = changements.filter((c) => Number(c.qui === "toi" ? etat.profil.age : c.qui === "achat" ? etat.profil.projetRP?.horizonAnnees : etat.profil.conjoint?.age) === c.apres);
   b.hidden = !utiles.length || horsSauvegarde() || memo.get("bandeau-age-masque") === marque;
   if (b.hidden) return;
-  $("#age-texte").textContent = `${utiles.map((c) => `${c.qui === "toi" ? "Ton âge" : "L'âge de ton conjoint"} est passé de ${c.avant} à ${c.apres} ans.`).join(" ")} À corriger si l'anniversaire n'est pas encore passé.`;
+  const ages = utiles.filter((c) => c.qui !== "achat"), achat = utiles.find((c) => c.qui === "achat");
+  $("#age-texte").textContent = [ages.length ? `${ages.map((c) => `${c.qui === "toi" ? "Ton âge" : "L'âge de ton conjoint"} est passé de ${c.avant} à ${c.apres} ans.`).join(" ")} À corriger si l'anniversaire n'est pas encore passé.` : "",
+    achat ? `Ton achat prévu dans ${achat.avant} ans l'est maintenant ${achat.apres > 0 ? `dans ${achat.apres} an${achat.apres > 1 ? "s" : ""}` : "cette année"}. À corriger dans « Mon profil » si ton projet a changé.` : ""].filter(Boolean).join(" ");
   $("#btn-age-masquer").onclick = () => { memo.set("bandeau-age-masque", marque); b.hidden = true; };
 }
 

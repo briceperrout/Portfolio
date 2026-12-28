@@ -293,10 +293,10 @@ const relance = "relance python3 outils/decouper-dvf.py";
   //  - 22 ans : IR exonéré (96 % + 4 %), PS −28 % (26,4 % + 1,60 %) → 55 000 × 0,72 × 17,2 % = 6 811,20
   // Surtaxe des plus-values > 50 000 € (art. 1609 nonies G), sur la plus-value imposable à l'IR, comprise depuis son ajout :
   //  - 3 ans : base 85 000 → 2 % = 1 700 → 30 770 + 1 700 = 32 470
-  //  - 5 ans : base 55 000 → 2 % × 55 000 − (60 000 − 55 000) / 20 = 850 → 19 910 + 850 = 20 760
+  //  - 5 ans pile : pas encore « plus de cinq ans », donc sans le forfait travaux de 15 % → comme à 3 ans
   //  - 6 ans : base 55 000 × 0,94 = 51 700 → 1 034 − 8 300 / 20 = 619 → 19 126,91 + 619 = 19 745,91
   //  - 10 ans et plus : base ≤ 38 500, sous le seuil → inchangé
-  const PV = { 3: 32470, 5: 20760, 6: 19745.91, 10: 15994.55, 21: 7380.56, 22: 6811.2, 23: 5959.8, 29: 851.4, 30: 0 };
+  const PV = { 3: 32470, 5: 32470, 6: 19745.91, 10: 15994.55, 21: 7380.56, 22: 6811.2, 23: 5959.8, 29: 851.4, 30: 0 };
   for (const [n, attendu] of Object.entries(PV)) verifier(`PV immo ${n} ans`, impotPlusValue(200000, 300000, Number(n)), attendu, 0.01);
   // PV 105 000 (55 000 + 50 000 réintégrés), base IR 73 500 → surtaxe 2 % = 1 470 → 30 535,05 + 1 470
   verifier("PV immo amortissements LMNP réintégrés", impotPlusValue(200000, 300000, 10, 50000), 32005.05, 0.01);

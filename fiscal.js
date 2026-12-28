@@ -198,16 +198,29 @@ export function impotRetraitPER({ montant, valeur, versementsDeduits, revenuImpo
   return { partVersements, gain, ir, pfu, impot, net: montant - impot };
 }
 
+const NET_SUR_BRUT = 78, NET_SUR_BRUT_PENSION = 90; // % : salarié non cadre du privé ; pension au taux normal
+// Revenu imposable ANNUEL tiré d'un salaire net versé : la CSG non déductible s'y ajoute, puis 10 % de frais, plafonnés par personne.
+// part : ta part du total quand deux salaires sont additionnés (chacun a son plafond).
+/** @param {number} netAnnuel @param {number} [part] */
+export function salaireImposable(netAnnuel, part = 1) {
+  const { taux, assietteSalaire } = FISCALITE.csgNonDeductible, { taux: frais, plafond } = FISCALITE.independants.abattement10;
+  const x = Math.max(0, netAnnuel) * (1 + (taux / 100) * (assietteSalaire / NET_SUR_BRUT));
+  return [part, 1 - part].reduce((r, p) => r - Math.min((x * p * frais) / 100, plafond), x);
+}
+/** Pension nette versée → pension imposable, avant l'abattement de 10 %. @param {number} nette */
+export const pensionImposable = (nette) => nette * (1 + FISCALITE.csgNonDeductible.taux / NET_SUR_BRUT_PENSION);
+
 // Du net après impôt (mensuel) au net avant impôt et au brut.
 // autresMensuels : net après impôt du conjoint quand le foyer est imposé ensemble
-// (remonté avec le même rapport que le tien).
-/** @param {unknown} netApres @param {{ parts?: number, partsBase?: number, isole?: boolean, autresMensuels?: number, netSurBrut?: number }} [options] */
-export function decomposerSalaire(netApres, { parts = 1, partsBase = parts, isole = false, autresMensuels = 0, netSurBrut = 78 } = {}) {
+// (remonté avec le même rapport que le tien). part : ta part de netApres quand il additionne déjà les deux salaires.
+/** @param {unknown} netApres @param {{ parts?: number, partsBase?: number, isole?: boolean, autresMensuels?: number, netSurBrut?: number, part?: number }} [options] */
+export function decomposerSalaire(netApres, { parts = 1, partsBase = parts, isole = false, autresMensuels = 0, netSurBrut = NET_SUR_BRUT, part = 1 } = {}) {
   const n = Math.max(0, Number(netApres) || 0);
   let avant = n, r = { impot: 0, tmi: 0 };
+  const maPartFoyer = autresMensuels > 0 && n > 0 ? n / (n + autresMensuels) : part;
   for (let i = 0; i < 40; i++) {
     const foyer = (avant + (n > 0 ? (autresMensuels * avant) / n : 0)) * 12;
-    r = impotBareme(foyer * 0.9, parts, partsBase, isole);
+    r = impotBareme(salaireImposable(foyer, maPartFoyer), parts, partsBase, isole);
     const maPart = foyer > 0 ? (r.impot * avant * 12) / foyer : 0;
     const suivant = n + maPart / 12;
     if (Math.abs(suivant - avant) < 0.01) { avant = suivant; break; }
@@ -224,10 +237,10 @@ export function decomposerSalaire(netApres, { parts = 1, partsBase = parts, isol
  */
 export function pensionsApresImpot(pensionsNettesMensuelles, { commun }) {
   const nettes = pensionsNettesMensuelles.map((x) => Math.max(0, Number(x) || 0));
-  if (!commun) return nettes.map((x) => x - impotBareme(revenuImposablePension(12 * x), 1).impot / 12);
+  if (!commun) return nettes.map((x) => x - impotBareme(revenuImposablePension(pensionImposable(12 * x)), 1).impot / 12);
   const total = nettes.reduce((s, x) => s + x, 0);
   if (!(total > 0)) return nettes;
-  const impot = impotBareme(revenuImposablePension(12 * total, { pensionnes: nettes.filter((x) => x > 0).length }), 2).impot / 12;
+  const impot = impotBareme(revenuImposablePension(pensionImposable(12 * total), { pensionnes: nettes.filter((x) => x > 0).length }), 2).impot / 12;
   return nettes.map((x) => x - (impot * x) / total);
 }
 
@@ -249,7 +262,7 @@ export const ANNEES_ENFANT_A_CHARGE = 10;
 /** Foyer fiscal dans `annees` années : les enfants à charge aujourd'hui finissent par quitter le foyer. @param {Profil} profil @param {number} annees */
 export const foyerFiscalDans = (profil, annees) => foyerFiscal(annees < ANNEES_ENFANT_A_CHARGE ? profil : { ...profil, enfants: 0 });
 
-// Revenu imposable du foyer tiré des salaires (net avant impôt, moins l'abattement de 10 %).
+// Revenu imposable du foyer tiré des salaires (salaireImposable : net avant impôt, plus la CSG non déductible, moins 10 % de frais).
 // Profil brut ou ramené au foyer (couple : salaires déjà additionnés). Concubins : seulement le tien.
 /** @param {Profil} profil */
 export function revenuImposableSalaires(profil) {
@@ -257,7 +270,8 @@ export function revenuImposableSalaires(profil) {
   const total = Math.max(0, Number(profil.salaireNetMensuel) || 0);
   const conj = profil.foyer?.actif ? Math.max(0, Number(profil.conjoint?.salaireNetMensuel) || 0) : 0;
   const base = ff.commun ? (profil.couple ? total : total + conj) : profil.couple ? Math.max(0, total - conj) : total;
-  return decomposerSalaire(base, { parts: ff.parts, partsBase: ff.partsBase, isole: ff.isole }).netAvant * 12 * 0.9;
+  const part = ff.commun && base > 0 ? Math.min(1, Math.max(0, 1 - conj / base)) : 1;
+  return salaireImposable(decomposerSalaire(base, { parts: ff.parts, partsBase: ff.partsBase, isole: ff.isole, part }).netAvant * 12, part);
 }
 
 // Revenus imposables ANNUELS (après l'abattement de 10 %, comme revenuImposableSalaires) de chaque conjoint, ou null hors couple.
@@ -274,13 +288,13 @@ export function revenusImposablesConjoints(profil) {
   const ff = foyerFiscal({ ...profil, foyer });
   if (ff.commun) {
     const total = sA + sB;
-    const avant = fini(decomposerSalaire(total, { parts: ff.parts, partsBase: ff.partsBase, isole: ff.isole, autresMensuels: ff.autresMensuels }).netAvant);
     const partA = total > 0 ? sA / total : 0.5;
-    return { a: avant * 12 * 0.9 * partA, b: avant * 12 * 0.9 * (total > 0 ? 1 - partA : 0.5) };
+    const avant = fini(decomposerSalaire(total, { parts: ff.parts, partsBase: ff.partsBase, isole: ff.isole, part: partA }).netAvant);
+    return { a: salaireImposable(avant * 12 * partA), b: salaireImposable(avant * 12 * (1 - partA)) };
   }
   return {
-    a: fini(decomposerSalaire(sA, { parts: ff.parts, partsBase: 1 }).netAvant) * 12 * 0.9,
-    b: fini(decomposerSalaire(sB, { parts: 1, partsBase: 1 }).netAvant) * 12 * 0.9,
+    a: salaireImposable(fini(decomposerSalaire(sA, { parts: ff.parts, partsBase: 1 }).netAvant) * 12),
+    b: salaireImposable(fini(decomposerSalaire(sB, { parts: 1, partsBase: 1 }).netAvant) * 12),
   };
 }
 

@@ -11,7 +11,7 @@
 //  Ne remplace pas le relevé officiel (info-retraite.fr).
 // =====================================================================
 import { facteurSalaire, carriereDe, hausseReelle, normaliserFoyer, simulerIndependant } from "./moteur.js";
-import { decomposerSalaire, foyerFiscal, nombreEnfants, pensionsApresImpot, ABATTEMENT_AV, PRELEVEMENTS, PLAFONDS, impotBaremeIndexe, margeTranche, impotRachatAV, impotRetraitPEA, impotRetraitCTO, impotRetraitPER } from "./fiscal.js";
+import { FISCALITE, decomposerSalaire, foyerFiscal, nombreEnfants, pensionsApresImpot, ABATTEMENT_AV, PRELEVEMENTS, PLAFONDS, impotBaremeIndexe, margeTranche, impotRachatAV, impotRetraitPEA, impotRetraitCTO, impotRetraitPER } from "./fiscal.js";
 
 /**
  * @typedef {import("./types").Profil} Profil
@@ -106,9 +106,12 @@ export function estimerPension(plan, profilSaisi, { ageDebut, trimestresDeja = n
   const trimApresLegal = Math.max(0, Math.round((ageArret - regles.ageLegal) * 4));
   const enfants = nombreEnfants(profilSaisi);
   const brut = (/** @type {number} */ net) => (net * 12) / ((R.netSurBrutSalaire ?? 78) / 100);
-  // Base : 25 meilleures années, plafonnées au PASS
+  // Base : 25 meilleures années plafonnées au PASS ; 24 ou 23 pour qui a des trimestres pour enfant (un enfant, deux ou plus).
+  // Nombre d'enfants non saisi : déduit de ces trimestres (8 par enfant au plus).
+  const enfantsMajores = trimEnfants > 0 ? Math.max(1, enfants || Math.ceil(trimEnfants / 8)) : 0;
+  const meilleuresAnnees = FISCALITE.meilleuresAnnees[Math.min(2, enfantsMajores)];
   const plafonnes = annees.map((x) => Math.min(ssi ? baseSsi(x.net) : brut(x.net), PASS)).sort((a, b) => b - a);
-  const meilleures = plafonnes.slice(0, 25);
+  const meilleures = plafonnes.slice(0, meilleuresAnnees);
   const sam = meilleures.length ? meilleures.reduce((t, x) => t + x, 0) / meilleures.length : 0;
   // Complémentaire : points achetés chaque année
   const pointsAnnee = (/** @type {number} */ net) => {
@@ -156,7 +159,7 @@ export function estimerPension(plan, profilSaisi, { ageDebut, trimestresDeja = n
   return {
     regime: ssi ? "ssi" : "general", libelleComplementaire: ssi ? "RCI" : "Agirc-Arrco", trimestresParAn,
     pointsParAn: ind ? pointsAnnee(net0) : null, alertes,
-    naissance, regles, debut, trimestres, passes, futurs, trimEnfants, enfants, sam, points: Math.round(points),
+    naissance, regles, debut, trimestres, passes, futurs, trimEnfants, enfants, meilleuresAnnees, sam, points: Math.round(points),
     annees: annees.length, auLegal: calcul(regles.ageLegal), aTauxPlein: calcul(R.ageTauxPlein ?? 67),
     demande: calcul(ageDemandeEffectif),
   };

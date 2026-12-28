@@ -358,7 +358,7 @@ export const SCHEMA_PROFIL = geler(objet({
   pea: objet({ ouvert: BOOLEEN, dateOuverture: MOIS_VIDE, versements: capital(), etablissement: TEXTE }),
   assuranceVie: objet({ ouverte: BOOLEEN, dateOuverture: MOIS_VIDE, type: TEXTE, versementsApres70: capital(NUL) }),
   projetRP: objet({
-    actif: BOOLEEN, prix: capital(), type: choix(["ancien", "neuf"]), imperatif: BOOLEEN, horizonAnnees: nombre(0, 30), aideFamiliale: capital(),
+    actif: BOOLEEN, prix: capital(), type: choix(["ancien", "neuf"]), imperatif: BOOLEEN, horizonAnnees: nombre(0, 30), horizonAnneesSaisiLe: MOIS, aideFamiliale: capital(),
     ageChoisi: age(NUL), departement: TEXTE, commune: TEXTE, typeLogement: TEXTE, surface: nombre(0, 100_000, NUL),
     loyerEquivalent: mensuel(NUL), chargesCoproMensuelles: mensuel(NUL),
     ptz: objet({
@@ -570,7 +570,8 @@ export const moisDe = (date) => `${date.getFullYear()}-${String(date.getMonth() 
 /**
  * Âges mis à jour : un an de plus tous les douze mois depuis le mois de saisie (`ageSaisiLe`, « AAAA-MM »). Pur : renvoie une copie.
  * Ancien profil sans ce mois : `ficheMajLe` (dernière modification de la fiche), sinon le mois courant. Mois futur ou illisible : rien ne bouge.
- * @returns {{ profil: object, changements: { qui: "toi" | "conjoint", avant: number, apres: number }[] }}
+ * Un achat à date fixée (« dans 5 ans ») se rapproche de même.
+ * @returns {{ profil: object, changements: { qui: "toi" | "conjoint" | "achat", avant: number, apres: number }[] }}
  */
 export function vieillirProfil(source, aujourdhui = new Date(), ficheMajLe = null) {
   const profil = clone(source), changements = [], rang = (m) => 12 * Number(m.slice(0, 4)) + Number(m.slice(5, 7)) - 1;
@@ -585,6 +586,16 @@ export function vieillirProfil(source, aujourdhui = new Date(), ficheMajLe = nul
     const avant = Number(x.age), apres = Math.min(SCHEMA_PROFIL.champs.age.max, avant + ans);
     x.age = apres; x.ageSaisiLe = `${Number(x.ageSaisiLe.slice(0, 4)) + ans}${x.ageSaisiLe.slice(4)}`;
     if (apres > avant && (qui === "toi" || profil.foyer?.actif)) changements.push({ qui, avant, apres });
+  }
+  const A = profil.projetRP;
+  if (A?.actif && A.imperatif && Number(A.horizonAnnees) > 0) {
+    if (A.horizonAnneesSaisiLe == null || A.horizonAnneesSaisiLe === "") A.horizonAnneesSaisiLe = defaut;
+    const ans = lisible(A.horizonAnneesSaisiLe) ? Math.floor((rang(ici) - rang(A.horizonAnneesSaisiLe)) / 12) : 0;
+    if (ans > 0) {
+      const avant = Number(A.horizonAnnees), apres = Math.max(0, avant - ans);
+      A.horizonAnnees = apres; A.horizonAnneesSaisiLe = `${Number(A.horizonAnneesSaisiLe.slice(0, 4)) + ans}${A.horizonAnneesSaisiLe.slice(4)}`;
+      changements.push({ qui: "achat", avant, apres });
+    }
   }
   return { profil, changements };
 }

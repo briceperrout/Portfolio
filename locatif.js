@@ -440,7 +440,7 @@ export function surtaxePlusValue(base) {
 /** @param {number} prixAchat @param {number} prixVente @param {number} n années de détention */
 export function plusValueImmo(prixAchat, prixVente, n, amortissementsReintegres = 0, cedants = 1) {
   const { forfaitAcquisition, forfaitTravaux, forfaitTravauxApresAns, abattementIR: AIR, abattementPS: APS } = PLUS_VALUES_IMMO;
-  const pv = Math.max(0, prixVente - prixAchat * (1 + forfaitAcquisition / 100 + (n >= forfaitTravauxApresAns ? forfaitTravaux / 100 : 0)) + amortissementsReintegres);
+  const pv = Math.max(0, prixVente - prixAchat * (1 + forfaitAcquisition / 100 + (n > forfaitTravauxApresAns ? forfaitTravaux / 100 : 0)) + amortissementsReintegres);
   // Années ouvrant droit au taux annuel (de « debut » à « fin »), puis taux de l'année suivante et, pour les PS, taux au-delà
   const abIR = n < AIR.debut ? 0 : n >= AIR.exonerationAns ? 1 : Math.min(1, (AIR.tauxAnnuel / 100) * (Math.min(n, AIR.fin) - (AIR.debut - 1)) + (n >= AIR.fin + 1 ? AIR.tauxAnnee22 / 100 : 0));
   const abPS = n < APS.debut ? 0 : n >= APS.exonerationAns ? 1 : Math.min(1, (APS.tauxAnnuel / 100) * (Math.min(n, APS.fin) - (APS.debut - 1)) + (n >= APS.fin + 1 ? APS.tauxAnnee22 / 100 : 0) + (APS.tauxAuDela / 100) * Math.max(0, n - (APS.fin + 1)));

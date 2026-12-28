@@ -86,11 +86,19 @@ export const FISCALITE_2026 = deepFreeze({
   // Revenus 2025 (IR 2026) : plancher par pensionné, plafond par foyer ; la LF 2026 (19/02/2026) a conservé l'abattement de 10 % — art. 158 CGI
   abattementPensions: { taux: 10, plancher: 454, plafond: 4439, VERIFIE_LE: "2026-11-17" },
 
+  // CSG et CRDS non déductibles (2,4 % + 0,5 % ; pensions : 2,4 % au taux normal + 0,5 %), payées mais imposables — art. 154 quinquies CGI.
+  // assietteSalaire : part du brut soumise à la CSG d'activité (abattement de 1,75 %, art. L. 136-2 CSS)
+  csgNonDeductible: { taux: 2.9, assietteSalaire: 98.25 },
+
+  // Retraite de base : meilleures années retenues selon les enfants ouvrant droit à une majoration de durée d'assurance (0, 1, 2 et plus),
+  // pensions prises depuis le 1er septembre 2026 — service-public.gouv.fr F21552, vérifié le 28 décembre 2026
+  meilleuresAnnees: [25, 24, 23],
+
   // INDÉPENDANTS — micro-entreprise, SASU, EURL à l'IS
   independants: {
     micro: {
       // cotisations : % du CA ; abattement : abattement forfaitaire de l'impôt ; vl : versement libératoire (% du CA)
-      // BNC 25,6 % : taux 2026 SSI non réglementé ; CIPAV (23,2 %) hors périmètre ; contribution formation professionnelle non incluse
+      // BNC 25,6 % : taux 2026 SSI non réglementé (service-public Entreprendre F36232, revu le 28 décembre 2026) ; CIPAV (23,2 %) hors périmètre ; contribution formation professionnelle non incluse
       bnc: { cotisations: 25.6, abattement: 34, vl: 2.2, seuil: 83600 },
       bicServices: { cotisations: 21.2, abattement: 50, vl: 1.7, seuil: 83600 },
       bicVente: { cotisations: 12.3, abattement: 71, vl: 1.0, seuil: 203100 },

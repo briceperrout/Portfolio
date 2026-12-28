@@ -5,7 +5,7 @@ import { analyserTaux, NOM_DEVISE, DEVISES_COMPTES, TYPES_COMPTES_ETRANGERS, tau
 import { conseilRisque, foyerScpiDe, GROUPES_PLACEMENTS, totalGroupe, groupePersonnalise, repartirGroupe, contratsApresRepartition, eur, pct, profilRisque, facteurSalaire, normaliserFoyer, equilibreContributions } from "../moteur.js";
 import { projetLocatifDe, analyseLocatif, dureeCredit } from "../locatif.js";
 import { fiscaliteScpi, comparerNuePropriete, delaiJouissance, TMI_PAR_DEFAUT } from "../alternatifs.js";
-import { fluxLocatif } from "../projection.js";
+import { fluxLocatif, revenuRetraiteDefaut } from "../projection.js";
 import { FICHES as CONTENU_FICHES } from "../fiches.js";
 import { LEXIQUE } from "../lexique.js";
 import { DEPARTEMENTS, chargerPrix, chargerDepartement, departementCharge, departementDe, prixCharges, estimer, estimerLoyer, libelleCommune, chercherCommunes, codeCommune } from "../immobilier.js";
@@ -976,7 +976,7 @@ export function majAideRetraite0() {
   // Retraité : plus d'âge d'arrêt à choisir, et sa pension est le revenu saisi
   const retraite = etat.profil.statutPro === "retraite", champAge = $("#r0-age")?.closest(".champ");
   if (champAge) champAge.hidden = retraite;
-  if ($("#r0-revenu")) $("#r0-revenu").placeholder = (retraite && Number(etat.profil.depensesMensuelles) > 0 ? Math.round(etat.profil.depensesMensuelles) : plan.retraite?.revenuMensuelDefaut ?? 2000).toLocaleString("fr-FR");
+  if ($("#r0-revenu")) $("#r0-revenu").placeholder = Math.round(revenuRetraiteDefaut(plan, normaliserFoyer(plan, etat.profil))).toLocaleString("fr-FR");
   if (retraite && mode === "auto") {
     el.innerHTML = pension > 0 ? `Tu es à la retraite : le revenu indiqué dans « Ton budget » (${eur(pension - (rr.pensionConjoint ?? 0))} par mois) est compté comme ta pension.${detailPensionCouple(rr)}` : "Tu es à la retraite : indique ta pension dans « Ton budget », à la place du salaire.";
     return;
@@ -1198,6 +1198,7 @@ export function monterProfil() {
     ecrire(etat.profil, el.dataset.p, v);
     // Âge saisi : il avancera d'un an tous les douze mois à partir de ce mois-ci
     if (el.dataset.p === "age" || el.dataset.p === "conjoint.age") { ecrire(etat.profil, `${el.dataset.p}SaisiLe`, moisDe(new Date())); $("#bandeau-age").hidden = true; }
+    if (el.dataset.p === "projetRP.horizonAnnees" || el.dataset.p === "projetRP.imperatif") { etat.profil.projetRP.horizonAnneesSaisiLe = moisDe(new Date()); $("#bandeau-age").hidden = true; }
     if (el.dataset.p === "foyer.situation") {
       const f = (etat.profil.foyer ??= {});
       f.actif = v !== "seul"; if (v !== "seul") f.statut = v;

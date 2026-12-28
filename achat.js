@@ -128,9 +128,9 @@ export function financement(plan, prix, type, ageAchat, salaire, autresCredits =
 export function netAvantFoyer(profil, salaireFoyer = profil.salaireNetMensuel) {
   const ff = foyerFiscal(profil);
   const s = Math.max(0, Number(salaireFoyer) || 0);
-  if (!profil.couple || ff.commun) return decomposerSalaire(s, { parts: ff.parts, partsBase: ff.partsBase, isole: ff.isole }).netAvant;
   const tot0 = Math.max(0, Number(profil.salaireNetMensuel) || 0);
   const partC = tot0 > 0 ? Math.min(1, Math.max(0, Number(profil.conjoint?.salaireNetMensuel) || 0) / tot0) : 0.5;
+  if (!profil.couple || ff.commun) return decomposerSalaire(s, { parts: ff.parts, partsBase: ff.partsBase, isole: ff.isole, part: profil.couple ? 1 - partC : 1 }).netAvant;
   return decomposerSalaire(s * (1 - partC), { parts: ff.parts, partsBase: 1 }).netAvant + decomposerSalaire(s * partC, { parts: 1 }).netAvant;
 }
 

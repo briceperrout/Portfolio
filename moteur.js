@@ -1,4 +1,4 @@
-import { PLAFONDS, ABATTEMENT_AV, DMTG, TAUX_LIVRETS, PRELEVEMENTS, enTaux, decomposerSalaire, foyerFiscal, revenuImposableSalaires, impotBareme, economieDeduction, microEntreprise, remunerationSociete, optimiserRemuneration, plafondPERIndependant } from "./fiscal.js";
+import { PLAFONDS, ABATTEMENT_AV, DMTG, TAUX_LIVRETS, PRELEVEMENTS, enTaux, decomposerSalaire, foyerFiscal, revenuImposableSalaires, salaireImposable, impotBareme, economieDeduction, microEntreprise, remunerationSociete, optimiserRemuneration, plafondPERIndependant } from "./fiscal.js";
 import { echapperRegex as echapperRegexp } from "./utilitaires.js";
 import { tauxFiscalScpi } from "./alternatifs.js";
 
@@ -862,11 +862,11 @@ export function lepEstime(plan, profil) {
 }
 
 // ------------------------------------------------------------- PER
-// Plafond PER estimé : 10 % des revenus d'activité de l'an passé (net avant impôt, moins 10 % de frais),
+// Plafond PER estimé : 10 % des revenus d'activité imposables de l'an passé (après 10 % de frais),
 // entre le plancher et le plafond de l'année ; sans les plafonds non utilisés des années passées
 export function plafondPEREstime(plan, salaireNetApresImpot) {
   const netAvant = decomposerSalaire(Number(salaireNetApresImpot) || 0).netAvant;
-  return Math.min(plan.per?.plafondMax ?? Infinity, Math.max(plan.per?.plafondMin ?? 0, 0.1 * 0.9 * netAvant * 12));
+  return Math.min(plan.per?.plafondMax ?? Infinity, Math.max(plan.per?.plafondMin ?? 0, 0.1 * salaireImposable(netAvant * 12)));
 }
 
 // Indépendant : simulation selon la forme choisie dans le profil (micro, SASU ou EURL à l'IS).
@@ -876,7 +876,7 @@ export function simulerIndependant(plan, profil, optimiser = true) {
   const I = profil?.independant;
   if (profil?.statutPro !== "independant" || !I?.forme) return null;
   const ff = foyerFiscal(profil);
-  const autres = ff.commun && ff.autresMensuels > 0 ? decomposerSalaire(ff.autresMensuels).netAvant * 12 * 0.9 : 0;
+  const autres = ff.commun && ff.autresMensuels > 0 ? salaireImposable(decomposerSalaire(ff.autresMensuels).netAvant * 12) : 0;
   const pass = plan.retraitePublique?.pass ?? PLAFONDS.pass, passN1 = (plan.per?.plafondMin ?? PLAFONDS.per.plafondMin) * 10;
   const commun = { autresRevenusImposables: autres, parts: ff.parts, partsBase: ff.partsBase, isole: ff.isole };
   let resultat, formePER, optimisation = null;
