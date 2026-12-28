@@ -1,6 +1,7 @@
-// Accueil : où j'en suis, quoi faire ce mois-ci, ce que ça donne plus tard. Même contenu aux trois niveaux.
+// Accueil : où j'en suis, quoi faire ce mois-ci, ce que ça donne plus tard. Même contenu aux trois niveaux, sauf
+// l'or et le bitcoin, regroupés en une ligne facultative au niveau Débutant.
 // Aucun calcul propre à cette vue : le résultat vient de rendreResultats() (app.js) et la projection de vues/projection-commune.js.
-import { texteAuNiveau } from "../niveaux.js";
+import { texteAuNiveau, regrouperFacultatifs, AVERTISSEMENT_FACULTATIF } from "../niveaux.js";
 import { $, etat, echapper, proches, docCourant, COULEUR_FAMILLE } from "../ui/commun.js";
 import { eur, pct, dureeTexte, grouperAllocation } from "../moteur.js";
 import { eurEnviron, formulerChances, decouperPiste } from "../utilitaires.js";
@@ -9,7 +10,7 @@ import { verdictRetraite, VERDICT_RETRAITE } from "./retraite.js";
 import { resumeAchat } from "./trajectoire.js";
 import { suiviCourant } from "./suivi.js";
 import { exempleAffiche, ouvrirDecouverte } from "../ui/decouverte.js";
-import { niveauCourant, libelleMouvement } from "../app.js";
+import { niveauCourant, libelleMouvement, lienFiche } from "../app.js";
 
 const MAX_MOUVEMENTS = 3;
 const ORDRE_SENS = { versement: 0, retrait: 1, arbitrage: 2 };
@@ -52,15 +53,17 @@ function blocSituation(res, vide) {
 
 const texteCourt = (c) => { const d = decouperPiste(texteAuNiveau(c, niveauCourant())); return `${d.titre ? `<b>${echapper(d.titre)}</b><br>` : ""}${echapper(d.phrase || d.points.join(" ; "))}`; };
 
+const liensFacultatifs = (m) => `<span class="ac-liens">${m.fiches.map((f) => lienFiche(f, `Fiche ${f}`)).join("")}</span>`;
+
 function blocMois(res) {
-  const M = [...res.mouvements].sort((a, b) => (ORDRE_SENS[a.sens] ?? 3) - (ORDRE_SENS[b.sens] ?? 3) || b.montant - a.montant);
+  const M = [...regrouperFacultatifs(res.mouvements, niveauCourant(), etat.brouillon)].sort((a, b) => (ORDRE_SENS[a.sens] ?? 3) - (ORDRE_SENS[b.sens] ?? 3) || b.montant - a.montant);
   const repris = M.filter((m) => m.sens === "retrait").reduce((s, m) => s + m.montant, 0);
   const pistes = res.consignes.filter((c) => c.niveau === "action");
   const reste = M.length - MAX_MOUVEMENTS;
   const suite = [reste > 0 ? pluriel(reste, "mouvement") : "", pistes.length > 1 ? pluriel(pistes.length - 1, "piste") : ""].filter(Boolean).join(" et ");
   return `<section class="panneau" id="ac-mois"><h2>Ce mois-ci</h2>
     <p class="note" style="margin:2px 0 8px">Un exemple calculé par le plan, à adapter : ${eur(res.profil.epargneMensuelle)} d'épargne${repris > 0.5 ? ` et ${eur(repris)} repris sur d'autres comptes` : ""}.</p>
-    ${M.length ? `<ul class="ac-liste">${M.slice(0, MAX_MOUVEMENTS).map((m) => `<li><span>${echapper(libelleMouvement(m))}</span><b class="num">${SIGNE[m.sens] ?? ""}${eur(m.montant)}</b></li>`).join("")}</ul>` : '<p class="muted" style="margin:0">Aucun mouvement ce mois-ci.</p>'}
+    ${M.length ? `<ul class="ac-liste">${M.slice(0, MAX_MOUVEMENTS).map((m) => `<li><span>${m.parts ? `${echapper(m.libelle)}<span class="note ac-facultatif">${AVERTISSEMENT_FACULTATIF}</span>${liensFacultatifs(m)}` : echapper(libelleMouvement(m))}</span><b class="num">${SIGNE[m.sens] ?? ""}${eur(m.montant)}</b></li>`).join("")}</ul>` : '<p class="muted" style="margin:0">Aucun mouvement ce mois-ci.</p>'}
     ${pistes.length ? `<div class="ac-piste"><span class="note">À étudier en premier</span><p>${texteCourt(pistes[0])}</p></div>` : ""}
     <a class="bouton principal" href="#reequilibrage">Voir ${suite ? "tout " : ""}le plan du mois</a>
     ${suite ? `<p class="note" style="margin:8px 0 0">${suite}</p>` : ""}</section>`;

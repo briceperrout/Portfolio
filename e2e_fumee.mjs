@@ -476,7 +476,9 @@ try {
       verifier(await page.isVisible("#vue-accueil"), c, "une adresse inconnue mène à l'accueil");
       await ctx.close();
     }
-    verifier(vus.length === 3 && new Set(vus.map((t) => t.replace(/\s+/g, " "))).size === 1, "accueil", "même contenu aux trois niveaux");
+    // Débutant : seule la ligne « Or et bitcoin (facultatif) » peut différer
+    const propre = (t) => t.replace(/\s+/g, " ").replace(/Ce mois-ci .*?(?=Voir )/, "").replace(/\d autres? mouvements? et|\d autres? mouvements?/, "");
+    verifier(vus.length === 3 && vus[1] === vus[2] && propre(vus[0]) === propre(vus[1]), "accueil", "même contenu aux trois niveaux, or et bitcoin à part");
   }
   // Accueil : profils moins simples que l'exemple (le profil est modifié en mémoire, puis recalculé)
   {
@@ -1021,6 +1023,42 @@ try {
     await page.selectOption("#p-situation", "seul");
     verifier(!(await page.isVisible("#note-pl-pea")), c, "seul : pas de consigne de couple");
     await ctx.close();
+  }
+
+  // Or et bitcoin : une seule ligne facultative au niveau Débutant, sur l'accueil et dans le plan du mois ; même total partout
+  {
+    const c = "or et bitcoin facultatifs", totaux = [];
+    for (const niveau of NIVEAUX) {
+      const { ctx, page } = await nouvellePage(browser, niveau, c, { width: 375, height: 812 });
+      await page.goto(`${BASE}/`, { waitUntil: "load" });
+      await attendre(page, () => document.documentElement.dataset.demarre === "1");
+      await page.evaluate(async () => { const { etat } = await import(new URL("ui/commun.js", document.baseURI).href), app = await import(new URL("app.js", document.baseURI).href);
+        Object.assign(etat.profil, { age: 30, profilRisque: "dynamique", epargneMensuelle: 2000, salaireNetMensuel: 4000, depensesMensuelles: 2000, placements: { livretA: 20000, pea: 70000, orPhysique: 100, plateformeCrypto: 1000 } }); app.rendreResultats(); });
+      await pause(500);
+      const lire = (s) => page.$$eval(s, (L) => L.map((e) => e.innerText.replace(/[\u202f\u00a0]/g, " ").replace(/\s+/g, " ")));
+      const accueil = (await lire("#ac-mois .ac-liste li")).filter((t) => /or physique|crypto|cold|facultatif/i.test(t));
+      if (niveau === "debutant") {
+        verifier(accueil.length === 1 && /^Or et bitcoin \(facultatif\) Ces placements peuvent beaucoup baisser\. Tu peux les laisser de côté\. Fiche or ?Fiche bitcoin \+\d/.test(accueil[0]), c, `accueil : une ligne facultative (${accueil.join(" | ")})`);
+        verifier((await page.$$eval("#ac-mois .ac-liens a", (L) => L.map((a) => a.getAttribute("href")))).join() === "#fiche-or,#fiche-bitcoin", c, "la ligne mène aux deux fiches");
+        verifier(await page.$$eval("#ac-mois .ac-liens a", (L) => L.every((a) => a.getBoundingClientRect().height >= 44)), c, "liens de 44 px au moins");
+        await controlerAxe(page, `${c} / accueil`);
+      } else verifier(!accueil.some((t) => /facultatif/.test(t)), c, `${niveau} : accueil inchangé`);
+      await page.evaluate(() => { location.hash = "reequilibrage"; }); await pause(700);
+      const mois = (await lire("#res-mois .mvts > li")).filter((t) => /or physique|crypto|cold|facultatif/i.test(t));
+      verifier(niveau === "debutant" ? mois.length === 1 && /facultatif/.test(mois[0]) : mois.length >= 2 && !mois.some((t) => /facultatif/.test(t)), c, `${niveau} : plan du mois (${mois.join(" | ")})`);
+      totaux.push(await page.$$eval("#res-mois .mvt-montant.ecart-plus", (L) => L.reduce((s, e) => s + Number(e.textContent.replace(/[^\d]/g, "")), 0)));
+      if (niveau === "debutant") {
+        await page.click("#res-mois details.mvt:has(.mvt-nom:text('facultatif')) > summary"); await pause(200);
+        const d = (await lire("#res-mois details.mvt[open] .mvt-detail")).join(" ");
+        verifier(/Or physique.*: \d+ €/.test(d) && /(crypto|cold).*: \d+ €/i.test(d), c, `le détail garde les deux montants (${d.slice(0, 200)})`);
+        await controlerAxe(page, `${c} / plan du mois`);
+        await page.screenshot({ path: process.env.CAPTURE || "/dev/null", fullPage: true }).catch(() => {});
+        await page.keyboard.press("Alt+H"); await pause(300);
+        verifier(!/\d[\d\s]*€/.test(await page.innerText("#res-mois")), c, "discrétion : montants masqués");
+      }
+      await ctx.close();
+    }
+    verifier(Math.max(...totaux) - Math.min(...totaux) <= 3, c, `même total versé aux trois niveaux, à l'arrondi près (${totaux.join(", ")})`);
   }
 
   // Accueil et plan du mois : le résultat d'abord, la répartition en image, des pistes courtes sans rien perdre

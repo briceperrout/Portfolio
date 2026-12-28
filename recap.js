@@ -6,7 +6,7 @@
 // =====================================================================
 import { eur, pct } from "./moteur.js";
 import { AVERTISSEMENT, libelleMouvement } from "./utilitaires.js";
-import { texteAuNiveau } from "./niveaux.js";
+import { texteAuNiveau, regrouperFacultatifs, AVERTISSEMENT_FACULTATIF } from "./niveaux.js";
 import { tauxEffectifs, consoliderEtrangers, expositionChange, NOM_DEVISE, TYPES_COMPTES_ETRANGERS } from "./devises.js";
 
 const e = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -149,7 +149,7 @@ export function genererRecapHTML({ plan, nom, profil, res, proj, echeances, fich
   ${autres.length ? `<p class="sous">À savoir</p><ul>${autres.map((c) => `<li>${c.niveau === "alerte" ? '<span class="niv alerte">Attention</span>' : ""}${e(texteAuNiveau(c, niveau))}</li>`).join("")}</ul>` : ""}
 
   <h2>Ce mois-ci · exemple de répartition de ${eur(profil.epargneMensuelle)} d'épargne</h2>
-  <table><tbody>${res.mouvements.map((m) => `<tr><td>${e(libelleMouvement(m, plan))}${m.note ? `<br><span class="note">${e(texteAuNiveau({ texte: m.note, horsNiveau: m.horsNiveau }, niveau))}</span>` : ""}</td><td class="m">${m.sens === "retrait" ? "−" : m.sens === "versement" ? "+" : ""}${eur(m.montant)}</td></tr>`).join("") || `<tr><td>Aucun mouvement.</td></tr>`}</tbody></table>
+  <table><tbody>${regrouperFacultatifs(res.mouvements, niveau, plan).map((m) => `<tr><td>${e(m.libelle ?? libelleMouvement(m, plan))}${m.parts ? `<br><span class="note">${AVERTISSEMENT_FACULTATIF}</span>` : m.note ? `<br><span class="note">${e(texteAuNiveau({ texte: m.note, horsNiveau: m.horsNiveau }, niveau))}</span>` : ""}</td><td class="m">${m.sens === "retrait" ? "−" : m.sens === "versement" ? "+" : ""}${eur(m.montant)}</td></tr>`).join("") || `<tr><td>Aucun mouvement.</td></tr>`}</tbody></table>
 
   <h2>Répartition cible</h2>
   <div class="barre">${barre}</div>
