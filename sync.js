@@ -389,13 +389,15 @@ const erreurHTTP = async (/** @type {Response} */ r) => {
   return new ErreurSync(corps.erreur ?? `http_${r.status}`, r.status, { revDistante: corps.rev });
 };
 
-/** Enveloppe distante, ou null si ce code n'existe pas encore sur le serveur.
+/** Enveloppe distante, ou null si ce code n'existe pas encore sur le serveur. Une réponse qui n'est pas du JSON (page 404 ou page
+ * d'accueil d'un hébergement statique) veut dire qu'aucun serveur de synchronisation n'existe à cette adresse : « sync_absente ».
  * @param {string} code @param {OptionsReseau} [options] @returns {Promise<any>} */
 export async function lireDistant(code, { fetch: f = globalThis.fetch, base = "" } = {}) {
   const r = await appel(f, await identifiant(code), base);
-  if (r.status === 404) return null;
-  if (!r.ok) throw await erreurHTTP(r);
-  return r.json();
+  if (!r.ok && r.status !== 404) throw await erreurHTTP(r);
+  const corps = await r.json().catch(() => null);
+  if (!corps) throw new ErreurSync("sync_absente", r.status);
+  return r.status === 404 ? null : corps;
 }
 
 /** Dépose l'enveloppe (révision attendue : `rev - 1`) ; 409 « conflit » si un autre appareil a écrit entre-temps.

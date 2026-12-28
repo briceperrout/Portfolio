@@ -1910,6 +1910,32 @@ try {
     await ctx.close();
   });
 
+  // Site publié sans serveur (Cloudflare Pages, GitHub Pages) : la synchronisation n'est pas proposée, et ne se dit jamais active
+  bloc("synchro sans serveur", async () => {
+    const c = "synchro sans serveur";
+    const ouvrir = async (stockage, hash = "") => {
+      const { ctx, page } = await nouvellePage(browser, "debutant", c, undefined, stockage);
+      const perdue = { status: 404, contentType: "text/html; charset=utf-8", body: "<!doctype html><title>Page introuvable</title>" };
+      await page.route("**/api/statut", (r) => r.fulfill(perdue));
+      await page.route("**/api/sync/**", (r) => r.fulfill(r.request().method() === "GET" ? perdue : { status: 405, body: "" }));
+      await page.goto(`${BASE}/${hash || "#mon-profil"}`, { waitUntil: "load" });
+      await attendre(page, () => document.documentElement.dataset.demarre === "1");
+      return { ctx, page };
+    };
+    const A = await ouvrir({});
+    await pause(800);
+    verifier(!(await A.page.isVisible("#bloc-synchro")), c, "le bloc « Synchroniser mes appareils » n'apparaît pas");
+    await A.ctx.close();
+    const B = await ouvrir({}, "#sync=ABCD-EFGH-JKMN-PQRS-TVWX-YZ23-45"); // lien reçu d'une installation avec serveur
+    const texte = () => B.page.innerText("#bloc-synchro");
+    if (await B.page.isVisible("#btn-sync-rejoindre")) await B.page.click("#btn-sync-rejoindre");
+    await attendre(B.page, () => /pas disponible/.test(document.querySelector("#msg-synchro")?.textContent || ""), null, { timeout: 4000 });
+    const t = await texte();
+    verifier(/pas disponible sur ce site/.test(t) && !/http_|KV|active sur cet appareil/.test(t), c, `un lien de synchronisation donne un message clair (« ${t.replace(/\s+/g, " ").slice(-160)} »)`);
+    verifier(await B.page.evaluate(() => JSON.parse(localStorage.getItem("sync-config"))) === null, c, "aucun réglage de synchronisation n'est gardé");
+    await B.ctx.close();
+  });
+
   // Deux onglets du même navigateur : chacun garde son profil, et une saisie faite dans l'un n'efface jamais celle de l'autre
   bloc("deux onglets", async () => {
     const c = "deux onglets", mois = new Date().toISOString().slice(0, 7);

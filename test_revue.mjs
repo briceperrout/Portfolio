@@ -9,7 +9,7 @@ import { capitalNecessaire, evaluerRetraite, projeter, contexteRetraite, paramet
 import { pensionAutomatique, planifierRetraits, estimerPension, pensionConjointNette } from "./pension.js";
 import { entreeDepuisProfil, reserveAVTransmissible, simulerSuccession } from "./succession.js";
 import { FISCALITE, PFU, TAUX_LIVRETS, enTaux, decomposerSalaire, foyerFiscal, nombreEnfants, impotBareme, pensionsApresImpot, revenuImposablePension, salaireImposable, pensionImposable } from "./fiscal.js";
-import { CLE_SUPPRESSIONS, appliquerInstantane, daterSuivi, fusionTrois, fusionnerInstantanes } from "./sync.js";
+import { CLE_SUPPRESSIONS, appliquerInstantane, daterSuivi, fusionTrois, fusionnerInstantanes, genererCode, lireDistant } from "./sync.js";
 import { FICHES } from "./fiches.js";
 import { PROFIL_VIDE, TYPES_EV, incoherencesProfil, lireMois, lireSuivi, validerProfil, vieillirProfil, validerPlan, mettreDeCoteIllisibles } from "./ui/commun.js";
 import { capitalRestantLogement, dureeCredit, plusValueImmo } from "./locatif.js";
@@ -674,4 +674,12 @@ test("deux onglets : la fusion garde ce que chacun a changé, et la saisie en co
   assert.deepEqual(fusionTrois(base, base, autre), autre);
   assert.deepEqual(fusionTrois(base, moi, base), moi);
   assert.deepEqual(fusionTrois({ a: 1, b: 2 }, { a: 1 }, { a: 1, b: 2, c: 3 }), { a: 1, c: 3 }); // retiré ici, ajouté là-bas
+});
+test("synchro : un site sans serveur (404 en HTML) n'est pas pris pour un groupe vide, une panne passagère non plus", async () => {
+  const rep = (corps, status, type) => async () => new Response(corps, { status, headers: { "Content-Type": type } });
+  const lire = (fetch) => lireDistant(code, { fetch }), code = genererCode();
+  assert.equal(await lire(rep('{"erreur":"introuvable"}', 404, "application/json")), null); // vrai serveur, groupe encore vide
+  await assert.rejects(lire(rep("<!doctype html>", 404, "text/html")), { code: "sync_absente" });
+  await assert.rejects(lire(rep("<!doctype html>", 200, "text/html")), { code: "sync_absente" }); // hébergeur qui répond l'accueil à toute adresse
+  await assert.rejects(lire(rep("<html>Bad gateway</html>", 502, "text/html")), { code: "http_502" });
 });

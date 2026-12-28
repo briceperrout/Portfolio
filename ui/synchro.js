@@ -58,7 +58,8 @@ function quandFR(iso) { const d = new Date(iso); return `${d.toDateString() === 
 const ERREURS_SYNC = {
   reseau: "Serveur injoignable : la synchronisation reprendra automatiquement.",
   code_ou_pin_incorrect: "Code ou PIN incorrect pour ces données (ou données altérées).",
-  sync_indisponible: "La synchronisation n'est pas activée sur ce serveur (namespace KV absent).",
+  sync_indisponible: "La synchronisation n'est pas activée sur ce serveur : son stockage n'est pas configuré.",
+  sync_absente: "La synchronisation n'est pas disponible sur ce site : elle demande une installation avec serveur (voir la fiche « À propos »). Pour passer d'un appareil à l'autre, exporte tes données ici et importe-les là-bas.",
   taille_excessive: "Tes données dépassent la taille maximale de synchronisation (256 Ko chiffrés).",
   trop_de_requetes: "Trop de requêtes : réessaie dans une minute.",
   conflit: "Un autre appareil écrit en même temps : réessaie dans un instant.",
@@ -68,6 +69,8 @@ const ERREURS_SYNC = {
   quota_ecritures: "Limite d'envois du jour atteinte pour ce groupe : la synchronisation reprendra demain.",
   creations_excessives: "Trop de groupes de synchronisation créés aujourd'hui depuis ce réseau : réessaie demain.",
 };
+
+const messageErreurSync = (e) => ERREURS_SYNC[e.code] ?? `Synchronisation impossible pour l'instant${e.statut ? ` (le serveur a répondu par une erreur ${e.statut})` : ""} : réessaie plus tard.`;
 
 function planifierSync(delai = 4000) {
   if (!syncActive()) return;
@@ -109,7 +112,8 @@ async function lancerSync(manuel, options = {}) {
   } catch (e) {
     if (e.code === "pin_requis") { SYNC.cle = null; effacerCleSync(); } // groupe recréé ailleurs avec un autre sel
     if (e.code === "code_ou_pin_incorrect" && SYNC.cfg?.avecPin) { SYNC.pinSession = null; SYNC.cle = null; } // PIN à retaper
-    messageSync(ERREURS_SYNC[e.code] ?? `Synchronisation impossible (${e.code ?? e.message}).`);
+    if (!ERREURS_SYNC[e.code]) console.warn("Synchronisation", e);
+    messageSync(messageErreurSync(e));
     SYNC.derniereErreur = e.code ?? "inconnue";
   } finally { SYNC.enCours = false; rendreSynchro(); if (SYNC.relance) { SYNC.relance = false; lancerSync(true); } }
   return ok;
@@ -158,7 +162,9 @@ async function activerSync() {
   enregistrerCfgSync({ code, avecPin: !!pin, rev: 0, modifieLe: new Date().toISOString(), derniere: null });
   rendreSynchro();
   await lancerSync(true);
-  if (["sync_indisponible", "reseau", "creations_excessives"].includes(SYNC.derniereErreur) && !SYNC.cfg?.derniere) { const t = SYNC.message; oublierCleSync(); enregistrerCfgSync(null); rendreSynchro(); messageSync(t); }
+  if (SYNC.derniereErreur && !SYNC.cfg?.derniere) { // jamais réussie : rien n'est « actif »
+    const t = SYNC.message; oublierCleSync(); enregistrerCfgSync(null); rendreSynchro(); messageSync(t);
+  }
 }
 
 async function rejoindreSync() {
@@ -194,9 +200,20 @@ function lireLienEntrant() {
   messageSync("Lien de synchronisation détecté : saisis ton PIN s'il y en a un, puis clique sur « Rejoindre ».");
   montrer($("#synchro-corps"));
 }
+// Le site public n'a pas de serveur : y proposer la synchronisation mènerait à une impasse. Le bloc reste masqué tant qu'aucun serveur
+// n'a répondu, sauf si l'appareil est déjà synchronisé ou arrive par un lien (un message explique alors ce qui se passe).
+async function serveurPresent() {
+  try { const r = await fetch("/api/statut", { cache: "no-store" }); return r.ok ? !!(await r.json().catch(() => null)) : r.status !== 404; }
+  catch { return true; } // hors ligne : on ne sait pas
+}
+async function montrerSiServeur() {
+  const bloc = $("#bloc-synchro");
+  if (bloc) bloc.hidden = !(syncActive() || SYNC.lienEntrant || await serveurPresent());
+}
 export function demarrerSynchro() {
   rendreSynchro();
   lireLienEntrant();
+  montrerSiServeur();
   planifierSync(1500);
 }
 
@@ -229,10 +246,10 @@ export function monterSynchro() {
     } else if (id === "btn-sync-effacer") {
       if (!confirm("Effacer définitivement du serveur les données synchronisées ? Elles resteront sur les appareils qui les ont déjà, mais ne seront plus synchronisées.")) return;
       try { await effacerDistant(SYNC.cfg.code); clearTimeout(SYNC.minuteur); oublierCleSync(); enregistrerCfgSync(null); rendreSynchro(); messageSync("Données effacées du serveur. La synchronisation est arrêtée."); }
-      catch (err) { messageSync(ERREURS_SYNC[err.code] ?? `Effacement impossible (${err.code ?? err.message}).`); }
+      catch (err) { messageSync(ERREURS_SYNC[err.code] ?? "Effacement impossible pour l'instant : réessaie plus tard."); }
     }
   });
-  window.addEventListener("hashchange", lireLienEntrant);
+  window.addEventListener("hashchange", () => { lireLienEntrant(); if (SYNC.lienEntrant) montrerSiServeur(); });
   // Activée, arrêtée ou avancée dans un autre onglet : sans ce relais, les deux onglets se croiraient en conflit
   window.addEventListener("storage", (e) => { if (e.key === "sync-config") { SYNC.cfg = memo.get("sync-config"); rendreSynchro(); } });
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") planifierSync(800); });
