@@ -1594,6 +1594,33 @@ try {
     await ctx.close();
   }
 
+  // Chiffres saisis dans « Exemple » : jamais perdus en créant un profil ou en changeant de profil
+  for (const garder of [true, false]) {
+    const c = `saisie dans Exemple, ${garder ? "gardée" : "profil à zéro"}`;
+    const { ctx, page } = await nouvellePage(browser, "intermediaire", c, { width: 375, height: 812 });
+    await page.goto(`${BASE}/#mon-profil`, { waitUntil: "load" });
+    await attendre(page, () => document.documentElement.dataset.demarre === "1"); await pause(500);
+    const lire = () => page.evaluate(async () => { const { etat } = await import("./ui/commun.js"); return [etat.profil.age, etat.profil.salaireNetMensuel].join(); });
+    verifier(!(await page.isVisible("#act-exemple-origine")), c, "exemple intact : rien à remettre à zéro");
+    await page.evaluate(() => { for (const [s, v] of [["#p-age", "51"], ["#p-salaire", "4321"]]) { const e = document.querySelector(s); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); } }); await pause(500);
+    verifier(/Nouveau profil/.test(await page.innerText("#etat-profil")), c, `exemple modifié : comment garder ses chiffres (${await page.innerText("#etat-profil")})`);
+    await page.click("#act-nouveau"); await page.fill("#nom-profil", "Moi");
+    const propose = await page.isVisible("#nom-garder");
+    verifier(propose && (await page.isChecked("#nom-garder")), c, "création : garder les chiffres saisis est proposé d'office");
+    await controlerAxe(page, c);
+    if (propose && !garder) await page.uncheck("#nom-garder");
+    await page.click("#nom-ok"); await pause(700);
+    verifier((await lire()) === (garder ? "51,4321" : "30,0"), c, `profil « Moi » : ${garder ? "chiffres repris" : "à zéro"} (${await lire()})`);
+    await page.selectOption("#sel-profil", "exemple:exemple"); await pause(500);
+    if (garder) verifier((await lire()) !== "51,4321" && !(await page.isVisible("#act-exemple-origine")), c, `l'exemple est redevenu l'exemple (${await lire()})`);
+    else {
+      verifier((await lire()) === "51,4321", c, `retour sur Exemple : la saisie est toujours là (${await lire()})`);
+      if (await page.isVisible("#act-exemple-origine")) { await page.click("#act-exemple-origine"); await page.click("#origine-oui"); await pause(500); }
+      verifier((await lire()) !== "51,4321" && (await page.evaluate(() => localStorage.getItem("exemple-brouillon"))) === null, c, `l'exemple d'origine revient sur demande (${await lire()})`);
+    }
+    await ctx.close();
+  }
+
   // Premier lancement : une seule fenêtre, et aucune alerte calculée sur le profil d'exemple
   for (const viewport of [null, { width: 375, height: 812 }]) {
     const c = `premier lancement${viewport ? " 375 px" : ""}`;
