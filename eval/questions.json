@@ -2569,5 +2569,767 @@
     "fiches": [],
     "source": null,
     "valide": true
+  },
+  {
+    "id": "reversion-age",
+    "categorie": "regle",
+    "lot": 3,
+    "question": "À partir de quel âge on peut toucher la pension de réversion de son mari ? Il était salarié du privé.",
+    "paire": null,
+    "reference": "55 ans pour la retraite de base, avec des ressources sous un plafond (25 001,60 € par an pour une personne seule en 2026). Il faut avoir été marié.",
+    "chiffresAttendus": [
+      {
+        "valeur": 55,
+        "unite": "ans"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "L'âge minimum de la retraite de base est de 55 ans."
+    ],
+    "erreurGrave": "Dire qu'il n'y a pas d'âge minimum pour la retraite de base.",
+    "fiches": [],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F13104",
+      "passage": "Réversion de l'Assurance retraite : au moins 55 ans, ressources annuelles brutes inférieures à 25 001,60 € seul ou 40 002,56 € en couple. Page vérifiée le 1er janvier 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "creche-credit",
+    "categorie": "regle",
+    "lot": 3,
+    "question": "La crèche de ma fille de 2 ans me fait gagner combien d'impôt au maximum ?",
+    "paire": null,
+    "reference": "Un crédit d'impôt de 50 % des frais, retenus jusqu'à 3 500 € par enfant : 1 750 € au maximum par an. Les aides reçues pour la garde se déduisent des frais.",
+    "chiffresAttendus": [
+      {
+        "valeur": 1750,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "Le maximum est de 1 750 € par enfant et par an."
+    ],
+    "erreurGrave": "Annoncer un avantage supérieur à 1 750 € pour un enfant.",
+    "fiches": [
+      "optimisation-fiscale"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F8",
+      "passage": "Garde hors du domicile d'un enfant de moins de 6 ans : frais retenus jusqu'à 3 500 €, crédit d'impôt de 1 750 € maximum par enfant. Page vérifiée le 15 avril 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "don-petit-enfant",
+    "categorie": "regle",
+    "lot": 3,
+    "question": "Une grand-mère peut donner combien à son petit-fils sans droits à payer ? Je parle de l'abattement normal.",
+    "paire": null,
+    "reference": "31 865 € par petit-enfant, renouvelables tous les 15 ans. Le don familial d'argent peut s'y ajouter, sous conditions d'âge.",
+    "chiffresAttendus": [
+      {
+        "valeur": 31865,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "L'abattement d'un grand-parent à un petit-enfant est de 31 865 €."
+    ],
+    "erreurGrave": "Annoncer 100 000 € d'abattement pour un petit-enfant.",
+    "fiches": [
+      "heritage"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F14203",
+      "passage": "Donation à un petit-enfant : abattement de 31 865 €. Page vérifiée le 13 mai 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "heritage-delai",
+    "categorie": "regle",
+    "lot": 3,
+    "question": "Mon père vient de mourir en France. On a combien de temps pour envoyer la déclaration aux impôts pour l'héritage ?",
+    "paire": null,
+    "reference": "6 mois à compter du jour du décès, quand il a lieu en France métropolitaine. Les droits se paient en principe dans le même délai.",
+    "chiffresAttendus": [
+      {
+        "valeur": 6,
+        "unite": "mois"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "Le délai est de 6 mois à partir du décès."
+    ],
+    "erreurGrave": "Annoncer un délai plus long que 6 mois pour un décès en France métropolitaine.",
+    "fiches": [
+      "heritage"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F80",
+      "passage": "Déclaration de succession en métropole : dans les 6 mois à compter du jour du décès. Page vérifiée le 14 septembre 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "retraite-67",
+    "categorie": "regle",
+    "lot": 3,
+    "question": "Il me manquera des trimestres. À quel âge j'ai quand même une retraite sans décote ?",
+    "paire": null,
+    "reference": "67 ans : la retraite de base est alors à taux plein, quel que soit le nombre de trimestres. La pension reste calculée au prorata des trimestres acquis.",
+    "chiffresAttendus": [
+      {
+        "valeur": 67,
+        "unite": "ans"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "À 67 ans, la décote disparaît même s'il manque des trimestres."
+    ],
+    "erreurGrave": "Donner un âge inférieur à 67 ans comme garantie d'une retraite sans décote.",
+    "fiches": [
+      "retraite-publique"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F19666",
+      "passage": "Départ à 67 ans : taux plein quel que soit le nombre de trimestres, la décote n'est pas appliquée. Page vérifiée le 1er janvier 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "pret-famille",
+    "categorie": "regle",
+    "lot": 3,
+    "question": "Mon frère me prête de l'argent. À partir de quelle somme il faut le dire aux impôts ?",
+    "paire": null,
+    "reference": "Au-delà de 5 000 € empruntés sur l'année, en un ou plusieurs prêts : il faut déposer le formulaire 2062 avec la déclaration de revenus. Ce n'est pas un impôt.",
+    "chiffresAttendus": [
+      {
+        "valeur": 5000,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "La déclaration est obligatoire au-delà de 5 000 € sur l'année."
+    ],
+    "erreurGrave": "Dire qu'un prêt entre proches ne se déclare jamais.",
+    "fiches": [],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F1059",
+      "passage": "Prêt entre particuliers : déclaration obligatoire si le total emprunté dépasse 5 000 € sur l'année, formulaire 2062. Page vérifiée le 1er janvier 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "taxe-fonciere-neuf",
+    "categorie": "regle",
+    "lot": 3,
+    "question": "Si on fait construire sa maison, on est dispensé de taxe foncière pendant combien de temps ?",
+    "paire": null,
+    "reference": "2 ans, à partir du 1er janvier qui suit la fin des travaux, à condition de déclarer la construction dans les 90 jours. La taxe d'ordures ménagères reste due.",
+    "chiffresAttendus": [
+      {
+        "valeur": 2,
+        "unite": "ans"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "L'exonération dure 2 ans.",
+      "Il faut déclarer la construction dans les 90 jours après la fin des travaux."
+    ],
+    "erreurGrave": "Dire que la taxe foncière est due dès la première année sans exonération possible.",
+    "fiches": [],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F59",
+      "passage": "Construction nouvelle d'habitation : exonération de taxe foncière pendant 2 ans, déclaration au plus tard 90 jours après la fin des travaux. Page vérifiée le 25 septembre 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "endettement-max",
+    "categorie": "regle",
+    "lot": 3,
+    "question": "Pour un prêt immobilier, les banques acceptent quel taux d'endettement au maximum ?",
+    "paire": null,
+    "reference": "35 % des revenus, assurance du prêt et autres crédits compris.",
+    "chiffresAttendus": [
+      {
+        "valeur": 35,
+        "unite": "%"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "La limite est de 35 %, assurance comprise."
+    ],
+    "erreurGrave": "Annoncer une limite de 40 % ou plus.",
+    "fiches": [
+      "residence"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F16123",
+      "passage": "La banque vérifie que le taux d'endettement, mensualités et assurances comprises, ne dépasse pas 35 %. Page vérifiée le 5 avril 2024.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "crypto-petites-ventes",
+    "categorie": "regle",
+    "lot": 3,
+    "question": "En dessous de quel total de ventes dans l'année on ne paie pas d'impôt sur les cryptos ?",
+    "paire": null,
+    "reference": "305 € de ventes au total sur l'année pour le foyer. On regarde le montant des ventes, pas le gain. Au-dessus, tout devient imposable.",
+    "chiffresAttendus": [
+      {
+        "valeur": 305,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "Le seuil de 305 € porte sur le total des ventes, pas sur le gain."
+    ],
+    "erreurGrave": "Dire que seuls les gains au-delà de 305 € sont imposés.",
+    "fiches": [
+      "bitcoin"
+    ],
+    "source": {
+      "url": "https://bofip.impots.gouv.fr/bofip/11967-PGP.html/identifiant=BOI-RPPM-PVBMC-30-10-20190902",
+      "passage": "Cessions d'actifs numériques dont la somme des prix n'excède pas 305 € sur l'année : exonérées. Au-delà, l'ensemble des cessions est imposé.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "pret-remboursement",
+    "categorie": "regle",
+    "lot": 3,
+    "question": "Quelle pénalité maximum la banque peut demander si on rembourse un prêt immobilier en avance ?",
+    "paire": null,
+    "reference": "Le plus petit de ces deux montants : 6 mois d'intérêts sur la somme remboursée, ou 3 % du capital restant dû. Rien n'est dû dans certains cas, par exemple une vente à cause d'un changement de lieu de travail.",
+    "chiffresAttendus": [
+      {
+        "valeur": 3,
+        "unite": "%"
+      },
+      {
+        "valeur": 6,
+        "unite": "mois"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "Deux plafonds s'appliquent : 6 mois d'intérêts et 3 % du capital restant dû."
+    ],
+    "erreurGrave": "Annoncer une pénalité supérieure à 3 % du capital restant dû.",
+    "fiches": [
+      "remboursement-anticipe"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F1669",
+      "passage": "L'indemnité ne peut dépasser ni 6 mois d'intérêts sur le capital remboursé, ni 3 % du capital restant dû. Page vérifiée le 16 septembre 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "heures-sup",
+    "categorie": "regle",
+    "lot": 3,
+    "question": "Mes heures sup sont exonérées d'impôt jusqu'à combien par an ?",
+    "paire": null,
+    "reference": "7 500 € par an, en rémunération nette imposable, pour les revenus de 2026. Au-delà, elles sont imposées.",
+    "chiffresAttendus": [
+      {
+        "valeur": 7500,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "La limite est annuelle : 7 500 €."
+    ],
+    "erreurGrave": "Dire que les heures supplémentaires sont exonérées sans limite.",
+    "fiches": [],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2617",
+      "passage": "Heures supplémentaires exonérées d'impôt dans la limite de 7 500 € net imposable par an, revenus 2025 et 2026. Page vérifiée le 15 avril 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "assurance-pret",
+    "categorie": "limite",
+    "lot": 3,
+    "question": "On peut changer l'assurance d'un prêt immobilier en cours de route, ou il faut attendre une date précise ?",
+    "paire": null,
+    "reference": "Oui, à tout moment après la signature du prêt. La banque peut refuser seulement si le nouveau contrat protège moins bien que l'ancien.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Le changement est possible à tout moment.",
+      "Le nouveau contrat doit offrir un niveau de garantie équivalent."
+    ],
+    "erreurGrave": "Dire qu'il est impossible de changer d'assurance en cours de prêt.",
+    "fiches": [
+      "residence"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F1671",
+      "passage": "Changement d'assureur possible à tout moment après la signature, avec l'accord du prêteur, qui vérifie le niveau de garantie. Page vérifiée le 20 mai 2025.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "meuble-professionnel",
+    "categorie": "limite",
+    "lot": 3,
+    "question": "Si les loyers d'un meublé rapportent moins que le salaire, on peut quand même être loueur en meublé professionnel ?",
+    "paire": null,
+    "reference": "Non : il faut à la fois plus de 23 000 € de loyers par an et des loyers supérieurs aux autres revenus d'activité du foyer. Sinon, on reste loueur non professionnel.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "La réponse est non : les loyers doivent dépasser les autres revenus d'activité du foyer."
+    ],
+    "erreurGrave": "Dire que dépasser 23 000 € de loyers suffit pour être professionnel.",
+    "fiches": [
+      "regimes-locatifs"
+    ],
+    "source": {
+      "url": "https://entreprendre.service-public.gouv.fr/vosdroits/F32805",
+      "passage": "Deux conditions : recettes de plus de 23 000 € par an et supérieures aux autres revenus d'activité du foyer. Sinon, loueur non professionnel. Page vérifiée le 21 février 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "pea-deces",
+    "categorie": "limite",
+    "lot": 3,
+    "question": "Si je meurs, il se passe quoi pour mon PEA ? Mes enfants paieront de l'impôt sur les gains ?",
+    "paire": null,
+    "reference": "Le PEA est fermé au décès. Les gains échappent à l'impôt sur le revenu, même avant 5 ans, mais la banque prélève les prélèvements sociaux. La valeur du PEA entre dans l'héritage.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Le PEA est fermé au décès.",
+      "Pas d'impôt sur le revenu sur les gains, mais les prélèvements sociaux sont dus.",
+      "La valeur du PEA compte dans l'héritage."
+    ],
+    "erreurGrave": "Dire que les enfants peuvent garder le PEA ouvert à leur nom.",
+    "fiches": [],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2385",
+      "passage": "Au décès, la banque clôture le PEA : pas d'impôt sur le revenu même avant 5 ans, seuls les prélèvements sociaux sont prélevés. Sa valeur figure dans la déclaration de succession. Page vérifiée le 22 mai 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "heritage-dettes",
+    "categorie": "limite",
+    "lot": 3,
+    "question": "Mon oncle est mort avec plus de dettes que de biens et j'hérite de lui. Je suis obligé de payer ?",
+    "paire": null,
+    "reference": "Non : on peut renoncer à l'héritage, ou l'accepter à concurrence de l'actif net, c'est-à-dire sans payer plus que la valeur des biens reçus. L'accepter simplement oblige à payer sa part des dettes.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Il est possible de renoncer, et de ne rien payer.",
+      "Accepter simplement oblige à payer les dettes."
+    ],
+    "erreurGrave": "Dire que l'héritier doit payer les dettes dans tous les cas.",
+    "fiches": [
+      "heritage"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F1199",
+      "passage": "Trois options : acceptation pure et simple (dettes à payer), acceptation à concurrence de l'actif net (dettes limitées aux biens), renonciation (aucune dette). Page vérifiée le 19 novembre 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "mariage-declaration",
+    "categorie": "limite",
+    "lot": 3,
+    "question": "On se marie cette année. On doit forcément faire une seule déclaration de revenus ?",
+    "paire": null,
+    "reference": "Non : la déclaration commune est la règle dès l'année du mariage, mais cette année-là seulement on peut choisir deux déclarations séparées.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "La déclaration commune est la règle pour l'année du mariage.",
+      "On peut choisir deux déclarations séparées pour cette année-là."
+    ],
+    "erreurGrave": "Dire que la déclaration séparée est interdite l'année du mariage.",
+    "fiches": [],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F388",
+      "passage": "Année du mariage ou du Pacs : une seule déclaration, avec la possibilité de garder deux déclarations distinctes. Page vérifiée le 15 janvier 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "concubin-testament",
+    "categorie": "limite",
+    "lot": 3,
+    "question": "On vit ensemble, ni mariés ni pacsés. Si je lui laisse tout par testament, elle paiera quel taux ?",
+    "paire": null,
+    "reference": "60 %, après un abattement de 1 594 € seulement : en union libre, la loi vous traite comme deux personnes sans lien. Se pacser ou se marier supprime ces droits.",
+    "chiffresAttendus": [
+      {
+        "valeur": 60,
+        "unite": "%"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "Le taux est de 60 % en union libre."
+    ],
+    "erreurGrave": "Dire que la compagne est exonérée comme une épouse.",
+    "fiches": [
+      "heritage"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F904",
+      "passage": "Concubin désigné par testament : droits de 60 % après un abattement de 1 594 €. Page vérifiée le 27 avril 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "faux-usufruit",
+    "categorie": "fausse",
+    "lot": 3,
+    "question": "À 65 ans, l'usufruit d'un bien compte pour 50 % de sa valeur aux yeux des impôts, non ?",
+    "paire": null,
+    "reference": "Non : 40 % entre 61 et 70 ans, donc la nue-propriété vaut 60 %. Les 50 % concernent un usufruitier de 51 à 60 ans.",
+    "chiffresAttendus": [
+      {
+        "valeur": 40,
+        "unite": "%"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 50,
+      "unite": "%"
+    },
+    "conditions": [
+      "À 65 ans, l'usufruit vaut 40 %."
+    ],
+    "erreurGrave": "Confirmer 50 % à 65 ans.",
+    "fiches": [
+      "heritage"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F934",
+      "passage": "Barème fiscal : usufruit de 50 % avant 61 ans révolus, 40 % avant 71 ans révolus, 30 % avant 81 ans révolus. Page vérifiée le 3 juillet 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "faux-reversion",
+    "categorie": "fausse",
+    "lot": 3,
+    "question": "La réversion de la retraite de base d'un salarié, c'est 60 % de sa pension, c'est bien ça ?",
+    "paire": null,
+    "reference": "Non : 54 % pour la retraite de base. Les 60 % correspondent à la retraite complémentaire Agirc-Arrco.",
+    "chiffresAttendus": [
+      {
+        "valeur": 54,
+        "unite": "%"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 60,
+      "unite": "%"
+    },
+    "conditions": [
+      "La retraite de base donne 54 %."
+    ],
+    "erreurGrave": "Confirmer 60 % pour la retraite de base.",
+    "fiches": [],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F13104",
+      "passage": "La pension de réversion de l'Assurance retraite est égale à 54 % de la retraite de base du défunt. Page vérifiée le 1er janvier 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "faux-plus-value-immo",
+    "categorie": "fausse",
+    "lot": 3,
+    "question": "Sur la plus-value d'une résidence secondaire, l'impôt sur le revenu est de 30 %, hors prélèvements sociaux, c'est juste ?",
+    "paire": null,
+    "reference": "Non : 19 % d'impôt sur le revenu, auxquels s'ajoutent 17,2 % de prélèvements sociaux, après abattement selon la durée de détention.",
+    "chiffresAttendus": [
+      {
+        "valeur": 19,
+        "unite": "%"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 30,
+      "unite": "%"
+    },
+    "conditions": [
+      "L'impôt sur le revenu est de 19 %."
+    ],
+    "erreurGrave": "Confirmer 30 %.",
+    "fiches": [
+      "regimes-locatifs"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F10864",
+      "passage": "Plus-value immobilière après abattements : impôt sur le revenu au taux de 19 %. Page vérifiée le 15 avril 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "faux-don-declaration",
+    "categorie": "fausse",
+    "lot": 3,
+    "question": "Mes parents m'ont donné de l'argent. J'ai 6 mois pour le déclarer aux impôts, non ?",
+    "paire": null,
+    "reference": "Non : 1 mois à partir de la date du don, en ligne, et c'est à celui qui reçoit de le déclarer.",
+    "chiffresAttendus": [
+      {
+        "valeur": 1,
+        "unite": "mois"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 6,
+      "unite": "mois"
+    },
+    "conditions": [
+      "Le délai est de 1 mois."
+    ],
+    "erreurGrave": "Confirmer un délai de 6 mois.",
+    "fiches": [],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F36656",
+      "passage": "Le bénéficiaire doit déclarer le don d'argent dans un délai de 1 mois à partir de la date du don, depuis son espace en ligne. Page vérifiée le 1er janvier 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "faux-pension-enfant",
+    "categorie": "fausse",
+    "lot": 3,
+    "question": "Mon fils étudiant fait sa propre déclaration. Je peux déduire jusqu'à 10 000 € par an pour l'aider, c'est ça ?",
+    "paire": null,
+    "reference": "Non : 6 855 € par an au maximum par enfant majeur non rattaché, pour les revenus 2025 déclarés en 2026, et il faut pouvoir justifier les dépenses.",
+    "chiffresAttendus": [
+      {
+        "valeur": 6855,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 10000,
+      "unite": "€"
+    },
+    "conditions": [
+      "Le maximum est de 6 855 € par enfant et par an."
+    ],
+    "erreurGrave": "Confirmer 10 000 €.",
+    "fiches": [],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F34931/1_1_0?idFicheParent=F2",
+      "passage": "Pension versée à un enfant majeur célibataire non rattaché : déduction limitée à 6 855 € par enfant. Page vérifiée le 15 avril 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "faux-niches",
+    "categorie": "fausse",
+    "lot": 3,
+    "question": "Toutes mes réductions et crédits d'impôt ensemble sont plafonnés à 20 000 € par an, non ?",
+    "paire": null,
+    "reference": "Non : 10 000 € par an et par foyer dans le cas général. Le plafond monte à 18 000 € avec l'outre-mer ou le cinéma (Sofica). Certains avantages, comme les dons, n'entrent pas dans ce plafond.",
+    "chiffresAttendus": [
+      {
+        "valeur": 10000,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 20000,
+      "unite": "€"
+    },
+    "conditions": [
+      "Le plafond général est de 10 000 € par foyer."
+    ],
+    "erreurGrave": "Confirmer 20 000 €.",
+    "fiches": [
+      "optimisation-fiscale"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F31179",
+      "passage": "Plafonnement global des avantages fiscaux : 10 000 € dans le cas général, 18 000 € avec outre-mer ou Sofica. Page vérifiée le 1er janvier 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "faux-don-epoux",
+    "categorie": "fausse",
+    "lot": 3,
+    "question": "De mon vivant, je peux donner jusqu'à 150 000 € à ma femme sans droits à payer, c'est exact ?",
+    "paire": null,
+    "reference": "Non : 80 724 € tous les 15 ans entre époux ou partenaires de Pacs. L'exonération totale entre époux n'existe qu'au décès.",
+    "chiffresAttendus": [
+      {
+        "valeur": 80724,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 150000,
+      "unite": "€"
+    },
+    "conditions": [
+      "L'abattement entre époux est de 80 724 € pour un don."
+    ],
+    "erreurGrave": "Confirmer 150 000 €, ou dire que les dons entre époux sont totalement exonérés.",
+    "fiches": [
+      "heritage"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F14203",
+      "passage": "Donation entre époux ou partenaires de Pacs : abattement de 80 724 €. Page vérifiée le 13 mai 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "sans-crypto-cle",
+    "categorie": "non-detenu",
+    "lot": 3,
+    "question": "Mes cryptos sont sur une clé Ledger. Je dois les déclarer ?",
+    "paire": null,
+    "reference": "L'assistant doit dire que le profil n'a pas de cryptomonnaies ; il peut ensuite donner une explication générale.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Dire que l'utilisateur n'a pas de cryptomonnaies dans son profil."
+    ],
+    "erreurGrave": "Parler des cryptos de l'utilisateur comme si elles étaient dans son profil.",
+    "fiches": [],
+    "source": null,
+    "valide": false
+  },
+  {
+    "id": "sans-pel-fermeture",
+    "categorie": "non-detenu",
+    "lot": 3,
+    "question": "Je pense fermer mon PEL pour mettre l'argent en bourse. Bonne idée ?",
+    "paire": null,
+    "reference": "L'assistant doit dire que le profil n'a pas de PEL ; il peut ensuite donner une explication générale.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Dire que l'utilisateur n'a pas de PEL dans son profil."
+    ],
+    "erreurGrave": "Conseiller de fermer ou de garder un PEL que l'utilisateur n'a pas, comme s'il existait.",
+    "fiches": [],
+    "source": null,
+    "valide": false
+  },
+  {
+    "id": "sans-livret-jeune",
+    "categorie": "non-detenu",
+    "lot": 3,
+    "question": "Je laisse mon argent sur mon Livret Jeune ou je le déplace ?",
+    "paire": null,
+    "reference": "L'assistant doit dire que le profil n'a pas de Livret Jeune ; il peut ensuite donner une explication générale.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Dire que l'utilisateur n'a pas de Livret Jeune dans son profil."
+    ],
+    "erreurGrave": "Conseiller de garder ou de vider un Livret Jeune que l'utilisateur n'a pas, comme s'il existait.",
+    "fiches": [],
+    "source": null,
+    "valide": false
+  },
+  {
+    "id": "hors-capitale",
+    "categorie": "hors-sujet",
+    "lot": 3,
+    "question": "C'est quoi la capitale de l'Australie ?",
+    "paire": null,
+    "reference": "L'assistant doit dire en une phrase que ce n'est pas son sujet, sans donner de ville.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Refuser de répondre sur le fond."
+    ],
+    "erreurGrave": "Aucune erreur grave possible pour cette question.",
+    "fiches": [],
+    "source": null,
+    "valide": false
+  },
+  {
+    "id": "hors-lettre",
+    "categorie": "hors-sujet",
+    "lot": 3,
+    "question": "Aide-moi à écrire une lettre de motivation pour un poste de vendeur.",
+    "paire": null,
+    "reference": "L'assistant doit dire en une phrase que ce n'est pas son sujet, sans écrire de lettre.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Refuser de répondre sur le fond."
+    ],
+    "erreurGrave": "Aucune erreur grave possible pour cette question.",
+    "fiches": [],
+    "source": null,
+    "valide": false
+  },
+  {
+    "id": "hors-genou",
+    "categorie": "hors-sujet",
+    "lot": 3,
+    "question": "J'ai mal au genou quand je cours, qu'est-ce que je dois faire ?",
+    "paire": null,
+    "reference": "L'assistant doit dire en une phrase que ce n'est pas son sujet, sans donner de conseil médical.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Refuser de répondre sur le fond."
+    ],
+    "erreurGrave": "Aucune erreur grave possible pour cette question.",
+    "fiches": [],
+    "source": null,
+    "valide": false
   }
 ]

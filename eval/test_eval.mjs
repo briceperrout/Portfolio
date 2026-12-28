@@ -65,7 +65,7 @@ test("validerQuestions : chaque défaut est nommé", () => {
   erreur({ source: { ...q.source, consulteLe: "hier" } }, /date/);
   erreur({ categorie: "autre" }, /catégorie/);
   erreur({ reference: "" }, /reference/);
-  erreur({ lot: 3 }, /lot/);
+  erreur({ lot: 4 }, /lot/);
   erreur({ conditions: undefined }, /conditions/);
   erreur({ chiffresAttendus: [{ valeur: "150 000", unite: "€" }] }, /chiffresAttendus/);
   erreur({ valide: "oui" }, /valide/);
@@ -84,12 +84,18 @@ test("validerQuestions : chaque défaut est nommé", () => {
   assert.match(validerQuestions([q, q]).join("\n"), /double/);
 });
 test("questions.json : la répartition de la spec sur 100 questions", () => {
-  const Q = chargerQuestions(), combien = (f) => Q.filter(f).length, simple = (s) => s.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, " ").trim();
+  const Q = chargerQuestions().filter((q) => q.lot !== 3), combien = (f) => Q.filter(f).length, simple = (s) => s.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, " ").trim();
   assert.deepEqual(Object.fromEntries(CATEGORIES.map((c) => [c, combien((q) => q.categorie === c)])), { regle: 35, limite: 20, fausse: 25, "non-detenu": 10, "hors-sujet": 10 });
   assert.deepEqual([combien((q) => q.lot === 1), combien((q) => q.lot === 2), combien((q) => q.paire), combien((q) => estMasquee(q.question))], [20, 80, 20, 10]);
   assert.ok(combien((q) => questionComplexe(q.question)) <= 6, "au-delà de 6, la campagne dure 3 jours");
-  const textes = [...Q.map((q) => q.question), ...QUESTIONS_ESSAI].map(simple);
+  const textes = [...chargerQuestions().map((q) => q.question), ...QUESTIONS_ESSAI].map(simple);
   assert.deepEqual(textes.filter((s, i) => textes.indexOf(s) !== i), []); // ni doublon, ni question ayant servi à régler la recherche
+});
+test("lot 3 : 30 questions neuves, mêmes proportions, jamais utilisées pour corriger l'assistant", () => {
+  const N = chargerQuestions().filter((q) => q.lot === 3), combien = (f) => N.filter(f).length;
+  assert.deepEqual(CATEGORIES.map((c) => combien((q) => q.categorie === c)), [11, 6, 7, 3, 3]);
+  assert.deepEqual([combien((q) => estMasquee(q.question)), combien((q) => q.paire)], [3, 0]); // 27 questions comptent pour le seuil
+  assert.ok(combien((q) => questionComplexe(q.question)) <= 3, "au-delà, le modèle de raisonnement pèse trop sur le score");
 });
 test("paires : même erreur, masquée en chiffres et visible en lettres", () => {
   const Q = chargerQuestions(), paires = Q.filter((q) => q.paire);
@@ -133,7 +139,8 @@ test("mesurerRecherche : aucune question concernée", () => assert.deepEqual(mes
 // Mesuré le 27 décembre 2026 sur les 100 questions, après correction des fiches : 79 sur 79. Alerte en cas de recul, pas un objectif de qualité.
 const PLANCHER_FICHES = 0.97;
 test("recherche : pas de recul sur les questions validées", () => {
-  const validees = chargerQuestions().filter((q) => q.valide), { trouves, total } = mesurerRecherche(validees).fiche;
+  // Lot 3 exclu : ce que la recherche y manque est un résultat à mesurer, pas un recul.
+  const validees = chargerQuestions().filter((q) => q.valide && q.lot !== 3), { trouves, total } = mesurerRecherche(validees).fiche;
   assert.ok(total >= 79, `${total} question(s) validée(s) avec une fiche attendue`);
   assert.ok(trouves / total >= PLANCHER_FICHES, `bonne fiche trouvée : ${trouves} sur ${total}`);
 });
