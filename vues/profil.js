@@ -731,7 +731,7 @@ const completerBudget = (champ) => calculerBudget("toi", champ);
 const BUDGET_C = BUDGET.map((k) => `conjoint.${k}`);
 const completerBudgetC = (champ) => { if (situationDe(etat.profil) === "concubin") { etat.profil.conjoint ??= {}; calculerBudget("conjoint", champ.split(".")[1]); } };
 // Situation familiale : un seul choix, demandé dès le début
-function situationDe(p) { return p.foyer?.actif ? (p.foyer.statut === "concubin" ? "concubin" : "marie") : "seul"; }
+export function situationDe(p) { return p.foyer?.actif ? (p.foyer.statut === "concubin" ? "concubin" : "marie") : "seul"; }
 function majSituation() {
   const p = etat.profil, s = situationDe(p);
   const marie = s === "marie", concubin = s === "concubin";
