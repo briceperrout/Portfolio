@@ -171,7 +171,8 @@ export function assainirInstantane(inst) {
   return { format: FORMAT, majLe: typeof inst.majLe === "string" ? inst.majLe : "", donnees };
 }
 
-const stable = (x) => JSON.stringify(x, (_, v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : v));
+/** Texte d'une valeur, le même quel que soit l'ordre des clés : sert à comparer. */
+export const stable = (x) => JSON.stringify(x, (_, v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : v));
 
 const date = (x) => String(x ?? "");
 const plusRecent = (x, y) => (date(y?.majLe) > date(x?.majLe) ? y : x);

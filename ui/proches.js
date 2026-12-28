@@ -5,12 +5,18 @@ import { rendreSuivi, reinitialiserBrouillonReleve } from "../vues/suivi.js";
 import { planifierTrajectoire } from "../vues/trajectoire.js";
 import { majCtaDecouverte } from "./decouverte.js";
 import { signalerCorrections, completerProfil, rendreResultats, majBandeauScenario, retirerParamPartage } from "../app.js";
-import { remplirProfil } from "../vues/profil.js";
-import { CLE_SUPPRESSIONS } from "../sync.js";
+import { remplirProfil, situationDe } from "../vues/profil.js";
+import { CLE_SUPPRESSIONS, stable } from "../sync.js";
 // ---------------------------------------------------------------- profils des proches
 // profils/{id}      : profils créés par l'auteur du plan (lus et modifiés par lui seul)
 // situations/{id}   : la situation qu'un proche enregistre lui-même (lue par lui et par l'auteur)
-export function profilModifie() { return !horsSauvegarde() && proches.courant.col !== "exemple" && proches.reference && JSON.stringify(etat.profil) !== JSON.stringify(proches.reference); }
+// L'affichage complète le profil (champs absents d'une fiche ancienne, situation déduite du foyer) : on compare les deux sous cette même forme,
+// sinon une fiche seulement ouverte passerait pour modifiée, et la synchronisation annulerait une suppression ou un changement fait ailleurs.
+function memeProfil(a, b) {
+  const forme = (p) => { const q = completerProfil(validerProfil(clone(p)).profil); (q.foyer ??= {}).situation = situationDe(q); return stable(q); };
+  return forme(a) === forme(b);
+}
+export function profilModifie() { return !horsSauvegarde() && proches.courant.col !== "exemple" && !!proches.reference && !memeProfil(etat.profil, proches.reference); }
 export function nouvelId() { return etat.db ? etat.db.collection("profils").doc().id : `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`; }
 
 // Stockage : base partagée si disponible, sinon ce navigateur
@@ -71,8 +77,8 @@ function apresChangementListes() {
       const b = vieillirProfil(etat.profil, new Date(), d.majLe);
       if (b.changements.length) chargerDansFormulaire(b.profil);
       else if (memo.get("profil-v2")) { etat.profil = b.profil; memo.set("profil-v2", etat.profil); }
-      proches.reference = distant; if (JSON.stringify(etat.profil) !== JSON.stringify(distant) && !memo.get("profil-v2")) chargerDansFormulaire(distant);
-    } else if (!profilModifie() && JSON.stringify(distant) !== JSON.stringify(proches.reference)) { proches.reference = distant; chargerDansFormulaire(distant); }
+      proches.reference = distant; if (!memeProfil(etat.profil, distant) && !memo.get("profil-v2")) chargerDansFormulaire(distant);
+    } else if (!profilModifie() && !memeProfil(distant, proches.reference)) { proches.reference = distant; chargerDansFormulaire(distant); }
     signalerAges(changements);
   }
   rendreProches();

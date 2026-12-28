@@ -1703,6 +1703,11 @@ try {
     for (const x of [A, B]) { await x.page.goto(`${BASE}/#mon-profil`, { waitUntil: "load" }); await x.page.waitForSelector("#btn-sync-maintenant", { state: "attached", timeout: 15000 }); await synchroniser(x.page); }
     await synchroniser(A.page);
     for (const [nom, x] of [["A", A], ["B", B]]) verifier((await lire(x.page)).profils.p1?.suivi.releves.map((r) => r.date).join() === "2026-07,2026-08,2026-09", c, `appareil ${nom} : les relevés des deux appareils sont réunis`);
+    // Le profil ouvert, que personne n'a touché, garde sa date : sinon il reviendrait après sa suppression, ou en copie
+    for (const [nom, x] of [["A", A], ["B", B]]) { const { profils } = await lire(x.page); verifier(profils.p2?.majLe === "2026-10-01T00:00:00Z" && Object.keys(profils).length === 2, c, `appareil ${nom} : profil ouvert sans y toucher, date inchangée et aucune copie (${profils.p2?.majLe}, ${Object.keys(profils).join()})`); }
+    // Une vraie saisie, elle, est enregistrée et arrive sur l'autre appareil, où le profil est ouvert aussi
+    await B.page.fill("#p-age", "41"); await B.page.press("#p-age", "Tab"); await synchroniser(B.page); await synchroniser(A.page);
+    verifier((await lire(A.page)).profils.p2?.profil.age === 41 && (await A.page.inputValue("#p-age")) === "41", c, `âge changé sur B, affiché sur A (${await A.page.inputValue("#p-age")})`);
     await A.page.click("#act-supprimer"); await A.page.click("#suppr-oui"); await pause(500);
     verifier(!(await lire(A.page)).profils.p2, c, "profil supprimé sur l'appareil A");
     await synchroniser(A.page); await synchroniser(B.page); await synchroniser(A.page);
