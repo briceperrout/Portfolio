@@ -1019,7 +1019,7 @@ for (const etat of ["quota gpt-6.1-sol préservé", "gpt-6.1-sol indisponible"])
   {
     const base = { age: 45, salaireNet: 5000, epargneMensuelle: 1500, depensesMensuelles: 3000, placements: { livretA: 20000, pea: 60000, assuranceVie: 90000, cto: 40000, per: 30000 }, verses: { cto: 20000, assuranceVie: 45000 } };
     const sans = projeterCentral(PLAN, { ...base, enfants: 0 }).decumulation, avec = projeterCentral(PLAN, { ...base, enfants: 2 }).decumulation;
-    verifier(sans.ordreEtape3 === "peaDabord" && Math.abs(sans.gainOrdreReel - 87183) < 100, `ordre sans héritier : gain de référence (${sans.ordreEtape3}, gain ${Math.round(sans.gainOrdreReel)})`);
+    verifier(sans.ordreEtape3 === "peaDabord" && Math.abs(sans.gainOrdreReel - 72865) < 100, `ordre sans héritier : gain de référence (${sans.ordreEtape3}, gain ${Math.round(sans.gainOrdreReel)})`);
     verifier(avec.ordreEtape3 === "peaDabord" && avec.gainOrdreReel >= -1 && avec.gainOrdreReel < sans.gainOrdreReel - 1000, `ordre avec enfants : écart mesuré après droits de succession (${Math.round(avec.gainOrdreReel)} < ${Math.round(sans.gainOrdreReel)})`);
   }
   // Registre final : même périmètre que `financier` (écart d'un an de revalorisation au plus), remis à l'échelle par droitsPlacementsFinaux
@@ -1073,9 +1073,9 @@ for (const etat of ["quota gpt-6.1-sol préservé", "gpt-6.1-sol indisponible"])
   const proche = (a, b, tol = 1e-6) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
   // 1. Inflation : valeurs de référence du central (capturées avant la modification), puis choc d'inflation égal au central
   // Références capturées avant que les frais d'entrée des SCPI soient comptés : comparées sans ces frais
-  const SANS_FRAIS = { ...PLAN, hypotheses: { ...H, fraisEntree: { scpi: 0 }, scpi: { delaiJouissanceMois: 0 } } };
+  const SANS_FRAIS = { ...PLAN, hypotheses: { ...H, rendements: { ...H.rendements, securite: 2, projet: 2 }, fraisEntree: { scpi: 0 }, scpi: { delaiJouissanceMois: 0 } } };
   const c0 = projeterCentral(SANS_FRAIS, p);
-  egal([c0.central[10].financier, c0.central[25].financier], [153888.73495987811, 615208.8444496583], "inflation : central sans choc identique à l'ancien calcul (bit à bit)");
+  egal([c0.central[10].financier, c0.central[25].financier], [153888.73495987811, 598616.0405694153], "inflation : central sans choc identique à l'ancien calcul (bit à bit)"); // à 25 ans, 615 209 → 598 616 : impôt des ventes de rééquilibrage déduit
   const serieCentrale = Array.from({ length: 45 }, (_, i) => centrale(BITCOIN_DEBUT + i));
   const bt0 = backtesterHistorique(PLAN, pr, { series: serieCentrale, longueur: 30 });
   // 2. Série synthétique = hypothèses centrales : chaque fenêtre reproduit le central
@@ -1187,7 +1187,7 @@ for (const etat of ["quota gpt-6.1-sol préservé", "gpt-6.1-sol indisponible"])
     const ind = projeter({ ...SANS_FRAIS, hypotheses: { ...SANS_FRAIS.hypotheses, correlations: "independantes" } }, p, {});
     const ev = (age) => ind.eventail.find((e) => e.age === age);
     egal([ev(45).p10, ev(45).p50, ev(45).p90, ev(65).p10, ev(65).p50, ev(65).p90, ind.retraite.probaDure],
-      [108392.34644389681, 146657.95778287534, 207934.20634416575, 498451.590678709, 776903.028729391, 1267160.4622261797, 0.288], "corrélations « independantes » : éventail identique à l'ancien calcul"); // probabilité 0,262 → 0,288 : un PEA rempli reste un PEA, moins d'impôt sur les retraits
+      [107902.5477680226, 144820.61373759055, 200099.62588990794, 467647.06761091715, 718152.6170692518, 1113648.2582913742, 0.198], "corrélations « independantes » : éventail identique à l'ancien calcul"); // probabilité 0,262 → 0,288 : un PEA rempli reste un PEA, moins d'impôt sur les retraits ; puis 0,198 : impôt des ventes de rééquilibrage déduit
     egal(H.correlations, "dynamiques", "corrélations : réglage « dynamiques » par défaut");
     const dyn = projeter(PLAN, p, {});
     verifier(dyn.eventail.find((e) => e.age === 65).p50 > 0 && JSON.stringify(dyn.eventail) !== JSON.stringify(ind.eventail), "corrélations dynamiques : tirages différents de l'indépendant, éventail valide");

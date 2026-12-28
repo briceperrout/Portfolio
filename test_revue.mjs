@@ -3,14 +3,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { PLAN } from "./plan.js";
-import { ventesFaites, analyser, comptesBloques, eur, mouvementsDuMois, normaliserFoyer, reequilibrage } from "./moteur.js";
-import { evaluerRetraite, contexteRetraite, parametresRetraite, projeterCentral } from "./projection.js";
-import { pensionAutomatique, planifierRetraits } from "./pension.js";
+import { ventesFaites, analyser, comptesBloques, eur, mouvementsDuMois, normaliserFoyer, reequilibrage, achatResidence, repartirEnEnveloppes, tauxGains } from "./moteur.js";
+import { evaluerRetraite, contexteRetraite, parametresRetraite, projeterCentral, impotsReequilibrage } from "./projection.js";
+import { pensionAutomatique, planifierRetraits, estimerPension, pensionConjointNette } from "./pension.js";
 import { simulerSuccession } from "./succession.js";
-import { FISCALITE, PFU, enTaux, decomposerSalaire, foyerFiscal, impotBareme } from "./fiscal.js";
+import { FISCALITE, PFU, TAUX_LIVRETS, enTaux, decomposerSalaire, foyerFiscal, impotBareme, pensionsApresImpot, revenuImposablePension } from "./fiscal.js";
 import { CLE_SUPPRESSIONS, appliquerInstantane, daterSuivi, fusionnerInstantanes } from "./sync.js";
 import { FICHES } from "./fiches.js";
-import { PROFIL_VIDE, validerProfil } from "./ui/commun.js";
+import { PROFIL_VIDE, validerProfil, vieillirProfil } from "./ui/commun.js";
+import { capitalRestantLogement, dureeCredit } from "./locatif.js";
+import { mensualitesConsoAn } from "./credits.js";
 
 const profil = (o = {}) => {
   const p = { ...structuredClone(PROFIL_VIDE), age: 45, salaireNetMensuel: 3500, epargneMensuelle: 500, depensesMensuelles: 2000, statutPro: "stable", ...o };
@@ -212,4 +214,170 @@ test("fiches : chiffres et hébergement exacts, plus aucun compte Claude dans le
   assert.match(texte("risques"), /Linxea Spirit 2 est assuré par Spirica/);
   assert.match(texte("livret-bancaire"), new RegExp(`imposés à ${enTaux(PFU)}`));
   for (const f of FICHES) for (const s of f.sections ?? []) for (const h of s.tableau?.entetes ?? []) assert.ok(h.trim(), `en-tête de tableau vide : ${f.id}`);
+});
+
+// ---------------------------------------------------------------- crédits en cours : dette réelle, fin prise en compte
+const DEC_2026 = new Date(2026, 11, 15);
+test("prêt du logement : capital restant selon l'échéancier, pas en ligne droite", () => {
+  const du = capitalRestantLogement({ creditRestant: 250000, tauxCredit: 3.5, finCredit: "2046-12" }, 3.5, DEC_2026);
+  assert.deepEqual([0, 5, 10, 15, 20, 30].map((a) => Math.round(du(a))), [250000, 202816, 146624, 79701, 0, 0]);
+  const sansTaux = capitalRestantLogement({ creditRestant: 100000, tauxCredit: 0, finCredit: "2036" }, 3.5, DEC_2026);
+  assert.deepEqual([0, 5, 10].map((a) => Math.round(sansTaux(a))), [100000, 50000, 0], "taux 0 : ligne droite");
+  assert.equal(capitalRestantLogement({ creditRestant: 0 })(3), 0, "aucun crédit");
+  assert.equal(capitalRestantLogement(null)(0), 0, "aucun logement");
+});
+test("prêt du logement : ni taux ni date de fin, la dette descend quand même jusqu'à 0", () => {
+  for (const L of [{ creditRestant: 180000 }, { creditRestant: 180000, mensualite: 10 }, { creditRestant: 180000, tauxCredit: "", finCredit: "" }]) {
+    const du = capitalRestantLogement(L, 3.5, DEC_2026), n = dureeCredit(L, 3.5, DEC_2026).annees;
+    let avant = Infinity;
+    for (let a = 0; a <= n; a++) { const x = du(a); assert.ok(Number.isFinite(x) && x < avant, `année ${a} : ${x}`); avant = x; }
+    assert.equal(du(n), 0);
+  }
+});
+test("prêt du logement : la projection et la revente suivent le même échéancier", () => {
+  const an = new Date().getFullYear(), logement = { ...PROFIL_VIDE.logement, valeur: 300000, creditRestant: 250000, tauxCredit: 3.5, finCredit: `${an + 20}-12`, mensualite: 1450 };
+  const p = profil({ proprietaire: true, logement, placements: { livretA: 15000 } });
+  const c = projeterCentral(PLAN, p).central, dette = (age) => Math.round(c.find((x) => x.age === age).dette);
+  assert.deepEqual([45, 50, 55, 60, 65].map(dette), [250000, 202816, 146624, 79701, 0]);
+  const achat = achatResidence(PLAN, normaliserFoyer(PLAN, { ...p, logement: { ...logement, vendrePourAchat: true }, projetRP: { ...PROFIL_VIDE.projetRP, actif: true, prix: 400000, type: "ancien" } }));
+  proche(achat.serie[10].vente, 300000 * Math.pow(1 + PLAN.hypotheses.valorisationImmobiliere / 100, 10) - 146624, 1, "produit de la revente après 10 ans");
+});
+test("crédit à la consommation : plus compté par la banque une fois terminé", () => {
+  const auto = { id: "a", type: "auto", capitalRestant: 4500, taux: 5, finCredit: "2027-12", mensualite: 390 };
+  const p = { credits: [auto], creditsMensuels: 390 };
+  assert.deepEqual([0, 1, 2].map((a) => mensualitesConsoAn(p, a, DEC_2026)), [390, 0, 0]);
+  assert.deepEqual([0, 5].map((a) => mensualitesConsoAn({ credits: [], creditsMensuels: 200 }, a, DEC_2026)), [200, 200], "montant saisi sans détail : fin inconnue, toujours compté");
+  assert.deepEqual([0, 5].map((a) => mensualitesConsoAn({ credits: [{ ...auto, taux: null, finCredit: "" }] }, a, DEC_2026)), [390, 390], "fin inconnue : toujours compté");
+  const an = new Date().getFullYear(), rp = { ...PROFIL_VIDE.projetRP, actif: true, prix: 250000, type: "ancien" };
+  const serie = (o) => achatResidence(PLAN, normaliserFoyer(PLAN, profil({ age: 30, projetRP: rp, placements: { livretA: 20000 }, ...o }))).serie;
+  const sans = serie({}), avec = serie({ credits: [{ ...auto, finCredit: `${an + 1}-01` }], creditsMensuels: 390 });
+  assert.equal(avec[0].banqueCharges, 390);
+  for (let y = 2; y < sans.length; y++) assert.equal(avec[y].banqueCharges, sans[y].banqueCharges, `année ${y}`);
+});
+
+// ---------------------------------------------------------------- Livret Jeune : un plafond par personne de 25 ans ou moins
+test("Livret Jeune : plafond compté pour les seules personnes de 25 ans ou moins", () => {
+  const place = (o) => {
+    const p = normaliserFoyer(PLAN, profil(o));
+    return repartirEnEnveloppes(PLAN, { securite: 60000 }, {}, p).filter((l) => l.enveloppe === "livretJeune").reduce((s, l) => s + l.montant, 0);
+  };
+  const couple = (age, conjoint) => ({ age, foyer: { actif: true, statut: "marie" }, conjoint: { ...PROFIL_VIDE.conjoint, age: conjoint } });
+  assert.equal(place({ age: 22 }), 1600);
+  assert.equal(place(couple(40, 24)), 1600);
+  assert.equal(place(couple(24, 40)), 1600);
+  assert.equal(place(couple(24, 23)), 3200);
+  assert.equal(place(couple(40, 41)), 0);
+});
+
+// ---------------------------------------------------------------- impôt des pensions : calculé pour le foyer
+test("pensions : un couple imposé ensemble additionne ses pensions, avec deux parts", () => {
+  const seule = pensionsApresImpot([3000], { commun: false })[0];
+  const [toi, conjoint] = pensionsApresImpot([3000, 0], { commun: true });
+  assert.ok(toi > seule + 50, `à deux ${toi}, seul ${seule}`);
+  assert.equal(conjoint, 0);
+  const impot = impotBareme(revenuImposablePension(48000, { pensionnes: 2 }), 2).impot;
+  for (const x of pensionsApresImpot([2000, 2000], { commun: true })) proche(x, 2000 - impot / 24, 0.01, "moitié de l'impôt chacun");
+  const [a, b] = pensionsApresImpot([3000, 1000], { commun: true });
+  proche((3000 - a) / 3, 1000 - b, 0.01, "impôt au prorata des pensions");
+  assert.deepEqual(pensionsApresImpot([3000, 1000], { commun: false }), [seule, pensionsApresImpot([1000], { commun: false })[0]], "concubins : chacun de son côté");
+  assert.deepEqual(pensionsApresImpot([0, 0], { commun: true }), [0, 0]);
+});
+test("pensions : l'estimation automatique et le tableau détaillé donnent le même montant", () => {
+  const p = (statut, salaire) => profil({ age: 45, salaireNetMensuel: 4500, foyer: { actif: true, statut }, conjoint: { ...PROFIL_VIDE.conjoint, age: 43, salaireNetMensuel: salaire } });
+  for (const [statut, salaire] of [["marie", 0], ["marie", 1800], ["concubin", 1800]]) {
+    const q = p(statut, salaire), auto = pensionAutomatique(PLAN, q);
+    const est = estimerPension(PLAN, q, { ageArret: 64, netConjoint: pensionConjointNette(PLAN, q, 64) });
+    proche(auto.pension - auto.pensionConjoint, est.demande.apres, 5.01, `${statut}, conjoint à ${salaire} €`);
+  }
+  const marie = pensionAutomatique(PLAN, p("marie", 1800)), concubin = pensionAutomatique(PLAN, p("concubin", 1800));
+  assert.ok(marie.pension > concubin.pension, "marié avec des pensions inégales : moins d'impôt");
+  assert.ok(estimerPension(PLAN, p("marie", 0), { ageArret: 64 }).demande.apres > estimerPension(PLAN, profil({ age: 45, salaireNetMensuel: 4500 }), { ageArret: 64 }).demande.apres * 0.99);
+});
+
+// ---------------------------------------------------------------- impôt des ventes faites pour rééquilibrer
+const CLASSES0 = Object.fromEntries(Object.keys(PLAN.classes).map((c) => [c, 0]));
+const impotVentes = (o, v, base, cible, plan = PLAN, annees = 0) => {
+  const p = normaliserFoyer(plan, profil(o));
+  return impotsReequilibrage(plan, { ...CLASSES0, ...v }, { ...CLASSES0, ...base }, { ...CLASSES0, ...cible }, p, (e) => tauxGains(plan, p, e), null, annees);
+};
+const PEA100 = { placements: { pea: 100000 }, pea: { ouvert: true, dateOuverture: "2015-01", versements: 50000, etablissement: "" } };
+test("rééquilibrage : vendre 20 000 € d'un PEA à moitié en gain coûte 1 860 €", () => {
+  proche(impotVentes(PEA100, { bourse: 100000 }, { bourse: 50000 }, { bourse: 80000, securite: 20000 }), 1860, 0.5, "impôt");
+  assert.equal(impotVentes(PEA100, { bourse: 100000 }, { bourse: 100000 }, { bourse: 80000, securite: 20000 }), 0, "aucun gain");
+  assert.equal(impotVentes(PEA100, { bourse: 100000 }, { bourse: 50000 }, { bourse: 100000 }), 0, "aucune vente");
+});
+test("rééquilibrage : arbitrage dans la même assurance-vie et retrait d'un livret sans impôt", () => {
+  const av = { placements: { assuranceVie: 60000 }, assuranceVie: { ouverte: true, dateOuverture: "2010-01", type: "" } };
+  assert.equal(impotVentes(av, { prudent: 60000 }, { prudent: 30000 }, { prudent: 30000, bourse: 30000 }), 0, "fonds euros vers unités de compte");
+  assert.ok(impotVentes(av, { prudent: 60000 }, { prudent: 30000 }, { prudent: 40000, securite: 20000 }) > 0, "sortie du contrat : imposée");
+  assert.equal(impotVentes({ placements: { livretA: 20000 } }, { securite: 20000 }, { securite: 10000 }, { securite: 5000, bourse: 15000 }), 0, "livret");
+});
+test("rééquilibrage : or au régime le plus favorable", () => {
+  const F = PLAN.fiscalite.or, or = { placements: { orPhysique: 10000 } };
+  proche(impotVentes(or, { or: 10000 }, { or: 9000 }, { or: 5000, securite: 5000 }), Math.min(F.taxeForfaitaire * 50, F.plusValue * 5), 0.5, "plus-value de 10 %");
+  assert.equal(impotVentes(or, { or: 10000 }, { or: 9000 }, { or: 5000, securite: 5000 }, PLAN, 60), 0, "exonéré après une longue détention");
+});
+test("rééquilibrage : l'impôt sort des placements, une seule fois, et rien ne se perd sans gain", () => {
+  const p = profil({ epargneMensuelle: 0, placements: { livretA: 22950, pea: 200000, cto: 50000 }, pea: { ouvert: true, dateOuverture: "2015-01", versements: 100000, etablissement: "" }, verses: { cto: 25000 } });
+  const c = projeterCentral(PLAN, p).central;
+  assert.ok(c.reduce((s, x) => s + (x.impotReequilibrage ?? 0), 0) > 0, "impôt exposé");
+  const nul = structuredClone(PLAN);
+  for (const k of Object.keys(nul.hypotheses.rendements)) nul.hypotheses.rendements[k] = 0;
+  nul.hypotheses.fraisEntreeScpi = 0;
+  const sansGain = profil({ epargneMensuelle: 0, placements: { livretA: 22950, pea: 100000 }, pea: { ouvert: true, dateOuverture: "2015-01", versements: 100000, etablissement: "" } });
+  const plat = projeterCentral(nul, sansGain).central;
+  for (const x of plat) { assert.equal(x.impotReequilibrage ?? 0, 0); assert.ok(x.financier <= 122950.5); }
+  const avecGain = projeterCentral(nul, { ...sansGain, pea: { ...sansGain.pea, versements: 50000 } }).central;
+  const a63 = (c) => c.find((x) => x.age === 63).financier, paye = avecGain.filter((x) => x.age < 63).reduce((s, x) => s + (x.impotReequilibrage ?? 0), 0);
+  assert.ok(paye > 1000, `impôt payé : ${paye}`);
+  proche(a63(plat) - a63(avecGain), paye, 0.02 * paye, "seul l'impôt manque (aux frais d'entrée des SCPI près)");
+});
+test("rééquilibrage : un compte-titres vendu n'est pas vendu une deuxième fois", () => {
+  const p = profil({ epargneMensuelle: 0, placements: { livretA: 22950, pea: 200000, cto: 50000 }, pea: { ouvert: true, dateOuverture: "2015-01", versements: 200000, etablissement: "" }, verses: { cto: 25000 } });
+  const [avant, apres] = projeterCentral(PLAN, p).central, taux = PLAN.fiscalite.gains;
+  assert.ok(avant.classes.bourse - apres.classes.bourse > 50000, "la première année vend plus que le compte-titres");
+  // Le compte-titres parti, le gain restant est sur le PEA : l'impôt de sortie ne dépasse plus son taux
+  assert.ok((100 * apres.impotPlacements) / apres.gains <= taux.pea + 0.01, `taux moyen ${(100 * apres.impotPlacements) / apres.gains} %`);
+});
+
+// ---------------------------------------------------------------- livrets au taux en vigueur
+test("plan : les livrets rapportent le taux du Livret A en vigueur", () => {
+  assert.equal(PLAN.hypotheses.rendements.securite, TAUX_LIVRETS.livretA);
+  assert.equal(PLAN.hypotheses.rendements.projet, TAUX_LIVRETS.livretA);
+  assert.ok(!JSON.stringify(FICHES).includes("2 % par an sur les livrets"), "fiche à jour");
+});
+
+// ---------------------------------------------------------------- âge : il avance depuis le mois où il a été saisi
+test("âge : avance d'un an tous les douze mois depuis la saisie, une seule fois", () => {
+  const p = { ...profil({ age: 41 }), ageSaisiLe: "2026-12", conjoint: { ...PROFIL_VIDE.conjoint, age: 39, ageSaisiLe: "2027-06" }, foyer: { actif: true, statut: "marie" } };
+  const le = (a, m, q = p) => vieillirProfil(q, new Date(a, m - 1, 15));
+  assert.equal(le(2027, 11).profil.age, 41); assert.deepEqual(le(2027, 11).changements, []);
+  assert.deepEqual(le(2027, 12).changements, [{ qui: "toi", avant: 41, apres: 42 }]);
+  assert.equal(le(2030, 1).profil.age, 44);
+  assert.deepEqual(le(2028, 6).changements, [{ qui: "toi", avant: 41, apres: 42 }, { qui: "conjoint", avant: 39, apres: 40 }]);
+  const une = le(2030, 1).profil;
+  assert.deepEqual(le(2030, 1, une), { profil: une, changements: [] }, "deux ouvertures le même jour");
+  assert.equal(le(2030, 12, une).profil.age, 45, "l'anniversaire de saisie reste en décembre");
+  assert.equal(p.age, 41, "le profil reçu n'est pas modifié");
+  assert.deepEqual(validerProfil(le(2030, 1).profil).corrections, []);
+  assert.equal(validerProfil(le(2030, 1).profil).profil.ageSaisiLe, "2029-12", "date gardée à l'enregistrement");
+});
+test("âge : ancien profil, date future ou illisible, aucun vieillissement inventé", () => {
+  const p = profil({ age: 41 }), auj = new Date(2027, 5, 10);
+  const sansFiche = vieillirProfil(p, auj);
+  assert.equal(sansFiche.profil.age, 41); assert.equal(sansFiche.profil.ageSaisiLe, "2027-06");
+  const fiche = vieillirProfil(p, auj, "2026-12-20T10:00:00Z");
+  assert.equal(fiche.profil.age, 41); assert.equal(fiche.profil.ageSaisiLe, "2026-12", "dernière modification de la fiche");
+  assert.equal(vieillirProfil(p, auj, "2026-02-20T10:00:00Z").profil.age, 42);
+  for (const date of ["2031-01", "n'importe quoi", 12]) {
+    const r = vieillirProfil({ ...p, ageSaisiLe: date }, auj, "2020-01-01");
+    assert.equal(r.profil.age, 41, String(date)); assert.deepEqual(r.changements, []);
+  }
+  assert.equal(vieillirProfil({ ...p, age: 119, ageSaisiLe: "2000-01" }, auj).profil.age, 120, "borne du profil");
+  assert.equal(vieillirProfil({ ...p, conjoint: { ...p.conjoint, age: 30, ageSaisiLe: "2020-01" } }, auj).changements.length, 0, "conjoint sans calcul à deux : pas d'annonce");
+});
+test("rééquilibrage : un PER, bloqué jusqu'à la retraite, n'est jamais vendu ni imposé", () => {
+  const p = profil({ epargneMensuelle: 0, placements: { livretA: 5000, per: 80000 }, verses: { per: 40000 } });
+  const q = normaliserFoyer(PLAN, p), v = { ...CLASSES0, bourse: 80000 };
+  assert.equal(impotsReequilibrage(PLAN, v, { ...CLASSES0, bourse: 40000 }, { ...CLASSES0, bourse: 40000, securite: 40000 }, q, (e) => tauxGains(PLAN, q, e)), 0);
 });

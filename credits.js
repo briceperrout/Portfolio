@@ -140,6 +140,13 @@ export function mensualitesConso(profil, aujourdhui = new Date()) {
     .reduce((s, c) => s + (c.capitalRestant > 0 ? c.mensualite + c.assuranceMensuelle : 0), 0);
   return arrondi2(somme);
 }
+/** Mensualités de crédits à la consommation encore dues dans `annees` ans : un crédit terminé ne compte plus. Fin inconnue, ou montant
+ * saisi sans la liste des crédits : toujours compté. @param {Profil | null | undefined} profil @param {number} annees @param {Date} [aujourdhui] */
+export function mensualitesConsoAn(profil, annees, aujourdhui = new Date()) {
+  const liste = Array.isArray(profil?.credits) ? profil.credits : [];
+  if (!(annees > 0) || !liste.length) return Math.max(0, creditsMensuelsDe(profil, aujourdhui));
+  return mensualitesConso({ ...profil, credits: liste.filter((c) => { const n = normaliserCredit(c, aujourdhui); return indexFin(n.finCredit) == null || moisRestants(n, aujourdhui) > 12 * annees; }) }, aujourdhui);
+}
 /** Source unique de `creditsMensuels` : la somme de la liste si elle n'est pas vide, sinon la valeur saisie (comportement historique).
  * @param {Profil | null | undefined} profil @param {Date} [aujourdhui] */
 export function creditsMensuelsDe(profil, aujourdhui = new Date()) {

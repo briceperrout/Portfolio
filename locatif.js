@@ -48,6 +48,23 @@ export function dureeCredit(logement, tauxParDefaut = 3.5, aujourdhui = new Date
   return { annees: Math.max(1, Math.floor((aujourdhui.getMonth() + Math.ceil(mois - 1e-6)) / 12)), source: "mensualite" };
 }
 
+/**
+ * Capital restant dû sur le crédit du logement après un nombre d'années : mensualité constante jusqu'à la fin donnée par dureeCredit
+ * (la date de fin saisie fait foi, pas la mensualité, qui peut comprendre l'assurance).
+ * @returns {(annees: number) => number}
+ */
+export function capitalRestantLogement(logement, tauxParDefaut = 3.5, aujourdhui = new Date()) {
+  const L = logement ?? {}, K = Math.max(0, Number(L.creditRestant) || 0);
+  const n = 12 * dureeCredit(L, tauxParDefaut, aujourdhui).annees, i = tauxCreditDe(L, tauxParDefaut) / 100 / 12;
+  return (annees) => {
+    const m = Math.min(n, Math.max(0, 12 * annees));
+    if (!(K > 0) || m >= n) return 0;
+    if (!(i > 0)) return K * (1 - m / n);
+    const f = Math.pow(1 + i, n);
+    return (K * (f - Math.pow(1 + i, m))) / (f - 1);
+  };
+}
+
 // Échéancier annuel : capital restant au début de chaque année, intérêts payés, mensualités payées
 export function echeancier(capital, tauxAnnuel, ans, mensualite = null) {
   const t = tauxAnnuel / 100, m = mensualite > 0 ? mensualite : mensualitePret(capital, tauxAnnuel, ans);

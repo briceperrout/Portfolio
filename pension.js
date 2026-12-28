@@ -10,7 +10,7 @@
 //  Ne remplace pas le relevé officiel (info-retraite.fr).
 // =====================================================================
 import { facteurSalaire, carriereDe, hausseReelle, normaliserFoyer, simulerIndependant } from "./moteur.js";
-import { decomposerSalaire, foyerFiscal, apresImpot, ABATTEMENT_AV, PRELEVEMENTS, PLAFONDS, impotBaremeIndexe, margeTranche, impotRachatAV, impotRetraitPEA, impotRetraitCTO, impotRetraitPER } from "./fiscal.js";
+import { decomposerSalaire, foyerFiscal, pensionsApresImpot, ABATTEMENT_AV, PRELEVEMENTS, PLAFONDS, impotBaremeIndexe, margeTranche, impotRachatAV, impotRetraitPEA, impotRetraitCTO, impotRetraitPER } from "./fiscal.js";
 
 // Âge légal et trimestres requis selon l'année de naissance (réforme 2023,
 // suspendue par la loi de financement de la Sécurité sociale pour 2026)
@@ -49,7 +49,9 @@ function salairesCarriere(plan, profilSaisi, ageDebut, ageArret, netAvantMensuel
   return out;
 }
 
-export function estimerPension(plan, profilSaisi, { ageDebut, trimestresDeja = null, ageArret, ageDemande, trimestresEnfants = 0 }) {
+// netConjoint : pension nette du conjoint avant impôt (pensionConjointNette), pour l'impôt d'un couple imposé en commun
+export function estimerPension(plan, profilSaisi, { ageDebut, trimestresDeja = null, ageArret, ageDemande, trimestresEnfants = 0, netConjoint = 0 }) {
+  const { commun } = foyerFiscal(profilSaisi);
   const R = plan.retraitePublique ?? {};
   const age = Math.round(profilSaisi.age ?? 30);
   const naissance = new Date().getFullYear() - age;
@@ -111,7 +113,7 @@ export function estimerPension(plan, profilSaisi, { ageDebut, trimestresDeja = n
     // Complémentaire réduite elle aussi sans taux plein (approximation : même proportion que la base) ; plus de malus depuis décembre 2023
     const complBrute = points * valeurPoint * (taux / (R.tauxPlein ?? 50)) * (1 + majEnfants / 100);
     const net = ((baseBrute + complBrute) * (R.netSurBrutPension ?? 90)) / 100 / 12;
-    return { age: a, taux, decote, prorata, base: (baseBrute * (R.netSurBrutPension ?? 90)) / 100 / 12, complementaire: (complBrute * (R.netSurBrutPension ?? 90)) / 100 / 12, net, apres: apresImpot(net), tauxPlein: decote === 0, surcote, trimSurcote, majEnfants };
+    return { age: a, taux, decote, prorata, base: (baseBrute * (R.netSurBrutPension ?? 90)) / 100 / 12, complementaire: (complBrute * (R.netSurBrutPension ?? 90)) / 100 / 12, net, apres: pensionsApresImpot([net, netConjoint], { commun })[0], tauxPlein: decote === 0, surcote, trimSurcote, majEnfants };
   };
   // Âge de liquidation par défaut : on ne liquide pas en continuant de travailler (cumul emploi-retraite non modélisé),
   // donc le plus tardif de l'âge d'arrêt et de l'âge légal ; un âge de demande saisi prévaut.
@@ -142,6 +144,17 @@ const profilConjoint = (p) => ({
   conjoint: { ...p.conjoint, age: p.age, salaireNetMensuel: p.salaireNetMensuel },
 });
 
+// Âge du conjoint, et son salaire s'il compte dans le calcul (concubins en vue « moi » : non)
+const conjointDe = (p) => {
+  const seul = !p.foyer?.actif || (p.foyer.statut === "concubin" && p.foyer.vue === "moi");
+  return { salaireC: seul ? 0 : Math.max(0, Number(p.conjoint?.salaireNetMensuel) || 0), ageC: Math.ceil(Number(p.conjoint?.age) || Math.ceil(Number(p.age) || 0)) };
+};
+/** Pension nette avant impôt du conjoint (par mois), s'il s'arrête en même temps que la personne principale ; 0 sans conjoint salarié. */
+export function pensionConjointNette(plan, p, ageArret) {
+  const { salaireC, ageC } = conjointDe(p);
+  return salaireC > 0 ? estimerPension(plan, profilConjoint(p), { ageArret: Math.max(ageArret, ageC) }).demande.net : 0;
+}
+
 /**
  * Retraite publique comptée automatiquement (mode « auto ») : { pension, pensionConjoint, agePension, pensionParAge }, en euros nets par mois.
  * - Retraité : le revenu saisi est sa pension, déjà versée ; celle du conjoint s'ajoute s'il a l'âge légal.
@@ -153,20 +166,17 @@ export function pensionAutomatique(plan, p) {
   const salaire = Math.max(0, Number(p.salaireNetMensuel) || 0);
   const vide = { pension: 0, pensionConjoint: 0, agePension: rr.agePension, pensionParAge: null };
   if (!(age > 0)) return vide;
-  const seul = !p.foyer?.actif || (p.foyer.statut === "concubin" && p.foyer.vue === "moi");
-  const salaireC = seul ? 0 : Math.max(0, Number(p.conjoint?.salaireNetMensuel) || 0), ageC = Math.ceil(Number(p.conjoint?.age) || age);
+  const { salaireC, ageC } = conjointDe(p), { commun } = foyerFiscal(p);
   if (p.statutPro === "retraite") {
     const conjoint = ageC >= legal ? salaireC : 0;
     return { pension: salaire + conjoint, pensionConjoint: conjoint, agePension: age, pensionParAge: null };
   }
   if (!(salaire > 0) && !(salaireC > 0)) return vide;
-  const pc = salaireC > 0 ? profilConjoint(p) : null;
   const pensionParAge = {}, depart = Math.max(age, legal), dernier = Math.max(depart, plan.retraite?.ageDepartMax ?? 70);
   const arrondir = (x) => Math.round(x / 10) * 10;
   for (let a = age; a <= dernier; a++) {
     const est = estimerPension(plan, p, { ageDebut: rr.ageDebutCarriere, trimestresDeja: rr.trimestresDeja, ageArret: a, ageDemande: rr.ageDemande, trimestresEnfants: rr.trimestresEnfants });
-    const estC = pc ? estimerPension(plan, pc, { ageArret: Math.max(a, ageC) }) : null;
-    const tienne = salaire > 0 ? arrondir(est.demande.apres) : 0, conjoint = estC ? arrondir(estC.demande.apres) : 0;
+    const [tienne, conjoint] = pensionsApresImpot([salaire > 0 ? est.demande.net : 0, pensionConjointNette(plan, p, a)], { commun }).map(arrondir);
     pensionParAge[a] = { pension: tienne + conjoint, pensionConjoint: conjoint, agePension: Math.ceil(est.demande.age), trimestres: est.trimestres, requis: est.regles.trimestres, decote: est.demande.decote };
   }
   const x = pensionParAge[Math.min(dernier, Math.round(Number(rr.ageDepart) || depart))] ?? pensionParAge[depart];

@@ -92,7 +92,7 @@ let pr = prioriserCredits(PLAN, PROFIL({ credits: credits8 }), AUJ);
 verifier("8 ordre", pr.credits.map((c) => c.id).join(","), "a,b,c");
 verifier("8 exclus", pr.exclus.map((c) => c.id).sort().join(","), "d,e");
 verifier("8 prioritaires", pr.credits.map((c) => c.prioritaire).join(","), "true,true,false");
-verifier("8 rendement prudent", pr.rendementNetPrudent, 2, 0.001);
+verifier("8 rendement prudent", pr.rendementNetPrudent, PLAN.hypotheses.rendements.securite, 0.001);
 pr = prioriserCredits(PLAN, PROFIL({ tmi: "30", credits: [{ ...immo(), id: "l", taux: 3, usage: "locatif", regimeReel: true }] }), AUJ);
 verifier("8 locatif réel net d'impôt", pr.credits[0].coutNet, 3 * (1 - 0.472), 0.02);
 const loueReel = (regime) => prioriserCredits(PLAN, PROFIL({ tmi: "30", proprietaire: true, logement: { usage: "loue", part: 100, valeur: 200000, loyerPercu: 900, regime, creditRestant: 120000, tauxCredit: 3, finCredit: 2046, mensualite: 700 } }), AUJ).credits[0]?.coutNet;

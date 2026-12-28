@@ -1,6 +1,7 @@
 import { PLAFONDS, ABATTEMENT_AV, DMTG, TAUX_LIVRETS, PRELEVEMENTS, enTaux, decomposerSalaire, foyerFiscal, revenuImposableSalaires, impotBareme, economieDeduction, microEntreprise, remunerationSociete, optimiserRemuneration, plafondPERIndependant } from "./fiscal.js";
 import { echapperRegex as echapperRegexp } from "./utilitaires.js";
-import { projetLocatifDe, dureeCredit } from "./locatif.js";
+import { projetLocatifDe, dureeCredit, capitalRestantLogement } from "./locatif.js";
+import { mensualitesConsoAn } from "./credits.js";
 import { tauxFiscalScpi } from "./alternatifs.js";
 // =====================================================================
 //  MOTEUR — applique PLAN à un profil. Aucune valeur financière ici.
@@ -56,7 +57,7 @@ export function normaliserFoyer(plan, p) {
   // Concubinage, calcul « pour toi seul » : ton salaire, ton épargne, tes placements (impôts séparés de toute façon)
   if (p.foyer?.actif && p.foyer.statut === "concubin" && p.foyer.vue === "moi") return { ...normaliserFoyer(plan, { ...p, foyer: { ...p.foyer, actif: false } }), foyerSuccession: p.foyer }; // foyerSuccession : situation réelle, lue par succession.js
   const c = p.foyer?.actif ? p.conjoint ?? {} : null;
-  if (!c) return { ...p, _foyer: true, personnes: 1, couple: false, agePrincipal: p.age, ageEmprunteur: p.age, peaPrincipal: p.pea, hausseSalaire10: hausseSur10Ans(plan, p, null), jeune: (p.age ?? 99) <= 25 };
+  if (!c) return { ...p, _foyer: true, personnes: 1, couple: false, agePrincipal: p.age, ageEmprunteur: p.age, peaPrincipal: p.pea, hausseSalaire10: hausseSur10Ans(plan, p, null), jeune: (p.age ?? 99) <= 25, nbJeunes: (p.age ?? 99) <= 25 ? 1 : 0 };
   const age1 = p.age ?? 0, age2 = c.age > 0 ? c.age : age1;
   const ageRef = plan.foyer?.ageReference === "plus-age" ? Math.max(age1, age2) : Math.round((age1 + age2) / 2);
   const peas = [p.pea, c.pea].filter((x) => x?.ouvert);
@@ -65,7 +66,7 @@ export function normaliserFoyer(plan, p) {
   const estimPER = (sal) => plafondPEREstime(plan, sal);
   const perPrincipal = plafondPERIndependantDe(plan, p) ?? estimPER(p.salaireNetMensuel);
   return {
-    ...p, _foyer: true, personnes: 2, couple: true, marie, hausseSalaire10: hausseSur10Ans(plan, p, c), jeune: age1 <= 25 || age2 <= 25,
+    ...p, _foyer: true, personnes: 2, couple: true, marie, hausseSalaire10: hausseSur10Ans(plan, p, c), jeune: age1 <= 25 || age2 <= 25, nbJeunes: (age1 <= 25 ? 1 : 0) + (age2 <= 25 ? 1 : 0),
     age: ageRef, agePrincipal: age1, ageConjoint: age2, ageEmprunteur: Math.max(age1, age2),
     salaireNetMensuel: (p.salaireNetMensuel ?? 0) + (c.salaireNetMensuel ?? 0),
     // Concubinage : chacun a son budget, le foyer épargne la somme des deux. Mariés : épargne et dépenses saisies pour le foyer.
@@ -444,7 +445,8 @@ export function repartirEnEnveloppes(plan, alloc, placements = {}, profil = {}) 
   const n = profil.personnes ?? 1;
   for (const [id, e] of Object.entries(plan.enveloppes)) {
     const deja = placements[id] ?? 0;
-    const plafond = e.plafond == null ? null : e.plafond * (e.parPersonne ? n : 1);
+    const titulaires = !e.parPersonne ? 1 : e.condition === "jeune" ? profil.nbJeunes ?? 1 : n; // Livret Jeune : les 25 ans ou moins seulement
+    const plafond = e.plafond == null ? null : e.plafond * titulaires;
     if (!accepteArgentNeuf(plan, profil, id)) capacite[id] = deja;
     else if (id === "pea" && plafond != null) {
       const verse = profil.pea?.versements ?? deja;
@@ -453,6 +455,7 @@ export function repartirEnEnveloppes(plan, alloc, placements = {}, profil = {}) 
   }
   const classes = Object.keys(plan.classes);
   const reste = Object.fromEntries(classes.map((c) => [c, alloc[c] ?? 0]));
+  const ordre = Object.fromEntries(classes.map((c) => [c, reste[c] > 0.005 ? entrees(plan, c) : []])); // classe vide : rien à placer
   const utilise = Object.fromEntries(classes.map((c) => [c, new Map()]));
   const lignes = [];
   const placer = (c, e, m, source) => {
@@ -465,19 +468,19 @@ export function repartirEnEnveloppes(plan, alloc, placements = {}, profil = {}) 
   const borne = (c, e) => Math.min(reste[c], capacite[e.id] ?? 0, e.max - (utilise[c].get(e.id) ?? 0));
 
   // 1. L'argent déjà placé reste sur son compte
-  for (const c of classes) for (const e of entrees(plan, c)) {
+  for (const c of classes) for (const e of ordre[c]) {
     const m = Math.min(borne(c, e), existant[e.id] ?? 0);
     if (m > 0.005) placer(c, e, m, e.id);
   }
   // 2. Arbitrages dans le même contrat (ex. fonds euros → unités de compte)
-  if (plan.reequilibrage?.arbitrageInterne) for (const c of classes) for (const e of entrees(plan, c)) {
+  if (plan.reequilibrage?.arbitrageInterne) for (const c of classes) for (const e of ordre[c]) {
     const src = plan.enveloppes[e.id]?.arbitrageDepuis;
     if (!src) continue;
     const m = Math.min(borne(c, e), existant[src] ?? 0);
     if (m > 0.005) placer(c, e, m, src);
   }
   // 3. L'argent neuf suit l'ordre du plan
-  for (const c of classes) for (const e of entrees(plan, c)) {
+  for (const c of classes) for (const e of ordre[c]) {
     const m = borne(c, e);
     if (m > 0.005) placer(c, e, m);
   }
@@ -647,13 +650,13 @@ export function banqueDe(plan, profil, { sansLogementActuel = false } = {}) {
   const partLg = (LG.part > 0 ? Math.min(100, LG.part) : 100) / 100;
   const loue = !!profil.proprietaire && LG.usage === "loue";
   const ansCreditEx = dureeCredit(LG, plan.achatRP?.tauxCredit).annees;
-  const credits = Math.max(0, profil.creditsMensuels ?? 0);
   const PL = projetLocatifDe(plan, profil);
   const max = plan.achatRP?.tauxEndettementMax ?? 35;
   // avecLocatif : compter le projet locatif une fois acheté. Par défaut, seulement si la banque l'accepte
   // à sa date (sans résidence achetée avant : dans ce cas-là, il ne pèse pas sur l'achat de la résidence).
   const calc = (y, salaire = (profil.salaireNetMensuel ?? 0) * facteurSalaire(plan, profil, y), { avecLocatif = locatifAccepte } = {}) => {
     const salaireAvant = netAvantFoyer(profil, salaire);
+    const credits = mensualitesConsoAn(profil, y); // un crédit terminé ne compte plus
     let loyers70 = 0, mensLogement = 0, mensLocatif = 0;
     if (loue) loyers70 += 0.7 * (Number(LG.loyerPercu) || 0) * partLg * Math.pow(1 + inflB, y);
     if (profil.proprietaire && !sansLogementActuel && Number(LG.mensualite) > 0 && Number(LG.creditRestant) > 0 && y < ansCreditEx) mensLogement = Number(LG.mensualite);
@@ -733,9 +736,8 @@ export function achatResidence(plan, profil) {
   const LG = profil.proprietaire ? profil.logement ?? {} : {};
   const vendre = !!LG.vendrePourAchat && (LG.usage ?? "rp") === "rp" && Number(LG.valeur) > 0;
   const valeurPart = vendre ? Number(LG.valeur) * (LG.part > 0 ? Math.min(100, LG.part) : 100) / 100 : 0;
-  const creditEx = vendre ? Math.max(0, Number(LG.creditRestant) || 0) : 0;
-  const ansCreditEx = dureeCredit(LG, plan.achatRP?.tauxCredit).annees;
-  const venteA = (y) => (vendre ? Math.max(0, valeurPart * Math.pow(1 + (h.valorisationImmobiliere ?? 0) / 100, y) - Math.max(0, creditEx - (creditEx / ansCreditEx) * y)) : 0);
+  const resteDuEx = capitalRestantLogement(LG, plan.achatRP?.tauxCredit);
+  const venteA = (y) => (vendre ? Math.max(0, valeurPart * Math.pow(1 + (h.valorisationImmobiliere ?? 0) / 100, y) - resteDuEx(y)) : 0);
   // Règle bancaire (HCSF, 35 %) : revenus = salaire net avant impôt + 70 % des loyers perçus ; charges = tous les crédits en cours
   const banque = banqueDe(plan, profil, { sansLogementActuel: vendre });
   const serie = [];

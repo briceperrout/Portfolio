@@ -210,11 +210,18 @@ export function decomposerSalaire(netApres, { parts = 1, partsBase = parts, isol
   return { netApres: n, netAvant: avant, brut: avant / (netSurBrut / 100), impotMensuel, tauxPAS: avant > 0 ? (100 * impotMensuel) / avant : 0, tmi: r.tmi };
 }
 
-// Retraite (ou tout revenu) nette avant impôt → après impôt, abattement de 10 % compris
-/** @param {number} netAvantMensuel @param {number} [parts] */
-export function apresImpot(netAvantMensuel, parts = 1) {
-  const r = impotBareme(Math.max(0, netAvantMensuel) * 12 * 0.9 * parts, parts);
-  return Math.max(0, netAvantMensuel - r.impot / 12 / parts);
+/**
+ * Pensions nettes avant impôt (par mois) → après impôt, une par personne. `commun` (marié ou pacsé) : les pensions s'additionnent,
+ * avec deux parts, et l'impôt est réparti au prorata ; sinon chacun est imposé seul. Enfants non comptés : en général plus à charge à cet âge.
+ * @param {number[]} pensionsNettesMensuelles @param {{ commun: boolean }} options @returns {number[]}
+ */
+export function pensionsApresImpot(pensionsNettesMensuelles, { commun }) {
+  const nettes = pensionsNettesMensuelles.map((x) => Math.max(0, Number(x) || 0));
+  if (!commun) return nettes.map((x) => x - impotBareme(revenuImposablePension(12 * x), 1).impot / 12);
+  const total = nettes.reduce((s, x) => s + x, 0);
+  if (!(total > 0)) return nettes;
+  const impot = impotBareme(revenuImposablePension(12 * total, { pensionnes: nettes.filter((x) => x > 0).length }), 2).impot / 12;
+  return nettes.map((x) => x - (impot * x) / total);
 }
 
 // Parts et revenus du foyer à partir du profil (marié ou pacsé = imposition commune)

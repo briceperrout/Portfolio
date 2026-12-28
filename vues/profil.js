@@ -9,11 +9,11 @@ import { fluxLocatif } from "../projection.js";
 import { FICHES as CONTENU_FICHES } from "../fiches.js";
 import { LEXIQUE } from "../lexique.js";
 import { DEPARTEMENTS, chargerPrix, chargerDepartement, departementCharge, departementDe, prixCharges, estimer, estimerLoyer, libelleCommune, chercherCommunes, codeCommune } from "../immobilier.js";
-import { estimerPension, pensionAutomatique, ageEnTexte } from "../pension.js";
+import { estimerPension, pensionAutomatique, pensionConjointNette, ageEnTexte } from "../pension.js";
 import { decomposerSalaire, foyerFiscal, impotBareme, tauxMarginalEffectif, BAREME, PLAFONDS, PLUS_VALUES_IMMO, LOCATIF, TAUX_LIVRETS, PRELEVEMENTS, enTaux } from "../fiscal.js";
 import { plafondPEREstime, revenuImposableDe, economieInteressement, lepEstime, simulerIndependant, releveDepuisImport } from "../moteur.js";
 import { TYPES_CREDIT, creditsDuProfil, mensualitesConso, prioriserCredits, arbitrerRemboursement } from "../credits.js";
-import { $, ouvrirPli, poserCle, suivrePlis, lire, ecrire, memo, etat, echapper, cle, verifierNombre, verifierChamp, bornesDuChemin, incoherencesProfil, marquerChamp, BORNES_PROFIL, equilibrerBudget, saisisInitiaux } from "../ui/commun.js";
+import { $, moisDe, ouvrirPli, poserCle, suivrePlis, lire, ecrire, memo, etat, echapper, cle, verifierNombre, verifierChamp, bornesDuChemin, incoherencesProfil, marquerChamp, BORNES_PROFIL, equilibrerBudget, saisisInitiaux } from "../ui/commun.js";
 import { saisieNumerique, valeurSaisie, brutDe, uniteDe, erreurSaisie, oublierErreurSaisie } from "../ui/saisie.js";
 import { majCtaDecouverte } from "../ui/decouverte.js";
 import { planifierSauvegardeProfil } from "../ui/proches.js";
@@ -956,7 +956,7 @@ function afficherEtatsProfil() {
 function estimerPensionProfil() {
   const plan = etat.brouillon, p0 = normaliserProfil(etat.profil), rr = p0.retraite ?? {};
   const ageArret = Number(rr.ageDepart) || Math.max(plan.hypotheses.ageRetraite ?? 64, Math.ceil(Number(p0.age) || 0));
-  const est = estimerPension(plan, p0, { ageDebut: rr.ageDebutCarriere, trimestresDeja: rr.trimestresDeja, ageArret, ageDemande: rr.ageDemande, trimestresEnfants: rr.trimestresEnfants });
+  const est = estimerPension(plan, p0, { ageDebut: rr.ageDebutCarriere, trimestresDeja: rr.trimestresDeja, ageArret, ageDemande: rr.ageDemande, trimestresEnfants: rr.trimestresEnfants, netConjoint: pensionConjointNette(plan, p0, ageArret) });
   return { est, ageArret, montant: pensionAutomatique(plan, p0).pension, age: Math.ceil(est.demande.age) };
 }
 export function majAideRetraite0() {
@@ -1171,6 +1171,8 @@ export function monterProfil() {
       if (v === undefined) { afficherEtatsProfil(); return; }
     } else v = el.type === "checkbox" ? el.checked : el.value;
     ecrire(etat.profil, el.dataset.p, v);
+    // Âge saisi : il avancera d'un an tous les douze mois à partir de ce mois-ci
+    if (el.dataset.p === "age" || el.dataset.p === "conjoint.age") { ecrire(etat.profil, `${el.dataset.p}SaisiLe`, moisDe(new Date())); $("#bandeau-age").hidden = true; }
     if (el.dataset.p === "foyer.situation") {
       const f = (etat.profil.foyer ??= {});
       f.actif = v !== "seul"; if (v !== "seul") f.statut = v;

@@ -11,7 +11,7 @@
 //     à remplacer par la tienne.
 // =====================================================================
 
-import { PRELEVEMENTS, PFU, PLAFONDS, TAUX_PEL, TAUX_AV_8ANS, OR_PHYSIQUE } from "./fiscal.js";
+import { PRELEVEMENTS, PFU, PLAFONDS, TAUX_LIVRETS, TAUX_PEL, TAUX_AV_8ANS, OR_PHYSIQUE } from "./fiscal.js";
 
 const PEL = TAUX_PEL; // 30 % : les intérêts du PEL gardent 17,2 % de prélèvements sociaux
 const AV_8ANS = TAUX_AV_8ANS; // 24,7 %
@@ -297,9 +297,9 @@ export const PLAN = {
   hypotheses: {
     // Rendement annuel moyen, en %. Bourse, or, bitcoin, SCPI : bruts
     // (avant impôts, la fiscalité sera appliquée par enveloppe à la sortie).
-    // Livrets et assurance-vie : nets.
+    // Livrets et assurance-vie : nets. Livrets : taux du Livret A en vigueur (fiscalite/<année>.js).
     rendements: {
-      securite: 2, projet: 2, prudent: 2.5, bourse: 8, or: 6, bitcoin: 10, scpi: 4,
+      securite: TAUX_LIVRETS.livretA, projet: TAUX_LIVRETS.livretA, prudent: 2.5, bourse: 8, or: 6, bitcoin: 10, scpi: 4,
     },
     // Volatilité annuelle (écart-type, en %) : donne la largeur de
     // l'éventail pessimiste / optimiste dans la projection.

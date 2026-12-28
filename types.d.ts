@@ -59,6 +59,8 @@ export interface Pea { ouvert?: boolean; dateOuverture?: string; versements?: nu
 export interface Conjoint {
   prenom?: string;
   age?: number;
+  /** Mois de saisie de l'âge, « AAAA-MM » */
+  ageSaisiLe?: string;
   salaireNetMensuel?: number;
   epargneMensuelle?: number;
   depensesMensuelles?: number;
@@ -105,6 +107,8 @@ export interface SuccessionProfil {
 
 export interface Profil {
   age?: number;
+  /** Mois de saisie de l'âge, « AAAA-MM » */
+  ageSaisiLe?: string;
   salaireNetMensuel?: number;
   epargneMensuelle?: number;
   depensesMensuelles?: number;

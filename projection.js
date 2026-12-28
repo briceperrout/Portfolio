@@ -4,7 +4,7 @@
 //  Scénario central (rendements moyens) + éventail de scénarios tirés
 //  au hasard selon la volatilité de chaque classe.
 // =====================================================================
-import { fluxLocatif, projetLocatifDe, echeancier, dureeCredit } from "./locatif.js";
+import { fluxLocatif, projetLocatifDe, echeancier, dureeCredit, capitalRestantLogement } from "./locatif.js";
 import { fraisEntreeScpiEffectifs } from "./alternatifs.js";
 import { PRELEVEMENTS, PFU, PLAFONDS, foyerFiscal, revenuImposablePension } from "./fiscal.js";
 import { planifierRetraits, impotsAuDeces, STRATEGIES_DECUMULATION } from "./pension.js";
@@ -176,29 +176,36 @@ function memoTauxDe(profil) {
 // L'argent déjà placé, compte par compte, suivi d'année en année : un PEA rempli reste un PEA (son plafond porte sur les versements,
 // pas sur la valeur), une assurance-vie reste une assurance-vie. Seul l'argent neuf suit l'ordre de remplissage du plan.
 function suiviComptes(plan, profil, cout) {
-  const P0 = profil.placements ?? {}, classeDe = {};
+  const P0 = profil.placements ?? {}, classeDe = {}, rangDe = {};
   const ids = Object.keys(P0).filter((e) => (P0[e] ?? 0) > 0);
   for (const e of ids) {
     let rang = Infinity;
     for (const c of Object.keys(plan.classes)) {
       const i = (plan.remplissage?.[c] ?? []).findIndex((x) => (typeof x === "string" ? x : x.id) === e);
-      if (i >= 0 && i < rang) { rang = i; classeDe[e] = c; }
+      if (i >= 0 && i < rang) { rang = i; classeDe[e] = c; rangDe[e] = i; }
     }
   }
   const valeurs = Object.fromEntries(ids.map((e) => [e, P0[e]])), couts = Object.fromEntries(ids.map((e) => [e, cout[e] ?? P0[e]]));
   const total = (o, c) => ids.reduce((s, e) => s + (classeDe[e] === c ? o[e] : 0), 0);
+  const vente = [...ids].sort((a, b) => rangDe[b] - rangDe[a]);
   const plafondPEA = (plan.enveloppes.pea?.plafond ?? 0) * (plan.enveloppes.pea?.parPersonne ? profil.personnes ?? 1 : 1);
   const verses = Number(profil.pea?.versements) > 0 ? Number(profil.pea.versements) : P0.pea ?? 0;
   const place = Math.max(0, plafondPEA - verses);
   return {
     valeurs,
     croitre(c, k) { for (const e of ids) if (classeDe[e] === c) valeurs[e] *= k; },
-    // Classe réduite (vente, retrait, achat) : ses comptes ne peuvent pas valoir plus qu'elle
+    // Classe réduite (vente, retrait, achat) : ses comptes ne peuvent pas valoir plus qu'elle. Le plan vend d'abord le dernier compte
+    // de son ordre de remplissage (le compte-titres avant le PEA), comme repartirEnEnveloppes.
     borner(v) {
       for (const c of Object.keys(plan.classes)) {
-        const t = total(valeurs, c);
-        if (t <= (v[c] ?? 0) || t <= 0) continue;
-        for (const e of ids) if (classeDe[e] === c) { couts[e] *= (v[c] ?? 0) / t; valeurs[e] *= (v[c] ?? 0) / t; }
+        let trop = total(valeurs, c) - Math.max(0, v[c] ?? 0);
+        if (trop <= 0) continue;
+        for (const e of vente) {
+          if (classeDe[e] !== c || !(valeurs[e] > 0)) continue;
+          const pris = Math.min(trop, valeurs[e]), k = (valeurs[e] - pris) / valeurs[e];
+          couts[e] *= k; valeurs[e] *= k; trop -= pris;
+          if (trop <= 0) break;
+        }
       }
     },
     // Place restante sur le PEA, en valeur : les versements encore possibles, avec les gains que l'argent neuf a déjà faits
@@ -230,6 +237,48 @@ function impotsSortie(plan, v, base, annees, profil, tauxDe = null, comptes = nu
     const poids = ls.reduce((s, l) => s + l.montant, 0);
     const taux = poids > 0 ? ls.reduce((s, l) => s + l.montant * tx(l.enveloppe), 0) / poids : 0;
     total += (gain * taux) / 100;
+  }
+  return total;
+}
+
+const HORS_IMPOT_VENTE = new Set(["securite", "projet"]); // classes logées sur des livrets : vente sans impôt
+
+/**
+ * Impôt des ventes faites pour passer de la répartition `v` à `cible` : baisse de chaque compte × sa part de gain × son taux.
+ * Un arbitrage dans le même compte (fonds euros → unités de compte, deux fonds d'un PEA) ne coûte rien. Prudent : l'abattement annuel
+ * de l'assurance-vie n'est pas compté, comme dans impotsSortie. Or : régime le plus favorable, selon les années de détention.
+ */
+export function impotsReequilibrage(plan, v, base, cible, profil, tauxDe = null, comptes = null, annees = 0) {
+  const F = plan.fiscalite, classes = Object.keys(v);
+  const partGain = (c) => (v[c] > 0 ? Math.max(0, 1 - (base[c] ?? 0) / v[c]) : 0);
+  if (!F || !classes.some((c) => !HORS_IMPOT_VENTE.has(c) && v[c] - (cible[c] ?? 0) > 0.5 && partGain(c) > 0)) return 0;
+  const tx = tauxDe ?? fabriqueTauxDe(plan, profil, F);
+  let total = 0;
+  const orVendu = (v.or ?? 0) - (cible.or ?? 0);
+  if (orVendu > 0.5 && F.or) {
+    const abatt = Math.max(0, 1 - (F.or.abattementParAnApres2Ans / 100) * Math.max(0, annees - 2));
+    total += Math.min((F.or.taxeForfaitaire / 100) * orVendu, (F.or.plusValue / 100) * orVendu * partGain("or") * abatt);
+  }
+  const places = comptes?.valeurs ?? profil.placements ?? {}, pr = comptes?.profilA(v, base) ?? profil;
+  const contrat = (e) => (e === "assuranceVieUC" ? "assuranceVie" : e);
+  const avant = {}, gains = {}, tenus = {};
+  for (const l of repartirEnEnveloppes(plan, v, places, pr)) {
+    if (!l.enveloppe || l.classe === "or") continue;
+    const e = contrat(l.enveloppe);
+    tenus[l.enveloppe] = (tenus[l.enveloppe] ?? 0) + l.montant;
+    avant[e] = (avant[e] ?? 0) + l.montant;
+    gains[e] = (gains[e] ?? 0) + l.montant * partGain(l.classe);
+  }
+  // Après : l'argent déjà placé reste sur son compte ; la place encore libre sur le PEA est celle d'avant, moins ce qui y est déjà
+  const verses = pr.pea?.versements ?? places.pea ?? 0;
+  const apres = {};
+  for (const l of repartirEnEnveloppes(plan, cible, tenus, { ...pr, pea: { ...pr.pea, versements: verses + (tenus.pea ?? 0) - (places.pea ?? 0) } })) {
+    if (l.enveloppe && l.classe !== "or") apres[contrat(l.enveloppe)] = (apres[contrat(l.enveloppe)] ?? 0) + l.montant;
+  }
+  for (const e of Object.keys(avant)) {
+    if (e === "per") continue; // bloqué jusqu'à la retraite : on arbitre à l'intérieur, sans impôt
+    const baisse = avant[e] - (apres[e] ?? 0);
+    if (baisse > 0.5 && gains[e] > 0) total += (baisse * (gains[e] / avant[e]) * tx(e)) / 100;
   }
   return total;
 }
@@ -413,12 +462,12 @@ function simuler(plan, profil, { achat, gauss, detail, per, retraite = null, cho
   const fraisScpi = Math.min(99, fraisEntreeScpiEffectifs(H, profil.scpiDetail?.delaiJouissanceMois)) / 100;
   let cumulPER = P0.per > 0 ? cout.per : 0; // versements PER déduits (ceux du PER déjà ouvert compris), imposés au barème à la sortie
   const interAn = interessementPlace(profil);
-  // Logement déjà détenu : ta part de sa valeur, et ta part du crédit restant (remboursée en ligne droite)
+  // Logement déjà détenu : ta part de sa valeur, et ta part du crédit restant (remboursée selon son échéancier)
   const L = profil.proprietaire ? profil.logement ?? {} : {};
   let bienEx = Math.max(0, Number(L.valeur) || 0) * (L.part > 0 ? Math.min(100, L.part) : 100) / 100;
   let detteEx = Math.max(0, Number(L.creditRestant) || 0);
   const anneesCreditEx = dureeCredit(L, plan.achatRP?.tauxCredit).annees;
-  const remboursementEx = detteEx / anneesCreditEx;
+  const resteDuEx = capitalRestantLogement(L, plan.achatRP?.tauxCredit);
   // Mensualité du crédit en cours (ta part) : libérée à la fin du crédit (ou à la revente) ; pour un bien loué, elle est dans le flux locatif
   const mensualiteEx = detteEx > 0 ? Math.max(0, Number(L.mensualite) || 0) * 12 : 0;
   const locatif = fluxLocatif(plan, profil);
@@ -638,7 +687,7 @@ function simuler(plan, profil, { achat, gauss, detail, per, retraite = null, cho
     bien *= 1 + (H.valorisationImmobiliere ?? 0) / 100;
     bienEx *= 1 + (H.valorisationImmobiliere ?? 0) / 100;
     if (acquisL != null && acquisL >= 0 && y >= acquisL) { bienL = PL.valeur(y - acquisL + 1); detteL = PL.ech.restant(y - acquisL); }
-    detteEx = Math.max(0, detteEx - remboursementEx);
+    if (venduA == null) detteEx = resteDuEx(y + 1);
 
     // 4. Rééquilibrage vers la cible du plan pour l'année suivante
     const total = somme(v);
@@ -660,6 +709,14 @@ function simuler(plan, profil, { achat, gauss, detail, per, retraite = null, cho
       const surplus = v.or - (cible.or ?? 0), autres = classes.filter((c) => c !== "or").reduce((s2, c) => s2 + (cible[c] ?? 0), 0);
       if (autres > 0) { const k = Math.max(0, autres - surplus) / autres; for (const c of classes) if (c !== "or") cible[c] = (cible[c] ?? 0) * k; }
       cible.or = v.or;
+    }
+    // Impôt des ventes, pris sur la cible au prorata (l'or gardé n'est pas touché). À partir de la retraite, le registre garde tout le gain
+    // latent et l'impose au retrait : le compter ici aussi le ferait payer deux fois.
+    const impotVentes = registre ? 0 : impotsReequilibrage(planT(y), v, base, cible, profil, tauxDe(planT(y)), comptes, y);
+    if (impotVentes > 0) {
+      const gardee = garderOr ? cible.or ?? 0 : 0, k = total - gardee > 0 ? Math.max(0, 1 - impotVentes / (total - gardee)) : 1;
+      cible = Object.fromEntries(classes.map((c) => [c, (cible[c] ?? 0) * (garderOr && c === "or" ? 1 : k)]));
+      if (detail) point.impotReequilibrage = impotVentes;
     }
     for (const c of classes) {
       const avant = v[c], apres = cible[c] ?? 0;
@@ -699,7 +756,7 @@ export function situationFuture(plan, profilSaisi, f) {
     salaireNetMensuel: f.salaire > 0 ? f.salaire : base.salaireNetMensuel * croissance,
     epargneMensuelle: f.epargne > 0 ? f.epargne : base.epargneMensuelle * (H.epargneSuitLeSalaire ? croissance : 1),
     depensesMensuelles: (base.depensesMensuelles ?? 0) * croissance,
-    salaireDans10Ans: null, hausseSalaire10: null, jeune: agePers + n <= 25,
+    salaireDans10Ans: null, hausseSalaire10: null, jeune: [agePers, base.couple ? base.ageConjoint : 99].some((a) => a + n <= 25), nbJeunes: [agePers, base.couple ? base.ageConjoint : 99].filter((a) => a + n <= 25).length,
   };
   // Comptes : là où le plan aurait placé ce capital
   const lignes = repartirEnEnveloppes(plan, classes, {}, { ...futur, pea: { ...base.pea, versements: 0 } });

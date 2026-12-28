@@ -321,7 +321,7 @@ export const FICHES = [
     ],
     attention: [
       "Le taux des livrets suit l'inflation : quand elle baisse, le taux baisse. Sur le long terme, l'argent qui dort sur un livret gagne peu.",
-      "Ton plan prévoit 2 % par an sur les livrets ; le taux réel est aujourd'hui de 1,7 % (2,5 % pour le LEP).",
+      "Par défaut, ton plan compte tous les livrets au taux actuel du Livret A. Le LEP rapporte davantage : le résultat est alors un peu prudent.",
     ],
     sources: [
       ["info.gouv.fr – taux du Livret A au 1er août 2026", "https://www.info.gouv.fr/actualite/augmentation-du-taux-du-livret-a-a-compter-du-1er-aout-2026"],

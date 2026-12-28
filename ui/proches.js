@@ -1,6 +1,6 @@
 // Profils des proches : sélecteur, stockage (base partagée ou ce navigateur), enregistrement automatique du profil courant.
 // Aucun effet de bord au niveau du module : les écouteurs sont posés par monterProches(), appelée une fois par app.js.
-import { $, confirmer, clone, memo, fusion, etat, proches, cle, docCourant, horsSauvegarde, demanderStockageDurable, cleSauvegarde, echapper, PROFIL_VIDE, PROFIL_EXEMPLE, validerProfil, mettreDeCoteIllisibles } from "./commun.js";
+import { $, confirmer, clone, memo, fusion, etat, proches, cle, docCourant, horsSauvegarde, demanderStockageDurable, cleSauvegarde, echapper, PROFIL_VIDE, PROFIL_EXEMPLE, validerProfil, vieillirProfil, mettreDeCoteIllisibles } from "./commun.js";
 import { rendreSuivi, reinitialiserBrouillonReleve } from "../vues/suivi.js";
 import { planifierTrajectoire } from "../vues/trajectoire.js";
 import { majCtaDecouverte } from "./decouverte.js";
@@ -45,15 +45,35 @@ export function chargerLocal() {
   apresChangementListes();
 }
 
+// Profil d'une fiche enregistrée, âges à jour. Rien n'est réécrit à l'ouverture (une date de modification neuve ferait perdre, à la
+// synchronisation, un changement fait ailleurs) : l'âge à jour est enregistré avec la prochaine vraie modification.
+export const profilDeFiche = (d) => vieillirProfil(fusion(PROFIL_VIDE, d?.profil), new Date(), d?.majLe);
+/** Bandeau « Ton âge est passé de 41 à 42 ans » ; masqué, il ne revient pas pour ces âges. */
+export function signalerAges(changements = []) {
+  const b = $("#bandeau-age"); if (!b) return;
+  const marque = `${cle(proches.courant)} ${changements.map((c) => `${c.qui}:${c.apres}`).join(" ")}`;
+  const utiles = changements.filter((c) => Number(c.qui === "toi" ? etat.profil.age : etat.profil.conjoint?.age) === c.apres);
+  b.hidden = !utiles.length || horsSauvegarde() || memo.get("bandeau-age-masque") === marque;
+  if (b.hidden) return;
+  $("#age-texte").textContent = `${utiles.map((c) => `${c.qui === "toi" ? "Ton âge" : "L'âge de ton conjoint"} est passé de ${c.avant} à ${c.apres} ans.`).join(" ")} À corriger si l'anniversaire n'est pas encore passé.`;
+  $("#btn-age-masquer").onclick = () => { memo.set("bandeau-age-masque", marque); b.hidden = true; };
+}
+
 function apresChangementListes() {
   proches.liste.sort((a, b) => (a.nom ?? "").localeCompare(b.nom ?? "", "fr"));
   proches.situations.sort((a, b) => (a.nom ?? "").localeCompare(b.nom ?? "", "fr"));
   const d = docCourant();
   if (proches.courant.col !== "exemple" && !d && proches.pret && !etat.partage) { choisirProfil({ col: "exemple", id: "exemple" }); return; }
   if (d && !horsSauvegarde()) { // scénario partagé ou simulation : une mise à jour distante ne doit pas les écraser
-    const distant = fusion(PROFIL_VIDE, d.profil);
-    if (!proches.reference) { proches.reference = distant; if (JSON.stringify(etat.profil) !== JSON.stringify(distant) && !memo.get("profil-v2")) chargerDansFormulaire(distant); }
-    else if (!profilModifie() && JSON.stringify(distant) !== JSON.stringify(proches.reference)) { proches.reference = distant; chargerDansFormulaire(distant); }
+    const { profil: distant, changements } = profilDeFiche(d);
+    if (!proches.reference) {
+      // Brouillon repris au démarrage : même mise à jour que sa fiche
+      const b = vieillirProfil(etat.profil, new Date(), d.majLe);
+      if (b.changements.length) chargerDansFormulaire(b.profil);
+      else if (memo.get("profil-v2")) { etat.profil = b.profil; memo.set("profil-v2", etat.profil); }
+      proches.reference = distant; if (JSON.stringify(etat.profil) !== JSON.stringify(distant) && !memo.get("profil-v2")) chargerDansFormulaire(distant);
+    } else if (!profilModifie() && JSON.stringify(distant) !== JSON.stringify(proches.reference)) { proches.reference = distant; chargerDansFormulaire(distant); }
+    signalerAges(changements);
   }
   rendreProches();
   if (!$("#vue-suivi").hidden) rendreSuivi();
@@ -81,8 +101,8 @@ export function choisirProfil(c) {
   proches.courant = c; memo.set("profil-courant", c);
   reinitialiserBrouillonReleve();
   proches.zone = null;
-  if (c.col === "exemple") { proches.reference = null; chargerDansFormulaire(clone(PROFIL_EXEMPLE)); }
-  else { const d = docCourant(); proches.reference = fusion(PROFIL_VIDE, d?.profil); chargerDansFormulaire(proches.reference); }
+  if (c.col === "exemple") { proches.reference = null; chargerDansFormulaire(clone(PROFIL_EXEMPLE)); signalerAges(); }
+  else { const { profil, changements } = profilDeFiche(docCourant()); proches.reference = profil; chargerDansFormulaire(profil); signalerAges(changements); }
   proches.statut = "";
   rendreProches();
   document.dispatchEvent(new CustomEvent("profil:change")); // l'assistant recharge l'historique de ce profil
