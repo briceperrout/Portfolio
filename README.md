@@ -283,16 +283,17 @@ alors en mode local. Les prix immobiliers (`dvf/`) sont mis en cache départemen
 > la CI vérifie les empreintes. Une page reçoit toujours une seule version du site : la nouvelle est
 > téléchargée en entier, vérifiée, puis proposée par le bandeau « Recharger ».
 
-### Production et développement (gratuit)
+### Production et démonstration (gratuit)
 
-| Branche | Site | Pour qui |
-|---|---|---|
-| `main` | Cloudflare Pages | tout le monde : l'application à installer sur son téléphone |
-| `dev` | GitHub Pages, <https://briceperrout.github.io/Portfolio/> | essais avant publication |
+`main` est publié à deux adresses, sans attendre les tests :
 
-Une modification part d'une branche, arrive dans `dev` par une PR, se vérifie sur GitHub Pages, puis passe
-en production par une PR de `dev` vers `main`. Cloudflare publie chaque ajout
-dans `main` sans attendre les tests : ne fusionner qu'une PR dont les tests GitHub sont réussis.
+| Site | Pour qui |
+|---|---|
+| Cloudflare Pages | tout le monde : l'application à installer sur son téléphone |
+| GitHub Pages, <https://briceperrout.github.io/Portfolio/> | la démonstration |
+
+Une modification part d'une branche et arrive dans `main` par une PR. Ne fusionner qu'une PR dont les tests
+GitHub sont réussis. Cloudflare Pages prépare aussi un aperçu de chaque PR.
 
 `node outils/construire-site.mjs` prépare `site/` avec les seuls fichiers que l'application charge : ni
 tests, ni sources serveur, ni secrets. Première mise en place : dans Cloudflare Pages, relier le dépôt,
