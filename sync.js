@@ -320,9 +320,9 @@ export async function lireDistant(code, { fetch: f = globalThis.fetch, base = ""
 }
 
 /** Dépose l'enveloppe (révision attendue : `rev - 1`) ; 409 « conflit » si un autre appareil a écrit entre-temps. */
-export async function ecrireDistant(code, enveloppe, { fetch: f = globalThis.fetch, base = "", jetonTurnstile } = {}) {
+export async function ecrireDistant(code, enveloppe, { fetch: f = globalThis.fetch, base = "" } = {}) {
   const corps = { ...enveloppe, base: enveloppe.rev - 1 };
-  const r = await appel(f, await identifiant(code), base, { method: "PUT", headers: { "Content-Type": "application/json", ...(jetonTurnstile ? { "X-Turnstile-Token": jetonTurnstile } : {}) }, body: JSON.stringify(corps) });
+  const r = await appel(f, await identifiant(code), base, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) });
   if (!r.ok) throw await erreurHTTP(r);
   return r.json();
 }

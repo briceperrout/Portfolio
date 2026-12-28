@@ -256,11 +256,47 @@ def compiler_regles(R: dict) -> dict:
 
 REGLES_COMPILEES = compiler_regles(REGLES_ANONYMISATION)
 
+_ESPACE, _NOMBRE_MAX = "[ \u00a0\u202f\u2011-]+", 10 ** 12
+
+
+def _motif_lettres(R: dict) -> str:
+    """Portage de motifLettres (anonymisation.js)."""
+    L, mots = R["bordureListe"], "|".join(sorted(R["nombres"], key=len, reverse=True))
+    nombre = f"(?:(?:{mots})(?![{L}])|[0-9]{{1,3}}(?={_ESPACE}(?:mille|millions?|milliards?)(?![{L}])))"
+    return (f"(?<![{L}])(?<![0-9][.,])({nombre}(?:{_ESPACE}(?:et{_ESPACE})?{nombre})*)({_ESPACE}et{_ESPACE}demie?)?"
+            f"(?:{_ESPACE}(?:d['’][ ]?|de{_ESPACE})?)?(?:euros?|€|balles)(?![{L}])")
+
+
+_RE_LETTRES = re.compile(_motif_lettres(REGLES_ANONYMISATION), re.IGNORECASE)
+_NOMBRES = REGLES_ANONYMISATION["nombres"]
+
+
+def chiffrer_lettres(texte: str) -> str:
+    """« trois cent mille euros » → « 300000 euros » : portage exact de chiffrerLettres (anonymisation.js)."""
+    def convertir(m: re.Match) -> str:
+        mots = [x for x in re.split("[ \u00a0\u202f\u2011-]+", m.group(1).lower()) if x != "et"]
+        if (len(mots) == 1 and _NOMBRES.get(mots[0]) == 1 and not m.group(2)) or mots[0] in ("millions", "milliards"):
+            return m.group(0)
+        total, cours, rang, avant = 0, 0, 1, 0
+        for mot in mots:
+            v = _NOMBRES[mot] if mot in _NOMBRES else int(mot)
+            if v == 100:
+                cours = (cours or 1) * 100
+            elif v >= 1000:
+                total, cours, rang = total + (cours or 1) * v, 0, v
+            else:
+                cours += 76 if v == 20 and avant == 4 else v  # quatre-vingt
+            avant, total, cours = v, min(total, _NOMBRE_MAX), min(cours, _NOMBRE_MAX)
+        return f"{min(total + cours + (rang // 2 if m.group(2) else 0), _NOMBRE_MAX)} euros"
+    return _RE_LETTRES.sub(convertir, texte)
+
 
 def sanitiser_texte(texte: str, strict: bool = True) -> tuple[str, int]:
     """Masque les données personnelles. `strict` ajoute noms, adresses, dates, établissements et montants
     (contenu saisi par l'utilisateur ou profil) ; le prompt système public ne perd que les identifiants."""
     t, n = _PRIVE.sub("", str(texte)), 0
+    if strict:
+        t = chiffrer_lettres(t)
 
     def appliquer(r: dict) -> None:
         nonlocal t, n

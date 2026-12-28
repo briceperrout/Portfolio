@@ -254,7 +254,7 @@ egal((await pour(env)(`/api/sync/${ID}`, { headers: { Origin: "https://pirate.te
 egal((await pour({})(`/api/sync/${ID}`)).status, 503, "sans liaison KV : 503 sync_indisponible");
 egal((await pour(env)(`/api/sync/${ID}`, { method: "DELETE" })).status, 200, "DELETE");
 egal((await pour(env)(`/api/sync/${ID}`)).status, 404, "GET après DELETE : 404");
-egal((await put(bonne, { ...env, TURNSTILE_SECRET_KEY: "x" })).status, 403, "Turnstile actif : écriture refusée sans jeton");
+egal((await put(bonne, { ...env, TURNSTILE_SECRET_KEY: "x" })).status, 200, "ancien réglage Turnstile encore présent : sans effet, l'écriture est acceptée");
 try { validerEnveloppeSync(null); verifier(false, "enveloppe nulle refusée"); } catch (e) { verifier(e.statut === 400, "enveloppe nulle refusée"); }
 // limite de débit
 {
