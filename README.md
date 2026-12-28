@@ -269,17 +269,17 @@ alors en mode local. Les prix immobiliers (`dvf/`) sont mis en cache départemen
 
 | Branche | Site | Pour qui |
 |---|---|---|
-| `main` | Render, décrit par `render.yaml` | tout le monde : l'application à installer sur son téléphone |
+| `main` | Cloudflare Pages | tout le monde : l'application à installer sur son téléphone |
 | `dev` | GitHub Pages, <https://briceperrout.github.io/Portfolio/> | essais avant publication |
 
 Une modification part d'une branche, arrive dans `dev` par une PR, se vérifie sur GitHub Pages, puis passe
-en production par une PR de `dev` vers `main`. Render ne publie qu'une fois les tests GitHub réussis
-(`autoDeployTrigger: checksPass`).
+en production par une PR de `dev` vers `main`. Cloudflare publie chaque ajout
+dans `main` sans attendre les tests : ne fusionner qu'une PR dont les tests GitHub sont réussis.
 
 `node outils/construire-site.mjs` prépare `site/` avec les seuls fichiers que l'application charge : ni
-tests, ni sources serveur, ni secrets. Première mise en place : sur Render, « New » puis « Blueprint »,
-choisir le dépôt et valider. C'est un site statique : il ne se met pas en veille, l'assistant y répond en
-mode local et la synchronisation n'y est pas disponible.
+tests, ni sources serveur, ni secrets. Première mise en place : dans Cloudflare Pages, relier le dépôt,
+choisir la branche `main`, la commande `node outils/construire-site.mjs` et le dossier `site`. C'est un site
+statique : l'assistant y répond en mode local et la synchronisation n'y est pas disponible.
 
 Les données restent dans le navigateur, séparément pour chaque adresse. Pour passer d'un site à l'autre :
 exporter ses données sur le premier, puis les importer sur le second.
