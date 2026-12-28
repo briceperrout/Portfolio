@@ -97,6 +97,70 @@ export const memo = {
   },
 };
 
+// ---------------------------------------------------------------- validation d'un plan enregistré, importé ou synchronisé
+// Réglages qu'on peut laisser vides alors que le plan par défaut porte un nombre
+const PLAN_VIDABLES = new Set(["securite.plafondPourcentCapital", "apport.protection.horizonMaxAnnees"]);
+// Réglages à choix : valeurs connues du site ; les « defaut » (profil de risque, carrière) nomment une entrée voisine
+const PLAN_CHOIX = { "hypotheses.correlations": ["dynamiques", "independantes"], "foyer.ageReference": ["moyenne", "plus-age"] };
+const PLAN_NOMBRE_MAX = 1e9, PLAN_LISTE_MAX = 100;
+/**
+ * Plan sûr à partir de n'importe quelle valeur, mis à la version du site : ne lève jamais d'exception. La forme est celle de `reference` :
+ * réglage inconnu retiré, valeur d'un autre type remplacée par celle de `reference` (et signalée). Les textes sont insérés dans la page :
+ * « < » et « > » sont refusés, les guillemets droits deviennent typographiques. Tout plan qui entre dans l'app passe par ici.
+ * @returns {{ plan: object, corrections: { chemin: string, avant: *, apres: *, raison: string }[] }}
+ */
+export function validerPlan(brut, reference = PLAN) {
+  const corrections = [], ABS = Symbol("absent");
+  const noter = (chemin, avant, apres, raison) => { corrections.push({ chemin, avant, apres: apres === ABS ? undefined : clone(apres), raison }); return apres; };
+  const objet = (x) => !!x && typeof x === "object" && !Array.isArray(x);
+  const comptes = new Set(Object.keys(reference.enveloppes)), classes = new Set(Object.keys(reference.classes));
+  // Liste d'identifiants (comptes ou classes) : seuls ceux du site sont gardés
+  const annuaire = (ref) => [comptes, classes].find((s) => ref.length && ref.every((x) => s.has(typeof x === "object" ? x?.id : x))) ?? null;
+  const texte = (v, ref, chemin) => (typeof v !== "string" || v.length > BORNES_PROFIL.texteMax || /[<>]/.test(v) ? noter(chemin, v, ref, "type") : v.replace(/"/g, "”"));
+  const nombre = (v, ref, chemin, vide) => (v === null && vide ? null : typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= PLAN_NOMBRE_MAX ? v : noter(chemin, v, ref, "type"));
+  const liste = (v, ref, chemin) => {
+    if (!Array.isArray(v) || v.length > PLAN_LISTE_MAX) return noter(chemin, v, clone(ref), "structure");
+    const ids = annuaire(ref), modele = ref.find((x) => x !== null) ?? "";
+    // Grilles de nombres : longueur fixe
+    if (typeof modele === "number") return v.length === ref.length ? v.map((x, i) => nombre(x, ref[i], `${chemin}.${i}`, false)) : noter(chemin, v, clone(ref), "structure");
+    const r = [];
+    v.forEach((x, i) => {
+      const ici = `${chemin}.${i}`;
+      if (ids) {
+        const id = objet(x) ? x.id : x;
+        if (!ids.has(id)) noter(ici, x, ABS, "choix");
+        else r.push(objet(x) && typeof x.max === "number" && x.max >= 0 ? { id, max: x.max } : id);
+      } else if (typeof modele === "string") { const t = texte(x, ABS, ici); if (t !== ABS) r.push(t); }
+      else if (Array.isArray(modele)) { if (Array.isArray(x)) r.push(liste(x, modele, ici)); else noter(ici, x, ABS, "structure"); }
+      else if (objet(x)) r.push(noeud(x, ref[i] ?? modele, ici, chemin));
+      else noter(ici, x, ABS, "structure");
+    });
+    return r.length || typeof modele === "string" ? r : noter(chemin, v, clone(ref), "structure");
+  };
+  const noeud = (v, ref, chemin, modele = chemin) => {
+    if (!objet(v)) return noter(chemin, v, clone(ref), "structure");
+    const r = {};
+    for (const k of Object.keys(ref)) {
+      const ici = chemin ? `${chemin}.${k}` : k, general = modele ? `${modele}.${k}` : k, x = v[k], d = ref[k];
+      if (!Object.hasOwn(v, k) || x === undefined) r[k] = clone(d);
+      else if (d === null || typeof d === "number") r[k] = nombre(x, d, ici, d === null || PLAN_VIDABLES.has(general));
+      else if (typeof d === "boolean") r[k] = typeof x === "boolean" ? x : noter(ici, x, d, "type");
+      else if (typeof d === "string" && (PLAN_CHOIX[ici] || k === "defaut")) r[k] = (PLAN_CHOIX[ici] ?? Object.keys(ref).filter((c) => c !== k)).includes(x) ? x : noter(ici, x, d, "choix");
+      else if (typeof d === "string") r[k] = x === d ? d : texte(x, d, ici);
+      else r[k] = Array.isArray(d) ? liste(x, d, ici) : noeud(x, d, ici, general);
+    }
+    return r;
+  };
+  if (!objet(brut)) return { plan: clone(reference), corrections: [{ chemin: "", avant: brut, apres: undefined, raison: "structure" }] };
+  let source = brut;
+  try {
+    source = migrerPlan(brut);
+    // La fusion prend un réglage vidé (null) pour un réglage absent : il reste vide
+    for (const c of PLAN_VIDABLES) if (lire(brut, c) === null) ecrire(source, c, null);
+  } catch { /* trop abîmé pour être mis à jour : lu tel quel, réglage par réglage */ }
+  return { plan: noeud(source, reference, ""), corrections };
+}
+
 // ---------------------------------------------------------------- sauvegardes et stockage durable
 // « sauvegarde:<profil> » = { depuis, derniere } : début du suivi et dernier export, propres à cet appareil (jamais synchronisés).
 const JOUR = 86400000;
@@ -130,20 +194,24 @@ export async function demanderStockageDurable(maintenant = new Date()) {
 // ---------------------------------------------------------------- données enregistrées illisibles
 const PREFIXE_ILLISIBLE = "illisible:";
 const estIllisible = (k, brut) => {
-  try { const v = JSON.parse(brut); return k.startsWith("local-") ? !v || typeof v !== "object" || Array.isArray(v) : !Array.isArray(v); } catch { return true; }
+  try {
+    const v = JSON.parse(brut), objet = (x) => !!x && typeof x === "object" && !Array.isArray(x);
+    if (k === "planLocal") return !objet(v) || !(v.plan == null || objet(v.plan));
+    return k.startsWith("local-") ? !v || typeof v !== "object" || Array.isArray(v) : !Array.isArray(v);
+  } catch { return true; }
 };
 const clesDe = (stockage) => Array.from({ length: stockage.length }, (_, i) => stockage.key(i));
 /** Copies brutes gardées dans ce navigateur (clés « illisible:… »), jamais synchronisées. */
 export function copiesIllisibles(stockage) { return clesDe(stockage).filter((k) => k.startsWith(PREFIXE_ILLISIBLE)); }
 /**
- * Profils, situations et scénarios illisibles (JSON abîmé) : le texte brut est copié sous « illisible:<clé>:<date> » avant de libérer
+ * Profils, situations, plan personnalisé et scénarios illisibles (JSON abîmé) : le texte brut est copié sous « illisible:<clé>:<date> » avant de libérer
  * la clé, sinon la prochaine écriture l'écraserait. Copie refusée (stockage plein) : l'original reste en place et `echec` vaut true.
  * Le profil ouvert, si son brouillon est intact, est recréé sous l'identifiant neuf `id` : la fiche d'origine, si elle revient par
  * la synchronisation, reste distincte. Retourne { copies, recupere: { col, id } | null, echec }.
  */
 export function mettreDeCoteIllisibles(stockage, { date = new Date(), id = null } = {}) {
   const r = { copies: [], recupere: null, echec: false };
-  for (const k of clesDe(stockage).filter((c) => /^(local-(profils|situations)$|scenarios:)/.test(c))) {
+  for (const k of clesDe(stockage).filter((c) => /^(local-(profils|situations)$|planLocal$|scenarios:)/.test(c))) {
     const brut = stockage.getItem(k);
     if (!estIllisible(k, brut)) continue;
     const copie = `${PREFIXE_ILLISIBLE}${k}:${date.toISOString()}`;

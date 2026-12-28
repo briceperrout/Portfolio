@@ -1289,7 +1289,7 @@ details.methode { margin-top: 10px; }
       </div>
       <div class="panneau" id="bloc-donnees">
         <h2 style="margin:0 0 4px;font-size: var(--t-xl)">Tes données</h2>
-        <p class="note" style="margin:0 0 8px">Sauvegarde ton profil, tes relevés de suivi et tes scénarios dans un fichier (.json), pour les garder ou les transférer. Le fichier ne contient que des montants et des dates.</p>
+        <p class="note" style="margin:0 0 8px">Sauvegarde ton profil, tes relevés de suivi, tes scénarios et tes réglages de « Mon plan » dans un fichier (.json), pour les garder ou les transférer. Le fichier ne contient que des montants et des dates.</p>
         <div class="ligne-actions"><button type="button" id="btn-export-json">Exporter mes données (.json)</button><button type="button" id="btn-import-json">Importer un fichier…</button><button type="button" id="btn-partager" title="Copie un lien qui ouvre ce profil (sans prénom ni nom d'établissement) chez la personne qui le reçoit"><svg class="icone" aria-hidden="true"><use href="#i-lien"/></svg><span class="txt"> Partager ce profil</span></button><input type="file" id="fichier-import" accept="application/json,.json" hidden></div>
         <p id="etat-sauvegarde" class="small" style="margin:8px 0 0"></p>
         <div id="msg-donnees" class="small" style="margin-top:8px"></div>
@@ -1391,6 +1391,7 @@ details.methode { margin-top: 10px; }
   <!-- ===================== MON PLAN ===================== -->
   <section id="vue-plan" hidden>
     <div class="etape"><p class="intro">Les règles que suit tout le site. Ouvre une section pour la modifier.</p></div>
+    <p class="small" id="plan-corrections" role="status" hidden></p>
     <div class="panneau apercu" id="apercu"></div>
     <div class="barre-actions">
       <button type="button" class="principal" id="btn-enregistrer">Enregistrer le plan</button>

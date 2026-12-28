@@ -10,7 +10,7 @@ import { simulerSuccession } from "./succession.js";
 import { FISCALITE, PFU, TAUX_LIVRETS, enTaux, decomposerSalaire, foyerFiscal, impotBareme, pensionsApresImpot, revenuImposablePension } from "./fiscal.js";
 import { CLE_SUPPRESSIONS, appliquerInstantane, daterSuivi, fusionnerInstantanes } from "./sync.js";
 import { FICHES } from "./fiches.js";
-import { PROFIL_VIDE, validerProfil, vieillirProfil } from "./ui/commun.js";
+import { PROFIL_VIDE, validerProfil, vieillirProfil, validerPlan, mettreDeCoteIllisibles } from "./ui/commun.js";
 import { capitalRestantLogement, dureeCredit } from "./locatif.js";
 import { mensualitesConsoAn } from "./credits.js";
 
@@ -380,4 +380,41 @@ test("rééquilibrage : un PER, bloqué jusqu'à la retraite, n'est jamais vendu
   const p = profil({ epargneMensuelle: 0, placements: { livretA: 5000, per: 80000 }, verses: { per: 40000 } });
   const q = normaliserFoyer(PLAN, p), v = { ...CLASSES0, bourse: 80000 };
   assert.equal(impotsReequilibrage(PLAN, v, { ...CLASSES0, bourse: 40000 }, { ...CLASSES0, bourse: 40000, securite: 40000 }, q, (e) => tauxGains(PLAN, q, e)), 0);
+});
+
+// ---------------------------------------------------------------- « Mon plan » venu d'un fichier, d'un autre appareil ou du navigateur
+test("plan : un plan personnalisé fait l'aller-retour sans changer", () => {
+  const p = structuredClone(PLAN);
+  p.hypotheses.rendements.bourse = 6.5; p.securite.moisDepenses = 4; p.securite.plafondPourcentCapital = null;
+  p.paliers.push({ capital: 900000, cibles: { ...p.paliers[0].cibles } }); p.apport.protection.pop();
+  p.residence.pays.BE.equivalents = "Compte-titres & pension"; p.etablissements.pea.aConserver = [];
+  const r = validerPlan(JSON.parse(JSON.stringify(p)));
+  assert.deepEqual(r.corrections, []); assert.deepEqual(r.plan, JSON.parse(JSON.stringify(p)));
+  assert.deepEqual(validerPlan(JSON.parse(JSON.stringify(PLAN))), { plan: JSON.parse(JSON.stringify(PLAN)), corrections: [] });
+});
+test("plan : valeurs dangereuses ou illisibles remplacées par celles du plan par défaut", () => {
+  const brut = JSON.parse(JSON.stringify(PLAN));
+  brut.inconnu = { x: 1 }; brut.classes.pirate = { libelle: "x" };
+  brut.hypotheses.rendements.bourse = "beaucoup"; brut.hypotheses.inflation = 1e300; brut.classes.or.libelle = "<img src=x onerror=alert(1)>";
+  brut.classes.bourse.libelle = 'Bourse" onfocus="x'; brut.remplissage.or = ["comptePirate", "orPhysique"]; brut.paliers = "non"; brut.apport.protection = [];
+  const { plan, corrections } = validerPlan(brut), chemins = corrections.map((c) => c.chemin);
+  assert.equal(plan.inconnu, undefined); assert.equal(plan.classes.pirate, undefined);
+  assert.equal(plan.hypotheses.rendements.bourse, PLAN.hypotheses.rendements.bourse); assert.equal(plan.hypotheses.inflation, PLAN.hypotheses.inflation);
+  assert.equal(plan.classes.or.libelle, PLAN.classes.or.libelle); assert.ok(!/[<>"]/.test(JSON.stringify(plan.classes.bourse.libelle).slice(1, -1)));
+  assert.deepEqual(plan.remplissage.or, ["orPhysique"]); assert.deepEqual(plan.paliers, PLAN.paliers); assert.deepEqual(plan.apport.protection, PLAN.apport.protection);
+  for (const c of ["hypotheses.rendements.bourse", "hypotheses.inflation", "classes.or.libelle", "paliers"]) assert.ok(chemins.includes(c), `${c} signalé`);
+  for (const [c, v] of [["hypotheses", { correlations: "x" }], ["carrieres", { defaut: "x" }], ["profilsRisque", { defaut: "defaut" }], ["foyer", { ageReference: "x" }]]) {
+    assert.deepEqual(validerPlan({ version: PLAN.version, [c]: v }).plan, structuredClone(PLAN), `choix inconnu : ${c}`);
+  }
+  const proto = validerPlan(JSON.parse('{"__proto__":{"pollue":1},"hypotheses":{"__proto__":{"pollue":1},"inflation":3}}'));
+  assert.equal({}.pollue, undefined); assert.equal(proto.plan.hypotheses.pollue, undefined); assert.equal(proto.plan.hypotheses.inflation, 3);
+  for (const x of [null, 12, "x", [], undefined]) assert.deepEqual(validerPlan(x).plan, structuredClone(PLAN), String(x));
+});
+test("plan : illisible, il est mis de côté au lieu d'être écrasé", () => {
+  const faux = (init) => { const m = new Map(Object.entries(init)); return { m, get length() { return m.size; }, key: (i) => [...m.keys()][i], getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) }; };
+  for (const brut of ['{"plan":{"vers', "[1]", '{"plan":"x","majLe":"2026"}']) {
+    const s = faux({ planLocal: brut });
+    assert.equal(mettreDeCoteIllisibles(s).copies.length, 1, brut); assert.equal(s.getItem("planLocal"), null); assert.ok([...s.m.values()].includes(brut));
+  }
+  for (const v of [{ plan: null, majLe: "2026-12-28" }, { plan: { version: 3 } }]) assert.equal(mettreDeCoteIllisibles(faux({ planLocal: JSON.stringify(v) })).copies.length, 0);
 });

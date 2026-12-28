@@ -757,6 +757,61 @@ try {
     await ctx.close();
   }
 
+  // « Mon plan » personnalisé : dans la sauvegarde, et repris à l'import seulement si on le demande
+  {
+    const c = "plan sauvegardé";
+    const { ctx, page } = await nouvellePage(browser, "avance", c);
+    await page.goto(`${BASE}/#mon-plan`, { waitUntil: "load" });
+    await page.waitForSelector("#lien-plan", { state: "visible" });
+    const lirePlan = () => page.evaluate(async () => {
+      const { etat, memo } = await import(new URL("ui/commun.js", document.baseURI).href);
+      return { ecran: etat.brouillon.hypotheses.rendements.bourse, enregistre: memo.get("planLocal")?.plan?.hypotheses.rendements.bourse ?? null, libelle: etat.brouillon.classes.bourse.libelle };
+    });
+    const defaut = (await lirePlan()).ecran;
+    await page.click("#lien-plan");
+    await page.click("#btn-deplier-plan");
+    await page.fill("#rd-bourse", "4.2");
+    await page.dispatchEvent("#rd-bourse", "change");
+    await page.click("#btn-enregistrer");
+    await pause(300);
+    verifier((await lirePlan()).enregistre === 4.2, c, `réglage enregistré (${JSON.stringify(await lirePlan())})`);
+    await page.click("#lien-profil");
+    const [telechargement] = await Promise.all([page.waitForEvent("download"), page.click("#btn-export-json")]);
+    const morceaux = [];
+    for await (const m of await telechargement.createReadStream()) morceaux.push(m);
+    const fichier = JSON.parse(Buffer.concat(morceaux).toString("utf8"));
+    verifier(fichier.plan?.plan?.hypotheses?.rendements?.bourse === 4.2 && fichier.format === 2, c, "le fichier exporté contient le plan personnalisé");
+    // Retour au plan par défaut, puis import d'un fichier dont un libellé est piégé
+    await page.click("#lien-plan");
+    await page.click("#btn-defaut");
+    await page.click("#defaut-oui");
+    await page.click("#btn-enregistrer");
+    await pause(300);
+    verifier((await lirePlan()).ecran === defaut && (await lirePlan()).enregistre === null, c, "retour au plan par défaut enregistré");
+    fichier.plan.plan.classes.bourse.libelle = "<img src=x onerror=alert(1)>";
+    const importer = async (remplacer) => {
+      await page.click("#lien-profil");
+      await page.setInputFiles("#fichier-import", { name: "plan.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(fichier)) });
+      await page.waitForSelector("#import-plan");
+      if (remplacer) await page.check("#import-plan");
+      await page.click("#btn-import-ok");
+      await pause(500);
+      return (await page.textContent("#msg-donnees")) ?? "";
+    };
+    const sans = await importer(false);
+    verifier((await lirePlan()).ecran === defaut && /n'ont pas changé/.test(sans), c, `case non cochée : le plan actuel est gardé (« ${sans} »)`);
+    const avec = await importer(true), apres = await lirePlan();
+    verifier(apres.ecran === 4.2 && apres.enregistre === 4.2 && /«\sMon plan\s» aussi/.test(avec), c, `case cochée : le plan du fichier est repris (« ${avec} », ${JSON.stringify(apres)})`);
+    verifier(!apres.libelle.includes("<"), c, `libellé piégé remplacé (« ${apres.libelle} »)`);
+    await page.click("#lien-plan");
+    verifier(/1 réglage illisible/.test(await page.innerText("#plan-corrections")), c, "réglage remplacé annoncé dans « Mon plan »");
+    await page.reload({ waitUntil: "load" });
+    await page.waitForSelector("#lien-plan", { state: "visible" });
+    await pause(300);
+    verifier((await lirePlan()).ecran === 4.2, c, "le plan importé est relu à l'ouverture suivante");
+    await ctx.close();
+  }
+
   // Import d'un relevé (ui/import-releve.js) : Suivi (fichier OFX, libellé à rattacher, mois du relevé) puis Profil (CSV de néobanque,
   // réglage mémorisé, application puis annulation). Le fichier ne quitte pas le navigateur : aucune requête pendant l'import.
   {

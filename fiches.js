@@ -44,7 +44,7 @@ export const FICHES = [
       { titre: "Garder, déplacer ou partager ses données", tableau: {
         entetes: ["Ce que tu veux faire", "Comment", "Ce qui est transmis"],
         lignes: [
-          ["Garder une copie", "« Mon profil », « Tes données » : « Exporter mes données (.json) »", "Rien : le fichier est enregistré sur ton appareil (profil, relevés, scénarios)"],
+          ["Garder une copie", "« Mon profil », « Tes données » : « Exporter mes données (.json) »", "Rien : le fichier est enregistré sur ton appareil (profil, relevés, scénarios, réglages de « Mon plan »)"],
           ["Passer sur un autre appareil", "Sur l'autre appareil : « Importer un fichier… »", "Le fichier que tu y copies toi-même"],
           ["Montrer un profil à quelqu'un", "« Partager ce profil » copie un lien", "Les montants du profil, sans prénom ni nom d'établissement. La personne l'ouvre sans toucher à ses propres données"],
           ["Garder plusieurs appareils à jour", "« Synchroniser mes appareils », si le site est installé avec un serveur", "Profils, relevés et scénarios chiffrés : le serveur ne peut pas les lire"],
