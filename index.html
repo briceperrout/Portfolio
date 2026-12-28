@@ -919,6 +919,12 @@ details.methode { margin-top: 10px; }
   <!-- Profil mal formé (stockage, import, synchro, lien) : champs corrigés par validerProfil, détail repliable (rempli par app.js) -->
   <div class="bandeau-scenario" id="bandeau-corrections" role="status" aria-live="polite" hidden></div>
 
+  <!-- Âge avancé depuis sa saisie (ui/proches.js, signalerAges) -->
+  <div class="bandeau-scenario" id="bandeau-age" role="status" aria-live="polite" hidden>
+    <span id="age-texte"></span>
+    <button type="button" id="btn-age-masquer">Masquer</button>
+  </div>
+
   <!-- Données enregistrées illisibles : copie gardée à part, jamais écrasée (app.js, signalerIllisibles) -->
   <div class="bandeau-scenario" id="bandeau-illisible" role="status" aria-live="polite" hidden>
     <span id="illisible-texte"></span>

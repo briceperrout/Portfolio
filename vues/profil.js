@@ -13,7 +13,7 @@ import { estimerPension, pensionAutomatique, pensionConjointNette, ageEnTexte } 
 import { decomposerSalaire, foyerFiscal, impotBareme, tauxMarginalEffectif, BAREME, PLAFONDS, PLUS_VALUES_IMMO, LOCATIF, TAUX_LIVRETS, PRELEVEMENTS, enTaux } from "../fiscal.js";
 import { plafondPEREstime, revenuImposableDe, economieInteressement, lepEstime, simulerIndependant, releveDepuisImport } from "../moteur.js";
 import { TYPES_CREDIT, creditsDuProfil, mensualitesConso, prioriserCredits, arbitrerRemboursement } from "../credits.js";
-import { $, ouvrirPli, poserCle, suivrePlis, lire, ecrire, memo, etat, echapper, cle, verifierNombre, verifierChamp, bornesDuChemin, incoherencesProfil, marquerChamp, BORNES_PROFIL, equilibrerBudget, saisisInitiaux } from "../ui/commun.js";
+import { $, moisDe, ouvrirPli, poserCle, suivrePlis, lire, ecrire, memo, etat, echapper, cle, verifierNombre, verifierChamp, bornesDuChemin, incoherencesProfil, marquerChamp, BORNES_PROFIL, equilibrerBudget, saisisInitiaux } from "../ui/commun.js";
 import { saisieNumerique, valeurSaisie, brutDe, uniteDe, erreurSaisie, oublierErreurSaisie } from "../ui/saisie.js";
 import { majCtaDecouverte } from "../ui/decouverte.js";
 import { planifierSauvegardeProfil } from "../ui/proches.js";
@@ -1171,6 +1171,8 @@ export function monterProfil() {
       if (v === undefined) { afficherEtatsProfil(); return; }
     } else v = el.type === "checkbox" ? el.checked : el.value;
     ecrire(etat.profil, el.dataset.p, v);
+    // Âge saisi : il avancera d'un an tous les douze mois à partir de ce mois-ci
+    if (el.dataset.p === "age" || el.dataset.p === "conjoint.age") { ecrire(etat.profil, `${el.dataset.p}SaisiLe`, moisDe(new Date())); $("#bandeau-age").hidden = true; }
     if (el.dataset.p === "foyer.situation") {
       const f = (etat.profil.foyer ??= {});
       f.actif = v !== "seul"; if (v !== "seul") f.statut = v;

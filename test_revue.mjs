@@ -10,7 +10,7 @@ import { simulerSuccession } from "./succession.js";
 import { FISCALITE, PFU, TAUX_LIVRETS, enTaux, decomposerSalaire, foyerFiscal, impotBareme, pensionsApresImpot, revenuImposablePension } from "./fiscal.js";
 import { CLE_SUPPRESSIONS, appliquerInstantane, daterSuivi, fusionnerInstantanes } from "./sync.js";
 import { FICHES } from "./fiches.js";
-import { PROFIL_VIDE, validerProfil } from "./ui/commun.js";
+import { PROFIL_VIDE, validerProfil, vieillirProfil } from "./ui/commun.js";
 import { capitalRestantLogement, dureeCredit } from "./locatif.js";
 import { mensualitesConsoAn } from "./credits.js";
 
@@ -345,4 +345,34 @@ test("plan : les livrets rapportent le taux du Livret A en vigueur", () => {
   assert.equal(PLAN.hypotheses.rendements.securite, TAUX_LIVRETS.livretA);
   assert.equal(PLAN.hypotheses.rendements.projet, TAUX_LIVRETS.livretA);
   assert.ok(!JSON.stringify(FICHES).includes("2 % par an sur les livrets"), "fiche à jour");
+});
+
+// ---------------------------------------------------------------- âge : il avance depuis le mois où il a été saisi
+test("âge : avance d'un an tous les douze mois depuis la saisie, une seule fois", () => {
+  const p = { ...profil({ age: 41 }), ageSaisiLe: "2026-12", conjoint: { ...PROFIL_VIDE.conjoint, age: 39, ageSaisiLe: "2027-06" }, foyer: { actif: true, statut: "marie" } };
+  const le = (a, m, q = p) => vieillirProfil(q, new Date(a, m - 1, 15));
+  assert.equal(le(2027, 11).profil.age, 41); assert.deepEqual(le(2027, 11).changements, []);
+  assert.deepEqual(le(2027, 12).changements, [{ qui: "toi", avant: 41, apres: 42 }]);
+  assert.equal(le(2030, 1).profil.age, 44);
+  assert.deepEqual(le(2028, 6).changements, [{ qui: "toi", avant: 41, apres: 42 }, { qui: "conjoint", avant: 39, apres: 40 }]);
+  const une = le(2030, 1).profil;
+  assert.deepEqual(le(2030, 1, une), { profil: une, changements: [] }, "deux ouvertures le même jour");
+  assert.equal(le(2030, 12, une).profil.age, 45, "l'anniversaire de saisie reste en décembre");
+  assert.equal(p.age, 41, "le profil reçu n'est pas modifié");
+  assert.deepEqual(validerProfil(le(2030, 1).profil).corrections, []);
+  assert.equal(validerProfil(le(2030, 1).profil).profil.ageSaisiLe, "2029-12", "date gardée à l'enregistrement");
+});
+test("âge : ancien profil, date future ou illisible, aucun vieillissement inventé", () => {
+  const p = profil({ age: 41 }), auj = new Date(2027, 5, 10);
+  const sansFiche = vieillirProfil(p, auj);
+  assert.equal(sansFiche.profil.age, 41); assert.equal(sansFiche.profil.ageSaisiLe, "2027-06");
+  const fiche = vieillirProfil(p, auj, "2026-12-20T10:00:00Z");
+  assert.equal(fiche.profil.age, 41); assert.equal(fiche.profil.ageSaisiLe, "2026-12", "dernière modification de la fiche");
+  assert.equal(vieillirProfil(p, auj, "2026-02-20T10:00:00Z").profil.age, 42);
+  for (const date of ["2031-01", "n'importe quoi", 12]) {
+    const r = vieillirProfil({ ...p, ageSaisiLe: date }, auj, "2020-01-01");
+    assert.equal(r.profil.age, 41, String(date)); assert.deepEqual(r.changements, []);
+  }
+  assert.equal(vieillirProfil({ ...p, age: 119, ageSaisiLe: "2000-01" }, auj).profil.age, 120, "borne du profil");
+  assert.equal(vieillirProfil({ ...p, conjoint: { ...p.conjoint, age: 30, ageSaisiLe: "2020-01" } }, auj).changements.length, 0, "conjoint sans calcul à deux : pas d'annonce");
 });

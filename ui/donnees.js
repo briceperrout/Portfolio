@@ -1,6 +1,7 @@
 // Export et import des données (.json) : profil, relevés du Suivi et scénarios gardés.
 // Aucun effet de bord au niveau du module : les écouteurs sont posés par monterDonnees(), appelée une fois par app.js.
-import { $, confirmer, clone, memo, cle, etat, echapper, proches, docCourant, validerProfil, suivreSauvegarde, noterSauvegarde } from "./commun.js";
+import { $, confirmer, clone, memo, cle, etat, echapper, proches, docCourant, validerProfil, vieillirProfil, suivreSauvegarde, noterSauvegarde } from "./commun.js";
+import { signalerAges } from "./proches.js";
 import { suiviCourant, ecrireSuivi, suivisTest } from "../vues/suivi.js";
 import { scenariosGardes, garderScenarios } from "../vues/trajectoire.js";
 import { entrerProfil, signalerCorrections, telechargerFichier, slug, retourMonProfil, rafraichirAlertes } from "../app.js";
@@ -59,9 +60,11 @@ export function monterDonnees() {
     if (e.target.id !== "btn-import-ok" || !importEnAttente) return;
     const data = importEnAttente; importEnAttente = null;
     const entree = entrerProfil(data.profil, versionImport(data));
-    etat.profil = entree.profil;
+    // Export ancien : âge d'aujourd'hui, compté depuis sa saisie ou, à défaut, depuis la date de l'export
+    const { profil: importe, changements } = proches.courant.col === "exemple" ? { profil: entree.profil, changements: [] } : vieillirProfil(entree.profil, new Date(), data.exporteLe);
+    etat.profil = importe;
     memo.set("profil-v2", etat.profil);
-    signalerCorrections(entree.corrections);
+    signalerCorrections(entree.corrections); signalerAges(changements);
     if (Array.isArray(data.scenarios)) garderScenarios(data.scenarios.slice(0, 3));
     else if (data.scenarioA) garderScenarios([data.scenarioA]);
     let echecSuivi = null;

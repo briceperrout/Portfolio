@@ -249,7 +249,7 @@ const geler = (o) => { for (const v of Object.values(o)) if (v && typeof v === "
 
 // Champs absents du schéma : conservés tels quels (nettoyés des clés interdites), pour ne perdre aucune donnée.
 export const SCHEMA_PROFIL = geler(objet({
-  age: age(), salaireNetMensuel: mensuel(), epargneMensuelle: mensuel(), depensesMensuelles: mensuel(), creditsMensuels: mensuel(), loyerMensuel: mensuel(),
+  age: age(), ageSaisiLe: MOIS, salaireNetMensuel: mensuel(), epargneMensuelle: mensuel(), depensesMensuelles: mensuel(), creditsMensuels: mensuel(), loyerMensuel: mensuel(),
   salaireDans10Ans: mensuel(NUL), plafondPER: capital(NUL), impotGainsPays: nombre(0, 60, NUL), enfants: nombre(0, 15, NUL_ENTIER), avPartEuros: pourcent(),
   tmi: choix(["", "0", "11", "30", "41", "45"], NUL),
   statutPro: choix(["", "stable", "precaire", "independant", "etudiant", "retraite"]),
@@ -296,7 +296,7 @@ export const SCHEMA_PROFIL = geler(objet({
   }),
   foyer: objet({ actif: BOOLEEN, statut: choix(["marie", "concubin"]), situation: choix(["seul", "marie", "concubin"]), vue: choix(["moi", "foyer"]) }),
   conjoint: objet({
-    prenom: TEXTE, age: age(), salaireNetMensuel: mensuel(), epargneMensuelle: mensuel(), depensesMensuelles: mensuel(), partCharges: pourcent(NUL),
+    prenom: TEXTE, age: age(), ageSaisiLe: MOIS, salaireNetMensuel: mensuel(), epargneMensuelle: mensuel(), depensesMensuelles: mensuel(), partCharges: pourcent(NUL),
     pea: objet({ ouvert: BOOLEEN, dateOuverture: TEXTE, versements: capital(), etablissement: TEXTE }),
   }),
   retraite: objet({
@@ -461,6 +461,30 @@ export function validerProfil(brut, { version = VERSION_SCHEMA_PROFIL } = {}) {
   } catch {
     return { profil: clone(PROFIL_VIDE), corrections: [...corrections, { chemin: "", avant: undefined, apres: undefined, raison: "structure" }] };
   }
+}
+
+// ---------------------------------------------------------------- âge qui avance avec le temps
+export const moisDe = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+/**
+ * Âges mis à jour : un an de plus tous les douze mois depuis le mois de saisie (`ageSaisiLe`, « AAAA-MM »). Pur : renvoie une copie.
+ * Ancien profil sans ce mois : `ficheMajLe` (dernière modification de la fiche), sinon le mois courant. Mois futur ou illisible : rien ne bouge.
+ * @returns {{ profil: object, changements: { qui: "toi" | "conjoint", avant: number, apres: number }[] }}
+ */
+export function vieillirProfil(source, aujourdhui = new Date(), ficheMajLe = null) {
+  const profil = clone(source), changements = [], rang = (m) => 12 * Number(m.slice(0, 4)) + Number(m.slice(5, 7)) - 1;
+  const lisible = (m) => typeof m === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(m), ici = moisDe(aujourdhui);
+  const maj = new Date(ficheMajLe ?? NaN), defaut = !Number.isNaN(maj.getTime()) && maj <= aujourdhui ? moisDe(maj) : ici;
+  for (const [qui, x] of [["toi", profil], ["conjoint", profil.conjoint]]) {
+    if (!x || !(Number(x.age) > 0)) continue;
+    if (x.ageSaisiLe == null || x.ageSaisiLe === "") x.ageSaisiLe = defaut;
+    if (!lisible(x.ageSaisiLe)) continue;
+    const ans = Math.floor((rang(ici) - rang(x.ageSaisiLe)) / 12);
+    if (!(ans > 0)) continue;
+    const avant = Number(x.age), apres = Math.min(SCHEMA_PROFIL.champs.age.max, avant + ans);
+    x.age = apres; x.ageSaisiLe = `${Number(x.ageSaisiLe.slice(0, 4)) + ans}${x.ageSaisiLe.slice(4)}`;
+    if (apres > avant && (qui === "toi" || profil.foyer?.actif)) changements.push({ qui, avant, apres });
+  }
+  return { profil, changements };
 }
 
 // ---------------------------------------------------------------- corrections lisibles (bandeau du profil)

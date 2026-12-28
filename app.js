@@ -23,7 +23,7 @@ import { monterDonnees, exporterDonnees, rendreEtatSauvegarde } from "./ui/donne
 import { donneesBrutes } from "./ui/secours.js";
 import { monterSynchro, demarrerSynchro } from "./ui/synchro.js";
 import { monterDecouverte, profilEstVierge, ouvrirDecouverte, exempleAffiche } from "./ui/decouverte.js";
-import { monterProches, profilModifie, chargerDansFormulaire, planifierSauvegardeProfil, sauverProfilCourant, rendreEtatProfil, rendreProches, brancherProches, nouvelId } from "./ui/proches.js";
+import { monterProches, profilModifie, chargerDansFormulaire, planifierSauvegardeProfil, sauverProfilCourant, rendreEtatProfil, rendreProches, brancherProches, nouvelId, profilDeFiche } from "./ui/proches.js";
 import { planifierResultatProfil, ouvrirResultatProfil, majClesProfil, plisProfilAuNiveau, monterProfil, rendreChoixEtablissements, rendreChoixProfil, rendreChampsPlacements, rendreArbitrageCredit, rendreScpi, blocExpositionChange, remplirProfil, apresSaisieProfil, majAideRetraite0, rendreEquilibre } from "./vues/profil.js";
 import { rendreTransmission, monterTransmission } from "./vues/transmission.js";
 import { rendreSuivi, monterSuivi, suiviCourant, ouvrirSuivi } from "./vues/suivi.js";
@@ -1716,7 +1716,7 @@ export function retourMonProfil() {
   etat.partage = null; etat.simulation = null;
   retirerParamPartage();
   const base = c.col === "exemple" ? PROFIL_EXEMPLE : PROFIL_VIDE;
-  chargerDansFormulaire(brouillon ? fusion(base, brouillon) : c.col !== "exemple" && d ? fusion(PROFIL_VIDE, d.profil) : clone(base));
+  chargerDansFormulaire(brouillon ? fusion(base, brouillon) : c.col !== "exemple" && d ? profilDeFiche(d).profil : clone(base));
   rendreProches();
   if (avait) finSimulationEvt();
   document.dispatchEvent(new CustomEvent("profil:change"));
