@@ -734,7 +734,7 @@ function blocRythme(res) {
   const R = res.reeq;
   if (!(R.aDeplacer > 0.5)) return "";
   const choix = String(etat.profil.rythmeReequilibrage ?? "");
-  const options = [["", `Automatique (${dureeTexte(R.dureeAuto)})`], ["12", "Sur 1 an"], ["24", "Sur 2 ans"], ["36", "Sur 3 ans"], ["60", "Sur 5 ans"]];
+  const options = [["", `Automatique (${dureeTexte(R.dureeAuto).split(" (")[0]})`], ["12", "Sur 1 an"], ["24", "Sur 2 ans"], ["36", "Sur 3 ans"], ["60", "Sur 5 ans"]];
   const parMois = R.aDeplacer / R.duree;
   return `<div class="test-age" style="margin:0 0 10px">
     <label for="rythme" class="small"><b>Rythme du rééquilibrage</b></label>
@@ -1490,7 +1490,7 @@ function surveillerMiseAJour(registration) {
 
 // Ancienne adresse (GitHub Pages) : elle reste ouverte, car les données y sont rangées dans le navigateur ; la nouvelle est proposée
 if (location.hostname.endsWith(".github.io")) {
-  $("#lien-adresse").href = "https://plan-patrimoine.pages.dev/";
+  $("#adresse-nouvelle").href = "https://plan-patrimoine.pages.dev/";
   $("#bandeau-adresse").hidden = false;
   $("#btn-adresse-export").addEventListener("click", () => exporterDonnees());
 }
