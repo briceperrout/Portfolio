@@ -276,6 +276,7 @@ export function impotsReequilibrage(plan, v, base, cible, profil, tauxDe = null,
     if (l.enveloppe && l.classe !== "or") apres[contrat(l.enveloppe)] = (apres[contrat(l.enveloppe)] ?? 0) + l.montant;
   }
   for (const e of Object.keys(avant)) {
+    if (e === "per") continue; // bloqué jusqu'à la retraite : on arbitre à l'intérieur, sans impôt
     const baisse = avant[e] - (apres[e] ?? 0);
     if (baisse > 0.5 && gains[e] > 0) total += (baisse * (gains[e] / avant[e]) * tx(e)) / 100;
   }

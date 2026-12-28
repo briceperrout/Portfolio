@@ -1019,7 +1019,7 @@ for (const etat of ["quota gpt-6.1-sol préservé", "gpt-6.1-sol indisponible"])
   {
     const base = { age: 45, salaireNet: 5000, epargneMensuelle: 1500, depensesMensuelles: 3000, placements: { livretA: 20000, pea: 60000, assuranceVie: 90000, cto: 40000, per: 30000 }, verses: { cto: 20000, assuranceVie: 45000 } };
     const sans = projeterCentral(PLAN, { ...base, enfants: 0 }).decumulation, avec = projeterCentral(PLAN, { ...base, enfants: 2 }).decumulation;
-    verifier(sans.ordreEtape3 === "peaDabord" && Math.abs(sans.gainOrdreReel - 69982) < 100, `ordre sans héritier : gain de référence (${sans.ordreEtape3}, gain ${Math.round(sans.gainOrdreReel)})`);
+    verifier(sans.ordreEtape3 === "peaDabord" && Math.abs(sans.gainOrdreReel - 72865) < 100, `ordre sans héritier : gain de référence (${sans.ordreEtape3}, gain ${Math.round(sans.gainOrdreReel)})`);
     verifier(avec.ordreEtape3 === "peaDabord" && avec.gainOrdreReel >= -1 && avec.gainOrdreReel < sans.gainOrdreReel - 1000, `ordre avec enfants : écart mesuré après droits de succession (${Math.round(avec.gainOrdreReel)} < ${Math.round(sans.gainOrdreReel)})`);
   }
   // Registre final : même périmètre que `financier` (écart d'un an de revalorisation au plus), remis à l'échelle par droitsPlacementsFinaux

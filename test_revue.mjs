@@ -376,3 +376,8 @@ test("âge : ancien profil, date future ou illisible, aucun vieillissement inven
   assert.equal(vieillirProfil({ ...p, age: 119, ageSaisiLe: "2000-01" }, auj).profil.age, 120, "borne du profil");
   assert.equal(vieillirProfil({ ...p, conjoint: { ...p.conjoint, age: 30, ageSaisiLe: "2020-01" } }, auj).changements.length, 0, "conjoint sans calcul à deux : pas d'annonce");
 });
+test("rééquilibrage : un PER, bloqué jusqu'à la retraite, n'est jamais vendu ni imposé", () => {
+  const p = profil({ epargneMensuelle: 0, placements: { livretA: 5000, per: 80000 }, verses: { per: 40000 } });
+  const q = normaliserFoyer(PLAN, p), v = { ...CLASSES0, bourse: 80000 };
+  assert.equal(impotsReequilibrage(PLAN, v, { ...CLASSES0, bourse: 40000 }, { ...CLASSES0, bourse: 40000, securite: 40000 }, q, (e) => tauxGains(PLAN, q, e)), 0);
+});
