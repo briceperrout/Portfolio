@@ -552,7 +552,7 @@ try {
   }
 
   // Profil, Rééquilibrage, Retraite : l'essentiel ouvert, le reste replié avec un résumé (niveaux Intermédiaire et Avancé)
-  for (const [niveau, attendus] of [["debutant", { "mon-profil": [0, 4300], reequilibrage: [0, 4200], retraite: [0, 1700] }], ["intermediaire", { "mon-profil": [9, 6200], reequilibrage: [4, 4800], retraite: [2, 4600] }], ["avance", { "mon-profil": [15, 7000], reequilibrage: [5, 4900], retraite: [4, 4900] }]]) {
+  for (const [niveau, attendus] of [["debutant", { "mon-profil": [7, 3 * 812], reequilibrage: [0, 4200], retraite: [0, 1700] }], ["intermediaire", { "mon-profil": [14, 4 * 812], reequilibrage: [4, 4800], retraite: [2, 4600] }], ["avance", { "mon-profil": [20, 5 * 812], reequilibrage: [5, 4900], retraite: [4, 4900] }]]) {
     const c = `pages raccourcies (${niveau}, 375 px)`;
     const { ctx, page } = await nouvellePage(browser, niveau, c, { width: 375, height: 812 });
     await page.goto(`${BASE}/`, { waitUntil: "load" });
@@ -566,6 +566,30 @@ try {
       verifier(replies.length === nb, c, `${ancre} : ${nb} sections repliées attendues (${replies.map((x) => x.id).join(", ")})`);
       verifier(replies.every((x) => x.cle && !/undefined|NaN|\[object/.test(x.cle) && x.h >= 44), c, `${ancre} : chaque titre replié a son résumé et mesure 44 px au moins (${JSON.stringify(replies.filter((x) => !x.cle || x.h < 44))})`);
       verifier(h < max, c, `${ancre} : page de ${h} px (moins de ${max} attendus)`);
+    }
+    if (niveau === "debutant") {
+      await page.evaluate(() => { location.hash = "mon-profil"; }); await pause(400);
+      verifier(await page.isVisible("#p-age") && !(await page.isVisible("#p-epargne")), c, "« Toi » est ouvert, « Ton budget » est replié");
+      await controlerAxe(page, `${c} / sections repliées`);
+      const cle = (id) => page.evaluate((i) => document.querySelector(`#cle-${i}`).textContent.replace(/[\u00a0\u202f]/g, " "), id);
+      const total = await page.evaluate(() => document.querySelector("#total-capital-debutant").textContent.replace(/[\u00a0\u202f]/g, " "));
+      verifier((await cle("p-placements-debutant")) === total && /\d €/.test(total), c, `placements repliés : le total est dans le titre (${await cle("p-placements-debutant")})`);
+      // Loyer plus élevé que les dépenses : le message est dans « Ton budget », replié. Il s'ouvre, sans déplacer le champ où l'on écrit
+      const ouvert = (id) => page.evaluate((i) => document.querySelector(`[data-pli="${i}"]`).open, id);
+      await page.click('[data-pli="p-logement"] > summary'); await page.focus("#p-loyer"); await pause(200);
+      const haut = () => page.evaluate(() => Math.round(document.querySelector("#p-loyer").getBoundingClientRect().top));
+      const avant = await haut();
+      await page.fill("#p-loyer", "9000"); await pause(600);
+      verifier((await ouvert("p-budget")) && /À corriger/.test(await cle("p-budget")), c, `erreur dans « Ton budget » : section ouverte et titre signalé (« ${await cle("p-budget")} »)`);
+      verifier(Math.abs((await haut()) - avant) <= 2, c, `le champ en cours de saisie ne bouge pas (${avant} px, puis ${await haut()} px)`);
+      await page.click('[data-pli="p-budget"] > summary'); await page.fill("#p-loyer", "9100"); await pause(600);
+      verifier(!(await ouvert("p-budget")) && /À corriger/.test(await cle("p-budget")), c, "section refermée par la personne : elle ne se rouvre pas à chaque saisie");
+      await page.click('[data-pli="p-placements-debutant"] > summary');
+      const versInter = page.locator('#bloc-placements-debutant [data-aller-niveau="intermediaire"]:visible').first();
+      if (await versInter.count()) { await versInter.click(); await pause(400); verifier(await page.isVisible("#placements input"), c, "« Passer en Intermédiaire » depuis les placements ouvre le détail des comptes"); }
+      // Téléphone tourné ou fenêtre élargie : tout redevient ouvert
+      await page.setViewportSize({ width: 1024, height: 800 }); await pause(300);
+      verifier(await page.isVisible("#p-epargne") && await page.isVisible("#btn-export-json"), c, "écran élargi : les sections principales sont ouvertes");
     }
     if (niveau === "avance") {
       // Une section ouverte le reste quand la page se recalcule, et son résumé suit la saisie
@@ -596,15 +620,25 @@ try {
       // Changer de niveau : Débutant ouvre tout, Avancé replie
       await page.evaluate(() => { location.hash = "mon-profil"; });
       await page.click("#btn-menu"); await page.click('#selecteur-niveau [data-niveau="debutant"]'); await pause(400);
-      verifier((await etats("#vue-profil")).every((x) => x.ouvert), c, "retour en Débutant : toutes les sections de Profil sont ouvertes");
+      verifier((await etats("#vue-profil")).every((x) => x.ouvert === (x.id === "p-toi")), c, "retour en Débutant : « Toi » ouvert, le reste replié");
       await page.click('#selecteur-niveau [data-niveau="avance"]'); await pause(400);
-      verifier((await etats("#vue-profil")).every((x) => !x.ouvert), c, "retour en Avancé : les sections se replient");
+      verifier((await etats("#vue-profil")).every((x) => x.ouvert === (x.id === "p-toi")), c, "retour en Avancé : seul « Toi » reste ouvert");
     }
     await ctx.close();
   }
   // Une entreprise choisie dans la fiche « Épargne salariale » mène à la section « Ton employeur », ouverte ; « Bon à savoir » reste ouvert sur grand écran
   {
     const c = "sections repliées, ordinateur";
+    { // Sur grand écran, les blocs principaux restent ouverts, sans chevron : seul le téléphone les replie
+      const { ctx, page } = await nouvellePage(browser, "debutant", c);
+      await page.goto(`${BASE}/#mon-profil`, { waitUntil: "load" });
+      await attendre(page, () => document.documentElement.dataset.demarre === "1"); await pause(400);
+      const L = await page.$$eval("#profil details.pli", (L) => L.filter((d) => d.checkVisibility()).map((d) => d.open && d.querySelector("summary").tabIndex === -1 && !d.querySelector(".pli-cle").checkVisibility()));
+      verifier(L.length === 8 && L.every(Boolean), c, `Débutant : ${L.length} sections toutes ouvertes, sans résumé ni arrêt au clavier`);
+      await page.click('[data-pli="p-toi"] > summary', { force: true });
+      verifier(await page.isVisible("#p-age"), c, "un clic sur le titre « Toi » ne la referme pas");
+      await ctx.close();
+    }
     const { ctx, page } = await nouvellePage(browser, "avance", c);
     await page.goto(`${BASE}/#fiche-epargne-salariale`, { waitUntil: "load" });
     await page.click("[data-entreprise]"); await pause(500);

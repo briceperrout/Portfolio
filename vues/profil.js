@@ -22,7 +22,7 @@ import { planifierTrajectoire } from "../vues/trajectoire.js";
 import { projectionEnCache, obtenirProjection, chiffresAvenir } from "./projection-commune.js";
 import { verdictRetraite, VERDICT_RETRAITE, detailPensionCouple } from "./retraite.js";
 import { arrondiLisible, eurArrondi, eurEnviron, pourcentChances } from "../utilitaires.js";
-import { titreFiche, lienFiche, profilPourMoteur, texteTauxLoyers, planifierEndettement, normaliserProfil, rendreResultats, cadre, comparerPERPEA, rendreEvenements, majAideFrais } from "../app.js";
+import { titreFiche, lienFiche, profilPourMoteur, texteTauxLoyers, planifierEndettement, normaliserProfil, rendreResultats, cadre, comparerPERPEA, rendreEvenements, majAideFrais, niveauCourant } from "../app.js";
 // ---------------------------------------------------------------- profil
 export function rendreChoixEtablissements() {
   const E = etat.brouillon.etablissements ?? {};
@@ -991,6 +991,11 @@ export function majAideRetraite0() {
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
 export function majClesProfil() {
   const p = etat.profil, o = (id, t) => poserCle(`p-${id}`, t);
+  o("toi", p.age > 0 ? `${p.age} ans` : "Âge à indiquer");
+  o("budget", p.epargneMensuelle > 0 ? `Épargne : ${eur(p.epargneMensuelle)} par mois` : p.salaireNetMensuel > 0 ? `Revenu : ${eur(p.salaireNetMensuel)} par mois` : "À remplir");
+  o("logement", p.proprietaire ? "Propriétaire" : p.loyerMensuel > 0 ? `Loyer : ${eur(p.loyerMensuel)} par mois` : "Aucun loyer indiqué");
+  for (const id of ["placements", "placements-debutant"]) o(id, etat.resultat ? eur(etat.resultat.capital) : "");
+  o("donnees", "Sauvegarder, importer, partager");
   const credits = creditsDuProfil(profilPourMoteur(), new Date()).filter((c) => c.capitalRestant > 0).length;
   o("credit-placer", credits ? pluriel(credits, "crédit") : "Aucun crédit");
   o("impots", p.tmi !== "" && p.tmi != null ? `Tranche à ${p.tmi} %` : "Tranche à indiquer");
@@ -1010,13 +1015,32 @@ export function majClesProfil() {
   const age = p.retraite?.ageDepart ?? etat.brouillon.hypotheses?.ageRetraite ?? 64;
   o("retraite", `${p.statutPro === "retraite" ? "Déjà à la retraite" : `À ${age} ans`}${p.retraite?.revenu > 0 ? `, ${eur(p.retraite.revenu)} par mois` : ""}`);
   o("evenements", p.evenements?.length ? pluriel(p.evenements.length, "événement") : "Aucun");
-  // Un champ refusé ou incohérent dans une section repliée se signale dans son titre
-  for (const d of document.querySelectorAll("#profil details.pli")) if ([...d.querySelectorAll('[aria-invalid="true"]')].some((e) => !e.closest("[hidden]"))) poserCle(d.dataset.pli, "⚠︎ À corriger");
+  // Un champ refusé ou incohérent se signale dans le titre de sa section, et l'ouvre quand il apparaît (la personne peut la refermer)
+  for (const d of plisDuProfil()) {
+    const erreur = pliEnErreur(d);
+    if (erreur) poserCle(d.dataset.pli, "⚠︎ À corriger");
+    if (erreur && !d.dataset.erreur && !d.open) ouvrirSansDecaler(d);
+    if (erreur) d.dataset.erreur = "1"; else delete d.dataset.erreur;
+  }
 }
-// Débutant : tout est ouvert, comme avant ; ailleurs, les sections démarrent repliées
+/** Ouvre une section sans déplacer à l'écran le champ où la personne écrit (Safari ne compense pas tout seul). */
+function ouvrirSansDecaler(d) {
+  const champ = document.activeElement?.closest("#profil") ? document.activeElement : null, avant = champ?.getBoundingClientRect().top;
+  d.open = true;
+  if (champ) requestAnimationFrame(() => requestAnimationFrame(() => { const ecart = champ.getBoundingClientRect().top - avant; if (Math.abs(ecart) > 1) scrollBy({ top: ecart, behavior: "instant" }); }));
+}
+const plisDuProfil = () => /** @type {NodeListOf<HTMLDetailsElement>} */ (document.querySelectorAll("#profil details.pli"));
+const pliEnErreur = (d) => [...d.querySelectorAll('[aria-invalid="true"]')].some((e) => !e.closest("[hidden]"));
+const telephone = () => matchMedia("(max-width: 700px)");
+// Au téléphone, seul « Toi » démarre ouvert. Sur grand écran, les blocs principaux restent ouverts (et tous, au niveau Débutant) ; les autres
+// démarrent repliés. Une section en erreur, ou celle où la personne est en train d'écrire, n'est jamais repliée.
 export function plisProfilAuNiveau(niveau) {
-  const deb = niveau === "debutant";
-  for (const d of document.querySelectorAll("#profil details.pli")) { d.open = deb; d.querySelector("summary").tabIndex = deb ? -1 : 0; }
+  const tel = telephone().matches;
+  for (const d of plisDuProfil()) {
+    const fixe = !tel && (niveau === "debutant" || d.classList.contains("pli-tel"));
+    d.open = fixe || d.dataset.pli === "p-toi" || pliEnErreur(d) || d.contains(document.activeElement);
+    d.querySelector("summary").tabIndex = fixe ? -1 : 0;
+  }
 }
 export function rendreEquilibre() {
   const sortie = $("#eq-resultat"); if (!sortie) return;
@@ -1077,6 +1101,7 @@ function appliquerImportProfil(resultat) {
 
 export function monterProfil() {
   suivrePlis($("#profil"));
+  telephone().addEventListener("change", () => plisProfilAuNiveau(niveauCourant())); // téléphone tourné, fenêtre redimensionnée
   monterImportReleve("profil", {
     racine: () => $("#profil"), conteneur: () => $("#import-profil"), libelleAppliquer: "Appliquer à mes placements", appliquer: appliquerImportProfil,
     zone: { titre: "Remplir depuis un fichier", aide: "Export des soldes de ta banque, de ton courtier ou de ton assurance-vie : l'aperçu s'affiche avant tout changement, et l'import s'annule d'un clic." },

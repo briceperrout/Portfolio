@@ -1110,6 +1110,7 @@ document.addEventListener("niveau:change", () => { remplirProfil(); afficherAler
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-aller-niveau]"); if (!b) return;
   appliquerNiveau(b.dataset.allerNiveau);
+  if (b.closest("#bloc-placements-debutant")) $('[data-pli="p-placements"]').open = true; // le détail demandé, replié sur téléphone
   if (!b.isConnected || estAffiche(b)) return;
   // Le bloc du bouton est remplacé par le suivant : le clavier passe à son premier champ
   const suite = [...document.querySelectorAll("#contenu :is(input, select, button, summary)")].find((x) => estAffiche(x) && b.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING);
