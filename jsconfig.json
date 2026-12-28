@@ -28,6 +28,7 @@
     "locatif.js",
     "anonymisation.js",
     "pension.js",
-    "sync.js"
+    "sync.js",
+    "projection.js"
   ]
 }
