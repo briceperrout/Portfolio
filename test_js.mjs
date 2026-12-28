@@ -1019,7 +1019,7 @@ for (const etat of ["quota gpt-6.1-sol préservé", "gpt-6.1-sol indisponible"])
   {
     const base = { age: 45, salaireNet: 5000, epargneMensuelle: 1500, depensesMensuelles: 3000, placements: { livretA: 20000, pea: 60000, assuranceVie: 90000, cto: 40000, per: 30000 }, verses: { cto: 20000, assuranceVie: 45000 } };
     const sans = projeterCentral(PLAN, { ...base, enfants: 0 }).decumulation, avec = projeterCentral(PLAN, { ...base, enfants: 2 }).decumulation;
-    verifier(sans.ordreEtape3 === "peaDabord" && Math.abs(sans.gainOrdreReel - 72944) < 100, `ordre sans héritier : gain de référence (${sans.ordreEtape3}, gain ${Math.round(sans.gainOrdreReel)})`);
+    verifier(sans.ordreEtape3 === "peaDabord" && Math.abs(sans.gainOrdreReel - 69982) < 100, `ordre sans héritier : gain de référence (${sans.ordreEtape3}, gain ${Math.round(sans.gainOrdreReel)})`);
     verifier(avec.ordreEtape3 === "peaDabord" && avec.gainOrdreReel >= -1 && avec.gainOrdreReel < sans.gainOrdreReel - 1000, `ordre avec enfants : écart mesuré après droits de succession (${Math.round(avec.gainOrdreReel)} < ${Math.round(sans.gainOrdreReel)})`);
   }
   // Registre final : même périmètre que `financier` (écart d'un an de revalorisation au plus), remis à l'échelle par droitsPlacementsFinaux
@@ -1073,7 +1073,7 @@ for (const etat of ["quota gpt-6.1-sol préservé", "gpt-6.1-sol indisponible"])
   const proche = (a, b, tol = 1e-6) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
   // 1. Inflation : valeurs de référence du central (capturées avant la modification), puis choc d'inflation égal au central
   // Références capturées avant que les frais d'entrée des SCPI soient comptés : comparées sans ces frais
-  const SANS_FRAIS = { ...PLAN, hypotheses: { ...H, fraisEntree: { scpi: 0 }, scpi: { delaiJouissanceMois: 0 } } };
+  const SANS_FRAIS = { ...PLAN, hypotheses: { ...H, rendements: { ...H.rendements, securite: 2, projet: 2 }, fraisEntree: { scpi: 0 }, scpi: { delaiJouissanceMois: 0 } } };
   const c0 = projeterCentral(SANS_FRAIS, p);
   egal([c0.central[10].financier, c0.central[25].financier], [153888.73495987811, 598616.0405694153], "inflation : central sans choc identique à l'ancien calcul (bit à bit)"); // à 25 ans, 615 209 → 598 616 : impôt des ventes de rééquilibrage déduit
   const serieCentrale = Array.from({ length: 45 }, (_, i) => centrale(BITCOIN_DEBUT + i));

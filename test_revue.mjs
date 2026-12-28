@@ -7,7 +7,7 @@ import { ventesFaites, analyser, comptesBloques, eur, mouvementsDuMois, normalis
 import { evaluerRetraite, contexteRetraite, parametresRetraite, projeterCentral, impotsReequilibrage } from "./projection.js";
 import { pensionAutomatique, planifierRetraits, estimerPension, pensionConjointNette } from "./pension.js";
 import { simulerSuccession } from "./succession.js";
-import { FISCALITE, PFU, enTaux, decomposerSalaire, foyerFiscal, impotBareme, pensionsApresImpot, revenuImposablePension } from "./fiscal.js";
+import { FISCALITE, PFU, TAUX_LIVRETS, enTaux, decomposerSalaire, foyerFiscal, impotBareme, pensionsApresImpot, revenuImposablePension } from "./fiscal.js";
 import { CLE_SUPPRESSIONS, appliquerInstantane, daterSuivi, fusionnerInstantanes } from "./sync.js";
 import { FICHES } from "./fiches.js";
 import { PROFIL_VIDE, validerProfil } from "./ui/commun.js";
@@ -338,4 +338,11 @@ test("rééquilibrage : un compte-titres vendu n'est pas vendu une deuxième foi
   assert.ok(avant.classes.bourse - apres.classes.bourse > 50000, "la première année vend plus que le compte-titres");
   // Le compte-titres parti, le gain restant est sur le PEA : l'impôt de sortie ne dépasse plus son taux
   assert.ok((100 * apres.impotPlacements) / apres.gains <= taux.pea + 0.01, `taux moyen ${(100 * apres.impotPlacements) / apres.gains} %`);
+});
+
+// ---------------------------------------------------------------- livrets au taux en vigueur
+test("plan : les livrets rapportent le taux du Livret A en vigueur", () => {
+  assert.equal(PLAN.hypotheses.rendements.securite, TAUX_LIVRETS.livretA);
+  assert.equal(PLAN.hypotheses.rendements.projet, TAUX_LIVRETS.livretA);
+  assert.ok(!JSON.stringify(FICHES).includes("2 % par an sur les livrets"), "fiche à jour");
 });
