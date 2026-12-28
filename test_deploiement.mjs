@@ -19,7 +19,7 @@ test("site construit : tout ce que le service worker met en cache est présent",
   for (const f of [...shell, "index.html", "service-worker.js", "manifest.json", "dvf/index.json"]) assert.ok(existsSync(join(dossier, f)), `${f} manque`);
 });
 test("site construit : ni secret, ni test, ni source serveur", () => {
-  const interdit = /(^|\/)(\.|test_|e2e_|CLAUDE|README|LICENSE|worker\.js$|serveur\.py|config-ia\.json|wrangler\.toml|prix-m2\.json|docs\/|outils\/|types\.d\.ts|jsconfig\.json)|\.(md|py|key|pem)$/;
+  const interdit = /(^|\/)(\.|test_|e2e_|CLAUDE|README|LICENSE|worker\.js$|serveur\.py|config-ia\.json|wrangler\.toml|prix-m2\.json|functions\/|docs\/|outils\/|types\.d\.ts|jsconfig\.json)|\.(md|py|key|pem)$/;
   assert.deepEqual(fichiers.filter((f) => interdit.test(f)), []);
 });
 test("site construit : les en-têtes de sécurité (_headers) sont publiés tels quels", () => {

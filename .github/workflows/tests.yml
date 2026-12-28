@@ -1,8 +1,17 @@
 name: Tests
 
+# Une fois par modification : la PR avant la fusion, puis main. Un nouvel envoi sur une PR arrête les tests du précédent.
 on:
   push:
+    branches: [main]
   pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 
 jobs:
   tests:
@@ -17,7 +26,7 @@ jobs:
           python-version: '3.12'
       - name: Syntaxe JavaScript
         run: |
-          for f in *.js *.mjs ui/*.js vues/*.js outils/*.mjs eval/*.mjs; do
+          for f in *.js *.mjs ui/*.js vues/*.js outils/*.mjs eval/*.mjs functions/api/*.js; do
             node --check "$f"
           done
       - name: Types JSDoc (modules marqués // @ts-check, voir jsconfig.json)
@@ -37,8 +46,7 @@ jobs:
 
   fumee:
     needs: tests
-    # Environnement figé (ubuntu-latest change de version sans prévenir) ;
-    # environnement figé, et un blocage échoue en 30 min au lieu de 6 h (la suite dure environ 16 min).
+    # Environnement figé (ubuntu-latest change de version sans prévenir), et un blocage échoue en 30 min au lieu de 6 h (la suite dure environ 10 min).
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

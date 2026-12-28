@@ -103,7 +103,7 @@ export const FICHES = [
       { titre: "D'où viennent les chiffres", points: [
         "Barèmes, taux et plafonds : loi de finances 2026 et LFSS 2026 (revenus 2025), réunis dans un seul fichier et revérifiés chaque année.",
         "Prix immobiliers : demandes de valeurs foncières (DVF). Pas de prix en Alsace-Moselle, à Mayotte ni dans les collectivités d'outre-mer (livre foncier).",
-        "Taux de change : taux de référence de la Banque centrale européenne.",
+        "Taux de change : taux du jour de la Banque centrale européenne, demandés seulement si tu saisis un compte en devise ; sans réseau, ceux du 17 novembre 2026.",
         "Rendements historiques 1970–2025 : séries annuelles dont les sources sont citées dans le bloc « Rejouer l'histoire réelle » de l'onglet Trajectoire.",
         "Données datées que le site ne peut pas vérifier seul (record du bitcoin, taux des livrets, tarifs des courtiers) : chacune porte sa date ; revérifie-les avant d'agir.",
       ] },

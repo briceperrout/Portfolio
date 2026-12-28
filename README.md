@@ -20,10 +20,10 @@ Plan Patrimoine est une application web installable qui chiffre les arbitrages d
 assurance-vie, PER, immobilier, retraite) avec les barèmes fiscaux français en vigueur. Ses données
 patrimoniales ne quittent jamais son navigateur.
 
-Démo en ligne : <https://briceperrout.github.io/Portfolio/> (c'est la version statique : tous les
-simulateurs fonctionnent, et l'assistant IA y répond en mode local, sans serveur).
-<!-- GIF de démonstration (15 s) : déposer le fichier dans docs/demo.gif, puis décommenter la ligne ci-dessous. 
-![Démonstration de Plan Patrimoine](docs/demo.gif) -->
+Le site : <https://plan-patrimoine.pages.dev> (tous les simulateurs fonctionnent, et l'assistant IA y
+répond en mode local, sans serveur).
+
+![Démonstration de Plan Patrimoine, sur le profil d'exemple](docs/demo.gif)
 
 > English summary. *Plan Patrimoine* is a local-first progressive web app for French savers: asset
 > allocation, French tax simulation (income tax, capital gains, inheritance), rental real estate,
@@ -82,8 +82,8 @@ violation se voie avant la production. Une limite assumée : `style-src` autoris
 puisque le CSS est écrit dans `index.html`.
 
 L'application n'a aucune dépendance d'exécution : ni `package.json`, ni `node_modules`, ni étape de
-build. On parle d'environ 21 700 lignes de JavaScript natif (hors tests). Le shell du service worker
-(49 fichiers : modules, HTML, icônes, polices) pèse 1,6 Mo non compressé.
+build. On parle d'environ 22 700 lignes de JavaScript natif (hors tests). Le shell du service worker
+(58 fichiers : modules, HTML, icônes, polices) pèse 2 Mo non compressé.
 
 La synchronisation est chiffrée de bout en bout, en AES-GCM 256 bits, avec une clé dérivée dans le
 navigateur par PBKDF2-SHA-256 (600 000 itérations). Le serveur ne stocke qu'un blob opaque, et le code
@@ -91,7 +91,7 @@ de synchro voyage dans le fragment d'URL, qui n'est jamais transmis.
 
 Avant tout appel à un LLM, l'anonymisation passe deux fois. Dans le navigateur, les montants deviennent
 des jetons `{Mn}` résolus localement. Puis `worker.js` et `serveur.py` réappliquent les mêmes règles en
-mode strict. Ces règles sont écrites une seule fois, dans `anonymisation.json`, et un corpus de 75 cas
+mode strict. Ces règles sont écrites une seule fois, dans `anonymisation.json`, et un corpus de 103 cas
 (fuites et phrases neutres) les rejoue en JS comme en Python. Leurs limites connues sont documentées.
 
 Les barèmes fiscaux sont figés par année (`fiscalite/2026.js`). Un outil compare deux millésimes
@@ -110,11 +110,11 @@ Côté Worker, le quota OpenAI est strict. Le Durable Object `QuotaIA` réserve 
 chaque appel puis régularise au réel. S'y ajoutent une limite de débit par réseau et un budget journalier
 par empreinte salée du réseau.
 
-Enfin, les tests : 4 156 vérifications automatisées (4 082 en JavaScript sur 14 suites, 74 en Python),
+Enfin, les tests : environ 4 500 vérifications en JavaScript (14 suites) et 74 tests en Python,
 plus un test de fumée dans un vrai navigateur (Playwright et axe-core : onglets par niveau, hors-ligne,
 import piégé, mobile en 375 px), lancé en CI dans Chromium et dans WebKit, le moteur de Safari.
-Mesurée par `node --test --experimental-test-coverage`, la couverture
-atteint environ 92 % des lignes (15 692 sur 17 041, tests et outils exclus) sur les modules que les
+Mesurée en décembre 2026 par `node --test --experimental-test-coverage`, la couverture
+atteint environ 92 % des lignes (tests et outils exclus) sur les modules que les
 tests chargent. Le moins couvert est `assistant.js` (45 %), dont l'interface passe par le test de
 fumée. `app.js` et `vues/` ne sont couverts que par ce test de fumée.
 
@@ -155,7 +155,7 @@ leurs sources et leurs dates de vérification.
 | Trajectoire Monte-Carlo | Projection long terme probabiliste, backtest sur les crises de 2000, 2008 et 2022, suivi face à la trajectoire de référence | `projection.js` |
 | Retraite publique | Estimation des droits (régime de base et complémentaire), âge de départ, trimestres, décote ou surcote | `pension.js` |
 | Épargne salariale | Barèmes d'abondement PEE et PERECO des grandes entreprises, offres d'actions, primes | `entreprises.js` |
-| Calendrier patrimonial | Échéancier des rendez-vous financiers et fiscaux, export `.csv` | `calendrier.js` |
+| Calendrier patrimonial | Échéancier des rendez-vous financiers et fiscaux, export vers un agenda (`.ics`) ou `.csv` | `calendrier.js` |
 | Bilan | Bilan patrimonial imprimable ou exportable en HTML | `recap.js` |
 | Base pédagogique | Fiches thématiques sourcées et datées, infobulles automatiques du lexique financier | `fiches.js`, `lexique.js` |
 | Confort | Thème clair ou sombre, mode discrétion (`Alt+H`, `⌥+H` sur Mac), export et import de vos données (`.json`) | `app.js`, `index.html` |
@@ -208,6 +208,7 @@ Portfolio_Project/
 ├── assistant.js · anonymisation.js · anonymisation.json  # Assistant, anonymisation (règles uniques)
 ├── sync.js               # Synchronisation chiffrée de bout en bout (WebCrypto)
 ├── serveur.py · worker.js · config-ia.json               # Serveur local et Worker Cloudflare, routage des modèles
+├── functions/api/taux.js # Taux de change du jour (BCE), seule route serveur du site public
 ├── wrangler.toml · _headers · .assetsignore              # Déploiement, CSP, fichiers jamais publiés
 ├── test_*.mjs · test_routage.py · e2e_fumee.mjs · outils/ # Tests et scripts de maintenance (non publiés)
 └── docs/adr/             # Décisions d'architecture
@@ -283,22 +284,21 @@ alors en mode local. Les prix immobiliers (`dvf/`) sont mis en cache départemen
 > la CI vérifie les empreintes. Une page reçoit toujours une seule version du site : la nouvelle est
 > téléchargée en entier, vérifiée, puis proposée par le bandeau « Recharger ».
 
-### Production et démonstration (gratuit)
+### Production (gratuit)
 
-`main` est publié à deux adresses, sans attendre les tests :
+`main` est publié sur Cloudflare Pages : <https://plan-patrimoine.pages.dev>. C'est la seule adresse à donner.
+L'ancienne, <https://briceperrout.github.io/Portfolio/>, reste ouverte pour que chacun puisse y récupérer ses
+données : un bandeau y propose l'export et la nouvelle adresse.
 
-| Site | Pour qui |
-|---|---|
-| Cloudflare Pages | tout le monde : l'application à installer sur son téléphone |
-| GitHub Pages, <https://briceperrout.github.io/Portfolio/> | la démonstration |
-
-Une modification part d'une branche et arrive dans `main` par une PR. Ne fusionner qu'une PR dont les tests
-GitHub sont réussis. Cloudflare Pages prépare aussi un aperçu de chaque PR.
+Une modification part d'une branche et arrive dans `main` par une PR. `main` est protégée : GitHub refuse la
+fusion tant que les tests (`tests`, `fumee`, `fumee-webkit`) ne sont pas réussis. Cloudflare Pages prépare
+aussi un aperçu de chaque PR.
 
 `node outils/construire-site.mjs` prépare `site/` avec les seuls fichiers que l'application charge : ni
 tests, ni sources serveur, ni secrets. Première mise en place : dans Cloudflare Pages, relier le dépôt,
 choisir la branche `main`, la commande `node outils/construire-site.mjs` et le dossier `site`. C'est un site
-statique : l'assistant y répond en mode local et la synchronisation n'y est pas disponible.
+statique, avec une seule fonction (`functions/api/taux.js`, les taux de change du jour) : l'assistant y répond
+en mode local et la synchronisation n'y est pas disponible.
 
 Les données restent dans le navigateur, séparément pour chaque adresse. Pour passer d'un site à l'autre :
 exporter ses données sur le premier, puis les importer sur le second.

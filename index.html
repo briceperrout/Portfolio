@@ -174,7 +174,8 @@ nav.onglets a:focus-visible, button:focus-visible, input:focus-visible, select:f
 .liste-priorite-credits { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
 .res-arbitrage-credit { display: grid; gap: 6px; margin-top: 8px; }
 .res-arbitrage-credit .verdict-credit { font-weight: 600; }
-.champ:has(input[type="month"]) { grid-template-columns: minmax(0, 1fr) 150px; }
+.champ:has(input[type="month"]) { grid-template-columns: minmax(0, 1fr) 168px; }
+@media (max-width: 480px) { .champ:has(input[type="month"]) { grid-template-columns: minmax(0, 1fr); gap: 4px; } } /* « septembre 2022 » en entier */
 .champ input[type="month"] { min-width: 0; width: 100%; box-sizing: border-box; }
 .champ input[readonly] { color: var(--muted); cursor: default; }
 .champs .ligne-pd { display: grid; gap: 4px; }
