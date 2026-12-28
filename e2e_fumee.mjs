@@ -1581,6 +1581,58 @@ try {
     await ctx.close();
   }
 
+  // Deux appareils : « Mon plan » suit, et un profil modifié des deux côtés garde ses deux versions
+  {
+    const c = "synchro : deux appareils";
+    const ouvrir = async (niveau, donnees) => {
+      const { ctx, page } = await nouvellePage(browser, niveau, c, null, donnees);
+      await page.goto(`${BASE}/#mon-profil`, { waitUntil: "load" });
+      await page.waitForSelector("#bloc-synchro button", { state: "visible" });
+      const synchroniser = async () => { await page.click("#lien-profil"); await page.click("#btn-sync-maintenant"); await attendre(page, () => /Synchronisé|impossible|Trop|Limite|Serveur/.test(document.querySelector("#msg-synchro")?.textContent || "")); };
+      const changerAge = async (age) => { await page.fill('[data-p="age"]', String(age)); await page.dispatchEvent('[data-p="age"]', "change"); await pause(1600); };
+      return { ctx, page, synchroniser, changerAge };
+    };
+    const A = await ouvrir("avance", { "local-profils": { e2e: { nom: "Alice", profil: { age: 40, ageSaisiLe: new Date().toISOString().slice(0, 7) }, majLe: "2026-11-01T00:00:00Z" } }, "profil-courant": { col: "profils", id: "e2e" } });
+    await A.page.click("#btn-sync-activer");
+    await A.page.waitForSelector("#sync-lien-copie");
+    const lien = await A.page.inputValue("#sync-lien-copie");
+    await A.page.click("#lien-plan");
+    await A.page.click("#btn-deplier-plan");
+    await A.page.fill("#rd-bourse", "4.2");
+    await A.page.dispatchEvent("#rd-bourse", "change");
+    await A.page.click("#btn-enregistrer");
+    await A.synchroniser();
+    const B = await ouvrir("intermediaire", {});
+    await B.page.fill("#sync-lien", lien);
+    await B.page.click("#btn-sync-rejoindre");
+    const rendement = () => B.page.evaluate(async () => (await import(new URL("ui/commun.js", document.baseURI).href)).etat.brouillon.hypotheses.rendements.bourse);
+    await B.page.waitForSelector("#btn-sync-maintenant");
+    await pause(500);
+    verifier((await rendement()) === 4.2, c, `le plan de l'autre appareil est repris et appliqué (${await rendement()})`);
+    await B.page.selectOption("#sel-profil", "profils:e2e");
+    await A.changerAge(41);
+    await B.changerAge(42);
+    await A.synchroniser();
+    await B.synchroniser();
+    const avis = (await B.page.isVisible("#avis-synchro")) ? await B.page.innerText("#avis-synchro") : "";
+    verifier(/sur deux appareils/.test(avis) && /Alice \(copie du \d\d\/\d\d\)/.test(avis), c, `conflit annoncé (« ${avis} »)`);
+    await controlerAxe(B.page, `${c} / conflit`);
+    await A.synchroniser();
+    for (const [nom, X] of [["A", A], ["B", B]]) {
+      const noms = (await X.page.locator("#sel-profil option").allInnerTexts()).filter((t) => /Alice/.test(t));
+      const age = await X.page.inputValue('[data-p="age"]');
+      verifier(noms.length === 2 && age === "42", c, `appareil ${nom} : deux versions, la plus récente ouverte (${JSON.stringify(noms)}, ${age} ans)`);
+    }
+    await B.page.click("#btn-sync-avis");
+    verifier(!(await B.page.isVisible("#avis-synchro")), c, "avis masqué une fois lu");
+    await B.synchroniser();
+    verifier(!(await B.page.isVisible("#avis-synchro")), c, "avis non répété à la synchronisation suivante");
+    const code = lien.split("#sync=")[1];
+    await A.page.evaluate(async (k) => { const m = await import(new URL("sync.js", document.baseURI).href); await m.effacerDistant(k); }, code);
+    await A.ctx.close();
+    await B.ctx.close();
+  }
+
   // Synchro avec PIN (audit 4.7) : le PIN n'est jamais écrit dans localStorage ; la clé dérivée, non exportable et gardée
   // dans IndexedDB, suffit après un rechargement ; un ancien réglage { code, pin } perd son PIN à la première synchro réussie
   {

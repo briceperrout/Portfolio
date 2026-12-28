@@ -1,12 +1,13 @@
 // Synchronisation multi-appareils (chiffrée de bout en bout, voir sync.js) : bloc « Synchronisation » du Profil et envois automatiques.
 // Aucun effet de bord au niveau du module : réglage lu, crochet d'écriture et écouteurs posés par monterSynchro(), appelée une fois par app.js.
-import { genererCode, extraireCode, formaterCode, creerLien, estCleSynchronisable, synchroniser, effacerDistant, oublierCles, deriverCle, identifiant } from "../sync.js";
-import { $, memo, etat, crochets, proches, echapper, icone } from "./commun.js";
-import { chargerLocal } from "./proches.js";
-import { rendreVue } from "../app.js";
+import { genererCode, extraireCode, formaterCode, creerLien, estCleSynchronisable, CLE_PLAN, synchroniser, effacerDistant, oublierCles, deriverCle, identifiant } from "../sync.js";
+import { $, memo, etat, crochets, proches, echapper, icone, confirmer } from "./commun.js";
+import { chargerLocal, profilModifie, sauverProfilCourant } from "./proches.js";
+import { rendreVue, rechargerPlan } from "../app.js";
 // ---------------------------------------------------------------- synchronisation multi-appareils (chiffrée de bout en bout, voir sync.js)
-// Le navigateur chiffre profils, relevés de suivi et scénarios avant l'envoi (AES-GCM) : le serveur ne stocke qu'un blob illisible.
-// Réglage de cet appareil (jamais synchronisé) : « sync-config » = { code, avecPin, rev, modifieLe, derniere }. Le PIN n'y est
+// Le navigateur chiffre profils, relevés de suivi, scénarios et plan personnalisé avant l'envoi (AES-GCM) : le serveur ne stocke qu'un blob illisible.
+// Réglage de cet appareil (jamais synchronisé) : « sync-config » = { code, avecPin, rev, modifieLe, derniere, connus, avis }
+// (connus : version de chaque fiche à la dernière synchro ; avis : conflit à lire, gardé jusqu'à « J'ai compris »). Le PIN n'y est
 // jamais écrit : la clé AES du groupe (dérivée du code, du PIN et du sel, non exportable) est gardée dans IndexedDB, utilisable
 // par la page mais jamais lisible en clair, même par un script injecté. Sans IndexedDB (navigation privée…), elle reste en
 // mémoire et le PIN est redemandé à chaque ouverture. Ancien format { code, pin } : PIN gardé jusqu'à la prochaine synchro réussie.
@@ -85,7 +86,8 @@ async function lancerSync(manuel, options = {}) {
     if (avecPin && !SYNC.cle && SYNC.cleLue !== code) { SYNC.cleLue = code; SYNC.cle = await lireCleSync(code); }
     if (pinAttendu()) { SYNC.derniereErreur = "pin_requis"; messageSync(ERREURS_SYNC.pin_requis); return false; } // aucun appel réseau sans clé
     messageSync("Synchronisation…");
-    const r = await synchroniser({ code, pin: avecPin ? SYNC.pinSession : "", modifieLe, cle: avecPin ? SYNC.cle : null }, localStorage, options);
+    if (profilModifie()) await sauverProfilCourant(); // saisie pas encore enregistrée : comparée à l'autre version au lieu de l'écraser ensuite
+    const r = await synchroniser({ code, pin: avecPin ? SYNC.pinSession : "", modifieLe, cle: avecPin ? SYNC.cle : null, connus: SYNC.cfg.connus, depuis: SYNC.cfg.derniere ?? "" }, localStorage, options);
     // Clé obtenue ou renouvelée (ou, groupe encore vide, tirée ici avec un sel neuf) : gardée, le PIN est oublié
     const nouvelleCle = r.cle ?? (SYNC.cle ? null : typeof SYNC.pinSession === "string" ? await deriverCle(code, SYNC.pinSession) : null);
     if (avecPin && nouvelleCle && nouvelleCle !== SYNC.cle) {
@@ -94,7 +96,9 @@ async function lancerSync(manuel, options = {}) {
     }
     if (SYNC.cle) SYNC.pinSession = null;
     const { pin: _ancien, ...cfg } = SYNC.cfg; // ancien format : le PIN en clair disparaît à la première synchro réussie
-    enregistrerCfgSync({ ...cfg, rev: r.rev, modifieLe: r.majLe || cfg.modifieLe, derniere: new Date().toISOString() });
+    enregistrerCfgSync({ ...cfg, rev: r.rev, modifieLe: r.majLe || cfg.modifieLe, derniere: new Date().toISOString(), connus: r.connus, ...(r.conflits.length ? { avis: [...(SYNC.cfg.avis ?? []), ...r.conflits.map((c) => c.copie)] } : {}) });
+    if (r.cles.includes(CLE_PLAN)) { rechargerPlan(); confirmer("Plan mis à jour depuis un autre appareil"); }
+    if (r.conflits.length) confirmer("Ce profil a été modifié sur deux appareils. Les deux versions sont gardées.");
     if (r.changeLocal && proches.mode === "local") chargerLocal(); // fiches mises à jour depuis un autre appareil
     messageSync(r.rev === 0
       ? "Synchronisation active. Aucune donnée enregistrée pour l'instant : crée un profil (« Nouveau proche ») pour qu'il soit envoyé."
@@ -126,7 +130,9 @@ function rendreSynchro() {
     <div class="ligne-actions"><input class="texte" id="sync-pin3" type="password" autocomplete="off" maxlength="64" placeholder="PIN" aria-label="PIN de synchronisation" aria-describedby="note-sync-pin" style="max-width:150px"><button type="button" class="principal" id="btn-sync-deverrouiller">Déverrouiller</button></div>
     <p class="note" id="note-sync-pin" style="margin:6px 0 10px">Le PIN n'est jamais enregistré : cet appareil garde seulement une clé qui en est dérivée, et la redemande si elle a été perdue ou si le groupe a été recréé.</p>` : "";
   const volatile = SYNC.cleVolatile ? `<p class="note" style="margin:0 0 6px">Ce navigateur ne peut pas garder la clé (stockage IndexedDB indisponible) : ton PIN sera redemandé à chaque ouverture.</p>` : "";
-  zone.innerHTML = `
+  const n = c.avis?.length ?? 0;
+  const avis = n ? `<p class="small" id="avis-synchro" style="margin:0 0 8px">⚠︎ ${n > 1 ? `${n} profils ont été modifiés` : "Un profil a été modifié"} sur deux appareils. Les deux versions sont gardées : la plus ancienne s'appelle ${c.avis.map((x) => `« ${echapper(x)} »`).join(", ")}. Compare-les, puis supprime celle dont tu n'as plus besoin. <button type="button" class="lien" id="btn-sync-avis">J'ai compris</button></p>` : "";
+  zone.innerHTML = `${avis}
     <p class="small" style="margin:0 0 6px">✓ Synchronisation <b>active</b> sur cet appareil${c.derniere ? ` · dernière ${quandFR(c.derniere)}` : ""}${c.avecPin ? " · PIN requis sur les autres appareils" : ""}.</p>${verrou}${volatile}
     <div class="ligne-actions"><input class="texte" id="sync-lien-copie" type="text" readonly value="${echapper(lien)}" aria-label="Lien de synchronisation"><button type="button" id="btn-sync-copier">${icone("copier")} Copier le lien</button></div>
     <p class="note" style="margin:6px 0 10px">Ouvre ce lien sur ton autre appareil. Il donne accès à tes données : ne l'envoie qu'à toi-même (message à soi, gestionnaire de mots de passe). Code à saisir à la main : <b class="num">${echapper(formaterCode(c.code))}</b></p>
@@ -210,6 +216,7 @@ export function monterSynchro() {
     if (id === "btn-sync-activer") await activerSync();
     else if (id === "btn-sync-rejoindre") await rejoindreSync();
     else if (id === "btn-sync-maintenant") await lancerSync(true);
+    else if (id === "btn-sync-avis") { const { avis: _lu, ...cfg } = SYNC.cfg; enregistrerCfgSync(cfg); rendreSynchro(); $("#btn-sync-maintenant")?.focus(); }
     else if (id === "btn-sync-deverrouiller") await deverrouillerSync();
     else if (id === "btn-sync-copier") {
       const ok = await copierTexte($("#sync-lien-copie").value, $("#sync-lien-copie"));

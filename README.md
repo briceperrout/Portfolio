@@ -322,8 +322,9 @@ on peut ajouter `TURNSTILE_SECRET_KEY` (`wrangler secret put`) et, si le site et
 domaines distincts, `ALLOWED_ORIGIN` dans `wrangler.toml`.
 
 La synchronisation entre appareils est facultative. Elle se règle dans le panneau « Synchroniser mes
-appareils » (onglet Mon profil). Les profils enregistrés, les relevés de suivi et les scénarios sont
-chiffrés dans le navigateur (AES-GCM 256 bits, clé dérivée par PBKDF2 de `code + PIN`) avant l'envoi.
+appareils » (onglet Mon profil). Les profils enregistrés, les relevés de suivi, les scénarios et les
+réglages de « Mon plan » sont chiffrés dans le navigateur (AES-GCM 256 bits, clé dérivée par PBKDF2 de
+`code + PIN`) avant l'envoi.
 Le serveur ne stocke donc qu'un blob illisible, rangé sous un hash du code. Le lien `…/#sync=CODE` met
 le code dans le fragment d'URL, qui n'est jamais transmis au serveur et disparaît de la barre
 d'adresse à l'ouverture. Pour l'activer en production :

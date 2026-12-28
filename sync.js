@@ -134,9 +134,10 @@ export async function dechiffrer(enveloppe, code, pin = "", { cle: cleFournie } 
 }
 
 // ---------------------------------------------------------------- instantané des données locales
-/** Seules ces clés partent sur le serveur : profils et situations enregistrés (relevés de suivi inclus), scénarios, et traces de suppression (identifiant et date). Jamais le thème, le brouillon, ni les réglages d'un appareil. */
+/** Seules ces clés partent sur le serveur : profils et situations enregistrés (relevés de suivi inclus), scénarios, plan personnalisé, et traces de suppression (identifiant et date). Jamais le thème, le brouillon, ni les réglages d'un appareil. */
 export const CLE_SUPPRESSIONS = "local-supprimes"; // { "profils:id" | "scenario:<profil>:<date>": { majLe } }
-export const estCleSynchronisable = (k) => k === CLE_SUPPRESSIONS || k === "local-profils" || k === "local-situations" || /^scenarios:/.test(k);
+export const CLE_PLAN = "planLocal"; // { plan, majLe } ; plan vaut null après un retour au plan par défaut
+export const estCleSynchronisable = (k) => k === CLE_SUPPRESSIONS || k === CLE_PLAN || k === "local-profils" || k === "local-situations" || /^scenarios:/.test(k);
 
 const lireJSON = (stockage, k) => { try { return JSON.parse(stockage.getItem(k)); } catch { return null; } };
 const IDS_INTERDITS = new Set(["__proto__", "constructor", "prototype"]);
@@ -159,7 +160,10 @@ export function assainirInstantane(inst) {
   const donnees = {};
   for (const [k, v] of Object.entries(inst.donnees)) {
     if (!estCleSynchronisable(k) || v === null || typeof v !== "object") continue;
-    if (k.startsWith("local-")) {
+    if (k === CLE_PLAN) {
+      // Forme seulement : les valeurs passent par validerPlan (ui/commun.js) à la lecture
+      if (typeof v.majLe === "string" && (v.plan === null || (typeof v.plan === "object" && !Array.isArray(v.plan)))) donnees[k] = { plan: v.plan, majLe: v.majLe };
+    } else if (k.startsWith("local-")) {
       if (Array.isArray(v)) continue;
       donnees[k] = Object.fromEntries(Object.entries(v).filter(([id, d]) => !IDS_INTERDITS.has(id) && d && typeof d === "object" && !Array.isArray(d)));
     } else if (Array.isArray(v)) donnees[k] = v;
@@ -202,14 +206,30 @@ function fusionnerFiches(x, y) {
   return suivi ? { ...recent, suivi } : recent;
 }
 
+// Contenu d'une fiche hors relevés (réunis à part) et hors date
+const contenu = ({ suivi: _suivi, majLe: _majLe, ...reste }) => stable(reste);
+/** Version commune de chaque fiche { "profils:id": majLe } : gardée après une synchronisation pour reconnaître un conflit à la suivante. */
+const versions = (donnees) => Object.fromEntries(["profils", "situations"].flatMap((type) => Object.entries(donnees[`local-${type}`] ?? {}).map(([id, f]) => [`${type}:${id}`, date(f.majLe)])));
+// Copie de la version perdante. Identifiant, nom et date s'en déduisent : deux appareils qui règlent le même conflit créent la même copie.
+function copieDe(id, perdante) {
+  const d = new Date(perdante.majLe), jour = Number.isNaN(d.getTime()) ? "" : ` du ${d.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", timeZone: "Europe/Paris" })}`;
+  return { id: `${id}-copie-${date(perdante.majLe).replace(/\D/g, "")}`, fiche: { ...perdante, nom: `${perdante.nom ?? "Sans nom"} (copie${jour})` } };
+}
+
 /**
- * Fusion de deux instantanés (aucune donnée n'est perdue, sauf conflit sur une même fiche) :
+ * Fusion de deux instantanés (aucune donnée n'est perdue) :
  *  - profils / situations : union par identifiant ; sur une même fiche, la plus récente (`majLe`) l'emporte, et les relevés
  *    de suivi des deux côtés sont réunis (voir fusionnerSuivi) ;
+ *  - fiche modifiée des deux côtés depuis la dernière synchronisation : l'autre version est gardée sous « Nom (copie du 28/12) »
+ *    et signalée dans `conflits`. La version commune est lue dans `connus` (voir versions), à défaut déduite de `depuis`, date de
+ *    la dernière synchronisation de cet appareil ; sans l'un ni l'autre (groupe rejoint), la plus récente l'emporte sans copie ;
+ *  - plan personnalisé : le dernier enregistré l'emporte ;
  *  - scénarios : union, un scénario étant reconnu à sa date ;
  *  - suppressions : une trace datée (CLE_SUPPRESSIONS) retire l'élément partout, sauf s'il a été modifié depuis.
  */
-export function fusionnerInstantanes(local, distant) {
+export function fusionnerInstantanes(local, distant, { depuis = "", connus = {} } = {}) {
+  /** @type {{ id: string, nom: string, copie: string }[]} */
+  const conflits = [];
   const L = assainirInstantane(local), D = assainirInstantane(distant);
   const donnees = {};
   for (const k of new Set([...Object.keys(L.donnees), ...Object.keys(D.donnees)])) {
@@ -220,9 +240,17 @@ export function fusionnerInstantanes(local, distant) {
       for (const id of new Set([...Object.keys(a), ...Object.keys(b)])) {
         const x = a[id], y = b[id];
         r[id] = x === undefined ? y : y === undefined ? x : k === CLE_SUPPRESSIONS ? plusRecent(x, y) : fusionnerFiches(x, y);
+        if (x === undefined || y === undefined || k === CLE_SUPPRESSIONS || contenu(x) === contenu(y)) continue;
+        const commune = connus?.[`${k.slice(6)}:${id}`];
+        const changee = (f) => (commune !== undefined ? date(f.majLe) !== commune : !!depuis && date(f.majLe) > depuis);
+        if (!changee(x) || !changee(y)) continue;
+        const copie = copieDe(id, plusRecent(x, y) === x ? y : x);
+        r[copie.id] ??= copie.fiche;
+        if (!Object.hasOwn(a, copie.id)) conflits.push({ id: copie.id, nom: plusRecent(x, y).nom ?? "Sans nom", copie: copie.fiche.nom });
       }
       donnees[k] = r;
-    } else {
+    } else if (k === CLE_PLAN) donnees[k] = plusRecent(a, b);
+    else {
       const parDate = new Map([...b, ...a].map((s) => [s?.date ?? stable(s), s]));
       donnees[k] = [...parDate.values()].sort((s, t) => date(s?.date).localeCompare(date(t?.date)));
     }
@@ -233,6 +261,7 @@ export function fusionnerInstantanes(local, distant) {
     instantane,
     changeLocal: stable(instantane.donnees) !== stable(L.donnees),
     changeDistant: stable(instantane.donnees) !== stable(D.donnees),
+    conflits: conflits.filter((c) => ["local-profils", "local-situations"].some((k) => donnees[k]?.[c.id])), // copie supprimée ailleurs : rien à annoncer
   };
 }
 
@@ -306,14 +335,16 @@ export async function effacerDistant(code, { fetch: f = globalThis.fetch, base =
 
 /**
  * Un cycle complet : lire le distant, fusionner avec le local, appliquer en local, republier si besoin.
- * `config` : { code, pin, modifieLe, cle } — modifieLe = date de la dernière modification locale (départage les scénarios) ;
+ * `config` : { code, pin, modifieLe, cle, connus, depuis } — modifieLe = date de la dernière modification locale (départage les scénarios) ;
+ * connus et depuis = `connus` rendu par la synchronisation précédente et sa date (conflits, voir fusionnerInstantanes) ;
  * cle = { sel, iter, key } (de `deriverCle` ou d'un cycle précédent) : utilisée telle quelle si elle correspond au sel du
  * groupe (ou pour le créer). `pin: null` = PIN inconnu : sans clé utilisable, « pin_requis » est levée avant tout déchiffrement.
  * `options` : { fetch, base, sansCreation } — sansCreation (rejoindre) lève « introuvable » plutôt que de créer le groupe.
- * Retourne { rev, changeLocal, publie, cles, majLe, cle } (cle : clé du groupe, null tant que rien n'est publié) ;
+ * Retourne { rev, changeLocal, publie, cles, majLe, cle, connus, conflits } (cle : clé du groupe, null tant que rien n'est publié) ;
  * lève ErreurSync (reseau, code_ou_pin_incorrect, pin_requis, conflit, taille_excessive…).
  */
-export async function synchroniser({ code, pin = "", modifieLe = "", cle = null }, stockage, options = {}) {
+export async function synchroniser({ code, pin = "", modifieLe = "", cle = null, connus = undefined, depuis = "" }, stockage, options = {}) {
+  const conflits = new Map(), modifiees = new Set(); // cumulés d'une tentative à l'autre
   const pinConnu = typeof pin === "string";
   const cleValable = (sel, iter) => !!cle?.key && cle.sel === sel && cle.iter === iter;
   for (let tentative = 0; tentative < 3; tentative++) {
@@ -326,7 +357,8 @@ export async function synchroniser({ code, pin = "", modifieLe = "", cle = null 
       else if (pinConnu) groupe = await deriverCle(code, pin, { sel: env.sel, iterations: env.iter });
       else throw new ErreurSync("pin_requis"); // clé absente, ou groupe recréé ailleurs avec un autre sel
       const distant = await dechiffrer(env, code, pin, { cle: groupe.key });
-      fusion = fusionnerInstantanes(local, distant);
+      fusion = fusionnerInstantanes(local, distant, { depuis, connus });
+      for (const c of fusion.conflits) conflits.set(c.id, c);
       revDistante = Number.isInteger(env.rev) ? env.rev : 0;
     } else if (options.sansCreation) throw new ErreurSync("introuvable", 404); // rejoindre un groupe : jamais de création implicite
     else {
@@ -334,13 +366,14 @@ export async function synchroniser({ code, pin = "", modifieLe = "", cle = null 
       else if (!pinConnu) throw new ErreurSync("pin_requis");
       fusion = { instantane: local, changeLocal: false, changeDistant: Object.keys(local.donnees).length > 0 };
     }
-    const cles = fusion.changeLocal ? appliquerInstantane(stockage, fusion.instantane) : [];
-    if (!fusion.changeDistant) return { rev: revDistante, changeLocal: cles.length > 0, publie: false, cles, majLe: fusion.instantane.majLe, cle: groupe };
+    if (fusion.changeLocal) for (const k of appliquerInstantane(stockage, fusion.instantane)) modifiees.add(k);
+    const bilan = () => ({ changeLocal: modifiees.size > 0, cles: [...modifiees], majLe: fusion.instantane.majLe, cle: groupe, connus: versions(fusion.instantane.donnees), conflits: [...conflits.values()] });
+    if (!fusion.changeDistant) return { rev: revDistante, publie: false, ...bilan() };
     groupe ??= await deriverCle(code, pin);
     const nouvelle = { ...(await chiffrer(fusion.instantane, code, pin, { sel: groupe.sel, iterations: groupe.iter, cle: groupe.key })), rev: revDistante + 1 };
     try {
       await ecrireDistant(code, nouvelle, options);
-      return { rev: nouvelle.rev, changeLocal: cles.length > 0, publie: true, cles, majLe: fusion.instantane.majLe, cle: groupe };
+      return { rev: nouvelle.rev, publie: true, ...bilan() };
     } catch (e) {
       if (e.code !== "conflit") throw e; // un autre appareil a écrit entre la lecture et l'écriture : on relit et on fusionne
     }
