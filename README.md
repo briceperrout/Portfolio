@@ -110,7 +110,7 @@ Côté Worker, le quota OpenAI est strict. Le Durable Object `QuotaIA` réserve 
 chaque appel puis régularise au réel. S'y ajoutent une limite de débit par réseau et un budget journalier
 par empreinte salée du réseau.
 
-Enfin, les tests : 4 152 vérifications automatisées (4 078 en JavaScript sur 13 suites, 74 en Python),
+Enfin, les tests : 4 156 vérifications automatisées (4 082 en JavaScript sur 14 suites, 74 en Python),
 plus un test de fumée dans un vrai navigateur (Playwright et axe-core : onglets par niveau, hors-ligne,
 import piégé, mobile en 375 px), lancé en CI dans Chromium et dans WebKit, le moteur de Safari.
 Mesurée par `node --test --experimental-test-coverage`, la couverture
@@ -264,6 +264,25 @@ alors en mode local. Les prix immobiliers (`dvf/`) sont mis en cache départemen
 > `service-worker.js` (ne les modifiez jamais à la main). L'ancien cache est purgé à l'activation, et
 > la CI vérifie les empreintes. Une page reçoit toujours une seule version du site : la nouvelle est
 > téléchargée en entier, vérifiée, puis proposée par le bandeau « Recharger ».
+
+### Production et développement (gratuit)
+
+| Branche | Site | Pour qui |
+|---|---|---|
+| `main` | Render, décrit par `render.yaml` | tout le monde : l'application à installer sur son téléphone |
+| `dev` | GitHub Pages, <https://briceperrout.github.io/Portfolio/> | essais avant publication |
+
+Une modification part d'une branche, arrive dans `dev` par une PR, se vérifie sur GitHub Pages, puis passe
+en production par une PR de `dev` vers `main`. Render ne publie qu'une fois les tests GitHub réussis
+(`autoDeployTrigger: checksPass`).
+
+`node outils/construire-site.mjs` prépare `site/` avec les seuls fichiers que l'application charge : ni
+tests, ni sources serveur, ni secrets. Première mise en place : sur Render, « New » puis « Blueprint »,
+choisir le dépôt et valider. C'est un site statique : il ne se met pas en veille, l'assistant y répond en
+mode local et la synchronisation n'y est pas disponible.
+
+Les données restent dans le navigateur, séparément pour chaque adresse. Pour passer d'un site à l'autre :
+exporter ses données sur le premier, puis les importer sur le second.
 
 ### Déploiement permanent (Cloudflare) et synchronisation
 
