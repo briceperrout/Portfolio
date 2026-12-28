@@ -1141,9 +1141,11 @@ try {
       const { estAffiche } = await import("./ui/commun.js"), d = document.createElement("details");
       d.innerHTML = "<summary>Titre</summary><button>Dedans</button>"; document.querySelector("#contenu").append(d);
       const b = d.querySelector("button"), ferme = estAffiche(b), titre = estAffiche(d.firstChild); d.open = true;
-      const r = [ferme, titre, estAffiche(b)].join(); d.remove(); return r;
+      const ouvert = estAffiche(b), dehors = document.createElement("details");
+      dehors.innerHTML = "<summary>Dehors</summary>"; d.replaceWith(dehors); dehors.append(d); // section ouverte dans une section repliée
+      const r = [ferme, titre, ouvert, estAffiche(b)].join(); dehors.remove(); return r;
     });
-    if (WEBKIT || !ancien) verifier(plie === "false,true,true", c, `champ d'une section repliée : caché, puis affiché une fois ouverte (${plie})`);
+    verifier(plie === "false,true,true,false", c, `champ d'une section repliée : caché, puis affiché une fois ouverte, sauf dans une autre repliée (${plie})`);
     // Taille du texte des champs : sous 16 px, un iPhone agrandit la page dès qu'on touche le champ
     for (const h of ["mon-profil", "reequilibrage", "trajectoire", "retraite", "transmission", "suivi", "mon-plan"]) {
       await page.evaluate((x) => { location.hash = x; }, h); await pause(700); await attendre(page, () => !document.querySelector('[aria-busy="true"]'), null, { timeout: 15000 });

@@ -11,11 +11,19 @@ export { echapper } from "../utilitaires.js";
 export const etat = {};
 
 export const $ = (s) => document.querySelector(s);
+/** Dans une section repliée (à n'importe quel niveau), hors de son titre ? @param {Element} el */
+function dansSectionRepliee(el) {
+  for (let d = el.parentElement?.closest("details"); d; d = d.parentElement?.closest("details")) {
+    if (!d.open && !d.querySelector(":scope > summary")?.contains(el)) return true;
+  }
+  return false;
+}
 /**
- * L'élément est-il affiché ? Deux réponses à croiser : dans une section repliée, Chrome donne encore une place à ses éléments, et
- * Safari 18 les dit visibles (il leur donnerait même le focus). checkVisibility n'existe qu'à partir de Safari 17.4. @param {Element} el
+ * L'élément est-il affiché ? Trois réponses à croiser : dans une section repliée, Chrome et Safari 18.4 donnent encore une place à
+ * ses éléments, et Safari 18 les dit visibles (il leur donnerait même le focus). checkVisibility n'existe qu'à partir de Safari 17.4.
+ * @param {Element} el
  */
-export const estAffiche = (el) => el.getClientRects().length > 0 && (!el.checkVisibility || el.checkVisibility());
+export const estAffiche = (el) => el.getClientRects().length > 0 && !dansSectionRepliee(el) && (!el.checkVisibility || el.checkVisibility());
 export const clone = (x) => JSON.parse(JSON.stringify(x));
 export const lire = (o, chemin) => chemin.split(".").reduce((a, k) => (a == null ? undefined : a[k]), o);
 export function ecrire(o, chemin, v) {
