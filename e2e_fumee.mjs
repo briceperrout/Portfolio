@@ -1003,6 +1003,30 @@ try {
     await ctx.close();
   }
 
+  // Le résultat du profil arrive deux secondes après une saisie : s'il change de hauteur, tout le formulaire glisse sous le doigt.
+  // Chrome compense ce glissement, Safari non : on mesure donc la hauteur du bandeau, pas la position des champs.
+  for (const [taille, viewport] of [["grand écran", undefined], ["375 px", { width: 375, height: 812 }]]) {
+    const c = `Bandeau du résultat (${taille})`;
+    const { ctx, page } = await nouvellePage(browser, "intermediaire", c, viewport);
+    await page.goto(`${BASE}/#mon-profil`, { waitUntil: "load" });
+    await page.waitForSelector("#profil-resultat", { state: "visible", timeout: 10000 });
+    const hauteurs = await page.evaluate(async () => {
+      const B = document.querySelector("#profil-resultat"), H = {};
+      const noter = (etat) => { H[etat] = Math.round(B.getBoundingClientRect().height); };
+      const contenu = B.innerHTML;
+      B.innerHTML = ""; noter("vide");
+      B.innerHTML = "<p>Calcul du résultat…</p>"; noter("calcul");
+      B.innerHTML = "<p>Indique ton épargne ou tes placements : le résultat s'affichera ici.</p>"; noter("rien à calculer");
+      B.innerHTML = contenu;
+      return H;
+    });
+    await page.locator("#profil-resultat b.num").waitFor({ timeout: 10000 }).catch(() => {});
+    hauteurs["résultat"] = await page.$eval("#profil-resultat", (B) => Math.round(B.getBoundingClientRect().height));
+    verifier(await page.locator("#profil-resultat b.num").count() === 1, c, "le résultat s'affiche");
+    verifier(new Set(Object.values(hauteurs)).size === 1, c, `même hauteur dans tous les états (${JSON.stringify(hauteurs)})`);
+    await ctx.close();
+  }
+
   // PEA du conjoint : tout se saisit au niveau Intermédiaire, et le solde attendu est expliqué
   {
     const c = "PEA du conjoint";
