@@ -6,7 +6,7 @@
 // =====================================================================
 import { fluxLocatif, projetLocatifDe, echeancier, dureeCredit, capitalRestantLogement } from "./locatif.js";
 import { fraisEntreeScpiEffectifs } from "./alternatifs.js";
-import { PRELEVEMENTS, PFU, PLAFONDS, foyerFiscal, revenuImposablePension } from "./fiscal.js";
+import { PRELEVEMENTS, PFU, PLAFONDS, ANNEES_ENFANT_A_CHARGE, foyerFiscalDans, revenuImposablePension } from "./fiscal.js";
 import { planifierRetraits, impotsAuDeces, STRATEGIES_DECUMULATION } from "./pension.js";
 import { droitsSurRegistre, reserveAVTransmissible } from "./succession.js";
 import { totalGroupe, allocationCible, actuelParClasse, repartirEnEnveloppes, tauxGains, capitalDe, achatResidence, analyser, chargesProprietaire, normaliserFoyer, resideEnFrance, paysDe, facteurSalaire, interessementPlace, locatifFinancable } from "./moteur.js";
@@ -417,7 +417,9 @@ export { fluxLocatif } from "./locatif.js";
 function simuler(plan, profil, { achat, gauss, detail, per, retraite = null, choc = null, ansImpots = null, fiscF = null, correl = null }) {
   const apres = (y) => !!fiscF && y >= fiscF.annee;
   const planT = (y) => (apres(y) ? fiscF.plan : plan);
-  const tauxDe = memoTauxDe(profil); // tauxDe(planX)(enveloppe) : taux d'impôt des gains, calculé une fois par plan et par compte
+  // tauxDe(planX, y)(enveloppe) : taux d'impôt des gains, calculé une fois par plan et par compte ; avec, puis sans les parts des enfants à charge
+  const tauxFoyer = memoTauxDe(profil), tauxSansEnfant = Number(profil.enfants) > 0 ? memoTauxDe({ ...profil, enfants: 0 }) : tauxFoyer;
+  const tauxDe = (planX, y) => (y < ANNEES_ENFANT_A_CHARGE ? tauxFoyer : tauxSansEnfant)(planX);
   const an0 = new Date().getFullYear();
   const prelevementsAn = (y) => (apres(y) ? prelevementsReforme(fiscF.h) : PRELEVEMENTS);
   const strategie = STRATEGIES_DECUMULATION.includes(retraite?.strategie) ? retraite.strategie : STRATEGIES_DECUMULATION.includes(profil.retraite?.priorite) ? profil.retraite.priorite : "transmettre";
@@ -546,17 +548,17 @@ function simuler(plan, profil, { achat, gauss, detail, per, retraite = null, cho
       point.epargne = actif ? profil.epargneMensuelle * (H.epargneSuitLeSalaire ? facteur : 1) + (achete ? loyer * indiceInflation(y) - (y < finPret ? mensAn(y) : 0) - chargesAn(y) / 12 : 0) : epargneRetraite(y, age) - (achete ? (y < finPret ? mensAn(y) : 0) + chargesAn(y) / 12 : 0);
       point.retraitNet = retraite && age >= retraite.age ? besoinA(retraite, age) * indiceInflation(y) : 0;
       point.cumulPER = cumulPER;
-      point.impotPlacements = impotsSortie(planT(y), v, base, y, profil, tauxDe(planT(y)), comptes);
+      point.impotPlacements = impotsSortie(planT(y), v, base, y, profil, tauxDe(planT(y), y), comptes);
       point.impotPER = (cumulPER * (planT(y).per?.tmiRetraite ?? 0)) / 100;
       // Pour le taux d'impôt des retraits : avant et après le changement de fiscalité
-      point.impotAvant = fiscF ? impotsSortie(plan, v, base, y, profil, tauxDe(plan), comptes) : point.impotPlacements;
-      point.impotApres = fiscF ? impotsSortie(fiscF.plan, v, base, y, profil, tauxDe(fiscF.plan), comptes) : point.impotPlacements;
+      point.impotAvant = fiscF ? impotsSortie(plan, v, base, y, profil, tauxDe(plan, y), comptes) : point.impotPlacements;
+      point.impotApres = fiscF ? impotsSortie(fiscF.plan, v, base, y, profil, tauxDe(fiscF.plan, y), comptes) : point.impotPlacements;
       point.baseTotal = somme(base);
       point.gains = Object.keys(v).reduce((t, c) => t + Math.max(0, v[c] - (base[c] ?? 0)), 0);
       point.apresImpots = financier - point.impotPlacements - point.impotPER + bien + bienEx + bienL - dette - detteEx - detteL;
     } else if (ansImpots?.has(y)) {
       // Monte Carlo : impôt de sortie de CE scénario, avec sa propre composition et ses propres gains
-      point.impot = impotsSortie(planT(y), v, base, y, profil, tauxDe(planT(y)), comptes) + (cumulPER * (planT(y).per?.tmiRetraite ?? 0)) / 100;
+      point.impot = impotsSortie(planT(y), v, base, y, profil, tauxDe(planT(y), y), comptes) + (cumulPER * (planT(y).per?.tmiRetraite ?? 0)) / 100;
     }
     points.push(point);
     if (y === nb) { if (registreFinal) point.registreFinal = registreFinal; break; }
@@ -639,10 +641,10 @@ function simuler(plan, profil, { achat, gauss, detail, per, retraite = null, cho
       // Filet de sécurité : le registre doit rester égal au total des classes (événements, rééquilibrage)
       let ecart = Math.abs(totalRegistre(registre) - somme(v));
       if (ecart > 1) recalerRegistre(registre, somme(v));
-      majTauxAutres(registre, metaAutres, planT(y), profil, y, tauxDe(planT(y)));
+      majTauxAutres(registre, metaAutres, planT(y), profil, y, tauxDe(planT(y), y));
       registre.av.ancien8 = an0 + y - ouvAV >= 8;
       registre.pea.ancien5 = an0 + y - ouvPEA >= 5;
-      const ff = foyerFiscal(profil), indexation = indiceInflation(y);
+      const ff = foyerFiscalDans(profil, y), indexation = indiceInflation(y);
       const pensionAn = age >= (retraite.agePension ?? 0) ? 12 * (retraite.pension ?? 0) * indexation : 0;
       const ctx = {
         parts: ff.parts, partsBase: ff.partsBase, isole: ff.isole, indexation, couple: !!profil.marie,
@@ -712,7 +714,7 @@ function simuler(plan, profil, { achat, gauss, detail, per, retraite = null, cho
     }
     // Impôt des ventes, pris sur la cible au prorata (l'or gardé n'est pas touché). À partir de la retraite, le registre garde tout le gain
     // latent et l'impose au retrait : le compter ici aussi le ferait payer deux fois.
-    const impotVentes = registre ? 0 : impotsReequilibrage(planT(y), v, base, cible, profil, tauxDe(planT(y)), comptes, y);
+    const impotVentes = registre ? 0 : impotsReequilibrage(planT(y), v, base, cible, profil, tauxDe(planT(y), y), comptes, y);
     if (impotVentes > 0) {
       const gardee = garderOr ? cible.or ?? 0 : 0, k = total - gardee > 0 ? Math.max(0, 1 - impotVentes / (total - gardee)) : 1;
       cible = Object.fromEntries(classes.map((c) => [c, (cible[c] ?? 0) * (garderOr && c === "or" ? 1 : k)]));

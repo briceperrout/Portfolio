@@ -493,3 +493,16 @@ test("enfants : moins d'enfants en tout que d'enfants à charge est signalé, sa
   const signale = (o) => incoherencesProfil(profil(o)).some((i) => i.chemin === "nombreEnfants");
   assert.ok(signale({ enfants: 3, nombreEnfants: 1 })); assert.ok(!signale({ enfants: 1, nombreEnfants: 3 })); assert.ok(!signale({ enfants: 3, nombreEnfants: null }));
 });
+const retraits = (o) => {
+  const p = validerProfil({ ...PROFIL_VIDE, age: 45, statutPro: "stable", salaireNetMensuel: 4500, epargneMensuelle: 1200, depensesMensuelles: 2500, placements: { per: 150000, pea: 80000, livretA: 20000 },
+    pea: { ouvert: true, versements: 60000, dateOuverture: "2015-01" }, retraite: { revenu: 4500, modePension: "manuel", pension: 2200 }, ...o }).profil;
+  return projeterCentral(PLAN, p).central.filter((x) => x.impotRetraits != null).map((x) => x.impotRetraits);
+};
+test("retraite : un enfant à charge à 45 ans ne donne plus de part d'impôt vingt ans plus tard", () => {
+  const total = (enfants) => retraits({ enfants, nombreEnfants: 0 }).reduce((s, x) => s + x, 0);
+  assert.ok(total(0) > 1000, "le cas paie bien de l'impôt"); proche(total(2), total(0), 1); proche(total(3), total(0), 1);
+});
+test("retraite : un enfant encore à charge au moment du départ compte pour les premières années", () => {
+  const retraite = { age: 64, statutPro: "retraite", epargneMensuelle: 0, placements: { per: 500000, livretA: 20000 } };
+  assert.ok(retraits({ ...retraite, enfants: 2, nombreEnfants: 0 })[0] < retraits({ ...retraite, enfants: 0 })[0] - 50);
+});

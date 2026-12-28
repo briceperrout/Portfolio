@@ -6,7 +6,7 @@ import { $, ouvrirPli, poserCle, suivrePlis, methode, etat, memo, echapper, keur
 import { eur, pct } from "../moteur.js";
 import { eurArrondi, eurEnviron, formulerChances, pourcentChances } from "../utilitaires.js";
 import { libertePatrimoine, capitalNecessaire, contexteRetraite, evaluerRetraite } from "../projection.js";
-import { ABATTEMENT_AV, AV_DECES, MILLESIME, PRELEVEMENTS, PFU, SEUIL_PRIMES_AV, enTaux, foyerFiscal } from "../fiscal.js";
+import { ABATTEMENT_AV, ANNEES_ENFANT_A_CHARGE, AV_DECES, MILLESIME, PRELEVEMENTS, PFU, SEUIL_PRIMES_AV, enTaux, foyerFiscal } from "../fiscal.js";
 import { reserveAVTransmissible } from "../succession.js";
 import { estimerPension, pensionAutomatique, pensionConjointNette, ageEnTexte } from "../pension.js";
 import { projectionCourante, projectionEnCache, obtenirProjection, marquerCalculEnCours, finCalcul, graphiqueEventail, blocObjectifs } from "./projection-commune.js";
@@ -270,7 +270,7 @@ ${economieRetraitsHtml(D)}
         <li>Droits de succession, abattements, donations : <a class="lien-fiche" href="#fiche-heritage">tout sur l'héritage</a>. Pour aller plus loin : <a class="lien-fiche" href="#fiche-optimisation-fiscale">optimisation fiscale</a>.</li>
       </ul>
       ${blocDroitsSuccession(D, priorite)}
-      <p class="note" style="margin:10px 0 0">Limites : simulation fondée sur les rendements du plan ; elle ne compte ni la dépendance (maison de retraite), ni une éventuelle retraite publique si tu la laisses à 0 €. Les droits de succession sont une estimation (barèmes ${MILLESIME}, euros d'aujourd'hui) : le détail et les hypothèses sont dans l'onglet Transmission.</p>
+      <p class="note" style="margin:10px 0 0">Limites : ${Number(etat.profil.enfants) > 0 ? `tes enfants à charge donnent des parts d'impôt pendant ${ANNEES_ENFANT_A_CHARGE} ans, puis plus aucune (leur âge n'est pas demandé) ; ` : ""}simulation fondée sur les rendements du plan ; elle ne compte ni la dépendance (maison de retraite), ni une éventuelle retraite publique si tu la laisses à 0 €. Les droits de succession sont une estimation (barèmes ${MILLESIME}, euros d'aujourd'hui) : le détail et les hypothèses sont dans l'onglet Transmission.</p>
 </details></section>`;
   majPension();
   lancerPessimiste();

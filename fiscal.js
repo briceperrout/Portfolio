@@ -243,6 +243,12 @@ export function foyerFiscal(profil, conjointNetApres = null) {
   return { parts: 2 + enfants, partsBase: 2, isole, autresMensuels: c, commun, enfants };
 }
 
+// L'âge des enfants n'est pas demandé. Un enfant peut rester à charge jusque vers 20 ans : pris au hasard entre 0 et 20 ans, il l'est
+// encore 10 ans en moyenne. Au-delà, ses parts ne comptent plus dans les projections (à 45 ans, elles ne valent plus rien à la retraite).
+export const ANNEES_ENFANT_A_CHARGE = 10;
+/** Foyer fiscal dans `annees` années : les enfants à charge aujourd'hui finissent par quitter le foyer. @param {Profil} profil @param {number} annees */
+export const foyerFiscalDans = (profil, annees) => foyerFiscal(annees < ANNEES_ENFANT_A_CHARGE ? profil : { ...profil, enfants: 0 });
+
 // Revenu imposable du foyer tiré des salaires (net avant impôt, moins l'abattement de 10 %).
 // Profil brut ou ramené au foyer (couple : salaires déjà additionnés). Concubins : seulement le tien.
 /** @param {Profil} profil */
