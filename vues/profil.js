@@ -13,7 +13,7 @@ import { estimerPension, pensionAutomatique, pensionConjointNette, ageEnTexte } 
 import { decomposerSalaire, foyerFiscal, impotBareme, tauxMarginalEffectif, BAREME, PLAFONDS, PLUS_VALUES_IMMO, LOCATIF, TAUX_LIVRETS, PRELEVEMENTS, enTaux } from "../fiscal.js";
 import { plafondPEREstime, revenuImposableDe, economieInteressement, lepEstime, simulerIndependant, releveDepuisImport } from "../moteur.js";
 import { TYPES_CREDIT, creditsDuProfil, mensualitesConso, prioriserCredits, arbitrerRemboursement } from "../credits.js";
-import { $, moisDe, ouvrirPli, poserCle, suivrePlis, lire, ecrire, memo, etat, echapper, cle, verifierNombre, verifierChamp, bornesDuChemin, incoherencesProfil, marquerChamp, BORNES_PROFIL, equilibrerBudget, saisisInitiaux } from "../ui/commun.js";
+import { $, moisDe, lireMois, ouvrirPli, poserCle, suivrePlis, lire, ecrire, memo, etat, echapper, cle, verifierNombre, verifierChamp, bornesDuChemin, incoherencesProfil, marquerChamp, BORNES_PROFIL, equilibrerBudget, saisisInitiaux } from "../ui/commun.js";
 import { saisieNumerique, valeurSaisie, brutDe, uniteDe, erreurSaisie, oublierErreurSaisie } from "../ui/saisie.js";
 import { majCtaDecouverte } from "../ui/decouverte.js";
 import { planifierSauvegardeProfil } from "../ui/proches.js";
@@ -307,7 +307,7 @@ function ligneCredit(c) {
   const nombreChamp = (cle, etiquette, { unite, ...attrs }, valeur) => { const i = nd("input", { type: "number", min: "0", max: String(bornesDuChemin(`credits[0].${cle}`)?.max ?? BORNES_PROFIL.capitalMax), "data-cr": cle, ...attrs }); i.value = valeur != null && valeur !== "" && valeur !== 0 ? valeur : ""; return champCredit(etiquette, nd("span", { class: "saisie" }, i, nd("span", {}, unite))); };
   const libelle = nd("input", { type: "text", maxlength: "60", "data-cr": "libelle", placeholder: "Libellé (facultatif)", "aria-label": "Libellé du crédit" });
   libelle.value = c.libelle ?? "";
-  const fin = nd("input", { type: "month", "data-cr": "finCredit", "aria-label": "Date de fin du crédit" });
+  const fin = nd("input", { type: "month", "data-mois": "", placeholder: "AAAA-MM", "data-cr": "finCredit", "aria-label": "Date de fin du crédit" });
   fin.value = typeof c.finCredit === "string" ? c.finCredit : "";
   const variable = nd("input", { type: "checkbox", "data-cr": "tauxVariable" });
   variable.checked = !!c.tauxVariable;
@@ -359,7 +359,7 @@ function saisieCredit(el) {
   const k = el.dataset.cr, v = el.value;
   if (k === "type") { if (v in TYPES_CREDIT) { c.type = v; if (v !== "immo") { delete c.usage; delete c.regimeReel; } if (v === "revolving") c.tauxVariable = true; rendreCredits(); } }
   else if (k === "libelle") c.libelle = v.slice(0, 60);
-  else if (k === "finCredit") c.finCredit = /^\d{4}-\d{2}$/.test(v) ? v : null;
+  else if (k === "finCredit") c.finCredit = lireMois(v);
   else if (k === "usage") c.usage = v === "locatif" ? "locatif" : "residence";
   else if (k === "tauxVariable" || k === "regimeReel") c[k] = el.checked;
   else if (["taux", "mensualite", "capitalRestant", "assuranceMensuelle"].includes(k)) {

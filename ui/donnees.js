@@ -1,6 +1,6 @@
 // Export et import des données (.json) : profil, relevés du Suivi, scénarios gardés et plan personnalisé.
 // Aucun effet de bord au niveau du module : les écouteurs sont posés par monterDonnees(), appelée une fois par app.js.
-import { $, confirmer, clone, memo, cle, etat, echapper, proches, docCourant, validerProfil, vieillirProfil, suivreSauvegarde, noterSauvegarde } from "./commun.js";
+import { $, lireMois, lireSuivi, confirmer, clone, memo, cle, etat, echapper, proches, docCourant, validerProfil, vieillirProfil, suivreSauvegarde, noterSauvegarde } from "./commun.js";
 import { signalerAges } from "./proches.js";
 import { suiviCourant, ecrireSuivi, suivisTest } from "../vues/suivi.js";
 import { scenariosGardes, garderScenarios } from "../vues/trajectoire.js";
@@ -32,10 +32,10 @@ export async function exporterDonnees() {
     return null;
   } catch (e) { return ($("#msg-donnees").textContent = e?.code === "dismissed" || e?.code === "declined" ? "Export annulé." : `Export impossible (${e?.code ?? e?.message ?? "erreur"}).`); }
 }
-// Suivi d'un fichier importé : un objet dont les relevés, s'il y en a, forment un tableau d'objets ; sinon il est ignoré
+// Suivi d'un fichier importé : un objet dont les relevés, s'il y en a, forment un tableau d'objets datés d'un mois lisible ; sinon il est ignoré
 function suiviImportable(suivi) {
   const objet = (x) => !!x && typeof x === "object" && !Array.isArray(x);
-  return objet(suivi) && (suivi.releves === undefined || (Array.isArray(suivi.releves) && suivi.releves.every(objet)));
+  return objet(suivi) && (suivi.releves === undefined || (Array.isArray(suivi.releves) && suivi.releves.every((r) => objet(r) && lireMois(r.date) !== null)));
 }
 // Plan personnalisé d'un fichier importé, ou null (fichier ancien, plan par défaut, plan illisible)
 const planImportable = (data) => { const p = data?.plan?.plan; return p && typeof p === "object" && !Array.isArray(p) && !etat.db ? p : null; };
@@ -72,7 +72,7 @@ export function monterDonnees() {
     let echecSuivi = null;
     if (data.suivi && suiviImportable(data.suivi)) {
       const { test, doc: d } = suiviCourant();
-      try { if (test) suivisTest.set(cle(proches.courant), clone(data.suivi)); else await ecrireSuivi(d, clone(data.suivi)); }
+      try { if (test) suivisTest.set(cle(proches.courant), lireSuivi(clone(data.suivi))); else await ecrireSuivi(d, lireSuivi(clone(data.suivi))); }
       catch (err) { console.error(err); echecSuivi = err?.code ?? "erreur"; }
     }
     const echecPlan = avecPlan && !remplacerPlan(planImportable(data));

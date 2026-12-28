@@ -304,8 +304,27 @@ const capital = (o) => nombre(0, BORNES_PROFIL.capitalMax, o);
 const pourcent = (o) => nombre(0, 100, o);
 const age = (o) => nombre(18, 120, o);
 const BOOLEEN = { t: "booleen" }, TEXTE = { t: "texte" };
-const MOIS = { t: "mois" }; // « AAAA-MM » ; toute autre valeur est retirée
+const MOIS = { t: "mois" }; // « AAAA-MM » ; un mois écrit autrement est converti (lireMois), le reste est retiré
+const MOIS_VIDE = { t: "mois", vide: true }; // champ que l'utilisateur peut vider : "" et null gardés tels quels
 const FIN = { t: "fin" }; // fin de crédit : année (nombre), « AAAA-MM » ou null
+/**
+ * Mois écrit à la main → « AAAA-MM », ou null s'il est illisible. Safari sur Mac n'a pas de sélecteur de mois : le champ y est un texte libre.
+ * Compris : 2012-03, 03/2012, 15/03/2012, 2012-03-15 (tiret, barre, point ou espace), de 1900 à 2199. @param {unknown} brut @returns {string | null}
+ */
+export function lireMois(brut) {
+  const t = typeof brut === "string" ? brut.trim() : "", s = "\\s*[-/. ]\\s*", jour = "(?:0?[1-9]|[12]\\d|3[01])", mois = "(0?[1-9]|1[0-2])", an = "((?:19|20|21)\\d{2})";
+  const a = t.match(new RegExp(`^${an}${s}${mois}(?:${s}${jour})?$`)), b = t.match(new RegExp(`^(?:${jour}${s})?${mois}${s}${an}$`));
+  return a ? `${a[1]}-${a[2].padStart(2, "0")}` : b ? `${b[2]}-${b[1].padStart(2, "0")}` : null;
+}
+export const MESSAGE_MOIS = "Indique un mois et une année, par exemple 03/2012.";
+/** Suivi dont les mois mal écrits (« 11/2026 », tapés sous Safari) sont remis en « AAAA-MM » et reclassés ; renvoyé tel quel s'il n'y a rien à corriger. */
+export function lireSuivi(suivi) {
+  const mal = (x) => typeof x?.date === "string" && lireMois(x.date) !== null && lireMois(x.date) !== x.date;
+  const L = Array.isArray(suivi?.releves) ? suivi.releves : [];
+  if (!mal(suivi?.reference) && !L.some(mal)) return suivi;
+  const corriger = (x) => (mal(x) ? { ...x, date: lireMois(x.date) } : x);
+  return { ...suivi, ...(suivi.reference ? { reference: corriger(suivi.reference) } : {}), releves: L.map(corriger).sort((a, b) => String(a?.date).localeCompare(String(b?.date))) };
+}
 // Liste fermée : un nombre est accepté s'il s'écrit comme l'une des valeurs (tmi 30 ↔ "30", tranche PTZ 2 ↔ "2")
 // defaut : valeur de remplacement quand PROFIL_VIDE n'en donne pas (sinon le champ est retiré)
 const choix = (valeurs, o = {}) => ({ t: "choix", valeurs, nul: !!o.nul, ...(o.defaut ? { defaut: o.defaut } : {}) });
@@ -336,8 +355,8 @@ export const SCHEMA_PROFIL = geler(objet({
   comptesEtrangers: liste(objet({ id: TEXTE, type: TEXTE, devise: TEXTE, solde: capital(), libelle: TEXTE })),
   scpiDetail: objet({ partEtrangere: pourcent(NUL), impotEtranger: nombre(0, 60, NUL), delaiJouissanceMois: nombre(0, 12, NUL) }),
   futur: objet({ actif: BOOLEEN, age: age(NUL), capital: capital(NUL), salaire: mensuel(NUL), epargne: mensuel(NUL) }),
-  pea: objet({ ouvert: BOOLEEN, dateOuverture: TEXTE, versements: capital(), etablissement: TEXTE }),
-  assuranceVie: objet({ ouverte: BOOLEEN, dateOuverture: TEXTE, type: TEXTE, versementsApres70: capital(NUL) }),
+  pea: objet({ ouvert: BOOLEEN, dateOuverture: MOIS_VIDE, versements: capital(), etablissement: TEXTE }),
+  assuranceVie: objet({ ouverte: BOOLEEN, dateOuverture: MOIS_VIDE, type: TEXTE, versementsApres70: capital(NUL) }),
   projetRP: objet({
     actif: BOOLEEN, prix: capital(), type: choix(["ancien", "neuf"]), imperatif: BOOLEEN, horizonAnnees: nombre(0, 30), aideFamiliale: capital(),
     ageChoisi: age(NUL), departement: TEXTE, commune: TEXTE, typeLogement: TEXTE, surface: nombre(0, 100_000, NUL),
@@ -369,7 +388,7 @@ export const SCHEMA_PROFIL = geler(objet({
   foyer: objet({ actif: BOOLEEN, statut: choix(["marie", "concubin"]), situation: choix(["seul", "marie", "concubin"]), vue: choix(["moi", "foyer"]) }),
   conjoint: objet({
     prenom: TEXTE, age: age(), ageSaisiLe: MOIS, salaireNetMensuel: mensuel(), epargneMensuelle: mensuel(), depensesMensuelles: mensuel(), partCharges: pourcent(NUL),
-    pea: objet({ ouvert: BOOLEEN, dateOuverture: TEXTE, versements: capital(), etablissement: TEXTE }),
+    pea: objet({ ouvert: BOOLEEN, dateOuverture: MOIS_VIDE, versements: capital(), etablissement: TEXTE }),
   }),
   retraite: objet({
     revenu: mensuel(NUL), ageDepart: age(NUL), ageDemande: age(NUL), modePension: choix(["auto", "manuel", "zero"]), pension: mensuel(NUL),
@@ -484,11 +503,20 @@ function validerNoeud(noeud, v, chemin, corr, profondeur) {
       if ((typeof v === "number" && Number.isFinite(v)) || typeof v === "boolean") { const t = String(v); corriger(corr, chemin, v, t, "type"); return t; }
       return remplacer("type");
     }
-    case "fin":
+    case "fin": {
       if (v === null || (Number.isInteger(v) && v >= 1900 && v <= 2200) || (typeof v === "string" && /^\d{4}(-(0[1-9]|1[0-2]))?$/.test(v))) return v;
-      return remplacer("type");
-    case "mois":
-      return typeof v === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(v) ? v : remplacer("type");
+      const m = lireMois(v);
+      if (m === null) return remplacer("type");
+      corriger(corr, chemin, v, m, "type");
+      return m;
+    }
+    case "mois": {
+      if (noeud.vide && (v === "" || v === null)) return v;
+      const m = lireMois(v);
+      if (m === null) return remplacer("type");
+      if (m !== v) corriger(corr, chemin, v, m, "type");
+      return m;
+    }
     case "choix":
       return accepteChoix(noeud, v) ? v : remplacer("choix");
     case "liste": {

@@ -1109,7 +1109,7 @@ details.methode { margin-top: 10px; }
               <div class="champ"><label for="c-prenom">Prénom du conjoint</label><input id="c-prenom" type="text" class="texte" maxlength="40" data-p="conjoint.prenom"></div>
               <div class="champ"><label for="c-age">Âge du conjoint</label><div class="saisie"><input id="c-age" type="number" min="18" max="120" step="1" data-p="conjoint.age"><span>ans</span></div></div>
               <label class="coche"><input id="c-pea" type="checkbox" data-p="conjoint.pea.ouvert"> PEA du conjoint déjà ouvert</label>
-              <div class="champ"><label for="c-pea-date">Son PEA ouvert en</label><input id="c-pea-date" type="month" data-p="conjoint.pea.dateOuverture"></div>
+              <div class="champ"><label for="c-pea-date">Son PEA ouvert en</label><input id="c-pea-date" type="month" data-mois placeholder="AAAA-MM" data-p="conjoint.pea.dateOuverture"></div>
               <div class="champ"><label for="c-pea-etab">Son PEA chez</label><select id="c-pea-etab" data-p="conjoint.pea.etablissement"></select></div>
               <div class="champ"><label for="c-pea-vers">Total versé sur son PEA</label><div class="saisie"><input id="c-pea-vers" type="number" min="0" step="500" data-p="conjoint.pea.versements"><span>€</span></div></div>
               <p class="note" id="note-conjoint" style="margin:0"></p>
@@ -1197,12 +1197,12 @@ details.methode { margin-top: 10px; }
           <div class="panneau" data-min="intermediaire"><details class="pli" data-pli="p-contrats">
             <summary><h2 id="titre-p-contrats">Ouverture des contrats</h2><span class="pli-cle" id="cle-p-contrats"></span></summary><fieldset aria-labelledby="titre-p-contrats">
             <label class="coche" data-terme="PEA"><input id="p-pea" type="checkbox" data-p="pea.ouvert"> PEA déjà ouvert</label>
-            <div class="champ"><label for="p-pea-date">PEA ouvert en</label><input id="p-pea-date" type="month" data-p="pea.dateOuverture"></div>
+            <div class="champ"><label for="p-pea-date">PEA ouvert en</label><input id="p-pea-date" type="month" data-mois placeholder="AAAA-MM" data-p="pea.dateOuverture"></div>
             <div class="champ large"><label for="p-pea-etab">PEA chez</label><select id="p-pea-etab" data-p="pea.etablissement"></select></div>
             <div class="champ"><label for="p-pea-vers" data-terme="plafond de versements">Total versé sur le PEA</label><div class="saisie"><input id="p-pea-vers" type="number" min="0" step="500" data-p="pea.versements"><span>€</span></div></div>
             <label class="coche" data-terme="assurance-vie"><input id="p-av" type="checkbox" data-p="assuranceVie.ouverte"> Assurance-vie déjà ouverte</label>
             <div class="champ large"><label for="p-av-type">Type d'assurance-vie</label><select id="p-av-type" data-p="assuranceVie.type"></select></div>
-            <div class="champ"><label for="p-av-date">Assurance-vie ouverte en</label><input id="p-av-date" type="month" data-p="assuranceVie.dateOuverture"></div>
+            <div class="champ"><label for="p-av-date">Assurance-vie ouverte en</label><input id="p-av-date" type="month" data-mois placeholder="AAAA-MM" data-p="assuranceVie.dateOuverture"></div>
             <div class="champ" data-min="avance"><label for="p-av-apres70">Dont versé après 70 ans</label><div class="saisie"><input id="p-av-apres70" type="number" min="0" step="500" data-p="assuranceVie.versementsApres70" placeholder="0"><span>€</span></div></div>
           </fieldset></details></div>
           <div class="panneau" data-min="avance"><details class="pli" data-pli="p-verse">

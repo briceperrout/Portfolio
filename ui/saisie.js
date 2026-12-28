@@ -1,6 +1,6 @@
 // Saisie des champs numériques : bornes et messages en ligne (Profil, Réglages, simulateurs des vues).
 // Aucun effet de bord au niveau du module : la garde globale est posée par monterSaisie(), appelée une fois par app.js.
-import { marquerChamp, verifierChamp, verifierNombre } from "./commun.js";
+import { MESSAGE_MOIS, lireMois, marquerChamp, verifierChamp, verifierNombre } from "./commun.js";
 
 // Erreur de saisie en cours par champ numérique ({ message, differe }) : la valeur refusée n'est écrite ni dans le profil ni dans le plan.
 // differe : minimum non atteint par un nombre positif, signalé seulement en quittant le champ (« 4 » quand on tape « 45 »).
@@ -40,6 +40,20 @@ function garderSaisieNumerique(e) {
   saisieNumerique(el, e.type === "change" ? { ...r, differe: false } : r);
   e.stopImmediatePropagation();
 }
+// Garde des champs de mois (data-mois), en phase de capture elle aussi. Safari sur Mac n'a pas de sélecteur : on y tape un texte libre.
+// Pendant la frappe, rien n'est transmis tant que le mois n'est pas complet ; champ quitté : « 03/2012 » devient « 2012-03 », et un mois
+// illisible est signalé sans être transmis (le profil garde la date d'avant). Ailleurs, le sélecteur ne donne que des mois valides ou "".
+function garderSaisieMois(e) {
+  const el = e.target;
+  if (!(el instanceof HTMLInputElement) || !("mois" in el.dataset)) return;
+  const mois = lireMois(el.value);
+  if (el.value === "" || mois === el.value) { marquerChamp(el, ""); return; }
+  if (e.type === "input") { e.stopImmediatePropagation(); return; }
+  marquerChamp(el, mois ? "" : MESSAGE_MOIS);
+  if (!mois) { e.stopImmediatePropagation(); return; }
+  el.value = mois;
+  el.dispatchEvent(new Event("input", { bubbles: true })); // les vues lisent « input »
+}
 // Valeur d'un champ numérique relu dans le DOM par un simulateur : null si vide ou refusé (même règle que la garde)
 export function valeurSaisie(el) {
   if (!el || el.value === "") return null;
@@ -73,4 +87,6 @@ export function monterSaisie() {
   new MutationObserver((L) => { for (const m of L) for (const n of m.addedNodes) if (n instanceof Element) suivreMontants(n.parentElement ?? n); }).observe(document.body, { childList: true, subtree: true });
   document.addEventListener("input", garderSaisieNumerique, true);
   document.addEventListener("change", garderSaisieNumerique, true);
+  document.addEventListener("input", garderSaisieMois, true);
+  document.addEventListener("change", garderSaisieMois, true);
 }

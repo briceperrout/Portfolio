@@ -10,7 +10,7 @@ import { simulerSuccession } from "./succession.js";
 import { FISCALITE, PFU, TAUX_LIVRETS, enTaux, decomposerSalaire, foyerFiscal, impotBareme, pensionsApresImpot, revenuImposablePension } from "./fiscal.js";
 import { CLE_SUPPRESSIONS, appliquerInstantane, daterSuivi, fusionnerInstantanes } from "./sync.js";
 import { FICHES } from "./fiches.js";
-import { PROFIL_VIDE, TYPES_EV, validerProfil, vieillirProfil, validerPlan, mettreDeCoteIllisibles } from "./ui/commun.js";
+import { PROFIL_VIDE, TYPES_EV, lireMois, lireSuivi, validerProfil, vieillirProfil, validerPlan, mettreDeCoteIllisibles } from "./ui/commun.js";
 import { capitalRestantLogement, dureeCredit } from "./locatif.js";
 import { mensualitesConsoAn } from "./credits.js";
 
@@ -444,4 +444,34 @@ test("import : les champs de carrière de la retraite sont contrôlés comme les
   assert.deepEqual(r, { ageDebutCarriere: null, trimestresDeja: 200, trimestresEnfants: 0, agePension: null, pensionConjoint: 0 });
   const bon = { ageDebutCarriere: 22, trimestresDeja: 80, trimestresEnfants: null, agePension: 64, pensionConjoint: 900 };
   assert.deepEqual(validerProfil({ retraite: bon }), { profil: { retraite: bon }, corrections: [] });
+});
+
+// ---------------------------------------------------------------- mois tapés à la main (Safari sur Mac : champ de texte libre)
+test("mois : les écritures courantes sont comprises, le reste est refusé", () => {
+  for (const [brut, attendu] of [["2012-03", "2012-03"], ["03/2012", "2012-03"], ["3/2012", "2012-03"], [" 03 / 2012 ", "2012-03"], ["03-2012", "2012-03"], ["2012/3", "2012-03"], ["15/03/2012", "2012-03"], ["2012-03-15", "2012-03"],
+    ["", null], ["2012", null], ["13/2012", null], ["00/2012", null], ["03/12", null], ["0012-03", null], ["mars 2012", null], [null, null], [201203, null], ["99/03/2012", null]]) assert.equal(lireMois(brut), attendu, String(brut));
+});
+test("mois : une date d'ouverture tapée autrement est convertie, une date illisible retirée, et c'est signalé", () => {
+  const brut = { pea: { dateOuverture: "03/2012" }, assuranceVie: { dateOuverture: "un jour" }, conjoint: { pea: { dateOuverture: "7/2020" } }, credits: [{ id: "a", finCredit: "05/2031" }] };
+  const { profil: p, corrections } = validerProfil(brut);
+  assert.equal(p.pea.dateOuverture, "2012-03"); assert.equal(p.assuranceVie.dateOuverture, undefined);
+  assert.equal(p.conjoint.pea.dateOuverture, "2020-07"); assert.equal(p.credits[0].finCredit, "2031-05");
+  assert.deepEqual(corrections.map((c) => c.chemin).sort(), ["assuranceVie.dateOuverture", "conjoint.pea.dateOuverture", "credits[0].finCredit", "pea.dateOuverture"]);
+});
+test("mois : une date d'ouverture vidée n'est pas une erreur", () => {
+  for (const v of ["", null]) assert.deepEqual(validerProfil({ pea: { dateOuverture: v } }), { profil: { pea: { dateOuverture: v } }, corrections: [] });
+});
+test("suivi : les relevés datés « 11/2026 » redeviennent lisibles, à leur place dans l'ordre", () => {
+  const releves = [{ date: "11/2026", total: 3 }, { date: "2026-09", total: 1 }, { date: "2026-10", total: 2 }];
+  const s = lireSuivi({ reference: { date: "9/2026", points: [] }, releves });
+  assert.deepEqual(s.releves.map((r) => [r.date, r.total]), [["2026-09", 1], ["2026-10", 2], ["2026-11", 3]]);
+  assert.equal(s.reference.date, "2026-09"); assert.equal(releves[0].date, "11/2026", "l'original n'est pas modifié");
+  const sain = { reference: null, releves: [{ date: "2026-09" }] }; assert.equal(lireSuivi(sain), sain); assert.equal(lireSuivi(null), null);
+});
+test("mois : chaque champ de mois porte la garde de saisie (data-mois) et un exemple d'écriture", async () => {
+  const { readFileSync } = await import("node:fs");
+  for (const f of ["index.html", "vues/suivi.js", "vues/profil.js"]) {
+    const L = readFileSync(new URL(f, import.meta.url), "utf8").match(/<input[^>]*type="month"[^>]*>|nd\("input", \{ type: "month"[^}]*\}/g) ?? [];
+    assert.ok(L.length > 0, f); for (const x of L) assert.ok(/data-mois/.test(x) && /placeholder/.test(x), `${f} : ${x}`);
+  }
 });

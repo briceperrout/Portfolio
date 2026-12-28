@@ -1333,6 +1333,38 @@ try {
     await ctx.close();
   }
 
+  // Mois tapés à la main : Safari sur Mac n'a pas de sélecteur de mois, le champ y est un texte libre (simulé ici par type="text")
+  {
+    const c = "mois tapés (Safari sur Mac)", ici = new Date(), mm = String(ici.getMonth() + 1).padStart(2, "0"), an = ici.getFullYear();
+    const profil = { age: 42, statutPro: "stable", salaireNetMensuel: 3000, epargneMensuelle: 500, depensesMensuelles: 2500, placements: { livretA: 10000, pea: 20000 }, pea: { ouvert: true, versements: 10000 }, credits: [{ id: "k", type: "conso", capitalRestant: 5000, taux: 4, finCredit: null }] };
+    const { ctx, page } = await nouvellePage(browser, "avance", c, null, {
+      "local-profils": { e2e: { nom: "Mois", profil, majLe: "2026-11-01T00:00:00Z" } }, "profil-courant": { col: "profils", id: "e2e" }, "profil-v2": profil, "profil-v2-de": "profils:e2e" });
+    await page.goto(`${BASE}/#mon-profil`, { waitUntil: "load" });
+    await attendre(page, () => document.documentElement.dataset.demarre === "1"); await pause(500);
+    const taper = async (sel, texte) => {
+      await page.evaluate((s) => { const e = document.querySelector(s); for (let d = e.closest("details"); d; d = d.parentElement.closest("details")) d.open = true; e.type = "text"; }, sel);
+      await page.locator(sel).selectText(); await page.locator(sel).pressSequentially(texte); // tapé par-dessus la date
+      await page.press(sel, "Tab"); await pause(250);
+      return page.evaluate((s) => { const e = document.querySelector(s); return { valeur: e.value, erreur: e.getAttribute("aria-invalid") === "true", message: document.getElementById(e.dataset.erreurId ?? "")?.textContent ?? "" }; }, sel);
+    };
+    const lu = () => page.evaluate(async () => { const { etat } = await import("./ui/commun.js"); return { pea: etat.profil.pea.dateOuverture ?? null, credit: etat.profil.credits[0].finCredit }; });
+    const bon = await taper("#p-pea-date", "03/2012");
+    verifier(bon.valeur === "2012-03" && !bon.erreur && (await lu()).pea === "2012-03", c, `« 03/2012 » compris comme mars 2012 (${JSON.stringify([bon, await lu()])})`);
+    const mauvais = await taper("#p-pea-date", "en mars");
+    verifier(mauvais.erreur && /03\/2012/.test(mauvais.message) && (await lu()).pea === "2012-03", c, `mois illisible : message sous le champ, date d'avant gardée (${JSON.stringify([mauvais, await lu()])})`);
+    const credit = await taper('[data-cr="finCredit"]', "05/2031");
+    verifier(!credit.erreur && (await lu()).credit === "2031-05", c, `fin de crédit « 05/2031 » enregistrée (${JSON.stringify([credit, await lu()])})`);
+    await pause(2000); // profil enregistré : plus aucun nouveau rendu en attente
+    await page.evaluate(() => { location.hash = "suivi"; }); await pause(700);
+    const releves = () => page.evaluate(() => (JSON.parse(localStorage.getItem("local-profils")).e2e.suivi?.releves ?? []).map((r) => r.date).join());
+    await taper("#suivi-mois", "le mois dernier"); await page.click("#btn-releve"); await pause(500);
+    verifier((await releves()) === "" && /03\/2012/.test(await page.innerText("#contenu-suivi")), c, `mois du relevé illisible : rien n'est noté, et c'est dit (${await releves()})`);
+    await taper("#suivi-mois", `${mm}/${an}`); await page.click("#btn-releve"); await pause(700);
+    const texte = await page.innerText("#contenu-suivi");
+    verifier((await releves()) === `${an}-${mm}` && !/Invalid|NaN/.test(texte), c, `relevé du ${mm}/${an} noté au bon mois (${await releves()})`);
+    await ctx.close();
+  }
+
   // Saisie agréable : montants lisibles hors saisie, curseurs, résultat visible pendant qu'on remplit le profil
   for (const [niveau, largeur] of [["debutant", 375], ["avance", 375], ["avance", 1280]]) {
     const c = `saisie agréable (${niveau}, ${largeur} px)`;
