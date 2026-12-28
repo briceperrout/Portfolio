@@ -631,9 +631,10 @@ export function rendreResultats() {
   const aRetraits = mouvementsTries.some((m) => m.sens === "retrait");
   const verseMax = Math.max(1, ...mouvementsMois.filter((m) => m.sens === "versement").map((m) => m.montant));
   // Une ligne par mouvement : le compte, la condition éventuelle et le montant ; toucher la ligne ouvre l'explication
-  const detailFacultatif = (x) => `<p><b>${echapper(env(x.enveloppe))} : ${eur(x.montant)}</b></p>${x.note ? `<p>${echapper(texteAuNiveau({ texte: x.note, horsNiveau: x.horsNiveau }, niveau))}</p>` : ""}${contenuPourquoi(x.pourquoi)}<p class="fiche">${lienFiche(plan.enveloppes[x.enveloppe].fiche)}</p>`;
+  const noteDe = (x) => (x.note ? texteAuNiveau({ texte: x.note, horsNiveau: x.horsNiveau }, niveau) : ""), estBitcoin = (x) => plan.enveloppes[x.enveloppe]?.fiche === "bitcoin"; // sa condition d'achat se lit sans clic
+  const detailFacultatif = (x) => `<p><b>${echapper(env(x.enveloppe))} : ${eur(x.montant)}</b></p>${x.note && !estBitcoin(x) ? `<p>${echapper(noteDe(x))}</p>` : ""}${contenuPourquoi(x.pourquoi)}<p class="fiche">${lienFiche(plan.enveloppes[x.enveloppe].fiche)}</p>`;
   const ligneMvt = (m) => {
-    const verse = m.sens === "versement", note = m.parts ? AVERTISSEMENT_FACULTATIF : m.note ? texteAuNiveau({ texte: m.note, horsNiveau: m.horsNiveau }, niveau) : "", fiche = plan.enveloppes[m.enveloppe]?.fiche;
+    const verse = m.sens === "versement", note = m.parts ? [AVERTISSEMENT_FACULTATIF, ...new Set(m.parts.filter(estBitcoin).map(noteDe))].join(" ").trim() : m.note ? texteAuNiveau({ texte: m.note, horsNiveau: m.horsNiveau }, niveau) : "", fiche = plan.enveloppes[m.enveloppe]?.fiche;
     const tete = `<span class="mvt-nom">${echapper(m.libelle ?? (verse ? env(m.enveloppe) : libelleMouvement(m)))}</span><b class="num mvt-montant ${m.sens === "retrait" ? "ecart-moins" : verse ? "ecart-plus" : ""}">${m.sens === "retrait" ? "−" : verse ? "+" : "⇄ "}${eur(m.montant)}</b>`
       + (note ? `<span class="mvt-note">${echapper(note)}</span>` : "") + (verse ? `<span class="mvt-part" aria-hidden="true"><i style="width:${((100 * m.montant) / verseMax).toFixed(1)}%"></i></span>` : "");
     const detail = m.parts ? m.parts.map(detailFacultatif).join("") : contenuPourquoi(m.pourquoi) + (fiche && FICHES[fiche] ? `<p class="fiche">${lienFiche(fiche)}</p>` : "");
