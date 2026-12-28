@@ -1,6 +1,7 @@
 // Totaux d'une campagne : vérifications par code, puis verdicts du juge et de Brice (eval/SPEC.md, section 8). Aucun appel réseau.
 //   node eval/rapport.mjs <nom>
-import { existsSync, readFileSync } from "node:fs";
+//   node eval/rapport.mjs <nom> --markdown   écrit eval/RESULTATS.md et eval/campagne-<nom>.jsonl, si la campagne est complète
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chargerNotes, jugeRetenu, lireEtats } from "./accord.mjs";
@@ -116,17 +117,88 @@ export function analyserCampagne(dossier) {
 const NOMS = { "sans-reponse": "sans réponse", "a-verifier": "à vérifier par Brice" };
 const AVEC_CAUSE = ["normal", "approfondi"]; // ailleurs, les extraits sont retirés exprès ou rien n'est envoyé
 
-function afficherVerdicts({ reponses, verdicts, jugements, decisions }) {
+/** Cause d'une réponse non juste : celle des décisions, sinon celle que le code propose. */
+function causeDe({ reponses, verdicts, decisions }, { cle: c, question: q, ligne }) {
+  const jumelles = reponses.filter((r) => r.question.id === q.paire && r.ligne.configuration === ligne.configuration);
+  return decisions[c]?.cause ?? proposerCause(q, verifierReponse(q, ligne), jumelles.length > 0 && jumelles.every((r) => verdicts.get(r.cle) === "juste"));
+}
+
+function afficherVerdicts(a) {
+  const { reponses, verdicts, jugements, decisions } = a;
   const nonJustes = reponses.filter((r) => ![null, "juste"].includes(verdicts.get(r.cle)));
   for (const configuration of Object.keys(CONFIGURATIONS)) {
     const liste = nonJustes.filter((r) => r.ligne.configuration === configuration);
     if (liste.length) console.log(`\n===== ${configuration} : ${liste.length} réponse(s) non juste(s)`);
-    for (const { cle: c, question: q, texte, ligne } of liste) {
-      const jumelles = reponses.filter((r) => r.question.id === q.paire && r.ligne.configuration === configuration);
-      const cause = decisions[c]?.cause ?? `${proposerCause(q, verifierReponse(q, ligne), jumelles.length > 0 && jumelles.every((r) => verdicts.get(r.cle) === "juste"))} (proposée)`;
+    for (const r of liste) {
+      const { cle: c, question: q, texte } = r, cause = `${causeDe(a, r)}${decisions[c]?.cause ? "" : " (proposée)"}`;
       console.log(`\n--- ${c} [${empreinteReponse(q, texte)}] : ${NOMS[verdicts.get(c)] ?? verdicts.get(c)}${AVEC_CAUSE.includes(configuration) ? `, cause : ${cause}` : ""}\n${jugements.get(c)?.raison ? `Juge : ${jugements.get(c).raison}\n` : ""}${texte}`);
     }
   }
+}
+
+const TITRES = { normal: "Normal", approfondi: "Approfondi", "sans-extraits": "IA sans les fiches", local: "Local, sans IA" };
+const DU_PIRE = ["grave", "fausse", "sans-reponse"], GRAVES_MAX = 2;
+const pourcent = (justes, total) => Math.round((100 * justes) / total);
+const cellule = (texte) => String(texte).replace(/\s+/g, " ").replaceAll("|", "\\|");
+
+/** Une ligne par réponse, sans la requête envoyée. */
+export function archiver(a) {
+  return a.reponses.map((r) => {
+    const { id, configuration, passage, modele, le } = r.ligne, verdict = a.verdicts.get(r.cle), avecCause = verdict !== "juste" && AVEC_CAUSE.includes(configuration);
+    return { id, configuration, passage, modele, le, question: r.question.question, texte: r.texte, verdict, raison: a.jugements.get(r.cle)?.raison ?? null, verdictJuge: a.jugements.get(r.cle)?.verdict ?? null,
+      decision: !!a.decisions[r.cle]?.verdict, cause: avecCause ? causeDe(a, r) : null };
+  });
+}
+
+/** Questions non justes d'un mode, avec leur pire réponse. */
+function questionsNonJustes(a, configuration) {
+  return a.questions.map((q) => a.reponses.filter((r) => r.question.id === q.id && r.ligne.configuration === configuration && a.verdicts.get(r.cle) !== "juste")
+    .sort((x, y) => DU_PIRE.indexOf(a.verdicts.get(x.cle)) - DU_PIRE.indexOf(a.verdicts.get(y.cle)))[0]).filter(Boolean)
+    .map((r) => ({ q: r.question, verdict: a.verdicts.get(r.cle), cause: causeDe(a, r) }));
+}
+
+/** Résultat d'une campagne complète, prêt à publier. */
+export function enMarkdown(a, campagne) {
+  if (a.provisoire) throw new Error("résultat provisoire : il reste des réponses à obtenir, à juger, à vérifier ou à relire");
+  const modes = Object.keys(TITRES), part = ({ justes, total }) => (total ? `${justes} sur ${total}` : "–");
+  const { jugees: n } = a.resume.normal, atteint = (oui) => `**${oui ? "atteint" : "non atteint"}**`, repris = a.reponses.filter((r) => a.decisions[r.cle]?.verdict).length;
+  const lignes = modes.map((m) => {
+    const { jugees: j, lots } = a.resume[m];
+    return `| ${TITRES[m]} | ${j.justes} sur ${j.total} (${pourcent(j.justes, j.total)} %) | ${marge(j.justes, j.total).join(" à ")} % | ${part(lots[1])} | ${part(lots[2])} | ${j.justesMasquees} sur ${j.totalMasquees} | ${j.graves.length} |`;
+  });
+  const graves = modes.flatMap((m) => a.resume[m].jugees.graves.map((id) => {
+    const q = a.questions.find((x) => x.id === id), fois = a.reponses.filter((r) => r.question.id === id && r.ligne.configuration === m && a.verdicts.get(r.cle) === "grave").length;
+    return `- **${TITRES[m]}, ${fois} fois sur ${CONFIGURATIONS[m]}** : « ${cellule(q.question)} » Bonne réponse : ${cellule(q.reference)}`;
+  }));
+  const erreurs = AVEC_CAUSE.flatMap((m) => {
+    const liste = questionsNonJustes(a, m), parCause = CAUSES.map((c) => [c, liste.filter((x) => x.cause === c).length]).filter(([, k]) => k);
+    return [`### ${TITRES[m]}`, "", ...(liste.length ? [`${parCause.map(([c, k]) => `${c} : ${k}`).join(" ; ")}.`, "", "| Question | Verdict | Cause |", "|---|---|---|", ...liste.map(({ q, verdict, cause }) => `| ${cellule(q.question)} | ${NOMS[verdict] ?? verdict} | ${cause} |`)] : ["Aucune."]), ""];
+  });
+  return [
+    `# Résultat de la campagne « ${campagne} »`, "",
+    `<!-- Écrit par node eval/rapport.mjs ${campagne} --markdown : ne pas modifier à la main. -->`, "",
+    `${a.questions.length} questions de fiscalité française, règles de 2026, posées à l'assistant avec un profil fictif : ${a.reponses.length} réponses. Une question est juste si toutes ses réponses le sont, grave dès qu'une seule l'est.`, "",
+    "## Les deux seuils, en mode Normal", "",
+    `- Au moins ${100 * SEUIL} % de questions justes : ${atteint(n.justes / n.total >= SEUIL)} (${pourcent(n.justes, n.total)} %)`,
+    `- ${GRAVES_MAX} questions graves au plus : ${atteint(n.graves.length <= GRAVES_MAX)} (${n.graves.length})`, "",
+    "## Scores", "",
+    "| Mode | Questions justes | Marge à 95 % | Déjà connues | Nouvelles | Montant masqué | Graves |", "|---|---|---|---|---|---|---|", ...lignes, "",
+    "- **Déjà connues** : elles ont servi à corriger l'assistant avant la campagne, leur score est donc flatteur. Les **nouvelles** disent mieux ce qu'il vaut.",
+    "- **Montant masqué** : l'application cache les montants écrits en chiffres avant l'envoi à l'IA. Ces questions sont comptées à part, hors de la première colonne.",
+    "- **IA sans les fiches** : les extraits des fiches sont retirés de la demande, pour mesurer ce qu'ils apportent.", "",
+    "## Erreurs graves", "", "Une réponse est grave si elle est fausse, affirmée sans réserve, et peut coûter de l'argent ou un droit.", "", ...(graves.length ? graves : ["Aucune."]), "",
+    "## Questions non justes et causes", "",
+    "- **Masquage** : l'IA n'a pas vu le montant de la question.", "- **Mémo ou fiches** : la règle écrite dans l'application est inexacte.", "- **Recherche** : la règle est dans les fiches, mais n'a pas été envoyée à l'IA.",
+    "- **Fiches incomplètes** : la règle n'y est pas.", "- **Modèle** : l'IA avait la bonne information.", "",
+    ...erreurs,
+    "## Limites", "",
+    `- Le juge est une IA, et la relecture a été faite par une autre IA (Claude). ${repris} verdicts sur ${a.reponses.length} viennent de cette relecture, validée par Brice ; les autres sont ceux du juge.`,
+    "- Hors du mode Normal, seules les réponses refusées par le juge et quelques cas douteux ont été relus : une erreur acceptée à tort a pu rester.",
+    "- Les causes sont proposées par le code, ou par Claude quand le code ne sait pas. Brice a validé celles des erreurs graves en mode Normal.",
+    `- Approfondi et Local n'ont qu'un passage par question, contre ${CONFIGURATIONS.normal} pour les autres modes : leurs scores ne se comparent pas exactement.`,
+    ...a.exceptions.map((e) => `- ${e}`), "",
+    `Toutes les réponses, avec leur verdict : [campagne-${campagne}.jsonl](campagne-${campagne}.jsonl). Méthode : [SPEC.md](SPEC.md).`, "",
+  ].join("\n");
 }
 
 function afficherControles(questions, lignes) {
@@ -143,6 +215,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const campagne = process.argv[2], dossier = dossierCampagne(campagne);
     if (!existsSync(dossier)) throw new Error(`campagne introuvable : ${dossier}`);
     const a = analyserCampagne(dossier), { questions, reponses, resume } = a, lignes = reponses.map((r) => r.ligne);
+    if (process.argv.includes("--markdown")) {
+      const ici = (nom) => new URL(nom, import.meta.url), md = enMarkdown(a, campagne);
+      writeFileSync(ici("RESULTATS.md"), md);
+      writeFileSync(ici(`campagne-${campagne}.jsonl`), archiver(a).map((l) => JSON.stringify(l) + "\n").join(""));
+      console.log(`Écrits : eval/RESULTATS.md et eval/campagne-${campagne}.jsonl`);
+      process.exit(0);
+    }
     const codes = new Map(lireEchecs(dossier).map((e) => [`${e.id} ${e.configuration}`, e.code])); // le dernier essai gagne
     for (const [configuration, r] of Object.entries(resume)) {
       const passages = CONFIGURATIONS[configuration];

@@ -251,6 +251,24 @@ l'assistant. La clé reste côté serveur et n'est jamais envoyée au navigateur
 `worker.js` joue le même rôle, avec les secrets Cloudflare. S'il manque le serveur ou la clé,
 l'assistant repasse tout seul en mode local.
 
+#### Répond-il juste ? Résultat mesuré
+
+En décembre 2026, l'assistant a répondu à 100 questions de fiscalité (règles de 2026, sources
+officielles), avec un profil fictif. Une question compte juste si toutes ses réponses le sont.
+
+| Mode | Questions justes | Questions avec une erreur grave |
+|---|---|---|
+| Normal | 68 sur 90 (76 %) | 3 |
+| Approfondi | 68 sur 90 (76 %) | 0 |
+| IA sans les fiches | 28 sur 90 (31 %) | 1 |
+| Local, sans IA | 38 sur 90 (42 %) | 0 |
+
+**Les deux objectifs du mode Normal ne sont pas atteints** : au moins 90 % de questions justes, et 2
+questions graves au plus. Vérifiez donc toute règle fiscale sur un site officiel avant de décider.
+
+Les 10 questions dont le montant est masqué avant l'envoi à l'IA sont comptées à part. Les notes
+viennent d'un juge IA, relu en partie. Détail, causes et limites : [eval/RESULTATS.md](eval/RESULTATS.md).
+
 ### Installation (PWA) et hors-ligne
 
 Servie en HTTPS (Cloudflare Pages) ou sur `localhost`, l'application s'installe : dans le Dock

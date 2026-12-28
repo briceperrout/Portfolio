@@ -18,7 +18,7 @@ import { mesurerRecherche } from "./recherche.mjs";
 import { QUESTIONS_ESSAI, sonder } from "./sondes-recherche.mjs";
 import { construireContexte, empreinte, preparer } from "./requetes.mjs";
 import { preparerRequeteCloud, repondreLocal } from "../assistant.js";
-import { analyserCampagne, chargerReponses, lireDecisions, marge, phraseLots, resumer } from "./rapport.mjs";
+import { analyserCampagne, archiver, chargerReponses, enMarkdown, lireDecisions, marge, phraseLots, resumer } from "./rapport.mjs";
 import { contientChiffre, proposerCause, verdictFinal, verifierReponse } from "./verifier.mjs";
 
 // ---------------------------------------------------------------- chiffres
@@ -713,4 +713,23 @@ test("analyserCampagne : complet seulement quand tout est obtenu, jugé, vérifi
   decider(reponses.slice(0, -1));
   ecrire("reponses.jsonl", tout.slice(0, -1).map((l) => JSON.stringify(l) + "\n").join(""));
   assert.equal(analyserCampagne(dossier).provisoire, true); // une question incomplète
+});
+test("enMarkdown et archiver : résultat complet seulement, seuils, graves, causes, sans la requête envoyée", (t) => {
+  const { dossier, ecrire } = campagneNotee(t), tout = [...lignesVingt, ...vingt.map((q) => L("Approfondie", { id: q.id, configuration: "approfondi" })), ...vingt.map((q) => L("Locale", { id: q.id, configuration: "local", requete: null }))];
+  ecrire("reponses.jsonl", tout.map((l) => JSON.stringify(l) + "\n").join(""));
+  assert.throws(() => enMarkdown(analyserCampagne(dossier), "essai"), /provisoire/);
+  const reponses = chargerReponses(dossier), verdictDe = (r) => (r.cle === "pea-plafond normal 2" ? { verdict: "grave", cause: "Recherche" } : r.cle === "or-taxe normal 1" ? { verdict: "fausse", cause: "Modèle" } : { verdict: "juste" });
+  ecrire("decisions.json", JSON.stringify(Object.fromEntries(reponses.map((r) => [r.cle, { demande: empreinteReponse(r.question, r.texte), ...verdictDe(r) }]))));
+  ecrireEtat(dossier, 1, { exception: "Deux notes corrigées." });
+  const a = analyserCampagne(dossier), md = enMarkdown(a, "essai");
+  assert.match(md, /\| Normal \| 16 sur 18 \(89 %\) \| 67 à 97 % \|/);
+  assert.match(md, /Au moins 90 % de questions justes : \*\*non atteint\*\*/);
+  assert.match(md, /2 questions graves au plus : \*\*atteint\*\* \(1\)/);
+  assert.ok(md.includes(`| ${question("pea-plafond").question} | grave | Recherche |`) && md.includes(`| ${question("or-taxe").question} | fausse | Modèle |`), md);
+  assert.match(md, /Deux notes corrigées\./);
+  assert.ok(!/undefined|NaN|\[object/.test(md), md);
+  const lignes = archiver(a), grave = lignes.find((l) => l.id === "pea-plafond" && l.configuration === "normal" && l.passage === 2);
+  assert.equal(lignes.length, reponses.length);
+  assert.deepEqual([grave.verdict, grave.cause, grave.decision], ["grave", "Recherche", true]);
+  assert.ok(lignes.every((l) => !("requete" in l) && !("montants" in l) && typeof l.texte === "string"));
 });
