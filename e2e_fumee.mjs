@@ -1134,6 +1134,7 @@ try {
   {
     const c = "ancienne adresse", ANCIENNE = "https://exemple.github.io/Portfolio/";
     const { ctx, page } = await nouvellePage(browser, "debutant", c);
+    await ctx.addInitScript(() => { delete Navigator.prototype.serviceWorker; }); // il se téléchargerait hors de la page, donc sur le vrai github.io
     await page.route(`${ANCIENNE}**`, async (r) => { const rep = await fetch(r.request().url().replace(ANCIENNE, `${BASE}/`)); await r.fulfill({ status: rep.status, contentType: rep.headers.get("content-type") ?? "text/plain", body: Buffer.from(await rep.arrayBuffer()) }); });
     await page.goto(`${BASE}/`, { waitUntil: "load" });
     await attendre(page, () => document.documentElement.dataset.demarre === "1");
