@@ -73,6 +73,8 @@ except (OSError, ValueError) as erreur:
 MODEL_FAST = CONFIG_IA["modeles"]["rapide"]      # chat général, synthèse, RAG
 MODEL_REASONING = CONFIG_IA["modeles"]["raisonnement"]           # arbitrages patrimoniaux complexes (modèle phare : pool gratuit de 250 k tokens/jour)
 # Mots-clés (normalisés : minuscules, sans accents ni tirets) qui déclenchent MODEL_REASONING.
+# Consigne placée avant celle du client, qui n'est pas fiable (miroir de worker.js).
+CADRE = CONFIG_IA["cadre"] + "\n\n"
 MOTS_COMPLEXES = tuple(CONFIG_IA["motsComplexes"])
 # Deux pools gratuits Data Sharing, comptés séparément (prompt + completion, raisonnement inclus) :
 #   « rapide »      : modèles mini, 2,5 M tokens/jour → plafond de sécurité 2 350 000 (au-delà : refus 429, repli local côté client)
@@ -446,7 +448,7 @@ def corps_openai(d: dict, choix: dict | None = None) -> tuple[dict, str]:
     choix = choix or choisir_modele(d)
     modele = choix["modele"]
     raisonne = est_raisonnement(modele)
-    consigne = d["systeme"]
+    consigne = CADRE + d["systeme"]
     if d["profil"]:
         consigne += "\n\nPROFIL DE L'UTILISATEUR (anonymisé) :\n" + d["profil"]
     corps = {
@@ -480,7 +482,7 @@ def majorant_tokens(d: dict, max_completion: int) -> int:
     ÷ octetsParToken, plus un forfait par message, prompt système et profil compris) + `max_completion`."""
     def octets(t: str) -> int:
         return len((t or "").encode("utf-8", "surrogatepass"))  # surrogate isolé : 3 octets, comme le caractère de remplacement en JS
-    total = octets(d.get("systeme", "")) + octets(d.get("profil", "")) + sum(octets(m["content"]) for m in d["messages"])
+    total = octets(CADRE) + octets(d.get("systeme", "")) + octets(d.get("profil", "")) + sum(octets(m["content"]) for m in d["messages"])
     return -(-total // RESERVATION["octetsParToken"]) + RESERVATION["tokensParMessage"] * (len(d["messages"]) + 2) + max_completion
 
 

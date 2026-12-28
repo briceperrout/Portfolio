@@ -1205,7 +1205,7 @@ try {
       await page.evaluate(() => { location.hash = "trajectoire"; }); await page.locator(sel).first().waitFor({ timeout: 15000 }).catch(() => {}); await pause(800);
     } else {
       const g = await cadrer(); await page.mouse.move(g.x + g.l * 0.5, g.y + g.h * 0.5); await page.mouse.move(g.x + g.l * 0.52, g.y + g.h * 0.5);
-      let vue = await bulle(); for (let i = 0; i < 20 && !(vue.v && vue.trait); i++) { await pause(100); vue = await bulle(); } // machine lente : 2 s au plus
+      let vue = await bulle(); for (let i = 0; i < 20 && !(vue.v && vue.trait); i++) { await pause(100); await page.mouse.move(g.x + g.l * (0.5 + (i % 5) / 100), g.y + g.h * 0.5); vue = await bulle(); } // machine lente ou graphique redessiné sous la souris : 2 s au plus
       verifier(vue.v && vue.trait, c, "souris : la valeur s'affiche au passage");
       await page.mouse.move(5, 5);
     }

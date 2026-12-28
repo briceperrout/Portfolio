@@ -57,6 +57,8 @@ const URL_OPENAI = "https://api.openai.com/v1/chat/completions";
 // Routage multi-modèles (miroir exact de serveur.py).
 export const MODEL_FAST = CONFIG_IA.modeles.rapide;      // chat général, synthèse, RAG
 export const MODEL_REASONING = CONFIG_IA.modeles.raisonnement;        // arbitrages patrimoniaux complexes (modèle phare : pool gratuit de 250 k tokens/jour)
+// Consigne placée avant celle du client, qui n'est pas fiable : la clé ne sert qu'aux sujets du site.
+const CADRE = `${CONFIG_IA.cadre}\n\n`;
 // Mots-clés (normalisés : minuscules, sans accents ni tirets) qui déclenchent MODEL_REASONING.
 const MOTS_COMPLEXES = CONFIG_IA.motsComplexes;
 // Deux pools gratuits Data Sharing, comptés séparément (prompt + completion, raisonnement inclus) :
@@ -184,7 +186,7 @@ export function choixRepli(choix, statut, env, tokens = {}) {
 export function corpsOpenAI(d, env, choix = choisirModele(d, env)) {
   const modele = choix.modele;
   const raisonne = estRaisonnement(modele);
-  let consigne = d.systeme;
+  let consigne = CADRE + d.systeme;
   if (d.profil) consigne += "\n\nPROFIL DE L'UTILISATEUR (anonymisé) :\n" + d.profil;
   const corps = {
     model: modele,
@@ -207,7 +209,7 @@ export function corpsOpenAI(d, env, choix = choisirModele(d, env)) {
  */
 export function majorantTokens(d, maxCompletion) {
   const enc = new TextEncoder();
-  const octets = enc.encode(d.systeme || "").length + enc.encode(d.profil || "").length + d.messages.reduce((s, m) => s + enc.encode(m.content).length, 0);
+  const octets = enc.encode(CADRE + (d.systeme || "")).length + enc.encode(d.profil || "").length + d.messages.reduce((s, m) => s + enc.encode(m.content).length, 0);
   return Math.ceil(octets / RESERVATION.octetsParToken) + RESERVATION.tokensParMessage * (d.messages.length + 2) + maxCompletion;
 }
 

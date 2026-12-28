@@ -57,7 +57,7 @@ export function rendreChoixProfil() {
   const age = Number(etat.profil.age) || 0, choisi = elR.value;
   const conseil = conseilRisque(age);
   const el = $("#conseil-risque");
-  el.textContent = age > 0 ? `${conseil.texte}${conseil.ok.includes(choisi) ? "" : ` Le profil ${R[choisi]?.libelle ?? ""} n'est pas celui qu'on conseille à ${age} ans.`}` : "";
+  el.textContent = age > 0 ? `${conseil.texte}${conseil.ok.includes(choisi) ? "" : ` Le profil ${R[choisi]?.libelle ?? ""} l'est moins à ${age} ans.`} C'est un exemple, pas un conseil : le choix dépend de ce que tu peux supporter de perdre.` : "";
   el.classList.toggle("attention", age > 0 && !conseil.ok.includes(choisi));
   // LEP : plafonds de revenus
   const L = plan.lep;

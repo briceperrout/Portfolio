@@ -210,11 +210,11 @@ export function profilRisque(plan, profil) {
   const id = P[profil.profilRisque] ? profil.profilRisque : P.defaut;
   return { id, ...(P[id] ?? {}) };
 }
-/** Profils de risque conseillés à cet âge, le premier choix en tête, et la phrase qui l'explique. @returns {{ ok: string[], texte: string }} */
+/** Profils de risque souvent retenus à cet âge (un exemple, pas un conseil personnalisé), le premier choix en tête, et la phrase qui l'explique. @returns {{ ok: string[], texte: string }} */
 export function conseilRisque(age) {
-  if (age < 40) return { ok: ["dynamique", "equilibre"], texte: "Conseil à ton âge : Dynamique, ou Équilibré si les baisses de la bourse t'inquiètent. Jeune, tu as le temps de traverser les crises : le profil Prudent te ferait perdre beaucoup de rendement, et le plan devient de toute façon plus prudent en vieillissant." };
-  if (age < 55) return { ok: ["equilibre", "dynamique"], texte: "Conseil à ton âge : Équilibré ou Dynamique. Le plan commence déjà à sécuriser une partie des placements chaque année à partir de la quarantaine." };
-  return { ok: ["equilibre", "prudent"], texte: "Conseil à ton âge : Équilibré ou Prudent. La retraite approche : mieux vaut ne pas dépendre d'une forte baisse de la bourse juste avant d'avoir besoin de l'argent." };
+  if (age < 40) return { ok: ["dynamique", "equilibre"], texte: "Souvent retenu à ton âge : Dynamique, ou Équilibré si les baisses de la bourse t'inquiètent. Jeune, tu as le temps de traverser les crises : le profil Prudent te ferait perdre beaucoup de rendement, et le plan devient de toute façon plus prudent en vieillissant." };
+  if (age < 55) return { ok: ["equilibre", "dynamique"], texte: "Souvent retenu à ton âge : Équilibré ou Dynamique. Le plan commence déjà à sécuriser une partie des placements chaque année à partir de la quarantaine." };
+  return { ok: ["equilibre", "prudent"], texte: "Souvent retenu à ton âge : Équilibré ou Prudent. La retraite approche : mieux vaut ne pas dépendre d'une forte baisse de la bourse juste avant d'avoir besoin de l'argent." };
 }
 export const resideEnFrance = (profil) => !profil.pays || profil.pays === "FR";
 // Conséquences d'un départ de France sur chaque enveloppe détenue (solde > 0). Fonction pure, à confirmer auprès de l'établissement.
