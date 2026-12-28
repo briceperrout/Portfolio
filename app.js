@@ -15,7 +15,7 @@ import { monterAssistant } from "./assistant.js";
 import { masquerTexte, contientMontant } from "./discretion.js";
 import { detecterAlertes } from "./alertes.js";
 import { creditsMensuelsDe } from "./credits.js";
-import { NIVEAUX, INFOS_NIVEAUX, visible, reglagesAvancesActifs, niveauLePlusBas, nomVue, nomCourt, libelleOnglet, suiteVue, texteAuNiveau, niveauAProposer } from "./niveaux.js";
+import { NIVEAUX, INFOS_NIVEAUX, visible, reglagesAvancesActifs, niveauLePlusBas, nomVue, nomCourt, libelleOnglet, suiteVue, texteAuNiveau, niveauAProposer, regrouperFacultatifs, AVERTISSEMENT_FACULTATIF } from "./niveaux.js";
 
 import { $, estAffiche, confirmer, suivreSauvegarde, ouvrirPli, poserCle, suivrePlis, methode, garderFocus, surveillerTableaux, collerPonctuation, clone, lire, ecrire, fusion, memo, cleProfilCourant, horsSauvegarde, keur, etat, echapper, DEPART_DEFAUT, PTZ_DEFAUT, SUCCESSION_DEFAUT, PROFIL_EXEMPLE, PROFIL_VIDE, proches, cle, docCourant, icone, changerIcone, GEOM, majGeometrie, graduation, repereAge, ORDRE, COULEUR, COULEUR_FAMILLE, TYPES_EV, validerProfil, validerPlan, decrireCorrections, mettreDeCoteIllisibles, copiesIllisibles, verifierNombre, BORNES_PROFIL } from "./ui/commun.js";
 import { monterSaisie, lireSaisieNumerique, saisieNumerique, brutDe, uniteDe, bornesDe } from "./ui/saisie.js";
@@ -626,15 +626,18 @@ export function rendreResultats() {
   const toutOk = res.reeq.comptes.every((l) => l.statut === "ok");
   const eqTexte = toutOk ? "Les placements sont à l'équilibre." : eq == null ? "Équilibre non atteint en 10 ans avec ces réglages." : eq <= 1 ? "Équilibre atteint dès ce mois-ci." : `Équilibre atteint en environ ${eq} mois.`;
   const ordreMvt = (m) => (m.sens === "versement" ? 1 : 0); // opérations ponctuelles d'abord, versements ensuite (tri stable)
-  const mouvementsTries = [...res.mouvements].sort((a, b) => ordreMvt(a) - ordreMvt(b));
+  const mouvementsMois = regrouperFacultatifs(res.mouvements, niveau, plan); // Débutant : or et bitcoin en une ligne facultative
+  const mouvementsTries = [...mouvementsMois].sort((a, b) => ordreMvt(a) - ordreMvt(b));
   const aRetraits = mouvementsTries.some((m) => m.sens === "retrait");
-  const verseMax = Math.max(1, ...res.mouvements.filter((m) => m.sens === "versement").map((m) => m.montant));
+  const verseMax = Math.max(1, ...mouvementsMois.filter((m) => m.sens === "versement").map((m) => m.montant));
   // Une ligne par mouvement : le compte, la condition éventuelle et le montant ; toucher la ligne ouvre l'explication
+  const noteDe = (x) => (x.note ? texteAuNiveau({ texte: x.note, horsNiveau: x.horsNiveau }, niveau) : ""), estBitcoin = (x) => plan.enveloppes[x.enveloppe]?.fiche === "bitcoin"; // sa condition d'achat se lit sans clic
+  const detailFacultatif = (x) => `<p><b>${echapper(env(x.enveloppe))} : ${eur(x.montant)}</b></p>${x.note && !estBitcoin(x) ? `<p>${echapper(noteDe(x))}</p>` : ""}${contenuPourquoi(x.pourquoi)}<p class="fiche">${lienFiche(plan.enveloppes[x.enveloppe].fiche)}</p>`;
   const ligneMvt = (m) => {
-    const verse = m.sens === "versement", note = m.note ? texteAuNiveau({ texte: m.note, horsNiveau: m.horsNiveau }, niveau) : "", fiche = plan.enveloppes[m.enveloppe]?.fiche;
-    const tete = `<span class="mvt-nom">${echapper(verse ? env(m.enveloppe) : libelleMouvement(m))}</span><b class="num mvt-montant ${m.sens === "retrait" ? "ecart-moins" : verse ? "ecart-plus" : ""}">${m.sens === "retrait" ? "−" : verse ? "+" : "⇄ "}${eur(m.montant)}</b>`
+    const verse = m.sens === "versement", note = m.parts ? [AVERTISSEMENT_FACULTATIF, ...new Set(m.parts.filter(estBitcoin).map(noteDe))].join(" ").trim() : m.note ? texteAuNiveau({ texte: m.note, horsNiveau: m.horsNiveau }, niveau) : "", fiche = plan.enveloppes[m.enveloppe]?.fiche;
+    const tete = `<span class="mvt-nom">${echapper(m.libelle ?? (verse ? env(m.enveloppe) : libelleMouvement(m)))}</span><b class="num mvt-montant ${m.sens === "retrait" ? "ecart-moins" : verse ? "ecart-plus" : ""}">${m.sens === "retrait" ? "−" : verse ? "+" : "⇄ "}${eur(m.montant)}</b>`
       + (note ? `<span class="mvt-note">${echapper(note)}</span>` : "") + (verse ? `<span class="mvt-part" aria-hidden="true"><i style="width:${((100 * m.montant) / verseMax).toFixed(1)}%"></i></span>` : "");
-    const detail = contenuPourquoi(m.pourquoi) + (fiche && FICHES[fiche] ? `<p class="fiche">${lienFiche(fiche)}</p>` : "");
+    const detail = m.parts ? m.parts.map(detailFacultatif).join("") : contenuPourquoi(m.pourquoi) + (fiche && FICHES[fiche] ? `<p class="fiche">${lienFiche(fiche)}</p>` : "");
     // Vente groupée ou transfert : une opération par an. Marquée faite, elle n'est plus proposée avant 12 mois
     const fait = m.annuel || m.transfert ? `<button type="button" class="mvt-fait" data-vente-faite="${m.transfert ? cleTransfert(m.enveloppe) : m.enveloppe}" aria-label="${m.transfert ? "Transfert fait" : "Vente faite"} : ${echapper(env(m.enveloppe))}">${m.transfert ? "Transfert fait" : "Vente faite"}</button>` : "";
     return `<li>${detail ? `<details class="mvt"><summary>${tete}</summary><div class="mvt-detail">${detail}</div></details>` : `<div class="mvt">${tete}</div>`}${fait}</li>`;
@@ -1106,10 +1109,11 @@ $("#selecteur-niveau").addEventListener("keydown", (e) => {
   appliquerNiveau(n); $(`#selecteur-niveau [data-niveau="${n}"]`).focus();
 });
 // Les champs masqués (détail des comptes, regroupement débutant) doivent être à jour dès qu'un niveau les révèle
-document.addEventListener("niveau:change", () => { remplirProfil(); afficherAlertes(); });
+document.addEventListener("niveau:change", () => { remplirProfil(); afficherAlertes(); rendreEtatProfil(); });
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-aller-niveau]"); if (!b) return;
   appliquerNiveau(b.dataset.allerNiveau);
+  if (b.closest("#bloc-placements-debutant")) $('[data-pli="p-placements"]').open = true; // le détail demandé, replié sur téléphone
   if (!b.isConnected || estAffiche(b)) return;
   // Le bloc du bouton est remplacé par le suivant : le clavier passe à son premier champ
   const suite = [...document.querySelectorAll("#contenu :is(input, select, button, summary)")].find((x) => estAffiche(x) && b.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING);

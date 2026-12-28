@@ -1,7 +1,7 @@
 // Synchronisation multi-appareils (chiffrée de bout en bout, voir sync.js) : bloc « Synchronisation » du Profil et envois automatiques.
 // Aucun effet de bord au niveau du module : réglage lu, crochet d'écriture et écouteurs posés par monterSynchro(), appelée une fois par app.js.
 import { genererCode, extraireCode, formaterCode, creerLien, estCleSynchronisable, CLE_PLAN, synchroniser, effacerDistant, oublierCles, deriverCle, identifiant } from "../sync.js";
-import { $, memo, etat, crochets, proches, echapper, icone, confirmer } from "./commun.js";
+import { $, memo, etat, crochets, proches, echapper, icone, confirmer, montrer, poserCle } from "./commun.js";
 import { chargerLocal, profilModifie, sauverProfilCourant } from "./proches.js";
 import { rendreVue, rechargerPlan } from "../app.js";
 // ---------------------------------------------------------------- synchronisation multi-appareils (chiffrée de bout en bout, voir sync.js)
@@ -118,6 +118,7 @@ function rendreSynchro() {
   if (!zone) return;
   if (etat.db) { zone.innerHTML = `<p class="note">Indisponible : cet environnement a déjà son propre stockage partagé.</p>`; return; }
   const c = SYNC.cfg;
+  poserCle("p-synchro", !syncActive() ? (SYNC.lienEntrant ? "Lien à confirmer" : "Désactivée") : c.avis?.length || pinAttendu() ? "⚠︎ À voir" : "Activée");
   if (!syncActive()) {
     zone.innerHTML = `
       <div class="ligne-actions"><input class="texte" id="sync-pin" type="password" autocomplete="new-password" maxlength="64" placeholder="PIN (facultatif, à retaper sur chaque appareil)" aria-label="PIN facultatif"><button type="button" class="principal" id="btn-sync-activer">${icone("synchro")} Activer sur cet appareil</button></div>
@@ -190,7 +191,7 @@ function lireLienEntrant() {
   SYNC.lienEntrant = code;
   rendreSynchro();
   messageSync("Lien de synchronisation détecté : saisis ton PIN s'il y en a un, puis clique sur « Rejoindre ».");
-  $("#bloc-synchro")?.scrollIntoView({ block: "center" });
+  montrer($("#synchro-corps"));
 }
 export function demarrerSynchro() {
   rendreSynchro();

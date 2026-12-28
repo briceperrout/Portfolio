@@ -166,7 +166,7 @@ Trois niveaux règlent la quantité de détails affichés. Ils ne changent que l
 
 | Niveau | Ce que tu vois |
 |---|---|
-| Débutant | L'essentiel : 4 placements regroupés (livrets, assurance-vie, bourse, autres) avec une répartition prudente automatique, un plan du mois en 3 actions, « Mon avenir en 3 chiffres », une retraite à 2 réglages avec un verdict, et un parcours de 6 fiches « Par où commencer ». Les onglets deviennent Ma situation, Mon plan du mois, Mon avenir et Ma retraite. |
+| Débutant | L'essentiel : 4 placements regroupés (livrets, assurance-vie, bourse, autres) avec une répartition prudente automatique, un plan du mois en 3 actions où l'or et le bitcoin tiennent en une ligne facultative, « Mon avenir en 3 chiffres », une retraite à 2 réglages avec un verdict, et un parcours de 6 fiches « Par où commencer ». Les onglets deviennent Ma situation, Mon plan du mois, Mon avenir et Ma retraite. |
 | Intermédiaire | Le détail des comptes, des impôts, de l'employeur et du foyer, plus l'onglet Suivi. Onglets : Mon profil, Rééquilibrage, Trajectoire, Retraite. |
 | Avancé | Tous les outils : indépendants, locatif, PTZ, crises historiques, scénarios fiscaux, onglet Mon plan. |
 

@@ -11,13 +11,13 @@ import { echeancesProfil } from "./calendrier.js";
 import { planifierRetraits, impotsAuDeces, pensionAutomatique, STRATEGIES_DECUMULATION } from "./pension.js";
 import { impotBaremeIndexe, margeTranche } from "./fiscal.js";
 import { FICHES, PARCOURS_DEBUTANT } from "./fiches.js";
-import { objectifDepuisProjet, FAMILLES_ALLOCATION, grouperAllocation, GROUPES_PLACEMENTS, totalGroupe, groupePersonnalise, repartirGroupe, contratsApresRepartition, repartirCapitalPrudent } from "./moteur.js";
+import { objectifDepuisProjet, FAMILLES_ALLOCATION, grouperAllocation, GROUPES_PLACEMENTS, totalGroupe, groupePersonnalise, repartirGroupe, contratsApresRepartition } from "./moteur.js";
 import { HISTORIQUE } from "./historique.js";
 import { echapper, coller, premierePhrase, decouperPiste, arrondiLisible, eurArrondi, eurEnviron, formulerChances, pourcentChances, AVERTISSEMENT, libelleMouvement } from "./utilitaires.js";
 import { lierTermes } from "./lexique.js";
 import { RE_MONTANT, contientMontant, masquerTexte } from "./discretion.js";
 import { DEVISES, DEVISES_COMPTES, TAUX_REFERENCE, TYPES_COMPTES_ETRANGERS, analyserTaux, tauxEffectifs, convertir, consoliderEtrangers, avecComptesEtrangers, expositionChange } from "./devises.js";
-import { texteDonFamilial, eur, capitalDe, repartirEnEnveloppes, accepteArgentNeuf, consequencesDepart, allocationCible, analyser, profilDepuisDecouverte, recordBitcoinPerime } from "./moteur.js";
+import { conseilRisque, texteDonFamilial, eur, capitalDe, repartirEnEnveloppes, accepteArgentNeuf, consequencesDepart, allocationCible, analyser, profilDepuisDecouverte, recordBitcoinPerime } from "./moteur.js";
 import { optionFiscale } from "./evolution-fiscale.js";
 import { encoderProfilPartage, decoderProfilPartage, genererRecapHTML } from "./recap.js";
 import * as commun from "./ui/commun.js";
@@ -693,28 +693,21 @@ for (const etat of ["quota gpt-6.1-sol préservé", "gpt-6.1-sol indisponible"])
   egal(groupePersonnalise(PLAN, {}, "livrets"), false, "personnalisé : groupe vide");
   egal(groupePersonnalise(PLAN, { per: 10 }, "autres"), false, "personnalisé : « autres » n'est jamais réparti");
 
-  // repartirCapitalPrudent : non-régression de la Découverte (34 ans, 3 000 € de salaire, 700 € d'épargne, 40 000 €)
-  egal(repartirCapitalPrudent(PLAN, 40000, 2300), { livretA: 13800, ldds: 0, livretBancaire: 0, pea: 26200, cto: 0 }, "Découverte : 6 mois de dépenses en Livret A, le reste en PEA");
-  egal(repartirCapitalPrudent(PLAN, 100000, 5000), { livretA: 22950, ldds: 7050, livretBancaire: 0, pea: 70000, cto: 0 }, "Découverte : précaution au-delà du Livret A, LDDS");
-  egal(repartirCapitalPrudent(PLAN, 100000, 8000), { livretA: 22950, ldds: 12000, livretBancaire: 13050, pea: 52000, cto: 0 }, "Découverte : précaution au-delà du LDDS, livret bancaire");
-  egal(repartirCapitalPrudent(PLAN, 300000, 1000), { livretA: 22950, ldds: 7050, livretBancaire: 0, pea: 150000, cto: 120000 }, "Découverte : précaution du plan (10 % du capital, au-delà de 6 mois de dépenses), PEA plein, surplus en CTO");
-  egal(repartirCapitalPrudent(PLAN, 3000, 0), { livretA: 1500, ldds: 0, livretBancaire: 0, pea: 1500, cto: 0 }, "Découverte : petit capital, précaution limitée à la moitié du capital (règle du plan)");
-  egal(repartirCapitalPrudent(PLAN, 0, 2000), { livretA: 0, ldds: 0, livretBancaire: 0, pea: 0, cto: 0 }, "Découverte : capital nul");
-
-  // Découverte ↔ plan : la promesse « 6 mois de dépenses en livrets » est exactement la cible de précaution du profil Prudent
-  // (aucun « retirer du Livret A » le premier mois). Profil Prudent par défaut.
-  const LIVRETS_PRECAUTION = ["lep", "livretJeune", "livretA", "ldds", "livretBancaire"];
-  for (const [capital, salaire, epargne] of [[40000, 3200, 500], [40000, 3000, 700], [3000, 1800, 0], [20000, 3500, 500], [100000, 6000, 1000], [300000, 2500, 300], [12000, 1500, 100]]) {
-    for (const objectif of ["epargne", "retraite"]) {
-      const p = profilDepuisDecouverte(PLAN, { age: 35, salaireNetMensuel: salaire, epargneMensuelle: epargne, capital, objectif }, PROFIL_VIDE, new Date(2026, 10, 19));
-      const nom = `Découverte ${capital} €, ${salaire} €/mois, ${epargne} € d'épargne (${objectif})`;
-      egal(p.profilRisque, "prudent", `${nom} : profil de risque Prudent par défaut`);
-      const res = analyser(PLAN, p);
-      const livrets = LIVRETS_PRECAUTION.reduce((s, e) => s + (p.placements[e] ?? 0), 0);
-      verifier(Math.abs(livrets - res.alloc.securite) <= 1, `${nom} : livrets de la Découverte (${livrets}) = cible de précaution du plan (${res.alloc.securite})`);
-      const retraitsLivrets = res.mouvements.filter((m) => m.sens === "retrait" && LIVRETS_PRECAUTION.includes(m.enveloppe));
-      egal(retraitsLivrets.length, 0, `${nom} : aucun retrait des livrets le premier mois`);
-    }
+  // Découverte : les placements créés sont ceux saisis, et le risque choisi est toujours un de ceux que le site conseille à cet âge
+  for (let age = 18; age <= 80; age++) {
+    const p = profilDepuisDecouverte(PLAN, { age, salaireNetMensuel: 2600, epargneMensuelle: 300, livrets: 20000, bourse: 30000, assuranceVie: 10000, objectif: "epargne" }, PROFIL_VIDE);
+    verifier(conseilRisque(age).ok.includes(p.profilRisque), `Découverte à ${age} ans : risque « ${p.profilRisque} » conseillé à cet âge (${conseilRisque(age).ok})`);
+  }
+  verifier(conseilRisque(40).ok[0] === "equilibre" && conseilRisque(39).ok[0] === "dynamique" && conseilRisque(55).ok[0] === "equilibre", "conseil de risque : premier choix selon l'âge");
+  for (const [saisi, attendu] of [
+    [{ livrets: 20000, bourse: 30000, assuranceVie: 10000 }, { livretA: 20000, pea: 30000, assuranceVie: 10000 }],
+    [{ livrets: 40000 }, { livretA: 22950, ldds: 12000, livretBancaire: 5050 }],
+    [{ bourse: 200000 }, { pea: 150000, cto: 50000 }],
+    [{}, {}], [{ livrets: -5, bourse: "x" }, {}],
+  ]) {
+    const p = profilDepuisDecouverte(PLAN, { age: 41, salaireNetMensuel: 2600, epargneMensuelle: 300, objectif: "epargne", ...saisi }, PROFIL_VIDE, new Date(2026, 10, 19));
+    egal(Object.fromEntries(Object.entries(p.placements).filter(([, v]) => v > 0).sort()), Object.fromEntries(Object.entries(attendu).sort()), `Découverte : placements saisis repris tels quels (${JSON.stringify(saisi)})`);
+    egal([p.pea.ouvert, p.pea.versements || 0, p.assuranceVie.ouverte], [!!attendu.pea, attendu.pea ?? 0, !!attendu.assuranceVie], `Découverte : contrats ouverts selon les placements (${JSON.stringify(saisi)})`);
   }
 
   // Profil Prudent : pas de crypto tant que l'épargne de précaution n'est pas complète, puis 5 % du capital au plus
@@ -722,16 +715,14 @@ for (const etat of ["quota gpt-6.1-sol préservé", "gpt-6.1-sol indisponible"])
     const CRYPTO = ["plateformeCrypto", "coldWallet"];
     const decouv = (r) => profilDepuisDecouverte(PLAN, { age: 35, objectif: "epargne", ...r }, PROFIL_VIDE, new Date(2026, 10, 19));
     // Cas de l'audit : 35 ans, 3 200 € net, 500 € d'épargne, 40 000 €
-    const audit = analyser(PLAN, decouv({ salaireNetMensuel: 3200, epargneMensuelle: 500, capital: 40000 }));
+    const audit = analyser(PLAN, { ...decouv({ salaireNetMensuel: 3200, epargneMensuelle: 500, livrets: 13800, bourse: 26200 }), profilRisque: "prudent" });
     const cryptoMois = audit.mouvements.filter((m) => m.sens === "versement" && CRYPTO.includes(m.enveloppe)).reduce((s, m) => s + m.montant, 0);
     verifier(cryptoMois <= 0.05 * 40000, `audit : versement crypto du mois ≤ 5 % du capital (obtenu ${Math.round(cryptoMois)} €)`);
     verifier(audit.alloc.bitcoin <= 0.05 * 40000 + 0.01, `audit : cible bitcoin ≤ 5 % du capital (obtenu ${Math.round(audit.alloc.bitcoin)} €)`);
     verifier(audit.alloc.prudent >= 0.3 * 40000 - 0.01, `audit : au moins 30 % en poche prudente (obtenu ${Math.round(audit.alloc.prudent)} €)`);
     verifier(!audit.mouvements.some((m) => m.sens === "retrait"), "audit : aucun retrait le premier mois");
     // Précaution incomplète (2 000 € de livrets pour une cible de 13 800 €) : aucune cible ni aucun versement crypto
-    const p = decouv({ salaireNetMensuel: 3000, epargneMensuelle: 700, capital: 40000 });
-    p.placements = { livretA: 2000, pea: 38000 };
-    p.pea = { ...p.pea, versements: 38000 };
+    const p = { ...decouv({ salaireNetMensuel: 3000, epargneMensuelle: 700, livrets: 2000, bourse: 38000 }), profilRisque: "prudent" };
     const r = analyser(PLAN, p);
     egal(r.alloc.bitcoin, 0, "Prudent, précaution incomplète : cible bitcoin nulle");
     verifier(r.etapes.some((t) => /précaution/.test(t) && /[Bb]itcoin/.test(t)), "Prudent, précaution incomplète : l'étape explique pourquoi le bitcoin est à 0");
@@ -761,7 +752,7 @@ for (const etat of ["quota gpt-6.1-sol préservé", "gpt-6.1-sol indisponible"])
     egal(recordBitcoinPerime(btc({ recordVerifieLe: "2026-12-24", dateRecord: "2027-05-01" }), ancien), false, "record plus récent que la vérification : la date du record compte");
     egal(recordBitcoinPerime({ ...PLAN, bitcoin: { ...PLAN.bitcoin, dateRecord: "" } }, recent), true, "record sans date : à vérifier");
     egal(recordBitcoinPerime({ ...PLAN, bitcoin: { ...PLAN.bitcoin, dateRecord: "2027-05-01" } }, ancien), false, "record mis à jour il y a 2 mois : à jour");
-    const p = { ...profilDepuisDecouverte(PLAN, { age: 30, salaireNetMensuel: 3000, epargneMensuelle: 1500, capital: 40000, objectif: "epargne" }, PROFIL_VIDE, ancien), profilRisque: "dynamique" };
+    const p = { ...profilDepuisDecouverte(PLAN, { age: 30, salaireNetMensuel: 3000, epargneMensuelle: 1500, livrets: 10000, bourse: 30000, objectif: "epargne" }, PROFIL_VIDE, ancien), profilRisque: "dynamique" };
     const crypto = (res) => res.mouvements.find((m) => m.sens === "versement" && ["plateformeCrypto", "coldWallet"].includes(m.enveloppe));
     const resAncien = analyser(PLAN, p, { aujourdhui: ancien }), resRecent = analyser(PLAN, p, { aujourdhui: recent });
     verifier(crypto(resAncien) && crypto(resRecent), "record : le profil de test a bien un versement crypto");
@@ -843,7 +834,7 @@ for (const etat of ["quota gpt-6.1-sol préservé", "gpt-6.1-sol indisponible"])
   {
     const date = new Date(2026, 10, 19), recent = new Date(2025, 11, 1);
     const decouv = (r) => profilDepuisDecouverte(PLAN, { age: 35, objectif: "epargne", ...r }, PROFIL_VIDE, date);
-    const debutant = decouv({ salaireNetMensuel: 3200, epargneMensuelle: 500, capital: 40000 });
+    const debutant = decouv({ salaireNetMensuel: 3200, epargneMensuelle: 500, livrets: 14000, bourse: 26000 });
     const idsFiches = new Set(FICHES.map((f) => f.id));
     const cas = [
       ["exemple", PROFIL_EXEMPLE, date],
@@ -1417,8 +1408,8 @@ for (const [libelle, texte] of [["forme brute", "Les frais d'entrée sont variab
   const depasse = (p) => incoherencesProfil(p).some((i) => i.chemin === "depensesMensuelles");
   verifier(!depasse(retraite(72, { depensesMensuelles: 2600 })), "retraité : dépenser plus que sa pension n'est pas une incohérence");
   verifier(depasse(retraite(40, { statutPro: "stable", depensesMensuelles: 2600 })), "actif : la même situation reste signalée");
-  egal(profilDepuisDecouverte(PLAN, { age: 72, salaireNetMensuel: 2000, epargneMensuelle: 100, capital: 50000, objectif: "epargne" }, PROFIL_VIDE).statutPro, "retraite", "découverte à 72 ans : profil retraité");
-  egal(profilDepuisDecouverte(PLAN, { age: 60, salaireNetMensuel: 2000, epargneMensuelle: 100, capital: 50000, objectif: "epargne" }, PROFIL_VIDE).statutPro, "stable", "découverte à 60 ans : inchangé");
+  egal(profilDepuisDecouverte(PLAN, { age: 72, salaireNetMensuel: 2000, epargneMensuelle: 100, livrets: 50000, objectif: "epargne" }, PROFIL_VIDE).statutPro, "retraite", "découverte à 72 ans : profil retraité");
+  egal(profilDepuisDecouverte(PLAN, { age: 60, salaireNetMensuel: 2000, epargneMensuelle: 100, livrets: 50000, objectif: "epargne" }, PROFIL_VIDE).statutPro, "stable", "découverte à 60 ans : inchangé");
 }
 
 // ---------------------------------------------------------------- ui/commun.js : validerProfil (schéma du profil, fonction pure)

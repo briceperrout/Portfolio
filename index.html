@@ -154,7 +154,8 @@ input[type="range"].curseur { width: 100%; height: 44px; margin: 0; accent-color
 .curseur-bornes { display: flex; justify-content: space-between; margin-top: -6px !important; }
 #cur-epargne { margin: -6px 0; }
 /* Mon profil : le résultat reste en haut de l'écran pendant qu'on remplit */
-.profil-resultat { position: sticky; top: 8px; z-index: 5; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; margin-bottom: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); box-shadow: 0 -12px 0 var(--bg), 0 4px 14px rgb(0 0 0 / 0.08); }
+/* Hauteur du résultat (deux lignes de texte et un montant) réservée dès le chargement : sinon le formulaire glisse quand il arrive */
+.profil-resultat { position: sticky; top: 8px; z-index: 5; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; align-content: center; min-height: calc(var(--t-s) * 2.7 + var(--t-l) * 1.25); margin-bottom: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); box-shadow: 0 -12px 0 var(--bg), 0 4px 14px rgb(0 0 0 / 0.08); }
 .profil-resultat a { display: grid; color: inherit; text-decoration: none; border-radius: 6px; }
 .profil-resultat a:hover b { color: var(--accent); }
 .profil-resultat a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -707,10 +708,13 @@ details.pli > summary > :is(h2, h3) { margin: 0; flex: 1 1 0; font-size: var(--t
 details.pli > summary > .pli-cle { color: var(--muted); font-size: var(--t-m); font-variant-numeric: tabular-nums; }
 details.pli > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 details.pli[open] > summary { margin-bottom: 6px; }
-/* Débutant : les sections de Profil restent ouvertes, sans chevron ni résumé (vues/profil.js, plisProfilAuNiveau) */
-html[data-niveau="debutant"] #profil details.pli > summary { pointer-events: none; min-height: 0; padding: 0; margin-bottom: 8px; }
-html[data-niveau="debutant"] #profil .panneau:has(> details.pli) { padding-top: 16px; padding-bottom: 16px; }
-html[data-niveau="debutant"] #profil details.pli > summary::before, html[data-niveau="debutant"] #profil .pli-cle { display: none; }
+/* Profil : au téléphone, chaque bloc se replie (vues/profil.js, plisProfilAuNiveau). Sur grand écran, les blocs principaux (.pli-tel), et tous
+   ceux du niveau Débutant, restent ouverts, sans chevron ni résumé. 700 px : même seuil que dans vues/profil.js */
+@media (min-width: 701px) {
+  #profil details.pli-tel > summary, html[data-niveau="debutant"] #profil details.pli > summary { pointer-events: none; min-height: 0; padding: 0; margin-bottom: 8px; }
+  #profil .panneau:has(> details.pli-tel), html[data-niveau="debutant"] #profil .panneau:has(> details.pli) { padding-top: 16px; padding-bottom: 16px; }
+  #profil details.pli-tel > summary::before, #profil .pli-tel > summary > .pli-cle, html[data-niveau="debutant"] #profil details.pli > summary::before, html[data-niveau="debutant"] #profil .pli-cle { display: none; }
+}
 .panneau:has(> details.pli:first-child) { padding-top: 6px; padding-bottom: 6px; }
 .panneau:has(> details.pli[open]:first-child) { padding-bottom: 16px; }
 .panneau > p + details.pli, .panneau > div + details.pli, .panneau > figure + details.pli, .panneau > svg + details.pli, .panneau > details.pli + details.pli { border-top: 1px solid var(--line); margin-top: 10px; }
@@ -790,6 +794,7 @@ details.methode { margin-top: 10px; }
 .ac-etat { margin: 6px 0 0; font-weight: 600; }
 .ac-liste { list-style: none; margin: 0; padding: 0; }
 .ac-liste li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.ac-facultatif { display: block; margin-top: 2px; } .ac-liens { display: flex; gap: 20px; } .ac-liens a { display: inline-flex; align-items: center; min-height: 44px; }
 .ac-liste b { white-space: nowrap; font-size: var(--t-xl); font-family: var(--font-display); }
 .ac-piste { margin: 12px 0; } .ac-piste p { margin: 2px 0 0; }
 .ac-lignes { display: grid; }
@@ -969,8 +974,8 @@ details.methode { margin-top: 10px; }
       </div>
       <div class="colonnes-profil">
         <div class="pile">
-          <div class="panneau"><fieldset>
-            <legend>Toi</legend>
+          <div class="panneau"><details class="pli pli-tel" data-pli="p-toi" open>
+            <summary><h2 id="titre-p-toi">Toi</h2><span class="pli-cle" id="cle-p-toi"></span></summary><fieldset aria-labelledby="titre-p-toi">
             <div class="champ"><label for="p-age">Âge</label><div class="saisie"><input id="p-age" type="number" min="18" max="120" step="1" data-p="age"><span>ans</span></div></div>
             <div class="champ" data-min="intermediaire"><label for="p-situation">Situation familiale</label><select id="p-situation" data-p="foyer.situation"><option value="seul">Seul(e)</option><option value="marie">En couple, marié(e) ou pacsé(e)</option><option value="concubin">En couple, sans être mariés ni pacsés (concubinage)</option></select></div>
             <p class="note" id="aide-situation" data-min="intermediaire" style="margin:-4px 0 0"></p>
@@ -991,9 +996,9 @@ details.methode { margin-top: 10px; }
             </fieldset>
             <div class="champ" data-min="avance"><label for="p-pays">Résidence fiscale</label><select id="p-pays" data-p="pays"></select></div>
             <div class="champ" id="ligne-impot-pays" data-min="avance"><label for="p-impot-pays">Impôt sur les gains dans ce pays</label><div class="saisie"><input id="p-impot-pays" type="number" min="0" max="60" step="0.5" data-p="impotGainsPays" placeholder="25"><span>%</span></div></div>
-          </fieldset></div>
-          <div class="panneau"><fieldset>
-            <legend>Ton budget</legend>
+          </fieldset></details></div>
+          <div class="panneau"><details class="pli pli-tel" data-pli="p-budget" open>
+            <summary><h2 id="titre-p-budget">Ton budget</h2><span class="pli-cle" id="cle-p-budget"></span></summary><fieldset aria-labelledby="titre-p-budget">
             <p class="note" style="margin:0">Remplis deux des trois montants : le troisième se calcule (revenu = épargne + dépenses).</p>
             <div class="champ"><label for="p-salaire" data-terme="net après impôt">Salaire net après impôt (versé sur ton compte)</label><div class="saisie" data-budget="salaireNetMensuel"><input id="p-salaire" type="number" min="0" step="100" data-p="salaireNetMensuel"><span>€/mois</span></div></div>
             <div class="champ"><label for="p-epargne">Épargne</label><div class="saisie" data-budget="epargneMensuelle"><input id="p-epargne" type="number" min="0" step="50" data-p="epargneMensuelle"><span>€/mois</span></div></div>
@@ -1023,7 +1028,7 @@ details.methode { margin-top: 10px; }
             <p class="note" id="aide-carriere" data-min="intermediaire" style="margin:-4px 0 0"></p>
             <div class="champ" data-min="avance"><label for="p-salaire10">Ton salaire net après impôt espéré dans 10 ans (facultatif)</label><div class="saisie"><input id="p-salaire10" type="number" min="0" step="100" data-p="salaireDans10Ans" placeholder="estimé"><span>€/mois</span></div></div>
             <p class="note" id="aide-salaire10" data-min="avance" style="margin:-4px 0 0"></p>
-          </fieldset></div>
+          </fieldset></details></div>
           <div class="panneau" data-min="intermediaire"><details class="pli" data-pli="p-credit-placer">
             <summary><h2 id="titre-p-credit-placer">Rembourser un crédit ou placer ?</h2><span class="pli-cle" id="cle-p-credit-placer"></span></summary><fieldset id="bloc-arbitrage-credit" data-min="intermediaire" aria-labelledby="titre-p-credit-placer">
             <p class="note" style="margin:0">Compare, sur la durée restante du crédit, l'économie d'intérêts d'un remboursement anticipé (certaine) au rendement d'un placement (incertain). Simulation indicative.</p>
@@ -1037,8 +1042,8 @@ details.methode { margin-top: 10px; }
             </div>
             <div id="res-arbitrage-credit" class="res-arbitrage-credit" aria-live="polite"></div>
           </fieldset></details></div>
-          <div class="panneau"><fieldset>
-            <legend>Ton logement</legend>
+          <div class="panneau"><details class="pli pli-tel" data-pli="p-logement" open>
+            <summary><h2 id="titre-p-logement">Ton logement</h2><span class="pli-cle" id="cle-p-logement"></span></summary><fieldset aria-labelledby="titre-p-logement">
             <label class="coche"><input id="p-proprio" type="checkbox" data-p="proprietaire"> Déjà propriétaire d'un logement</label>
             <div id="bloc-logement" class="champs">
               <div class="champ" data-min="avance"><label for="lg-usage">Ce logement est</label><select id="lg-usage" data-p="logement.usage"><option value="rp">Ma résidence principale</option><option value="secondaire">Une résidence secondaire</option><option value="loue">Un bien que je loue</option><option value="autre">Autre</option></select></div>
@@ -1062,7 +1067,7 @@ details.methode { margin-top: 10px; }
               <p class="note" id="note-logement" style="margin:0"></p>
             </div>
             <div class="champ" id="ligne-loyer"><label for="p-loyer">Loyer payé</label><div class="saisie"><input id="p-loyer" type="number" min="0" step="50" data-p="loyerMensuel"><span>€/mois</span></div></div>
-          </fieldset></div>
+          </fieldset></details></div>
           <div class="panneau" data-min="intermediaire"><details class="pli" data-pli="p-impots">
             <summary><h2 id="titre-p-impots">Tes impôts</h2><span class="pli-cle" id="cle-p-impots"></span></summary><fieldset aria-labelledby="titre-p-impots">
             <div class="champ"><label for="p-tmi" data-terme="TMI">Tranche d'imposition (TMI)</label><select id="p-tmi" data-p="tmi"><option value="">À préciser</option><option value="0">0 %</option><option value="11">11 %</option><option value="30">30 %</option><option value="41">41 %</option><option value="45">45 %</option></select></div>
@@ -1121,8 +1126,8 @@ details.methode { margin-top: 10px; }
           </fieldset></details></div>
         </div>
         <div class="pile">
-          <div class="panneau" data-seul="debutant" id="bloc-placements-debutant"><fieldset>
-            <legend>Ton argent placé aujourd'hui</legend>
+          <div class="panneau" data-seul="debutant" id="bloc-placements-debutant"><details class="pli pli-tel" data-pli="p-placements-debutant" open>
+            <summary><h2 id="titre-p-placements-debutant">Ton argent placé aujourd'hui</h2><span class="pli-cle" id="cle-p-placements-debutant"></span></summary><fieldset aria-labelledby="titre-p-placements-debutant">
             <p class="note" style="margin:0">Le total par famille suffit : le détail est réparti pour toi, prudemment.</p>
             <div class="champs">
             <div class="ligne-pd" id="ligne-pd-livrets">
@@ -1147,15 +1152,15 @@ details.methode { margin-top: 10px; }
             </div>
             </div>
             <div class="total-capital"><span>Capital total</span><b class="num" id="total-capital-debutant">0 €</b></div>
-          </fieldset></div>
-          <div class="panneau" data-min="intermediaire"><fieldset>
-            <legend>Placements actuels</legend>
+          </fieldset></details></div>
+          <div class="panneau" data-min="intermediaire"><details class="pli pli-tel" data-pli="p-placements" open>
+            <summary><h2 id="titre-p-placements">Placements actuels</h2><span class="pli-cle" id="cle-p-placements"></span></summary><fieldset aria-labelledby="titre-p-placements">
             <p class="note" style="margin:0">Le solde de chaque compte aujourd'hui (dans l'appli de ta banque). Le « ? » ouvre la fiche du compte.</p>
             <div class="champs" id="placements"></div>
             <div class="total-capital"><span>Capital total</span><b class="num" id="total-capital">0 €</b></div>
             <p class="note small num" id="total-capital-etranger" style="margin:0" hidden></p>
             <div id="import-profil"></div>
-          </fieldset></div>
+          </fieldset></details></div>
           <div class="panneau" data-min="avance"><details class="pli" data-pli="p-etranger">
             <summary><h2 id="titre-p-etranger">Comptes à l'étranger</h2><span class="pli-cle" id="cle-p-etranger"></span></summary><fieldset id="bloc-comptes-etrangers" data-min="avance" aria-labelledby="titre-p-etranger">
             <p class="note" style="margin:0">401(k), IRA, REER, CELI, Pilier 3a, compte-titres ou épargne à l'étranger : saisis le solde dans la devise du compte, il est converti en euros pour les calculs (le plan les traite comme un compte-titres, sans y verser d'argent neuf).</p>
@@ -1287,20 +1292,20 @@ details.methode { margin-top: 10px; }
         <span data-min="intermediaire">Capital total <b class="num" id="total-capital-bas">0 €</b></span>
         <a class="bouton principal" href="#reequilibrage">Étape 2 : <span data-lib-suite="reequilibrage">voir mon rééquilibrage</span> →</a>
       </div>
-      <div class="panneau" id="bloc-donnees">
-        <h2 style="margin:0 0 4px;font-size: var(--t-xl)">Tes données</h2>
+      <div class="panneau" id="bloc-donnees"><details class="pli pli-tel" data-pli="p-donnees" open>
+        <summary><h2 id="titre-p-donnees">Tes données</h2><span class="pli-cle" id="cle-p-donnees"></span></summary>
         <p class="note" style="margin:0 0 8px">Sauvegarde ton profil, tes relevés de suivi, tes scénarios et les réglages du plan dans un fichier (.json), pour les garder ou les transférer. Le fichier ne contient que des montants et des dates.</p>
         <div class="ligne-actions"><button type="button" id="btn-export-json">Exporter mes données (.json)</button><button type="button" id="btn-import-json">Importer un fichier…</button><button type="button" id="btn-partager" title="Copie un lien qui ouvre ce profil (sans prénom ni nom d'établissement) chez la personne qui le reçoit"><svg class="icone" aria-hidden="true"><use href="#i-lien"/></svg><span class="txt"> Partager ce profil</span></button><input type="file" id="fichier-import" accept="application/json,.json" hidden></div>
         <p id="etat-sauvegarde" class="small" style="margin:8px 0 0"></p>
         <div id="msg-donnees" class="small" style="margin-top:8px"></div>
         <div id="msg-partage" class="small" style="margin-top:8px" role="status" aria-live="polite"></div>
-      </div>
-      <div class="panneau" id="bloc-synchro">
-        <h2 style="margin:0 0 4px;font-size: var(--t-xl)">Synchroniser mes appareils</h2>
+      </details></div>
+      <div class="panneau" id="bloc-synchro"><details class="pli pli-tel" data-pli="p-synchro" open>
+        <summary><h2 id="titre-p-synchro">Synchroniser mes appareils</h2><span class="pli-cle" id="cle-p-synchro"></span></summary>
         <p class="note" style="margin:0 0 8px">Retrouve tes profils, relevés de suivi, scénarios et réglages du plan sur ton téléphone comme sur ton ordinateur. Tes données sont <b>chiffrées dans ton navigateur</b> avant l'envoi : le serveur ne conserve qu'un fichier illisible, que seul ton lien (ou ton code) permet d'ouvrir. Facultatif : sans activation, tout reste dans ce navigateur.</p>
         <div id="synchro-corps"></div>
         <div id="msg-synchro" class="small" style="margin-top:8px" role="status" aria-live="polite"></div>
-      </div>
+      </details></div>
     </form>
   </section>
 

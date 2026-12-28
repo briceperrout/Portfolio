@@ -1,8 +1,8 @@
 // Tests des niveaux de lecture (niveaux.js) et de leur cohérence avec index.html — `node test_niveaux.mjs`
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { PLAN } from "./plan.js";
-import { analyser, GROUPES_PLACEMENTS, totalGroupe, repartirGroupe, repartirCapitalPrudent } from "./moteur.js";
-import { NIVEAUX, INFOS_NIVEAUX, MATRICE, COMPTES_AUTRES, LIBELLES_VUES, nomVue, nomCourt, libelleOnglet, suiteVue, rang, visible, reglagesAvancesActifs, niveauLePlusBas, texteAuNiveau, nomsAuNiveau } from "./niveaux.js";
+import { analyser, GROUPES_PLACEMENTS, totalGroupe, repartirGroupe } from "./moteur.js";
+import { NIVEAUX, INFOS_NIVEAUX, MATRICE, COMPTES_AUTRES, LIBELLES_VUES, nomVue, nomCourt, libelleOnglet, suiteVue, rang, visible, reglagesAvancesActifs, niveauLePlusBas, texteAuNiveau, nomsAuNiveau, regrouperFacultatifs } from "./niveaux.js";
 
 export const resultats = { ok: 0, echecs: [] };
 const verifier = (condition, message) => { if (condition) resultats.ok++; else resultats.echecs.push(message); };
@@ -215,10 +215,23 @@ verifier(exDeb.length > 0, `profil Exemple : réglages avancés signalés en dé
 verifier(exInter.length < exDeb.length, `profil Exemple : liste plus courte en intermédiaire (${exInter.length} < ${exDeb.length})`);
 egal(exAv, [], "profil Exemple : rien de signalé en avancé");
 
+// ---------------------------------------------------------------- Débutant : or et bitcoin en une seule ligne facultative
+{
+  const v = (enveloppe, montant, sens = "versement") => ({ sens, enveloppe, montant });
+  const M = [v("pea", 500), v("orPhysique", 60), v("plateformeCrypto", 40), v("coldWallet", 10), v("plateformeCrypto", 200, "retrait")], total = (L) => L.reduce((s, m) => s + m.montant, 0);
+  const avant = JSON.stringify(M), D = regrouperFacultatifs(M, "debutant", PLAN);
+  egal(D.map((m) => [m.libelle ?? m.enveloppe, m.montant]), [["pea", 500], ["Or et bitcoin (facultatif)", 110], ["plateformeCrypto", 200]], "débutant : or et bitcoin en une ligne, la vente reste à part");
+  egal(D[1].fiches, ["or", "bitcoin"], "la ligne facultative mène aux deux fiches");
+  for (const n of NIVEAUX) egal(total(regrouperFacultatifs(M, n, PLAN)), total(M), `${n} : même total des mouvements`);
+  egal([regrouperFacultatifs(M, "intermediaire", PLAN), regrouperFacultatifs(M, "avance", PLAN)], [M, M], "intermédiaire et avancé : mouvements inchangés");
+  egal(JSON.stringify(M), avant, "les mouvements du calcul ne sont pas modifiés");
+  egal([[v("orPhysique", 60)], [v("coldWallet", 60)], [v("pea", 60)], []].map((L) => regrouperFacultatifs(L, "debutant", PLAN).map((m) => m.libelle)), [["Or (facultatif)"], ["Bitcoin (facultatif)"], [undefined], []], "un seul des deux : la ligne ne nomme que celui-là");
+}
+
 // ---------------------------------------------------------------- invariance des calculs : le niveau ne doit jamais atteindre le moteur
 const profilsTest = { Exemple: copie(PROFIL_EXEMPLE) };
 for (const [nom, capital, age] of [["prudent 4 000 €", 4000, 25], ["prudent 45 000 €", 45000, 40], ["prudent 180 000 €", 180000, 55]]) {
-  profilsTest[nom] = { ...copie(PROFIL_EXEMPLE), age, placements: repartirCapitalPrudent(PLAN, capital, 1500), pea: { ouvert: true, dateOuverture: "2021-01", versements: 0, etablissement: "" }, projetRP: { ...copie(PROFIL_VIDE.projetRP) } };
+  profilsTest[nom] = { ...copie(PROFIL_EXEMPLE), age, placements: repartirGroupe(PLAN, "bourse", capital / 2, repartirGroupe(PLAN, "livrets", capital / 2)), pea: { ouvert: true, dateOuverture: "2021-01", versements: 0, etablissement: "" }, projetRP: { ...copie(PROFIL_VIDE.projetRP) } };
 }
 for (const [nom, p] of Object.entries(profilsTest)) {
   const avant = JSON.stringify(analyser(copie(PLAN), copie(p)));

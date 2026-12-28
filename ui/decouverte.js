@@ -2,7 +2,7 @@
 // Aucun effet de bord au niveau du module : les écouteurs sont posés par monterDecouverte(), appelée une fois par app.js.
 import { PLAN } from "../plan.js";
 import { capitalDe, profilDepuisDecouverte } from "../moteur.js";
-import { NIVEAUX, libelleOnglet } from "../niveaux.js";
+import { NIVEAUX, nomsAuNiveau } from "../niveaux.js";
 import { $, clone, memo, etat, proches, echapper, PROFIL_VIDE, estExempleIntact } from "./commun.js";
 import { profilModifie, sauverProfilCourant, nouvelId, ecrireDoc, choisirProfil, chargerDansFormulaire, rendreEtatProfil } from "./proches.js";
 import { niveauCourant, appliquerNiveau, rendreVue } from "../app.js";
@@ -17,7 +17,11 @@ const ETAPES_DECOUVERTE = [
   { cle: "age", titre: "Quel âge as-tu ?", unite: "ans", min: 18, max: 80, pas: 1, aide: "Il sert à fixer la part de risque : plus on est jeune, plus le plan en accepte." },
   { cle: "salaireNetMensuel", titre: "Combien gagnes-tu par mois ?", unite: "€ par mois", min: 1, max: 100000, pas: 50, aide: "Ton salaire net après impôt, ou ta pension si tu es à la retraite (même approximatif). Ce montant sert à estimer tes dépenses, ton impôt et ce que la banque te prêterait." },
   { cle: "epargneMensuelle", titre: "Combien mets-tu de côté chaque mois ?", unite: "€ par mois", min: 0, max: 100000, pas: 50, aide: "Ce que tu peux épargner sans te priver. 0 est une réponse valable : le reste de ton revenu est compté comme dépenses." },
-  { cle: "capital", titre: "Quel capital financier as-tu aujourd'hui ?", unite: "€", min: 0, max: 100000000, pas: 500, aide: "Livrets, placements, assurance-vie… hors immobilier. Il sera réparti prudemment : ton épargne de précaution sur des livrets (6 mois de dépenses, 10 000 € au moins, la moitié de ton capital au plus), le reste en PEA. Le plan part d'un profil de risque Prudent, modifiable dans « Mon profil »." },
+  { titre: "Qu'as-tu déjà de côté ?", aide: "Des montants approximatifs suffisent, hors immobilier. Laisse vide ce que tu n'as pas. Le plan part de ces placements tels qu'ils sont ; tu pourras préciser chaque compte ensuite dans « Mon profil ».", champs: [
+    { cle: "livrets", libelle: "Livrets et comptes d'épargne, en €" },
+    { cle: "bourse", libelle: "Bourse (PEA, compte-titres), en €" },
+    { cle: "assuranceVie", libelle: "Assurance-vie, en €" },
+  ], min: 0, max: 100000000, pas: 500 },
   { cle: "objectif", titre: "Quel est ton objectif principal ?", choix: true },
 ];
 const decouverte = { etape: 0, rep: {} };
@@ -38,6 +42,9 @@ function rendreDecouverte() {
   let corps = `<p class="small muted" style="margin:0">Question ${decouverte.etape + 1} sur ${n}</p><h3>${echapper(E.titre)}</h3>`;
   if (E.choix) {
     corps += `<div class="dec-choix" role="radiogroup" aria-label="${echapper(E.titre)}">${OBJECTIFS_DECOUVERTE.map((o) => `<label><input type="radio" name="dec-objectif" value="${o.id}"${decouverte.rep.objectif === o.id ? " checked" : ""}><span><b>${echapper(o.libelle)}</b><br><span class="small muted">${echapper(o.detail)}</span></span></label>`).join("")}</div>`;
+  } else if (E.champs) {
+    corps += E.champs.map((c) => `<div><label for="dec-${c.cle}" class="small muted">${echapper(c.libelle)}</label><input id="dec-${c.cle}" type="number" inputmode="decimal" min="${E.min}" max="${E.max}" step="${E.pas}" value="${decouverte.rep[c.cle] || ""}" placeholder="0"></div>`).join("")
+      + `<p class="note" style="margin:0">${echapper(nomsAuNiveau(E.aide, niveauCourant()))}</p>`;
   } else {
     const v = decouverte.rep[E.cle];
     corps += `<div><label for="dec-champ" class="small muted">${echapper(E.unite)}</label><input id="dec-champ" type="number" inputmode="decimal" min="${E.min}" max="${E.max}" step="${E.pas}" value="${v ?? ""}" placeholder="0"></div><p class="note" style="margin:0">${echapper(E.aide)}</p>`;
@@ -47,7 +54,7 @@ function rendreDecouverte() {
   $("#decouverte-accueil").hidden = !(premierLancement() && decouverte.etape === 0);
   $("#decouverte-retour").style.visibility = decouverte.etape === 0 ? "hidden" : "visible";
   $("#decouverte-suivant").textContent = derniere ? "Voir mon plan ✓" : "Suivant →";
-  setTimeout(() => ($("#dec-champ") ?? $("#decouverte-corps input:checked") ?? $("#decouverte-corps input"))?.focus(), 0);
+  setTimeout(() => ($("#decouverte-corps input:checked") ?? $("#decouverte-corps input"))?.focus(), 0);
 }
 
 // Lit et contrôle la réponse de l'étape courante ; renvoie un message d'erreur ou null
@@ -57,6 +64,14 @@ function lireEtapeDecouverte() {
     const v = $("#decouverte-corps input:checked")?.value;
     if (!v) return "Choisis un objectif pour continuer.";
     decouverte.rep.objectif = v; return null;
+  }
+  if (E.champs) {
+    for (const c of E.champs) {
+      const el = $(`#dec-${c.cle}`), v = Number(el.value.trim().replace(",", ".")); // vide : 0
+      if (el.validity.badInput || !Number.isFinite(v) || v < E.min || v > E.max) { el.focus(); return `${c.libelle.replace(/, en €$/, "")} : indique une valeur entre ${E.min.toLocaleString("fr-FR")} et ${E.max.toLocaleString("fr-FR")}.`; }
+      decouverte.rep[c.cle] = v;
+    }
+    return null;
   }
   const brut = $("#dec-champ").value.trim().replace(",", ".");
   if (brut === "" || !Number.isFinite(Number(brut))) return "Indique un nombre.";
@@ -90,7 +105,7 @@ async function validerDecouverte() {
       await ecrireDoc("profils", id, { nom, profil: clone(p), majLe: maj });
       if (!proches.liste.some((x) => x.id === id)) proches.liste.push({ id, nom, profil: clone(p), majLe: maj });
       choisirProfil({ col: "profils", id });
-      message = `Profil « ${nom} » créé : tes autres profils n'ont pas changé. Ajuste-le dans « ${libelleOnglet("profil", premierChoix ? "debutant" : niveauCourant())} ».`;
+      message = `Profil « ${nom} » créé : tes autres profils n'ont pas changé. Ajuste-le dans « Mon profil ».`;
     } catch (err) {
       $("#dec-erreur").textContent = `Création impossible (${err?.code ?? "erreur"}). Réessaie dans un instant.`;
       return;
@@ -120,7 +135,8 @@ export function monterDecouverte() {
   });
   $("#decouverte-retour").addEventListener("click", () => {
     const E = ETAPES_DECOUVERTE[decouverte.etape];
-    if (!E.choix) { const v = $("#dec-champ").value.trim().replace(",", "."); if (v !== "" && Number.isFinite(Number(v))) decouverte.rep[E.cle] = Number(v); } // garde la saisie en cours
+    if (E.champs) for (const c of E.champs) { const v = Number($(`#dec-${c.cle}`).value.trim().replace(",", ".")); if (Number.isFinite(v)) decouverte.rep[c.cle] = v; }
+    else if (!E.choix) { const v = $("#dec-champ").value.trim().replace(",", "."); if (v !== "" && Number.isFinite(Number(v))) decouverte.rep[E.cle] = Number(v); } // garde la saisie en cours
     if (decouverte.etape > 0) { decouverte.etape--; rendreDecouverte(); }
   });
   $("#decouverte-fermer").addEventListener("click", fermerDecouverte);

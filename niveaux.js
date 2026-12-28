@@ -63,6 +63,21 @@ export const nomsAuNiveau = (texte, niveau) => ["profil", "reequilibrage", "traj
 }, texte);
 /** Libellé de l'onglet : numéroté pour les 4 étapes (« 2. Mon plan du mois »), sinon le nom seul. */
 export const libelleOnglet = (vue, niveau) => { const n = LIBELLES_VUES[vue]?.n; return n ? `${n}. ${nomVue(vue, niveau)}` : nomVue(vue, niveau); };
+export const AVERTISSEMENT_FACULTATIF = "Ces placements peuvent beaucoup baisser. Tu peux les laisser de côté.";
+/**
+ * Débutant : les versements sur l'or et le bitcoin tiennent en une ligne facultative, à la place du premier. Affichage seulement : mêmes
+ * montants, `parts` garde les mouvements d'origine. Aux autres niveaux, la liste est rendue telle quelle.
+ * @param {any[]} mouvements @param {string} niveau @param {any} plan @returns {any[]}
+ */
+export function regrouperFacultatifs(mouvements, niveau, plan) {
+  const fiche = (m) => plan.enveloppes[m.enveloppe]?.fiche;
+  const parts = niveau === "debutant" ? mouvements.filter((m) => m.sens === "versement" && ["or", "bitcoin"].includes(fiche(m))) : [];
+  if (!parts.length) return mouvements;
+  const fiches = ["or", "bitcoin"].filter((f) => parts.some((m) => fiche(m) === f));
+  const nom = fiches.join(" et "), libelle = `${nom[0].toUpperCase()}${nom.slice(1)} (facultatif)`;
+  const ligne = { sens: "versement", libelle, montant: parts.reduce((s, m) => s + m.montant, 0), parts, fiches };
+  return mouvements.flatMap((m) => (m === parts[0] ? [ligne] : parts.includes(m) ? [] : [m]));
+}
 /** Texte du bouton « Étape N : … → » (sans l'« Étape N : » ni la flèche). */
 export const suiteVue = (vue, niveau) => entree(vue, niveau)?.suite ?? "";
 

@@ -190,6 +190,8 @@ async function verifierCharte(page, vue, ctx) {
 
 // Sections repliables : tout ouvrir, pour que les contrôles portent aussi sur leur contenu
 const deplier = async (page, vue) => { await page.$$eval(`${vue} details.pli:not([open])`, (els) => els.forEach((d) => { d.open = true; })); await pause(100); };
+// Une section du profil, repliée au téléphone et déjà ouverte sur grand écran
+const ouvrirSection = async (page, id) => { if (!(await page.$eval(`[data-pli="${id}"]`, (d) => d.open))) await page.click(`[data-pli="${id}"] > summary`); };
 
 async function parcourir(page, niveau, ctx, mobile, { axe = false } = {}) {
   const liste = await onglets(page);
@@ -432,7 +434,8 @@ try {
     verifier(!/Demande à ton employeur|auprès de ton employeur/.test(ideale), c, "Épargne idéale : rien à demander à un employeur");
     await vue("#mon-profil", () => !!document.querySelector("#p-statut-pro")?.checkVisibility());
     verifier(await page.isVisible("#p-statut-pro") && /pension/i.test(await page.textContent('label[for="p-salaire"]')), c, "Mon profil : la situation « Retraité » se règle à tous les niveaux et le salaire devient la pension");
-    verifier(!(await page.locator("#r0-age").isVisible()), c, "Mon profil : plus d'âge de départ à choisir");
+    await ouvrirSection(page, "p-retraite");
+    verifier(await page.isVisible("#r0-revenu") && !(await page.locator("#r0-age").isVisible()), c, "Mon profil : plus d'âge de départ à choisir");
     await ctx.close();
   }
   {
@@ -476,7 +479,9 @@ try {
       verifier(await page.isVisible("#vue-accueil"), c, "une adresse inconnue mène à l'accueil");
       await ctx.close();
     }
-    verifier(vus.length === 3 && new Set(vus.map((t) => t.replace(/\s+/g, " "))).size === 1, "accueil", "même contenu aux trois niveaux");
+    // Débutant : seule la ligne « Or et bitcoin (facultatif) » peut différer
+    const propre = (t) => t.replace(/\s+/g, " ").replace(/Ce mois-ci .*?(?=Voir )/, "").replace(/\d autres? mouvements? et|\d autres? mouvements?/, "");
+    verifier(vus.length === 3 && vus[1] === vus[2] && propre(vus[0]) === propre(vus[1]), "accueil", "même contenu aux trois niveaux, or et bitcoin à part");
   }
   // Accueil : profils moins simples que l'exemple (le profil est modifié en mémoire, puis recalculé)
   {
@@ -552,7 +557,7 @@ try {
   }
 
   // Profil, Rééquilibrage, Retraite : l'essentiel ouvert, le reste replié avec un résumé (niveaux Intermédiaire et Avancé)
-  for (const [niveau, attendus] of [["debutant", { "mon-profil": [0, 4300], reequilibrage: [0, 4200], retraite: [0, 1700] }], ["intermediaire", { "mon-profil": [9, 6200], reequilibrage: [4, 4800], retraite: [2, 4600] }], ["avance", { "mon-profil": [15, 7000], reequilibrage: [5, 4900], retraite: [4, 4900] }]]) {
+  for (const [niveau, attendus] of [["debutant", { "mon-profil": [7, 3 * 812], reequilibrage: [0, 4200], retraite: [0, 1700] }], ["intermediaire", { "mon-profil": [14, 4 * 812], reequilibrage: [4, 4800], retraite: [2, 4600] }], ["avance", { "mon-profil": [20, 5 * 812], reequilibrage: [5, 4900], retraite: [4, 4900] }]]) {
     const c = `pages raccourcies (${niveau}, 375 px)`;
     const { ctx, page } = await nouvellePage(browser, niveau, c, { width: 375, height: 812 });
     await page.goto(`${BASE}/`, { waitUntil: "load" });
@@ -566,6 +571,30 @@ try {
       verifier(replies.length === nb, c, `${ancre} : ${nb} sections repliées attendues (${replies.map((x) => x.id).join(", ")})`);
       verifier(replies.every((x) => x.cle && !/undefined|NaN|\[object/.test(x.cle) && x.h >= 44), c, `${ancre} : chaque titre replié a son résumé et mesure 44 px au moins (${JSON.stringify(replies.filter((x) => !x.cle || x.h < 44))})`);
       verifier(h < max, c, `${ancre} : page de ${h} px (moins de ${max} attendus)`);
+    }
+    if (niveau === "debutant") {
+      await page.evaluate(() => { location.hash = "mon-profil"; }); await pause(400);
+      verifier(await page.isVisible("#p-age") && !(await page.isVisible("#p-epargne")), c, "« Toi » est ouvert, « Ton budget » est replié");
+      await controlerAxe(page, `${c} / sections repliées`);
+      const cle = (id) => page.evaluate((i) => document.querySelector(`#cle-${i}`).textContent.replace(/[\u00a0\u202f]/g, " "), id);
+      const total = await page.evaluate(() => document.querySelector("#total-capital-debutant").textContent.replace(/[\u00a0\u202f]/g, " "));
+      verifier((await cle("p-placements-debutant")) === total && /\d €/.test(total), c, `placements repliés : le total est dans le titre (${await cle("p-placements-debutant")})`);
+      // Loyer plus élevé que les dépenses : le message est dans « Ton budget », replié. Il s'ouvre, sans déplacer le champ où l'on écrit
+      const ouvert = (id) => page.evaluate((i) => document.querySelector(`[data-pli="${i}"]`).open, id);
+      await page.click('[data-pli="p-logement"] > summary'); await page.focus("#p-loyer"); await pause(200);
+      const haut = () => page.evaluate(() => Math.round(document.querySelector("#p-loyer").getBoundingClientRect().top));
+      const avant = await haut();
+      await page.fill("#p-loyer", "9000"); await pause(600);
+      verifier((await ouvert("p-budget")) && /À corriger/.test(await cle("p-budget")), c, `erreur dans « Ton budget » : section ouverte et titre signalé (« ${await cle("p-budget")} »)`);
+      verifier(Math.abs((await haut()) - avant) <= 2, c, `le champ en cours de saisie ne bouge pas (${avant} px, puis ${await haut()} px)`);
+      await page.click('[data-pli="p-budget"] > summary'); await page.fill("#p-loyer", "9100"); await pause(600);
+      verifier(!(await ouvert("p-budget")) && /À corriger/.test(await cle("p-budget")), c, "section refermée par la personne : elle ne se rouvre pas à chaque saisie");
+      await page.click('[data-pli="p-placements-debutant"] > summary');
+      const versInter = page.locator('#bloc-placements-debutant [data-aller-niveau="intermediaire"]:visible').first();
+      if (await versInter.count()) { await versInter.click(); await pause(400); verifier(await page.isVisible("#placements input"), c, "« Passer en Intermédiaire » depuis les placements ouvre le détail des comptes"); }
+      // Téléphone tourné ou fenêtre élargie : tout redevient ouvert
+      await page.setViewportSize({ width: 1024, height: 800 }); await pause(300);
+      verifier(await page.isVisible("#p-epargne") && await page.isVisible("#btn-export-json"), c, "écran élargi : les sections principales sont ouvertes");
     }
     if (niveau === "avance") {
       // Une section ouverte le reste quand la page se recalcule, et son résumé suit la saisie
@@ -596,15 +625,25 @@ try {
       // Changer de niveau : Débutant ouvre tout, Avancé replie
       await page.evaluate(() => { location.hash = "mon-profil"; });
       await page.click("#btn-menu"); await page.click('#selecteur-niveau [data-niveau="debutant"]'); await pause(400);
-      verifier((await etats("#vue-profil")).every((x) => x.ouvert), c, "retour en Débutant : toutes les sections de Profil sont ouvertes");
+      verifier((await etats("#vue-profil")).every((x) => x.ouvert === (x.id === "p-toi")), c, "retour en Débutant : « Toi » ouvert, le reste replié");
       await page.click('#selecteur-niveau [data-niveau="avance"]'); await pause(400);
-      verifier((await etats("#vue-profil")).every((x) => !x.ouvert), c, "retour en Avancé : les sections se replient");
+      verifier((await etats("#vue-profil")).every((x) => x.ouvert === (x.id === "p-toi")), c, "retour en Avancé : seul « Toi » reste ouvert");
     }
     await ctx.close();
   }
   // Une entreprise choisie dans la fiche « Épargne salariale » mène à la section « Ton employeur », ouverte ; « Bon à savoir » reste ouvert sur grand écran
   {
     const c = "sections repliées, ordinateur";
+    { // Sur grand écran, les blocs principaux restent ouverts, sans chevron : seul le téléphone les replie
+      const { ctx, page } = await nouvellePage(browser, "debutant", c);
+      await page.goto(`${BASE}/#mon-profil`, { waitUntil: "load" });
+      await attendre(page, () => document.documentElement.dataset.demarre === "1"); await pause(400);
+      const L = await page.$$eval("#profil details.pli", (L) => L.filter((d) => d.checkVisibility()).map((d) => d.open && d.querySelector("summary").tabIndex === -1 && !d.querySelector(".pli-cle").checkVisibility()));
+      verifier(L.length === 8 && L.every(Boolean), c, `Débutant : ${L.length} sections toutes ouvertes, sans résumé ni arrêt au clavier`);
+      await page.click('[data-pli="p-toi"] > summary', { force: true });
+      verifier(await page.isVisible("#p-age"), c, "un clic sur le titre « Toi » ne la referme pas");
+      await ctx.close();
+    }
     const { ctx, page } = await nouvellePage(browser, "avance", c);
     await page.goto(`${BASE}/#fiche-epargne-salariale`, { waitUntil: "load" });
     await page.click("[data-entreprise]"); await pause(500);
@@ -964,6 +1003,30 @@ try {
     await ctx.close();
   }
 
+  // Le résultat du profil arrive deux secondes après une saisie : s'il change de hauteur, tout le formulaire glisse sous le doigt.
+  // Chrome compense ce glissement, Safari non : on mesure donc la hauteur du bandeau, pas la position des champs.
+  for (const [taille, viewport] of [["grand écran", undefined], ["375 px", { width: 375, height: 812 }]]) {
+    const c = `Bandeau du résultat (${taille})`;
+    const { ctx, page } = await nouvellePage(browser, "intermediaire", c, viewport);
+    await page.goto(`${BASE}/#mon-profil`, { waitUntil: "load" });
+    await page.waitForSelector("#profil-resultat", { state: "visible", timeout: 10000 });
+    const hauteurs = await page.evaluate(async () => {
+      const B = document.querySelector("#profil-resultat"), H = {};
+      const noter = (etat) => { H[etat] = Math.round(B.getBoundingClientRect().height); };
+      const contenu = B.innerHTML;
+      B.innerHTML = ""; noter("vide");
+      B.innerHTML = "<p>Calcul du résultat…</p>"; noter("calcul");
+      B.innerHTML = "<p>Indique ton épargne ou tes placements : le résultat s'affichera ici.</p>"; noter("rien à calculer");
+      B.innerHTML = contenu;
+      return H;
+    });
+    await page.locator("#profil-resultat b.num").waitFor({ timeout: 10000 }).catch(() => {});
+    hauteurs["résultat"] = await page.$eval("#profil-resultat", (B) => Math.round(B.getBoundingClientRect().height));
+    verifier(await page.locator("#profil-resultat b.num").count() === 1, c, "le résultat s'affiche");
+    verifier(new Set(Object.values(hauteurs)).size === 1, c, `même hauteur dans tous les états (${JSON.stringify(hauteurs)})`);
+    await ctx.close();
+  }
+
   // PEA du conjoint : tout se saisit au niveau Intermédiaire, et le solde attendu est expliqué
   {
     const c = "PEA du conjoint";
@@ -987,6 +1050,42 @@ try {
     await page.selectOption("#p-situation", "seul");
     verifier(!(await page.isVisible("#note-pl-pea")), c, "seul : pas de consigne de couple");
     await ctx.close();
+  }
+
+  // Or et bitcoin : une seule ligne facultative au niveau Débutant, sur l'accueil et dans le plan du mois ; même total partout
+  {
+    const c = "or et bitcoin facultatifs", totaux = [];
+    for (const niveau of NIVEAUX) {
+      const { ctx, page } = await nouvellePage(browser, niveau, c, { width: 375, height: 812 });
+      await page.goto(`${BASE}/`, { waitUntil: "load" });
+      await attendre(page, () => document.documentElement.dataset.demarre === "1");
+      await page.evaluate(async () => { const { etat } = await import(new URL("ui/commun.js", document.baseURI).href), app = await import(new URL("app.js", document.baseURI).href);
+        Object.assign(etat.profil, { age: 30, profilRisque: "dynamique", epargneMensuelle: 2000, salaireNetMensuel: 4000, depensesMensuelles: 2000, placements: { livretA: 20000, pea: 70000, orPhysique: 100, plateformeCrypto: 1000 } }); app.rendreResultats(); });
+      await pause(500);
+      const lire = (s) => page.$$eval(s, (L) => L.map((e) => e.innerText.replace(/[\u202f\u00a0]/g, " ").replace(/\s+/g, " ")));
+      const accueil = (await lire("#ac-mois .ac-liste li")).filter((t) => /or physique|crypto|cold|facultatif/i.test(t));
+      if (niveau === "debutant") {
+        verifier(accueil.length === 1 && /^Or et bitcoin \(facultatif\) Ces placements peuvent beaucoup baisser\. Tu peux les laisser de côté\. Fiche or ?Fiche bitcoin \+\d/.test(accueil[0]), c, `accueil : une ligne facultative (${accueil.join(" | ")})`);
+        verifier((await page.$$eval("#ac-mois .ac-liens a", (L) => L.map((a) => a.getAttribute("href")))).join() === "#fiche-or,#fiche-bitcoin", c, "la ligne mène aux deux fiches");
+        verifier(await page.$$eval("#ac-mois .ac-liens a", (L) => L.every((a) => a.getBoundingClientRect().height >= 44)), c, "liens de 44 px au moins");
+        await controlerAxe(page, `${c} / accueil`);
+      } else verifier(!accueil.some((t) => /facultatif/.test(t)), c, `${niveau} : accueil inchangé`);
+      await page.evaluate(() => { location.hash = "reequilibrage"; }); await pause(700);
+      const mois = (await lire("#res-mois .mvts > li")).filter((t) => /or physique|crypto|cold|facultatif/i.test(t));
+      verifier(niveau === "debutant" ? mois.length === 1 && /facultatif/.test(mois[0]) : mois.length >= 2 && !mois.some((t) => /facultatif/.test(t)), c, `${niveau} : plan du mois (${mois.join(" | ")})`);
+      totaux.push(await page.$$eval("#res-mois .mvt-montant.ecart-plus", (L) => L.reduce((s, e) => s + Number(e.textContent.replace(/[^\d]/g, "")), 0)));
+      if (niveau === "debutant") {
+        await page.click("#res-mois details.mvt:has(.mvt-nom:text('facultatif')) > summary"); await pause(200);
+        const d = (await lire("#res-mois details.mvt[open] .mvt-detail")).join(" ");
+        verifier(/Or physique.*: \d+ €/.test(d) && /(crypto|cold).*: \d+ €/i.test(d), c, `le détail garde les deux montants (${d.slice(0, 200)})`);
+        await controlerAxe(page, `${c} / plan du mois`);
+        await page.screenshot({ path: process.env.CAPTURE || "/dev/null", fullPage: true }).catch(() => {});
+        await page.keyboard.press("Alt+H"); await pause(300);
+        verifier(!/\d[\d\s]*€/.test(await page.innerText("#res-mois")), c, "discrétion : montants masqués");
+      }
+      await ctx.close();
+    }
+    verifier(Math.max(...totaux) - Math.min(...totaux) <= 3, c, `même total versé aux trois niveaux, à l'arrondi près (${totaux.join(", ")})`);
   }
 
   // Accueil et plan du mois : le résultat d'abord, la répartition en image, des pistes courtes sans rien perdre
@@ -1192,6 +1291,7 @@ try {
     await page.keyboard.press("Escape"); await pause(200);
     // Bloc redessiné pendant qu'on y est : le focus revient au même champ
     await page.evaluate(() => { location.hash = "mon-profil"; }); await pause(800);
+    await ouvrirSection(page, "p-budget");
     const suivi = await page.evaluate(async () => {
       const e = document.querySelector("#p-salaire"), b = e.closest(".saisie"); e.focus();
       b.replaceWith(b.cloneNode(true)); await new Promise((r) => setTimeout(r, 100));
@@ -1227,6 +1327,7 @@ try {
     const { ctx, page } = await nouvellePage(browser, niveau, c, { width: largeur, height: 812 });
     await page.goto(`${BASE}/#mon-profil`, { waitUntil: "load" });
     await attendre(page, () => document.documentElement.dataset.demarre === "1"); await pause(600);
+    await ouvrirSection(page, "p-budget");
     const lu = (sel) => page.evaluate((s) => { const e = document.querySelector(s), b = getComputedStyle(e.closest(".saisie"), "::before"); return b.display === "none" ? "" : b.content.split(" / ")[0].replace(/["\s\u202f\u00a0]/g, (x) => (x === '"' ? "" : " ")).replace("none", ""); }, sel);
     // Montant affiché avec espaces et montant du champ : toujours le même nombre, sur toutes les pages
     const ecarts = () => page.evaluate(() => [...document.querySelectorAll('.saisie > input[type="number"]')].filter((e) => e.checkVisibility() && e !== document.activeElement && e.closest(".saisie").querySelector(":scope > span")?.textContent.includes("€")).flatMap((e) => {
@@ -1395,6 +1496,7 @@ try {
     const { ctx, page } = await nouvellePage(browser, "debutant", c, { width: 375, height: 812 });
     await page.goto(`${BASE}/#mon-profil`, { waitUntil: "load" });
     await attendre(page, () => document.documentElement.dataset.demarre === "1"); await pause(600);
+    await ouvrirSection(page, "p-placements-debutant");
     const bouton = page.locator("#vue-profil [data-aller-niveau]:visible").first();
     verifier((await bouton.count()) === 1, c, "bouton « Passer en Intermédiaire » présent");
     await bouton.focus(); await page.keyboard.press("Enter"); await pause(500);
@@ -1473,13 +1575,31 @@ try {
         verifier((await fenetres()) === "", c, "rien ne s'ouvre à la visite suivante");
         await page.click("#ac-decouverte");
       }
-      for (const v of ["35", "2500", "300", "8000"]) { await page.fill("#dec-champ", v); await page.click("#decouverte-suivant"); }
+      for (const v of ["41", "2600", "300"]) { await page.fill("#dec-champ", v); await page.click("#decouverte-suivant"); }
+      await page.fill("#dec-livrets", "-5");
+      await page.click("#decouverte-suivant");
+      verifier(/^Livrets.*indique une valeur/.test(await page.innerText("#dec-erreur")), c, `montant négatif refusé (« ${await page.innerText("#dec-erreur")} »)`);
+      verifier(/«\sMa situation\s»/.test(await page.innerText("#decouverte-corps")), c, "l'aide nomme l'onglet comme au niveau Débutant");
+      await controlerAxe(page, `${c} / placements`);
+      await page.fill("#dec-livrets", "20000");
+      await page.fill("#dec-bourse", "40000");
+      await page.click("#decouverte-suivant");
+      await page.click("#decouverte-retour");
+      verifier((await page.inputValue("#dec-bourse")) === "40000", c, "retour en arrière : les montants sont gardés");
+      await page.click("#decouverte-suivant");
       await page.check('#decouverte-corps input[value="epargne"]');
       await page.click("#decouverte-suivant");
       await pause(600);
       verifier((await fenetres()) === "" && (await page.isVisible("#ac-situation")) && !(await page.isVisible("#ac-exemple")), c, "après les 5 questions : l'accueil avec son propre plan, sans mention d'exemple");
       const noms = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem("local-profils") ?? "{}")).map((d) => d.nom).join());
       verifier(noms === "Découverte", c, `un seul profil créé (${noms})`);
+      const cree = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem("local-profils")))[0].profil);
+      verifier(cree.placements.livretA === 20000 && cree.placements.pea === 40000 && !cree.placements.assuranceVie, c, `placements repris tels quels (${JSON.stringify(cree.placements)})`);
+      verifier(/dans « Ma situation »/.test(await page.evaluate(() => document.querySelector("#etat-profil").textContent.replace(/\u00a0/g, " "))), c, "message de création : nom de l'onglet du niveau Débutant");
+      await page.evaluate(() => document.querySelector('#selecteur-niveau [data-niveau="intermediaire"]').click());
+      await pause(300);
+      verifier(/dans « Mon profil »/.test(await page.evaluate(() => document.querySelector("#etat-profil").textContent.replace(/\u00a0/g, " "))), c, "message de création : nom de l'onglet suivi au changement de niveau");
+      verifier(!(await page.evaluate(() => document.querySelector("#conseil-risque").classList.contains("attention"))), c, "aucun avertissement sur le profil de risque créé");
     }
     await ctx.close();
   }
