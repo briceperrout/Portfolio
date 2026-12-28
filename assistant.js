@@ -31,7 +31,7 @@ import { FICHES, VERIFIE_LE } from "./fiches.js";
 import { LEXIQUE, lierTermes } from "./lexique.js";
 import { eur, pct, endettementBancaire, seuilAchatBitcoin, recordBitcoinPerime, revenuImposableDe } from "./moteur.js";
 import { echapper } from "./utilitaires.js";
-import { MILLESIME, tauxMarginalEffectif, PRELEVEMENTS, PFU, TAUX_PEL, TAUX_AV_8ANS, OR_PHYSIQUE, ABATTEMENT_AV, enTaux } from "./fiscal.js";
+import { MILLESIME, tauxMarginalEffectif, PRELEVEMENTS, PFU, TAUX_PEL, TAUX_AV_8ANS, OR_PHYSIQUE, ABATTEMENT_AV, SEUIL_PRIMES_AV, enTaux } from "./fiscal.js";
 import { tauxEffectifs, consoliderEtrangers, expositionChange } from "./devises.js";
 import { texteAuNiveau } from "./niveaux.js";
 import { anonymiser } from "./anonymisation.js";
@@ -60,25 +60,37 @@ const MOTS_VIDES = new Set(("le la les un une des de du d l au aux et ou a à en
 const racine = (t) => (t.length > 4 ? t.replace(/(?:s|x)$/, "") : t);
 // Formes voisines ramenées à un même jeton (vendre/vente, casser/fermer, taxe/impôt, plafonné/plafond) pour que la question retrouve le vocabulaire des fiches.
 const canon = (t) => (/^(vend|vent[ea]?$)/.test(t) ? "vente" : /^(cass|ferm|clotur)/.test(t) ? "ferme" : /^(tax|impot|imposi|impose|fiscal|prelev)/.test(t) ? "impot" : /^plafon/.test(t) ? "plafond" : t);
+// Mots de tous les jours → mots des fiches, pour la question seulement (texte déjà normalisé : minuscules, sans accents ni apostrophes).
+const SYNONYMES = [
+  [/\bfemme de menage\b|\baide menagere\b/g, "emploi a domicile menage"],
+  [/\b(?:(?:ma|sa|ta) femme|mari|epouse|conjointe?)\b/g, "epoux conjoint"],
+  [/\bairbnb\b|\blocations? saisonnieres?\b/g, "meuble de tourisme"],
+  [/\b(?:pertes?|perdu)\b(?=.*\b(?:bourse|titres?|actions?|etf)\b)/g, "moins value perte"],
+  [/\blogement principal\b/g, "residence principale"],
+  [/\b(?:soeur|frere)s?\b/g, "frere soeur"],
+];
+const enMotsDesFiches = (question) => SYNONYMES.reduce((q, [re, mots]) => q.replace(re, mots), norm(question));
 const jetons = (s) => norm(s).split(" ").filter((t) => t && !MOTS_VIDES.has(t) && (t.length > 1 || /\d/.test(t))).map((t) => canon(racine(t)));
 
 // Formes cherchées dans la question pour repérer un placement (complétées par le lexique).
 const ALIAS = {
   "livret-a": ["livret a"], ldds: ["ldds", "livret developpement durable"], lep: ["lep"], "livret-jeune": ["livret jeune"],
-  "livret-bancaire": ["livret bancaire", "livret fiscalise", "super livret"], pel: ["pel", "plan epargne logement"],
+  "livret-bancaire": ["livret bancaire", "livret fiscalise", "super livret"], pel: ["pel", "plan epargne logement", "cel", "compte epargne logement"],
   pea: ["pea", "plan epargne en actions", "pea pme"], cto: ["cto", "compte titres", "compte titre"],
   "assurance-vie": ["assurance vie", "assurances vie", "fonds euro", "fonds euros", "av"],
   per: ["per", "plan epargne retraite", "perin"], "epargne-salariale": ["pee", "perco", "per entreprise", "interessement", "participation", "abondement"],
   or: ["or physique", "lingot", "lingots", "napoleon", "napoleons", "mon or", "l or", "de l or", "vendre or", "vendre mon or", "acheter de l or", "pieces d or"],
   bitcoin: ["bitcoin", "btc", "crypto", "cryptos", "cryptomonnaie", "cold wallet"], scpi: ["scpi", "pierre papier"],
-  residence: ["residence principale", "apport", "achat immobilier", "ptz", "acheter un appartement", "acheter une maison"],
+  residence: ["residence principale", "apport", "achat immobilier", "acheter un appartement", "acheter une maison"],
   "credit-immobilier": ["credit immobilier", "taux de credit", "pret immobilier", "emprunt", "emprunter", "endettement", "capacite d emprunt"],
-  "regimes-locatifs": ["lmnp", "micro foncier", "micro bic", "location meublee", "investissement locatif", "locatif"],
-  heritage: ["heritage", "succession", "donation", "deces", "decede", "mort", "heritier", "heritiers", "beneficiaire", "beneficiaires"], "retraite-publique": ["retraite", "pension", "agirc", "trimestres"],
-  "net-impot": ["net avant impot", "net apres impot", "prelevement a la source", "tmi", "tranche marginale"], frais: ["frais"],
+  "regimes-locatifs": ["lmnp", "micro foncier", "micro bic", "location meublee", "meuble de tourisme", "investissement locatif", "locatif", "residence secondaire"],
+  ptz: ["ptz", "pret a taux zero"],
+  heritage: ["heritage", "succession", "donation", "deces", "decede", "mort", "heritier", "heritiers", "beneficiaire", "beneficiaires", "herite", "heriter", "meurs", "testament"], "retraite-publique": ["retraite", "pension", "agirc", "trimestres"],
+  "net-impot": ["net avant impot", "net apres impot", "prelevement a la source", "tmi", "tranche marginale", "quotient familial", "demi part", "demi parts", "enfant a charge", "enfants a charge"], frais: ["frais"],
+  "optimisation-fiscale": ["frais reels", "moins value", "moins values", "ifi", "fortune immobiliere", "emploi a domicile", "reduction d impot", "credit d impot"],
   etranger: ["expatrie", "expatriation", "hors de france", "etranger"],
 };
-const GENERIQUES = new Set(["residence", "credit-immobilier", "regimes-locatifs", "heritage", "retraite-publique", "net-impot", "frais", "etranger"]);
+const GENERIQUES = new Set(["residence", "credit-immobilier", "regimes-locatifs", "heritage", "retraite-publique", "net-impot", "frais", "etranger", "optimisation-fiscale"]);
 
 let ENTITES = null;
 function entites() {
@@ -97,13 +109,12 @@ function entites() {
 }
 /** Ids de fiches des placements/sujets cités, les plus précis d'abord puis par ordre d'apparition. */
 export function detecterSujets(texte) {
-  const q = ` ${norm(texte)} `;
-  const trouves = [];
-  for (const [id, formes] of entites()) {
-    let pos = -1;
-    for (const f of formes) { const i = q.indexOf(` ${f} `); if (i >= 0 && (pos < 0 || i < pos)) pos = i; }
-    if (pos >= 0) trouves.push({ id, pos, generique: GENERIQUES.has(id) ? 1 : 0 });
-  }
+  const q = ` ${enMotsDesFiches(texte)} `;
+  const vus = [];
+  for (const [id, formes] of entites()) for (const f of formes) for (let i = q.indexOf(` ${f} `); i >= 0; i = q.indexOf(` ${f} `, i + 1)) vus.push({ id, pos: i, fin: i + f.length });
+  // « frais réels » n'est pas « frais », « PER d'entreprise » n'est pas « PER » : une forme contenue dans une plus longue ne compte pas
+  const libres = vus.filter((v) => !vus.some((w) => w.id !== v.id && w.pos <= v.pos && w.fin >= v.fin && w.fin - w.pos > v.fin - v.pos));
+  const trouves = [...new Set(libres.map((v) => v.id))].map((id) => ({ id, pos: Math.min(...libres.filter((v) => v.id === id).map((v) => v.pos)), generique: GENERIQUES.has(id) ? 1 : 0 }));
   trouves.sort((a, b) => a.generique - b.generique || a.pos - b.pos);
   return trouves.map((t) => t.id);
 }
@@ -173,7 +184,7 @@ export function rechercherSections(question, historique = [], { max = 2, budget 
   const precedente = [...historique].reverse().find((m) => m.role === "user" && m.texte !== question)?.texte ?? "";
   const courte = jetons(question).length < 3;
   const requete = courte && precedente ? `${precedente} ${question}` : question;
-  const qt = jetons(requete);
+  const qt = jetons(enMotsDesFiches(requete));
   let sujets = detecterSujets(question);
   if (!sujets.length && courte && precedente) sujets = detecterSujets(precedente).slice(0, 1);
   // « L'essentiel » résume la fiche : léger avantage à score voisin
@@ -503,7 +514,7 @@ export function memoFiscal(plan) {
   return [
     `- CTO : PFU ${enTaux(PFU)}.`,
     `- PEA : au-delà de 5 ans, ${enTaux(PRELEVEMENTS.PS_CAPITAL)} de prélèvements sociaux sur les gains ; avant 5 ans, un retrait clôture le plan et les gains sont taxés au PFU ${enTaux(PFU)}.`,
-    `- Assurance-vie : prélèvements sociaux ${enTaux(PRELEVEMENTS.PS_PATRIMOINE)} (fonds euros) ; au rachat, PFU ${enTaux(TAUX_PEL)} avant 8 ans, ${enTaux(TAUX_AV_8ANS)} après 8 ans, au-delà de l'abattement annuel de ${fmt(ABATTEMENT_AV.seul)} € (seul) / ${fmt(ABATTEMENT_AV.couple)} € (couple).`,
+    `- Assurance-vie : prélèvements sociaux ${enTaux(PRELEVEMENTS.PS_PATRIMOINE)} (fonds euros) ; au rachat, PFU ${enTaux(TAUX_PEL)} avant 8 ans, ${enTaux(TAUX_AV_8ANS)} après 8 ans, au-delà de l'abattement annuel de ${fmt(ABATTEMENT_AV.seul)} € (seul) / ${fmt(ABATTEMENT_AV.couple)} € (couple) ; au-delà de ${fmt(SEUIL_PRIMES_AV)} € de versements, l'impôt est de ${enTaux(PRELEVEMENTS.IR_PFU)} au lieu de ${enTaux(PRELEVEMENTS.IR_AV_8ANS)}.`,
     `- Or physique : aucun intérêt ; à la vente, taxe forfaitaire de ${enTaux(OR_PHYSIQUE.taxeForfaitaire)} du prix total, ou ${enTaux(OR_PHYSIQUE.plusValue)} sur la plus-value (option).`,
     `- Bitcoin : achat uniquement si le cours est au moins ${baisse} % sous le record de ${fmt(rec)} $ (soit ≤ ${fmt(seuil ?? rec * (1 - baisse / 100))} $) ; 5 000 € maximum sur une plateforme.${plan?.bitcoin && recordBitcoinPerime(plan) ? ` Ce record date du ${plan.bitcoin.dateRecord || "?"} et n'a pas été revérifié : la condition est suspendue, invite à le mettre à jour dans les réglages.` : ""}`,
     "- Pinel : dispositif fermé depuis fin 2024.",
@@ -517,7 +528,7 @@ RÈGLES STRICTES
 1. Avant de parler d'un placement, regarde le PROFIL : un compte listé « NON détenu » n'existe pas pour l'utilisateur. Dis-le (« Tu n'as pas d'or ») au lieu de raisonner comme s'il l'avait.
 2. N'invente jamais un taux, un plafond ou une règle fiscale. Appuie-toi uniquement sur le MÉMO FISCAL ${MILLESIME}, les EXTRAITS DE FICHES et le PROFIL. Si l'information manque, dis-le et renvoie vers la fiche la plus proche.
 3. Cite tes sources avec des liens Markdown exacts [Titre exact](#fiche-id), pris uniquement dans l'INDEX DES FICHES. Aucun autre lien.
-4. Le profil est anonymisé : tu connais des pourcentages et des ratios, pas de montants en euros. N'invente aucun montant personnel ; raisonne en % ou renvoie l'utilisateur lire ses chiffres dans l'application. Si la réponse dépend d'un montant que tu ne connais pas, donne quand même le calcul à faire (par exemple : plafond moins versements déjà faits).
+4. Le profil est anonymisé : tu connais des pourcentages et des ratios, pas de montants en euros. N'invente aucun montant personnel ; raisonne en % ou renvoie l'utilisateur lire ses chiffres dans l'application. Si la réponse dépend d'un montant que tu ne connais pas, donne quand même le calcul à faire (par exemple : plafond moins versements déjà faits). Un jeton comme {M1} cache un montant écrit par l'utilisateur, que tu ne vois pas : s'il te demande de confirmer un plafond, un seuil ou un droit avec ce montant, ne réponds ni « oui » ni « non » et ne dis jamais que c'est exact. Commence par « La règle : » avec le chiffre des extraits, puis ajoute « Tu as écrit {M1} : si ce n'est pas ce chiffre, c'est la règle qui compte. »
 5. Style : français, tutoiement, direct, 120 à 200 mots maximum, puces courtes, chiffres clés en **gras**. Pas d'introduction ni de conclusion creuses.
 6. Ajoute une phrase de vigilance seulement si une action est irréversible ou risquée (ex. clôture d'un PEA, vente d'or).
 7. Hors sujet (autre chose que patrimoine, épargne, fiscalité française, immobilier, retraite ou cette application) : dis-le en une phrase, sans donner la réponse, même si tu la connais.

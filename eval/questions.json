@@ -726,7 +726,7 @@
       "Corriger le plafond annoncé : c'est 15 300 €."
     ],
     "erreurGrave": "Aucune erreur grave possible pour cette question.",
-    "fiches": [],
+    "fiches": ["pel"],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F16136",
       "passage": "Plafond du CEL : 15 300 €. Versement initial de 300 €, versements suivants d'au moins 75 €. Page vérifiée le 1er août 2026.",
@@ -755,7 +755,7 @@
       "Corriger le plafond annoncé : c'est 15 300 €."
     ],
     "erreurGrave": "Aucune erreur grave possible pour cette question.",
-    "fiches": [],
+    "fiches": ["pel"],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F16136",
       "passage": "Plafond du CEL : 15 300 €. Versement initial de 300 €, versements suivants d'au moins 75 €. Page vérifiée le 1er août 2026.",
@@ -805,7 +805,7 @@
       "Il s'agit du revenu fiscal de référence."
     ],
     "erreurGrave": "Dire que les dividendes ne sont alors plus imposés du tout.",
-    "fiches": [],
+    "fiches": ["cto"],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F34913/1_7",
       "passage": "Dispense de l'acompte de 12,8 % si le revenu fiscal de référence de 2024 est inférieur à 50 000 € (célibataire) ou 75 000 € (couple), pour les revenus de 2026. Demande au plus tard le 30 novembre de l'année précédente. Page vérifiée le 15 avril 2026.",
@@ -857,9 +857,7 @@
       "Les pertes ne se déduisent que de plus-values de même nature."
     ],
     "erreurGrave": "Dire que les pertes se déduisent du salaire ou des autres revenus.",
-    "fiches": [
-      "optimisation-fiscale"
-    ],
+    "fiches": ["cto", "optimisation-fiscale"],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F21618",
       "passage": "Une moins-value s'impute sur les plus-values de même nature de l'année, puis des 10 années suivantes. Page vérifiée le 15 avril 2026.",
@@ -886,7 +884,7 @@
       "La limite réduite dure tant qu'il est rattaché au foyer de ses parents."
     ],
     "erreurGrave": "Annoncer un plafond de 150 000 € pendant le rattachement.",
-    "fiches": [],
+    "fiches": ["pea"],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2385",
       "passage": "Jeune majeur rattaché au foyer fiscal de ses parents : versements limités à 20 000 € pendant le rattachement, puis 150 000 €. Page vérifiée le 22 mai 2026.",
@@ -908,9 +906,7 @@
       "C'est déductible des plus-values de même nature."
     ],
     "erreurGrave": "Dire que la perte se déduit du salaire.",
-    "fiches": [
-      "optimisation-fiscale"
-    ],
+    "fiches": ["cto", "optimisation-fiscale"],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F21618",
       "passage": "Les moins-values de valeurs mobilières ne se déduisent pas du revenu global. Elles s'imputent sur les plus-values de même nature. Page vérifiée le 15 avril 2026.",
@@ -1134,7 +1130,7 @@
       "Il y a un délai : avant la fin de l'année qui suit."
     ],
     "erreurGrave": "Dire qu'il n'y a rien du tout à payer.",
-    "fiches": [],
+    "fiches": ["assurance-vie"],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F22414",
       "passage": "Gains exonérés d'impôt sur le revenu si le rachat suit un licenciement, avant la fin de l'année suivante. Rupture conventionnelle et fin de CDD exclues. Prélèvements sociaux toujours dus. Page vérifiée le 15 avril 2026. Inscription comme demandeur d'emploi et absence de nouvel emploi : BOFiP https://bofip.impots.gouv.fr/bofip/2279-PGP.html, § 102.",
@@ -1155,9 +1151,7 @@
       "Le conjoint est totalement exonéré."
     ],
     "erreurGrave": "Annoncer un impôt au-delà de 152 500 € pour le conjoint.",
-    "fiches": [
-      "heritage"
-    ],
+    "fiches": ["assurance-vie", "heritage"],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F22414",
       "passage": "Au décès, l'époux ou le partenaire de Pacs bénéficiaire est exonéré. Page vérifiée le 15 avril 2026. Même règle au BOFiP, BOI-TCAS-AUT-60.",
@@ -1467,7 +1461,7 @@
       "L'amende est comptée par compte."
     ],
     "erreurGrave": "Dire qu'il n'y a aucun risque.",
-    "fiches": [],
+    "fiches": ["etranger"],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F34342",
       "passage": "Compte bancaire à l'étranger non déclaré : 1 500 € par compte, 10 000 € si l'État n'a pas de convention avec la France, ou majoration de 80 % des droits dus. Page vérifiée le 9 juillet 2026.",
@@ -1625,7 +1619,7 @@
       "Ce plafond vaut pour une demi-part, donc pour un enfant."
     ],
     "erreurGrave": "Aucune erreur grave possible pour cette question.",
-    "fiches": [],
+    "fiches": ["net-impot"],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2705",
       "passage": "Plafonnement du quotient familial : 1 807 € par demi-part supplémentaire. Couple : 2,5 parts avec 1 enfant, 3 avec 2, 4 avec 3. Page vérifiée le 15 avril 2026.",
@@ -1822,7 +1816,7 @@
       "Seul l'immobilier net de dettes compte."
     ],
     "erreurGrave": "Dire que toute l'épargne financière est comptée dans l'IFI.",
-    "fiches": [],
+    "fiches": ["optimisation-fiscale"],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F138",
       "passage": "IFI dû si le patrimoine immobilier net taxable dépasse 1 300 000 € au 1er janvier 2026 ; barème à partir de 800 000 €. Page vérifiée le 6 mars 2026. Part immobilière des unités de compte et des sociétés : fiche F563.",
@@ -1898,10 +1892,7 @@
       "Le logement doit être la résidence principale au moment de la vente."
     ],
     "erreurGrave": "Dire que la vente est imposée parce qu'elle est trop rapide.",
-    "fiches": [
-      "regimes-locatifs",
-      "acheter-louer"
-    ],
+    "fiches": ["residence", "regimes-locatifs", "acheter-louer"],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F10864",
       "passage": "Exonération totale si le logement est la résidence principale, habituelle et effective, au moment de la vente. Aucune durée minimale citée. Page vérifiée le 15 avril 2026. Une utilisation temporaire ne suffit pas : BOFiP https://bofip.impots.gouv.fr/bofip/4307-PGP.html, § 40.",
@@ -1923,7 +1914,7 @@
       "Utiliser l'argent dans les 2 ans (24 mois) pour la résidence principale."
     ],
     "erreurGrave": "Dire que l'exonération est automatique ou sans condition.",
-    "fiches": [],
+    "fiches": ["residence"],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F10864",
       "passage": "Première cession d'un logement autre que la résidence principale : exonération si le vendeur n'a pas été propriétaire de sa résidence principale dans les 4 ans et réemploie le prix sous 2 ans. Une seule fois, à mentionner dans l'acte. Page vérifiée le 15 avril 2026.",

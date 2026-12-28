@@ -130,11 +130,11 @@ test("recherche réelle : le bon chiffre part toujours, et les 61 questions d'es
 });
 test("mesurerRecherche : aucune question concernée", () => assert.deepEqual(mesurerRecherche([]).fiche, { trouves: 0, total: 0 }));
 
-// Mesuré le 26 décembre 2026 sur les 20 premières questions. Alerte en cas de recul, pas un objectif de qualité.
-const PLANCHER_FICHES = 15 / 16;
+// Mesuré le 27 décembre 2026 sur les 100 questions, après correction des fiches : 79 sur 79. Alerte en cas de recul, pas un objectif de qualité.
+const PLANCHER_FICHES = 0.97;
 test("recherche : pas de recul sur les questions validées", () => {
-  const validees = lot1().filter((q) => q.valide), { trouves, total } = mesurerRecherche(validees).fiche;
-  assert.ok(total >= 16, `${total} question(s) validée(s) avec une fiche attendue`);
+  const validees = chargerQuestions().filter((q) => q.valide), { trouves, total } = mesurerRecherche(validees).fiche;
+  assert.ok(total >= 79, `${total} question(s) validée(s) avec une fiche attendue`);
   assert.ok(trouves / total >= PLANCHER_FICHES, `bonne fiche trouvée : ${trouves} sur ${total}`);
 });
 

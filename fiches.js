@@ -418,7 +418,7 @@ export const FICHES = [
       { titre: "Comment ça marche", points: [
         "Un seul LEP par personne, deux au plus par foyer fiscal.",
         "La banque vérifie toute seule chaque année auprès des impôts que tu y as encore droit.",
-        "Si tes revenus dépassent le plafond, le LEP est fermé par la banque ; l'argent est rendu, sans perte.",
+        "Revenus au-dessus du plafond une seule année : tu gardes ton LEP. Il est fermé seulement si tu dépasses deux années de suite ; l'argent est alors rendu, sans perte.",
         "Exemple : 10 000 € pendant un an à 2,5 % rapportent 250 €, contre 170 € sur un Livret A.",
       ] },
     ],
@@ -578,12 +578,13 @@ export const FICHES = [
       ["Plafond", "61 200 €"],
       ["Versements", "225 € à l'ouverture, puis au moins 540 € par an"],
       ["Impôt", "Intérêts imposés à 30 % (12,8 % d'impôt et 17,2 % de prélèvements sociaux)"],
-      ["Disponibilité", "Bloqué : un retrait, même partiel, ferme le PEL"],
+      ["Disponibilité", "Bloqué : un retrait, même partiel, ferme le PEL. Avant 2 ans, les intérêts sont en plus recalculés au taux du CEL, plus bas"],
+      ["Et le CEL ?", "Le compte épargne logement est un autre compte. Plafond : 15 300 € de dépôts. Il s'ouvre avec 300 €, puis chaque versement est d'au moins 75 €. Taux : 1,25 % depuis le 1er août 2026"],
     ],
     sections: [
       { titre: "Comment ça marche", points: [
         "Le PEL dure au moins 4 ans et au plus 10 ans de versements ; il rapporte ensuite jusqu'à 15 ans.",
-        "Fermé avant 2 ans, il perd son taux : les intérêts sont recalculés à un taux plus bas.",
+        "Fermé avant 2 ans, il perd son taux : les intérêts sont recalculés au taux du CEL (1,25 % depuis le 1er août 2026) et le droit au prêt est perdu. L'argent versé, lui, n'est jamais perdu.",
         "Il donne droit à un prêt d'épargne logement à un taux fixé à l'ouverture ; depuis 2018, plus de prime de l'État.",
       ] },
       { titre: "Dans le plan", points: [
@@ -598,6 +599,8 @@ export const FICHES = [
     ],
     attention: ["Ne jamais retirer « un peu » : le PEL serait fermé."],
     sources: [
+      ["Service-public – CEL", "https://www.service-public.gouv.fr/particuliers/vosdroits/F16136"],
+      ["Service-public – PEL", "https://www.service-public.gouv.fr/particuliers/vosdroits/F16140"],
       ["L'Essentiel de l'éco – Livret A, LEP, PEL en 2026", "https://lessentieldeleco.fr/5907-livret-a-lep-pel-lequel-est-le-plus-avanatgeux-en-2026/"],
     ],
   },
@@ -664,6 +667,10 @@ export const FICHES = [
         "Le taux moyen est la part de tes revenus réellement payée en impôt. C'est le taux du prélèvement à la source affiché sur ta fiche de paie.",
         "Ta TMI est écrite sur ton avis d'impôt (« taux marginal d'imposition ») ; dans « Mon profil », c'est le champ « Tranche d'imposition ».",
       ] },
+      { titre: "Avec des enfants : les parts (quotient familial)", points: [
+        "Chaque enfant à charge ajoute une demi-part, et une part entière à partir du troisième. Couple marié ou pacsé : 2,5 parts avec 1 enfant, 3 avec 2, 4 avec 3.",
+        "L'économie d'impôt est limitée à 1 807 € par demi-part en 2026.",
+      ] },
       { titre: "Le prélèvement à la source", points: [
         "Depuis 2019, l'employeur retire l'impôt chaque mois du salaire, au taux calculé par les impôts sur ta dernière déclaration.",
         "Trois taux au choix sur impots.gouv.fr (« Gérer mon prélèvement à la source ») : personnalisé (celui du foyer, par défaut), individualisé (un couple aux salaires différents répartit mieux l'impôt), ou non personnalisé (l'employeur ne connaît pas ton taux, tu paies le complément aux impôts).",
@@ -699,6 +706,7 @@ export const FICHES = [
       "Les estimations du site ne comptent pas les enfants, les réductions d'impôt (dons, emploi à domicile…) ni les autres revenus : ton avis d'impôt reste la référence.",
     ],
     sources: [
+      ["Service-public – quotient familial", "https://www.service-public.gouv.fr/particuliers/vosdroits/F2705"],
       ["Service-public – barème de l'impôt 2026", "https://www.service-public.gouv.fr/particuliers/actualites/A18045?lang=fr"],
       ["Que Choisir – barème revalorisé de 0,9 % en 2026", "https://www.quechoisir.org/actualite-impots-le-bareme-de-l-impot-sur-le-revenu-est-revalorise-de-0-9-en-2026-n174202/"],
       ["Service-public – le bulletin de paie", "https://www.service-public.gouv.fr/particuliers/vosdroits/F559"],
@@ -796,7 +804,8 @@ export const FICHES = [
       ["Plafond", "150 000 € de versements (la valeur peut dépasser ce montant grâce aux gains) ; reste à verser : 150 000 € moins le total des versements déjà faits"],
       ["Après 5 ans", "Gains exonérés d'impôt sur le revenu ; seuls 18,6 % de prélèvements sociaux"],
       ["Avant 5 ans", "Un retrait clôture le PEA et les gains sont taxés à 31,4 %"],
-      ["Un seul par personne", "On ne peut pas en avoir deux : pour changer d'établissement, on transfère"],
+      ["Un seul par personne", "On ne peut pas en avoir deux : pour changer d'établissement, on transfère. Un PEA-PME peut s'y ajouter (225 000 € de versements au total sur les deux). En couple marié ou pacsé, chacun peut avoir les siens"],
+      ["Jeune majeur rattaché à ses parents", "Il peut ouvrir un PEA, mais avec un plafond de 20 000 € de versements tant qu'il est rattaché à leur foyer fiscal ; ensuite, 150 000 €"],
     ],
     sections: [
       { titre: "Ce qu'on peut y mettre", points: [
@@ -853,6 +862,7 @@ export const FICHES = [
       "Les tarifs évoluent : les revérifier sur la grille officielle de l'établissement avant de transférer.",
     ],
     sources: [
+      ["Service-public – PEA", "https://www.service-public.gouv.fr/particuliers/vosdroits/F2385"],
       ["Service-public.fr – Plan d'épargne en actions", "https://www.service-public.gouv.fr/particuliers/vosdroits/F2385"],
       ["Bourseinside – PEA et prélèvements sociaux à 18,6 %", "https://bourseinside.fr/patrimoine/pea-la-hausse-des-cotisations-sociales-a-186-en-2026-va-t-elle-grignoter-des-centaines-deuros-sur-vos-gains-sans-que-vous-layez-prevu/"],
       ["Finary – ETF éligibles PEA", "https://finary.com/fr/blog/bourse/etf/etf-pea"],
@@ -885,6 +895,15 @@ export const FICHES = [
         "Le courtier envoie chaque année un relevé fiscal (IFU) qui pré-remplit la déclaration.",
         "Un CTO ouvert chez un courtier étranger doit être déclaré chaque année (formulaire 3916).",
       ] },
+      { titre: "Moins-values : si tu vends à perte", points: [
+        "Tes pertes en bourse réduisent tes plus-values de titres de la même année, puis des 10 années suivantes.",
+        "Elles ne se déduisent jamais de ton salaire ni de tes autres revenus.",
+      ] },
+      { titre: "Dividendes : éviter l'acompte de 12,8 %", points: [
+        "La banque prélève un acompte d'impôt de 12,8 % quand le dividende est versé. C'est une avance, régularisée l'année suivante avec ta déclaration.",
+        "Dispense possible si ton revenu fiscal de référence de l'avant-dernière année est inférieur à 50 000 € (75 000 € pour un couple).",
+        "Elle se demande à la banque au plus tard le 30 novembre de l'année précédente. Les prélèvements sociaux restent dus.",
+      ] },
       { titre: "Où l'ouvrir", points: [
         "Souvent chez le même courtier que le PEA : un seul espace pour tout suivre.",
         "Préférer des ETF « capitalisants » (qui réinvestissent les dividendes) pour reporter l'impôt à la vente.",
@@ -896,7 +915,7 @@ export const FICHES = [
       "Y orienter les achats mensuels de la part bourse.",
     ],
     attention: ["Vendre pour rééquilibrer déclenche l'impôt sur la plus-value : le plan rééquilibre d'abord avec l'épargne du mois."],
-    sources: [["Nalo – flat tax 2026", "https://blog.nalo.fr/flat-tax-placements/"]],
+    sources: [["Service-public – dividendes, dispense d'acompte", "https://www.service-public.gouv.fr/particuliers/vosdroits/F34913/1_7"], ["Service-public – plus-values et moins-values", "https://www.service-public.gouv.fr/particuliers/vosdroits/F21618"], ["Nalo – flat tax 2026", "https://blog.nalo.fr/flat-tax-placements/"]],
   },
 
   {
@@ -950,15 +969,16 @@ export const FICHES = [
     ],
     essentiel: [
       ["Plafond", "Aucun"],
-      ["Après 8 ans", "Abattement annuel de 4 600 € de gains (9 200 € pour un couple), puis 7,5 % + 17,2 %"],
+      ["Après 8 ans", "Abattement annuel de 4 600 € de gains (9 200 € pour un couple), puis 7,5 % + 17,2 %. Au-delà de 150 000 € versés sur l'ensemble de tes contrats, l'impôt sur la part des gains en plus est de 12,8 % au lieu de 7,5 % (versements faits depuis le 27 septembre 2017)"],
       ["Avant 8 ans", "Gains taxés à 30 % (12,8 % + 17,2 %)"],
-      ["Succession", "Jusqu'à 152 500 € par bénéficiaire hors droits (versements avant 70 ans)"],
+      ["Succession", "Jusqu'à 152 500 € par bénéficiaire hors droits (versements avant 70 ans). L'époux et le partenaire de PACS sont exonérés sans limite"],
     ],
     sections: [
       { titre: "Comment ça marche", points: [
         "Le fonds euros garantit le capital ; les unités de compte (ETF, SCPI, fonds…) peuvent monter ou baisser.",
         "Un arbitrage (passer du fonds euros aux unités de compte, ou l'inverse) se fait à l'intérieur du contrat, sans impôt et sans perdre l'ancienneté : c'est ce que le plan utilise pour rééquilibrer.",
         "En cas de retrait (rachat), seuls les gains contenus dans le retrait sont imposés.",
+        "Retrait après un licenciement : pas d'impôt sur le revenu sur les gains, même avant 8 ans, si le retrait a lieu avant la fin de l'année qui suit, en étant inscrit à France Travail et sans avoir retrouvé d'emploi. Les 17,2 % restent dus. Une rupture conventionnelle ou une fin de CDD n'y donne pas droit.",
         "L'assurance-vie a été exclue de la hausse des prélèvements sociaux de 2026 : ils restent à 17,2 %.",
       ] },
       { titre: "Ce que coûte un contrat", points: [
@@ -1004,6 +1024,7 @@ export const FICHES = [
       "Les rendements des fonds euros publiés par les comparateurs varient d'une source à l'autre : regarder les documents officiels du contrat.",
     ],
     sources: [
+      ["Service-public – assurance-vie", "https://www.service-public.gouv.fr/particuliers/vosdroits/F22414"],
       ["JeChange – pourquoi l'assurance-vie a été épargnée", "https://www.jechange.fr/banques/news/pea-assurance-vie-prelevements-sociaux-2026"],
       ["Signal Alpha – comparatif assurances-vie 2026", "https://signal-alpha.fr/comparatif-meilleures-assurances-vie/"],
       ["Signal Alpha – gestion libre ou pilotée", "https://signal-alpha.fr/gestion-libre-vs-pilotee-assurance-vie/"],
@@ -1271,7 +1292,7 @@ export const FICHES = [
     essentiel: [
       ["Les deux plans", "PEE (plan d'épargne entreprise) : bloqué 5 ans. PER d'entreprise collectif (PERECOL, souvent appelé PERECO, ex-PERCO) : bloqué jusqu'à la retraite. Dans une petite entreprise, ils peuvent être partagés entre plusieurs entreprises (PEI, PER inter-entreprises)"],
       ["L'abondement", "Argent ajouté par l'employeur à tes versements, jusqu'à 3 fois ce que tu verses. Plafonds légaux 2026 : 3 844,80 € par an sur un PEE, 7 689,60 € sur un PER d'entreprise, soit jusqu'à 11 534,40 € si ton entreprise propose les deux. En pratique, les grandes entreprises donnent plutôt 500 à 4 000 € par an : voir les exemples plus bas"],
-      ["Impôt", "Abondement, intéressement et participation placés : pas d'impôt sur le revenu, seulement 9,7 % de CSG et CRDS. Gains : pas d'impôt sur le revenu non plus, seulement 18,6 % de prélèvements sociaux au retrait"],
+      ["Impôt", "Abondement, intéressement et participation placés : pas d'impôt sur le revenu, seulement 9,7 % de CSG et CRDS. L'intéressement doit être placé dans les 15 jours (36 045 € au plus en 2026) ; versé sur ton compte bancaire, il est imposable. Gains : pas d'impôt sur le revenu non plus, seulement 18,6 % de prélèvements sociaux au retrait"],
       ["Frais", "Frais de tenue de compte en général payés par l'employeur tant que tu fais partie de l'entreprise. Les fonds (FCPE) ont des frais de gestion, parfois élevés : regarder la liste"],
       ["Qui y a droit", "Tous les salariés de l'entreprise (CDI, CDD, temps partiel), après au plus 3 mois d'ancienneté si l'accord en prévoit. Obligatoire dans les entreprises d'au moins 50 salariés, qui doivent verser de la participation et donc proposer un PEE"],
     ],
@@ -1400,6 +1421,7 @@ export const FICHES = [
       "Si ton employeur ne propose rien, pas d'inquiétude : le PEA et le PER individuel font le même travail, sans l'argent offert.",
     ],
     sources: [
+      ["Service-public – intéressement", "https://www.service-public.gouv.fr/particuliers/vosdroits/F2140"],
       ["Service-public – PER d'entreprise collectif", "https://www.service-public.gouv.fr/particuliers/vosdroits/F36526/1?idFicheParent=F34982"],
       ["Legisocial – abondement PEE et PER collectif 2026", "https://www.legisocial.fr/reperes-sociaux/epargne-salariale-abondement-pee-perco-2026.html"],
       ["La finance pour tous – fiscalité de l'épargne salariale", "https://www.lafinancepourtous.com/pratique/impots/fiscalite-de-l-epargne-2/la-fiscalite-de-l-epargne-salariale/"],
@@ -1645,6 +1667,11 @@ export const FICHES = [
         "Le don se déclare aux impôts (formulaire 2735 ou en ligne). La banque demandera une lettre de donation.",
         "Autre solution : un prêt familial sans intérêt, avec une reconnaissance de dette ; la banque en tient compte dans le taux d'endettement s'il est remboursé chaque mois.",
       ] },
+      { titre: "Vendre un logement : la plus-value est-elle imposée ?", points: [
+        "Résidence principale : la plus-value est totalement exonérée, et aucune durée minimale n'est prévue. Il faut y habiter réellement, et que ce soit encore ta résidence principale au moment de la vente.",
+        "Première vente d'un autre logement (loué, hérité, secondaire) : exonérée si tu n'as pas été propriétaire de ta résidence principale pendant les 4 dernières années, et si l'argent sert à l'acheter ou la construire sous 2 ans. Une seule fois, à demander dans l'acte de vente.",
+        "Dans les autres cas, l'impôt baisse avec les années de détention : voir la fiche « Louer un bien ».",
+      ] },
       { titre: "Réduire le coût du crédit", points: [
         "Comparer plusieurs banques ou passer par un courtier.",
         "L'assurance emprunteur peut être changée à tout moment, sans frais (loi Lemoine) : comparer les offres de délégation.",
@@ -1659,6 +1686,7 @@ export const FICHES = [
     ],
     attention: ["Le taux du crédit dans le plan est une hypothèse : le mettre à jour avant de se lancer."],
     sources: [
+      ["Service-public – plus-value immobilière", "https://www.service-public.gouv.fr/particuliers/vosdroits/F10864"],
       ["Auguste Patrimoine – exonération exceptionnelle de 100 000 € jusqu'en décembre 2026", "https://www.auguste-patrimoine.fr/blog/donation-exoneration-exceptionnelle-100-000-euros"],
       ["Justice.fr – droits de donation sur un don d'argent", "https://www.justice.fr/fiche/droits-donation-don-somme-argent"],
       ["data.gouv.fr – Statistiques DVF (prix au m² par commune)", "https://www.data.gouv.fr/datasets/statistiques-dvf"],
@@ -1738,7 +1766,7 @@ export const FICHES = [
     role: "Dans « Mon profil », le régime choisi pour ton bien loué ou ton projet locatif sert à calculer l'impôt sur les loyers, le cash-flow et le rendement net (TRI).",
     essentiel: [
       ["Location vide", "Revenus fonciers. Micro-foncier (30 % des loyers retirés d'office) jusqu'à 15 000 € de loyers par an ; au-delà, ou sur option, régime réel : charges, intérêts et travaux déduits"],
-      ["Location meublée (LMNP)", "Revenus de location meublée (BIC). Micro-BIC (50 % retirés d'office pour une location longue durée) ou régime réel : en plus des charges, on déduit l'amortissement du bien, qui efface souvent l'impôt pendant 10 à 20 ans"],
+      ["Location meublée (LMNP)", "Revenus de location meublée (BIC). Micro-BIC (50 % retirés d'office en longue durée, 30 % seulement pour un meublé de tourisme non classé, type Airbnb) ou régime réel : en plus des charges, on déduit l'amortissement du bien, qui efface souvent l'impôt pendant 10 à 20 ans"],
       ["L'impôt sur ce qui reste", "Ta tranche d'imposition (TMI) + les prélèvements sociaux : 17,2 % en location vide, 18,6 % en meublé. Exemple à 30 % : 47,2 % ou 48,6 % de ce qui est imposable"],
       ["Des règles fragiles", "Elles dépendent des lois de finances votées chaque année. Le meublé (LMNP) est régulièrement visé : le budget 2027, voté mais pas encore promulgué, plafonne son amortissement"],
     ],
@@ -1748,7 +1776,7 @@ export const FICHES = [
         lignes: [
           ["Micro-foncier (vide)", "Loyers jusqu'à 15 000 € par an", "70 % des loyers", "Aucune comptabilité : une case sur la déclaration", "Intérêts, travaux et charges réelles ignorés ; pas de déficit possible"],
           ["Réel foncier (vide)", "Obligatoire au-delà de 15 000 € ; sur option sinon (pour 3 ans)", "Loyers − charges, intérêts, travaux, taxe foncière, assurance", "Déficit foncier : jusqu'à 10 700 € par an déduits de tes autres revenus (hors intérêts)", "Déclaration 2044 à remplir ; pas d'amortissement (sauf statut du bailleur privé)"],
-          ["Micro-BIC (meublé)", "Recettes jusqu'à 83 600 € par an en longue durée ou en meublé de tourisme classé, 15 000 € en meublé de tourisme non classé (revenus 2026) ; régime réel après deux années de suite au-delà", "50 % des loyers (meublé de tourisme non classé : 70 %)", "Simple, aucune comptabilité", "Souvent moins bon que le réel dès qu'il y a un crédit"],
+          ["Micro-BIC (meublé)", "Recettes jusqu'à 83 600 € par an en longue durée ou en meublé de tourisme classé, 15 000 € en meublé de tourisme non classé (revenus 2026) ; régime réel après deux années de suite au-delà", "50 % des loyers (abattement de 50 %). Meublé de tourisme non classé, type Airbnb : abattement de 30 % seulement, donc 70 % des loyers imposés", "Simple, aucune comptabilité", "Souvent moins bon que le réel dès qu'il y a un crédit"],
           ["LMNP au réel (meublé)", "Sur option, ou au-delà du seuil du micro-BIC", "Loyers − charges − intérêts − amortissement du bâti (25 à 40 ans) et des meubles (5 à 10 ans)", "Souvent 0 € d'impôt pendant de longues années ; le déficit se reporte sur les loyers suivants", "Comptable conseillé (300 à 600 € par an) ; amortissements ajoutés à la plus-value à la revente depuis 2025"],
         ],
       } },
@@ -1780,10 +1808,10 @@ export const FICHES = [
         "Il remplace le Pinel, fermé fin 2024. Le site ne le simule pas encore : choisis « régime réel » pour une estimation prudente.",
       ] },
       { titre: "À la revente : la plus-value", points: [
-        "Impôt de 19 % + 17,2 % de prélèvements sociaux sur la plus-value, réduits avec la durée de détention : plus d'impôt sur le revenu après 22 ans, plus de prélèvements sociaux après 30 ans.",
+        "Résidence secondaire ou logement loué : impôt de 19 % + 17,2 % de prélèvements sociaux sur la plus-value, réduits avec la durée de détention : plus d'impôt sur le revenu après 22 ans, plus de prélèvements sociaux après 30 ans.",
         "Surtaxe de 2 à 6 % au-delà de 50 000 € de plus-value.",
         "LMNP : depuis février 2025, les amortissements déduits sont ajoutés à la plus-value (sauf résidences étudiantes, seniors et EHPAD). L'avantage reste réel, mais une partie est rendue à la revente.",
-        "Ta résidence principale, elle, est toujours exonérée.",
+        "Ta résidence principale, elle, est toujours exonérée, sans durée minimale. La première vente d'un autre logement peut l'être aussi : voir la fiche « Achat de la résidence principale ».",
       ] },
       { titre: "Des règles qui changent avec chaque budget", points: [
         "2024 : loi Le Meur sur les meublés de tourisme. 2025 : réintégration des amortissements LMNP dans la plus-value. 2026 : statut du bailleur privé.",
@@ -1803,6 +1831,8 @@ export const FICHES = [
       "Les règles décrites ici sont celles de 2026 ; la loi de finances 2027, votée mais pas encore promulguée au 26 décembre 2026, en modifie certaines.",
     ],
     sources: [
+      ["Service-public – plus-value immobilière", "https://www.service-public.gouv.fr/particuliers/vosdroits/F10864"],
+      ["Service-public – location meublée", "https://www.service-public.gouv.fr/particuliers/vosdroits/F32744"],
       ["Weblex – location meublée, quelle fiscalité en 2026", "https://www.weblex.fr/weblex-actualite/location-meublee-quelle-fiscalite-en-2026"],
       ["Bailfacile – meublé de tourisme non classé et passage au réel", "https://www.bailfacile.fr/actualites/lmnp-meuble-tourisme-passage-regime-reel-2026"],
       ["Crédit Agricole Immobilier – statut du bailleur privé (dispositif Jeanbrun)", "https://www.ca-immobilier.fr/actualites/investir/reussir-son-investissement/statut-du-bailleur-prive-dispositif-jeanbrun-tout-comprendre-avant-dinvestir"],
@@ -1820,7 +1850,8 @@ export const FICHES = [
       ["Enfants", "100 000 € par enfant et par parent sans droits, puis un barème de 5 à 45 %. Cet abattement se recharge tous les 15 ans (donations)"],
       ["Époux et partenaire de PACS", "Aucun droit de succession. Attention : le partenaire de PACS n'hérite que s'il y a un testament"],
       ["Concubin", "Pas héritier sans testament, et 60 % de droits après 1 594 € d'abattement. L'assurance-vie ou le PACS changent tout"],
-      ["Assurance-vie", "Hors succession : 152 500 € par bénéficiaire sans impôt pour les versements faits avant 70 ans"],
+      ["Frère ou sœur", "15 932 € sans droits, puis 35 % jusqu'à 24 430 € et 45 % au-delà. Aucun droit si vous viviez ensemble depuis 5 ans, que l'héritier est seul (célibataire, veuf, divorcé ou séparé) et qu'il a plus de 50 ans ou une infirmité"],
+      ["Assurance-vie", "Hors succession : 152 500 € par bénéficiaire sans impôt pour les versements faits avant 70 ans. L'époux et le partenaire de PACS sont exonérés, quel que soit le montant"],
     ],
     sections: [
       { titre: "Qui hérite quand il n'y a pas de testament", points: [
@@ -1906,6 +1937,7 @@ export const FICHES = [
       "Les primes d'assurance-vie « manifestement exagérées » au regard de tes revenus peuvent être réintégrées dans la succession.",
     ],
     sources: [
+      ["Service-public – droits de succession", "https://www.service-public.gouv.fr/particuliers/vosdroits/F35794"],
       ["LCP Partners – succession et donation, ce qui change avec la loi de finances 2026", "https://www.lcp-partners.fr/blog/succession-et-donation-ce-qui-change-avec-la-loi-de-finances-2026/"],
       ["Auguste Patrimoine – droits de succession 2026, barème et exemples", "https://www.auguste-patrimoine.fr/gestion-patrimoniale/droits-de-succession"],
       ["Hagnéré Patrimoine – abattements de donation 2026", "https://www.hagnere-patrimoine.fr/guides-patrimoine/donation/abattements-donation"],
@@ -1932,7 +1964,7 @@ export const FICHES = [
           ["Dons aux associations", "66 % du don en moins d'impôt (75 % pour l'aide aux personnes en difficulté, dans une limite), jusqu'à 20 % du revenu imposable", "Tous les foyers imposables"],
           ["Emploi à domicile (ménage, jardinage, soutien scolaire…)", "Crédit d'impôt de 50 % des dépenses, jusqu'à 12 000 € (plus selon les enfants)", "Même non imposable (crédit remboursé)"],
           ["Garde d'enfant de moins de 6 ans", "Crédit d'impôt de 50 % des frais, jusqu'à 3 500 € par enfant", "Parents de jeunes enfants"],
-          ["Frais réels", "Remplacent l'abattement de 10 % si tes frais de transport, repas, double résidence… sont plus élevés", "Longs trajets domicile-travail"],
+          ["Frais réels", "Remplacent l'abattement de 10 % si tes frais de transport, repas, double résidence… sont plus élevés. C'est l'un ou l'autre, jamais les deux ; en couple, chacun choisit", "Longs trajets domicile-travail"],
           ["Investissement dans des PME (directement, FCPI, FIP)", "Réduction d'impôt de 18 % en général (plus pour certains fonds)", "Épargne bloquée 5 à 10 ans, risque élevé"],
           ["Immobilier : déficit foncier, statut du bailleur privé, Denormandie, Malraux, monuments historiques", "Déduction ou réduction selon le dispositif (voir la fiche des régimes locatifs)", "Investisseurs immobiliers"],
         ],
@@ -1940,7 +1972,11 @@ export const FICHES = [
       { titre: "Placements : flat tax ou barème ?", points: [
         "Par défaut, intérêts, dividendes et plus-values sont taxés à 31,4 % en 2026 (12,8 % d'impôt + 18,6 % de prélèvements sociaux).",
         "Avec une tranche à 0 ou 11 %, l'option pour le barème (case 2OP, pour tous tes revenus de placement de l'année) est souvent moins chère, d'autant que les dividendes n'y sont imposés qu'à 60 %.",
-        "Vendre en moins-value un placement perdant sur un compte-titres permet de compenser des plus-values de la même année ou des 10 années suivantes.",
+        "Vendre en moins-value un placement perdant sur un compte-titres permet de compenser des plus-values de la même année ou des 10 années suivantes. Une perte ne se déduit jamais de ton salaire.",
+      ] },
+      { titre: "L'impôt sur la fortune immobilière (IFI)", points: [
+        "Il est dû si ton patrimoine immobilier net dépasse 1 300 000 € au 1er janvier. Le calcul commence alors à 800 000 €.",
+        "Livrets, actions et fonds en euros ne comptent pas. La part immobilière des SCPI et des unités de compte compte.",
       ] },
       { titre: "Pour un chef d'entreprise", points: [
         "Salaire ou dividendes : le salaire coûte des cotisations mais ouvre des droits à la retraite et se déduit du bénéfice ; les dividendes sont taxés à l'impôt sur les sociétés (15 % jusqu'à 42 500 € de bénéfice, 25 % au-delà) puis à 31,4 %. Le bon dosage dépend de chaque situation.",
@@ -1972,6 +2008,8 @@ export const FICHES = [
       "Les montants sont ceux de 2026. La loi de finances 2027, votée mais pas encore promulguée au 26 décembre 2026, en modifie certains, dont le don familial d'argent.",
     ],
     sources: [
+      ["Service-public – IFI", "https://www.service-public.gouv.fr/particuliers/vosdroits/F138"],
+      ["Service-public – frais réels", "https://www.service-public.gouv.fr/particuliers/vosdroits/F1989"],
       ["Actu-Juridique – la nouvelle taxe sur les holdings patrimoniales", "https://www.actu-juridique.fr/fiscalite/fiscal-finances/tout-comprendre-sur-la-nouvelle-taxe-sur-les-holdings-patrimoniales/"],
       ["Previssima – holdings familiales, vers une taxe de 2 % ?", "https://www.previssima.fr/actualite/holdings-familiales-vers-une-taxe-inedite-de-2-sur-certains-placements.html"],
       ["Morgen Capital – budget 2027 et épargne", "https://www.morgen-capital.fr/actualites/loi-de-finances-2027-epargne-patrimoine"],
@@ -1990,6 +2028,10 @@ export const FICHES = [
       ["Impôts", "Les gains sont en principe imposés dans le pays de résidence, selon ses règles et la convention fiscale avec la France"],
     ],
     sections: [
+      { titre: "Tu vis en France avec un compte à l'étranger", points: [
+        "Chaque compte ouvert à l'étranger se déclare tous les ans avec l'impôt sur le revenu (formulaire 3916), s'il a été ouvert, détenu, utilisé ou fermé dans l'année.",
+        "Oubli : amende de 1 500 € par compte non déclaré, 10 000 € si le pays n'a pas d'accord avec la France. Si des revenus ont été cachés, une majoration de 80 % de l'impôt peut remplacer l'amende.",
+      ] },
       { titre: "Ce que fait le plan", points: [
         "Les comptes déjà ouverts restent en place et sont comptés dans le capital, mais ne reçoivent plus d'argent neuf.",
         "La part bourse passe par le compte-titres et l'assurance-vie en unités de compte, la sécurité par un livret bancaire (ou un compte d'épargne local).",
@@ -2013,6 +2055,7 @@ export const FICHES = [
       "Les États-Unis ont des règles très particulières pour les fonds étrangers : un résident américain doit demander conseil avant d'investir.",
     ],
     sources: [
+      ["Service-public – déclarer un compte à l'étranger", "https://www.service-public.gouv.fr/particuliers/vosdroits/F34342"],
       ["Meilleurtaux – PEA et non-résident fiscal", "https://placement.meilleurtaux.com/bourse/pea/autres-guides-pea/pea-non-resident-fiscal.html"],
       ["Assemblée nationale – livrets et PEA des expatriés", "https://questions.assemblee-nationale.fr/dyn/16/questions/QANR5L16QE7540.pdf"],
       ["Finalib – patrimoine d'un expatrié en 2026", "https://finalib.fr/blog/patrimoine-epargne/gestion-patrimoine-expatrie-2026-guide"],

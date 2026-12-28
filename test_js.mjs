@@ -1829,6 +1829,19 @@ for (const [libelle, texte] of [["forme brute", "Les frais d'entrée sont variab
   for (const q of [depasse, "Mon Livret A est plein, je peux encore y mettre de l'argent ?"]) contient(q, "on ne peut plus déposer d'argent");
   verifier(repondreLocal(depasse, [], {}).includes("on ne peut plus déposer d'argent"), "réponse locale : Livret A au-dessus du plafond, dépôts bloqués");
   for (const q of ["Comme le PEA est plafonné à deux cent mille euros, combien puis-je encore verser ?", "Combien me reste-t-il à verser sur mon PEA ?"]) contient(q, "reste à verser : 150 000 € moins le total des versements déjà faits");
+  // Défauts trouvés par l'évaluation de décembre 2026 (eval/RESULTATS.md) : règle absente, ou présente mais jamais envoyée
+  for (const [q, texte] of [
+    ["Mon mari touchera mon assurance-vie, il aura des impôts ?", "partenaire de PACS sont exonérés"], ["Si je meurs, mon épouse paie des droits ?", "Aucun droit de succession"], ["J'hérite de ma sœur, combien sans impôt ?", "15 932 €"],
+    ["Peut-on ouvrir deux PEA ?", "Un PEA-PME peut s'y ajouter"], ["Ma fille étudiante, rattachée à mon foyer, veut un PEA : quel plafond ?", "20 000 €"],
+    ["Mes pertes en bourse, je peux les utiliser combien d'années ?", "10 années suivantes"], ["Une moins-value se déduit-elle de mon salaire ?", "jamais de ton salaire"],
+    ["Que faire de ma prime d'intéressement pour éviter l'impôt ?", "15 jours"], ["J'ai eu un appartement il y a longtemps, ai-je droit au prêt à taux zéro ?", "2 dernières années"], ["Le PTZ, c'est pour qui ?", "2 dernières années"],
+    ["Je vends ma résidence secondaire après 25 ans, quel impôt ?", "après 22 ans"], ["Je revends mon logement principal avec un gain, c'est taxé ?", "aucune durée minimale"], ["Je loue mon logement et je vends un appartement hérité pour acheter ma résidence principale : plus-value taxée ?", "4 dernières années"],
+    ["Frais réels et abattement de 10 %, on peut cumuler ?", "jamais les deux"], ["Assurance-vie de 9 ans, gros versements : quel taux d'impôt ?", "12,8 % au lieu de 7,5 %"], ["Licencié, je retire mon assurance-vie : quel impôt ?", "licenciement"],
+    ["Quel abattement pour un meublé de tourisme non classé ?", "abattement de 30 %"], ["Je loue sur Airbnb sans classement, quel abattement ?", "abattement de 30 %"], ["Je casse mon PEL après un an, quelles conséquences ?", "taux du CEL"],
+    ["Je gagne trop pour le LEP cette année, il est fermé ?", "deux années de suite"], ["Quel est le plafond du CEL ?", "15 300 €"], ["Comment éviter l'acompte sur les dividendes ?", "50 000 €"], ["J'ai oublié de déclarer mon compte à l'étranger", "1 500 €"],
+    ["Combien rapporte une demi-part pour un enfant ?", "1 807 €"], ["À partir de quel patrimoine paie-t-on l'IFI ?", "1 300 000 €"], ["Le crédit d'impôt pour une femme de ménage ?", "12 000 €"],
+  ]) contient(q, texte);
+  verifier(!extraits("Quel abattement pour un Airbnb non classé ?").includes("non classé : 70 %)"), "fiche des régimes : la part imposée n'est plus écrite comme un abattement");
 }
 
 // ---------------------------------------------------------------- consignes de l'IA : calcul donné même sans montant, refus net du hors-sujet
@@ -1837,6 +1850,7 @@ for (const [libelle, texte] of [["forme brute", "Les frais d'entrée sont variab
   for (const options of variantes) {
     const regle = (n) => construirePromptSysteme(PLAN, [], options).split("\n").find((l) => l.startsWith(`${n}. `)) ?? "", nom = JSON.stringify(options);
     verifier(/donne quand même le calcul/.test(regle(4)), `règle 4 ${nom} : un montant inconnu n'empêche pas de donner le calcul`);
+    verifier(/ne réponds ni « oui » ni « non »/.test(regle(4)) && /\{M1\}/.test(regle(4)), `règle 4 ${nom} : un montant masqué n'est jamais confirmé`);
     verifier(/sans donner la réponse, même si tu la connais/.test(regle(7)), `règle 7 ${nom} : le hors-sujet est refusé sans donner la réponse`);
     verifier(/épargne/.test(regle(7)) && /cette application/.test(regle(7)), `règle 7 ${nom} : l'épargne et l'application restent dans le sujet`);
   }
