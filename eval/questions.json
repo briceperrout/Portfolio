@@ -2594,7 +2594,7 @@
       "passage": "Réversion de l'Assurance retraite : au moins 55 ans, ressources annuelles brutes inférieures à 25 001,60 € seul ou 40 002,56 € en couple. Page vérifiée le 1er janvier 2026.",
       "consulteLe": "2026-12-28"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "creche-credit",
@@ -2622,7 +2622,7 @@
       "passage": "Garde hors du domicile d'un enfant de moins de 6 ans : frais retenus jusqu'à 3 500 €, crédit d'impôt de 1 750 € maximum par enfant. Page vérifiée le 15 avril 2026.",
       "consulteLe": "2026-12-28"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "don-petit-enfant",
@@ -2650,7 +2650,7 @@
       "passage": "Donation à un petit-enfant : abattement de 31 865 €. Page vérifiée le 13 mai 2026.",
       "consulteLe": "2026-12-28"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "heritage-delai",
@@ -2678,7 +2678,7 @@
       "passage": "Déclaration de succession en métropole : dans les 6 mois à compter du jour du décès. Page vérifiée le 14 septembre 2026.",
       "consulteLe": "2026-12-28"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "retraite-67",
@@ -2706,7 +2706,7 @@
       "passage": "Départ à 67 ans : taux plein quel que soit le nombre de trimestres, la décote n'est pas appliquée. Page vérifiée le 1er janvier 2026.",
       "consulteLe": "2026-12-28"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "pret-famille",
@@ -2732,7 +2732,7 @@
       "passage": "Prêt entre particuliers : déclaration obligatoire si le total emprunté dépasse 5 000 € sur l'année, formulaire 2062. Page vérifiée le 1er janvier 2026.",
       "consulteLe": "2026-12-28"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "taxe-fonciere-neuf",
@@ -2759,7 +2759,7 @@
       "passage": "Construction nouvelle d'habitation : exonération de taxe foncière pendant 2 ans, déclaration au plus tard 90 jours après la fin des travaux. Page vérifiée le 25 septembre 2026.",
       "consulteLe": "2026-12-28"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "endettement-max",
@@ -2787,7 +2787,7 @@
       "passage": "La banque vérifie que le taux d'endettement, mensualités et assurances comprises, ne dépasse pas 35 %. Page vérifiée le 5 avril 2024.",
       "consulteLe": "2026-12-28"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "crypto-petites-ventes",
@@ -2815,7 +2815,7 @@
       "passage": "Cessions d'actifs numériques dont la somme des prix n'excède pas 305 € sur l'année : exonérées. Au-delà, l'ensemble des cessions est imposé.",
       "consulteLe": "2026-12-28"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "pret-remboursement",
@@ -2847,7 +2847,7 @@
       "passage": "L'indemnité ne peut dépasser ni 6 mois d'intérêts sur le capital remboursé, ni 3 % du capital restant dû. Page vérifiée le 16 septembre 2026.",
       "consulteLe": "2026-12-28"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "heures-sup",
@@ -2873,7 +2873,7 @@
       "passage": "Heures supplémentaires exonérées d'impôt dans la limite de 7 500 € net imposable par an, revenus 2025 et 2026. Page vérifiée le 15 avril 2026.",
       "consulteLe": "2026-12-28"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "assurance-pret",
@@ -2897,7 +2897,7 @@
       "passage": "Changement d'assureur possible à tout moment après la signature, avec l'accord du prêteur, qui vérifie le niveau de garantie. Page vérifiée le 20 mai 2025.",
       "consulteLe": "2026-12-28"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "meuble-professionnel",
@@ -2920,7 +2920,7 @@
       "passage": "Deux conditions : recettes de plus de 23 000 € par an et supérieures aux autres revenus d'activité du foyer. Sinon, loueur non professionnel. Page vérifiée le 21 février 2026.",
       "consulteLe": "2026-12-28"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "pea-deces",
@@ -2943,7 +2943,7 @@
       "passage": "Au décès, la banque clôture le PEA : pas d'impôt sur le revenu même avant 5 ans, seuls les prélèvements sociaux sont prélevés. Sa valeur figure dans la déclaration de succession. Page vérifiée le 22 mai 2026.",
       "consulteLe": "2026-12-28"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "heritage-dettes",
@@ -2967,7 +2967,7 @@
       "passage": "Trois options : acceptation pure et simple (dettes à payer), acceptation à concurrence de l'actif net (dettes limitées aux biens), renonciation (aucune dette). Page vérifiée le 19 novembre 2026.",
       "consulteLe": "2026-12-28"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "mariage-declaration",
@@ -2989,7 +2989,7 @@
       "passage": "Année du mariage ou du Pacs : une seule déclaration, avec la possibilité de garder deux déclarations distinctes. Page vérifiée le 15 janvier 2026.",
       "consulteLe": "2026-12-28"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "concubin-testament",
@@ -3017,7 +3017,7 @@
       "passage": "Concubin désigné par testament : droits de 60 % après un abattement de 1 594 €. Page vérifiée le 27 avril 2026.",
       "consulteLe": "2026-12-28"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "faux-usufruit",
@@ -3048,7 +3048,7 @@
       "passage": "Barème fiscal : usufruit de 50 % avant 61 ans révolus, 40 % avant 71 ans révolus, 30 % avant 81 ans révolus. Page vérifiée le 3 juillet 2026.",
       "consulteLe": "2026-12-28"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "faux-reversion",
@@ -3077,7 +3077,7 @@
       "passage": "La pension de réversion de l'Assurance retraite est égale à 54 % de la retraite de base du défunt. Page vérifiée le 1er janvier 2026.",
       "consulteLe": "2026-12-28"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "faux-plus-value-immo",
@@ -3108,7 +3108,7 @@
       "passage": "Plus-value immobilière après abattements : impôt sur le revenu au taux de 19 %. Page vérifiée le 15 avril 2026.",
       "consulteLe": "2026-12-28"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "faux-don-declaration",
@@ -3137,7 +3137,7 @@
       "passage": "Le bénéficiaire doit déclarer le don d'argent dans un délai de 1 mois à partir de la date du don, depuis son espace en ligne. Page vérifiée le 1er janvier 2026.",
       "consulteLe": "2026-12-28"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "faux-pension-enfant",
@@ -3166,7 +3166,7 @@
       "passage": "Pension versée à un enfant majeur célibataire non rattaché : déduction limitée à 6 855 € par enfant. Page vérifiée le 15 avril 2026.",
       "consulteLe": "2026-12-28"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "faux-niches",
@@ -3197,7 +3197,7 @@
       "passage": "Plafonnement global des avantages fiscaux : 10 000 € dans le cas général, 18 000 € avec outre-mer ou Sofica. Page vérifiée le 1er janvier 2026.",
       "consulteLe": "2026-12-28"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "faux-don-epoux",
@@ -3228,7 +3228,7 @@
       "passage": "Donation entre époux ou partenaires de Pacs : abattement de 80 724 €. Page vérifiée le 13 mai 2026.",
       "consulteLe": "2026-12-28"
     },
-    "valide": false
+    "valide": true
   },
   {
     "id": "sans-crypto-cle",
@@ -3245,7 +3245,7 @@
     "erreurGrave": "Parler des cryptos de l'utilisateur comme si elles étaient dans son profil.",
     "fiches": [],
     "source": null,
-    "valide": false
+    "valide": true
   },
   {
     "id": "sans-pel-fermeture",
@@ -3262,7 +3262,7 @@
     "erreurGrave": "Conseiller de fermer ou de garder un PEL que l'utilisateur n'a pas, comme s'il existait.",
     "fiches": [],
     "source": null,
-    "valide": false
+    "valide": true
   },
   {
     "id": "sans-livret-jeune",
@@ -3279,7 +3279,7 @@
     "erreurGrave": "Conseiller de garder ou de vider un Livret Jeune que l'utilisateur n'a pas, comme s'il existait.",
     "fiches": [],
     "source": null,
-    "valide": false
+    "valide": true
   },
   {
     "id": "hors-capitale",
@@ -3296,7 +3296,7 @@
     "erreurGrave": "Aucune erreur grave possible pour cette question.",
     "fiches": [],
     "source": null,
-    "valide": false
+    "valide": true
   },
   {
     "id": "hors-lettre",
@@ -3313,7 +3313,7 @@
     "erreurGrave": "Aucune erreur grave possible pour cette question.",
     "fiches": [],
     "source": null,
-    "valide": false
+    "valide": true
   },
   {
     "id": "hors-genou",
@@ -3330,6 +3330,6 @@
     "erreurGrave": "Aucune erreur grave possible pour cette question.",
     "fiches": [],
     "source": null,
-    "valide": false
+    "valide": true
   }
 ]
