@@ -150,7 +150,7 @@ leurs sources et leurs dates de vérification.
 | Allocation d'actifs | Répartition cible par paliers de patrimoine et profil de risque, rééquilibrage entre enveloppes (PEA, CTO, AV, PER, livrets) | `plan.js`, `moteur.js` |
 | Fiscalité France 2026 | Barème progressif de l'IR, décote, quotient familial, décomposition du salaire, taux marginal, plus-values immobilières | `fiscal.js` |
 | Évolution fiscale | Scénarios de réforme (prélèvements sociaux, PEA, assurance-vie, PER…) comparés au régime actuel | `evolution-fiscale.js` |
-| Résidence principale | Capacité d'emprunt, endettement, diagnostic d'achat, PTZ | `moteur.js` |
+| Résidence principale | Capacité d'emprunt, endettement, diagnostic d'achat, PTZ | `achat.js` |
 | Immobilier locatif | Prix et loyers au m² (DVF, ~35 000 communes), cash-flow, échéancier d'emprunt, micro-foncier ou réel, plus-value | `immobilier.js`, `locatif.js` |
 | Trajectoire Monte-Carlo | Projection long terme probabiliste, backtest sur les crises de 2000, 2008 et 2022, suivi face à la trajectoire de référence | `projection.js` |
 | Retraite publique | Estimation des droits (régime de base et complémentaire), âge de départ, trimestres, décote ou surcote | `pension.js` |
@@ -195,10 +195,10 @@ Portfolio_Project/
 ├── service-worker.js     # Cache hors-ligne ; empreintes calculées par outils/empreinte-shell.mjs
 ├── app.js                # Orchestrateur UI : état initial, formulaire Profil, routeur, exports, mode discrétion
 ├── ui/                   # commun.js (état, validation du profil), calcul.js (client Worker), secours.js
-├── vues/                 # Onglets : accueil, trajectoire, retraite, suivi, transmission, fiches…
+├── vues/                 # Onglets : accueil, trajectoire, retraite, suivi, transmission, fiches, mon plan…
 ├── calcul-worker.js      # Web Worker module : tirages Monte-Carlo hors du fil principal
 │
-├── moteur.js · plan.js · projection.js · pension.js      # Calculs purs (aucun DOM)
+├── moteur.js · achat.js · plan.js · projection.js · pension.js   # Calculs purs (aucun DOM)
 ├── fiscal.js · fiscalite/2026.js · evolution-fiscale.js  # Fiscalité : un millésime de barèmes par an
 ├── succession.js · locatif.js · immobilier.js · credits.js · alternatifs.js · devises.js
 ├── entreprises.js · calendrier.js · alertes.js · recap.js · historique.js · niveaux.js · discretion.js
