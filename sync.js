@@ -216,6 +216,25 @@ export function assainirInstantane(inst) {
  * @param {unknown} x @returns {string} */
 export const stable = (x) => JSON.stringify(x, (_, v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : v));
 
+/**
+ * Fusion à trois voies : `moi` et `autre` sont partis de `base`. Chaque champ changé d'un seul côté garde ce changement ; changé des deux
+ * côtés, `moi` (la saisie à l'écran) l'emporte. Les listes ne se mélangent pas : elles sont prises en entier d'un côté ou de l'autre.
+ * @param {any} base @param {any} moi @param {any} autre @returns {any}
+ */
+export function fusionTrois(base, moi, autre) {
+  if (stable(moi) === stable(base)) return autre;
+  if (stable(autre) === stable(base)) return moi;
+  const objet = (/** @type {unknown} */ x) => !!x && typeof x === "object" && !Array.isArray(x);
+  if (!objet(moi) || !objet(autre)) return moi;
+  /** @type {Record<string, any>} */
+  const r = {};
+  for (const k of new Set([...Object.keys(moi), ...Object.keys(autre)])) {
+    const v = fusionTrois(base?.[k], moi[k], autre[k]);
+    if (v !== undefined) r[k] = v;
+  }
+  return r;
+}
+
 const date = (/** @type {unknown} */ x) => String(x ?? "");
 /** @template {{ majLe?: string }} T @param {T} x @param {T} y @returns {T} */
 const plusRecent = (x, y) => (date(y?.majLe) > date(x?.majLe) ? y : x);

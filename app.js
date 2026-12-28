@@ -17,7 +17,7 @@ import { detecterAlertes } from "./alertes.js";
 import { creditsMensuelsDe } from "./credits.js";
 import { NIVEAUX, INFOS_NIVEAUX, visible, reglagesAvancesActifs, niveauLePlusBas, nomVue, nomCourt, libelleOnglet, suiteVue, texteAuNiveau, niveauAProposer, regrouperFacultatifs, AVERTISSEMENT_FACULTATIF } from "./niveaux.js";
 
-import { $, estAffiche, confirmer, suivreSauvegarde, ouvrirPli, poserCle, suivrePlis, methode, garderFocus, surveillerTableaux, collerPonctuation, clone, lire, ecrire, fusion, memo, cleProfilCourant, horsSauvegarde, keur, etat, echapper, DEPART_DEFAUT, PTZ_DEFAUT, SUCCESSION_DEFAUT, PROFIL_EXEMPLE, PROFIL_VIDE, proches, cle, docCourant, icone, changerIcone, GEOM, majGeometrie, graduation, repereAge, ORDRE, COULEUR, COULEUR_FAMILLE, TYPES_EV, validerProfil, validerPlan, decrireCorrections, mettreDeCoteIllisibles, copiesIllisibles, BORNES_PROFIL } from "./ui/commun.js";
+import { $, estAffiche, confirmer, suivreSauvegarde, ouvrirPli, poserCle, suivrePlis, methode, garderFocus, surveillerTableaux, collerPonctuation, clone, lire, ecrire, fusion, memo, brouillonDe, cleProfilCourant, horsSauvegarde, keur, etat, echapper, DEPART_DEFAUT, PTZ_DEFAUT, SUCCESSION_DEFAUT, PROFIL_EXEMPLE, PROFIL_VIDE, proches, cle, docCourant, icone, changerIcone, GEOM, majGeometrie, graduation, repereAge, ORDRE, COULEUR, COULEUR_FAMILLE, TYPES_EV, validerProfil, validerPlan, decrireCorrections, mettreDeCoteIllisibles, copiesIllisibles, BORNES_PROFIL } from "./ui/commun.js";
 import { monterSaisie, lireSaisieNumerique } from "./ui/saisie.js";
 import { monterDonnees, exporterDonnees, rendreEtatSauvegarde } from "./ui/donnees.js";
 import { donneesBrutes } from "./ui/secours.js";
@@ -122,7 +122,7 @@ function lireProfilPartage(hash = location.hash) {
 const PARTAGE_INITIAL = lireProfilPartage();
 // Brouillon repris seulement s'il appartient au profil sélectionné (anciens brouillons sans étiquette : repris comme avant)
 const PROFIL_INITIAL = PARTAGE_INITIAL ?? entrerProfil(
-  (() => { const de = memo.get("profil-v2-de"); return de == null || de === `${COURANT_INITIAL.col}:${COURANT_INITIAL.id}` ? memo.get("profil-v2") : null; })(),
+  brouillonDe(COURANT_INITIAL),
   { base: COURANT_INITIAL.col === "exemple" ? PROFIL_EXEMPLE : PROFIL_VIDE });
 
 majGeometrie(); // largeur de la page connue avant le premier tracé
@@ -1358,8 +1358,7 @@ function ouvrirLienPartage() {
 export function retourMonProfil() {
   if (!etat.partage && !etat.simulation) return;
   const avait = !!etat.simulation, c = proches.courant, d = docCourant();
-  const de = memo.get("profil-v2-de");
-  const brouillon = de == null || de === `${c.col}:${c.id}` ? memo.get("profil-v2") : null;
+  const brouillon = brouillonDe(c);
   etat.partage = null; etat.simulation = null;
   retirerParamPartage();
   const base = c.col === "exemple" ? PROFIL_EXEMPLE : PROFIL_VIDE;

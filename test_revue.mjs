@@ -9,7 +9,7 @@ import { capitalNecessaire, evaluerRetraite, projeter, contexteRetraite, paramet
 import { pensionAutomatique, planifierRetraits, estimerPension, pensionConjointNette } from "./pension.js";
 import { entreeDepuisProfil, reserveAVTransmissible, simulerSuccession } from "./succession.js";
 import { FISCALITE, PFU, TAUX_LIVRETS, enTaux, decomposerSalaire, foyerFiscal, nombreEnfants, impotBareme, pensionsApresImpot, revenuImposablePension, salaireImposable, pensionImposable } from "./fiscal.js";
-import { CLE_SUPPRESSIONS, appliquerInstantane, daterSuivi, fusionnerInstantanes } from "./sync.js";
+import { CLE_SUPPRESSIONS, appliquerInstantane, daterSuivi, fusionTrois, fusionnerInstantanes } from "./sync.js";
 import { FICHES } from "./fiches.js";
 import { PROFIL_VIDE, TYPES_EV, incoherencesProfil, lireMois, lireSuivi, validerProfil, vieillirProfil, validerPlan, mettreDeCoteIllisibles } from "./ui/commun.js";
 import { capitalRestantLogement, dureeCredit, plusValueImmo } from "./locatif.js";
@@ -664,4 +664,14 @@ test("abondements des entreprises : une date de vérification, signalée après 
   assert.match(ENTREPRISES_VERIFIE_LE, /^\d{4}-\d{2}-\d{2}$/);
   assert.equal(entreprisesARelire(new Date(`${ENTREPRISES_VERIFIE_LE}T12:00:00`)), false);
   assert.equal(entreprisesARelire(new Date("2028-01-01T12:00:00")), true);
+});
+
+// ================================================================ deuxième revue (28 décembre 2026)
+test("deux onglets : la fusion garde ce que chacun a changé, et la saisie en cours l'emporte sur un même champ", () => {
+  const base = { age: 30, salaire: 2000, placements: { pea: 100, livretA: 50 }, credits: [{ mensualite: 200 }] };
+  const moi = { ...base, age: 31, placements: { pea: 100, livretA: 70 } }, autre = { ...base, salaire: 2600, placements: { pea: 150, livretA: 60 }, credits: [] };
+  assert.deepEqual(fusionTrois(base, moi, autre), { age: 31, salaire: 2600, placements: { pea: 150, livretA: 70 }, credits: [] });
+  assert.deepEqual(fusionTrois(base, base, autre), autre);
+  assert.deepEqual(fusionTrois(base, moi, base), moi);
+  assert.deepEqual(fusionTrois({ a: 1, b: 2 }, { a: 1 }, { a: 1, b: 2, c: 3 }), { a: 1, c: 3 }); // retiré ici, ajouté là-bas
 });

@@ -234,11 +234,15 @@ export function mettreDeCoteIllisibles(stockage, { date = new Date(), id = null 
   return r;
 }
 
-// Profil sélectionné (« col:id »), lu dans ce navigateur : utilisable avant le chargement des profils des proches
+// Profil affiché dans cet onglet (« col:id »). Le réglage « profil-courant » ne sert qu'au démarrage : il est commun à tous les onglets,
+// et l'étiquette du brouillon désignerait le profil d'un autre onglet.
 export function cleProfilCourant() {
   try { if (etat.partage) return "partage:lien"; } catch { /* état pas encore créé */ }
-  const c = memo.get("profil-courant") ?? { col: "exemple", id: "exemple" }; return `${c.col}:${c.id}`;
+  let c; try { c = proches.courant; } catch { c = memo.get("profil-courant") ?? { col: "exemple", id: "exemple" }; }
+  return `${c.col}:${c.id}`;
 }
+/** Brouillon du formulaire s'il appartient au profil `c`, sinon null (anciens brouillons sans étiquette : acceptés). */
+export function brouillonDe(c) { const de = memo.get("profil-v2-de"); return de == null || de === `${c.col}:${c.id}` ? memo.get("profil-v2") : null; }
 // Vrai tant que le profil affiché n'est pas celui qui est enregistré : scénario ouvert par un lien, ou simulation What-If
 export function horsSauvegarde() { try { return !!(etat.partage || etat.simulation); } catch { return false; } }
 export const keur = (v) => `${Math.round(v / 1000).toLocaleString("fr-FR")} k€`;

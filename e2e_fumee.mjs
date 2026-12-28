@@ -1910,6 +1910,59 @@ try {
     await ctx.close();
   });
 
+  // Deux onglets du même navigateur : chacun garde son profil, et une saisie faite dans l'un n'efface jamais celle de l'autre
+  bloc("deux onglets", async () => {
+    const c = "deux onglets", mois = new Date().toISOString().slice(0, 7);
+    const fiche = (nom, age, salaire) => ({ nom, majLe: "2026-12-01T10:00:00.000Z", profil: { age, ageSaisiLe: mois, salaireNetMensuel: salaire, epargneMensuelle: 300, depensesMensuelles: salaire - 300, placements: { livretA: 1000 } } });
+    const ouvrir = async (fiches) => {
+      const { ctx, page } = await nouvellePage(browser, "avance", c, undefined, { "local-profils": fiches, "profil-courant": { col: "profils", id: "a" } });
+      const autre = await ctx.newPage(); // ouvert avant toute saisie : le jeu de données injecté n'écrase rien
+      autre.on("pageerror", (e) => verifier(false, c, `erreur dans le second onglet : ${e.message}`));
+      for (const p of [page, autre]) { await p.goto(`${BASE}/#mon-profil`, { waitUntil: "load" }); await attendre(p, () => document.documentElement.dataset.demarre === "1"); }
+      return { ctx, page, autre };
+    };
+    const fiches = (p) => p.evaluate(() => JSON.parse(localStorage.getItem("local-profils")));
+    const enregistre = (p, id, champ, valeur) => attendre(p, ([i, k, v]) => JSON.parse(localStorage.getItem("local-profils"))[i]?.profil[k] === v, [id, champ, valeur], { timeout: 6000 });
+
+    { // un profil différent dans chaque onglet
+      const { ctx, page, autre } = await ouvrir({ a: fiche("Alix", 30, 2000), b: fiche("Bo", 50, 5000) });
+      await autre.selectOption("#sel-profil", "profils:b");
+      await page.fill("#p-salaire", "2100");
+      verifier(await enregistre(page, "a", "salaireNetMensuel", 2100), c, "la saisie sur Alix est enregistrée chez Alix");
+      await autre.reload(); await attendre(autre, () => document.documentElement.dataset.demarre === "1");
+      verifier(await autre.inputValue("#sel-profil") === "profils:b" && await autre.inputValue("#p-age") === "50", c, `l'onglet de Bo, rechargé, affiche Bo (${await autre.inputValue("#p-age")} ans)`);
+      await autre.fill("#p-epargne", "350");
+      await enregistre(autre, "b", "epargneMensuelle", 350);
+      const f = await fiches(autre);
+      verifier(f.b.profil.age === 50 && f.b.profil.salaireNetMensuel === 5000 && f.b.profil.epargneMensuelle === 350, c, `Bo garde ses chiffres (${f.b.profil.age} ans, ${f.b.profil.salaireNetMensuel} €)`);
+      verifier(f.a.profil.age === 30 && f.a.profil.salaireNetMensuel === 2100, c, `Alix garde les siens (${f.a.profil.age} ans, ${f.a.profil.salaireNetMensuel} €)`);
+      await ctx.close();
+    }
+    { // le même profil dans les deux onglets
+      const { ctx, page, autre } = await ouvrir({ a: fiche("Alix", 30, 2000) });
+      await page.fill("#p-salaire", "2600");
+      await enregistre(page, "a", "salaireNetMensuel", 2600);
+      verifier(await attendre(autre, () => document.querySelector("#p-salaire").value.replace(/\D/g, "") === "2600", null, { timeout: 3000 }), c, "la saisie d'un onglet apparaît dans l'autre");
+      // deux saisies au même moment, sur des champs différents : les deux restent
+      await Promise.all([page.fill("#p-epargne", "410"), autre.fill("#p-age", "31")]);
+      await enregistre(page, "a", "epargneMensuelle", 410); await enregistre(page, "a", "age", 31); await pause(1500);
+      const p = (await fiches(page)).a.profil;
+      verifier(p.salaireNetMensuel === 2600 && p.epargneMensuelle === 410 && p.age === 31, c, `deux saisies simultanées sont gardées (${p.salaireNetMensuel} €, ${p.epargneMensuelle} €, ${p.age} ans)`);
+      // un relevé noté dans un onglet survit à une saisie dans l'autre
+      await page.evaluate(() => { const l = JSON.parse(localStorage.getItem("local-profils")); l.a.suivi = { reference: null, releves: [{ date: "2026-11", placements: { livretA: 900 }, total: 900 }] }; localStorage.setItem("local-profils", JSON.stringify(l)); });
+      await autre.fill("#p-epargne", "420");
+      await enregistre(autre, "a", "epargneMensuelle", 420);
+      verifier((await fiches(autre)).a.suivi?.releves?.length === 1, c, "un relevé noté dans un onglet reste après une saisie dans l'autre");
+      // profil supprimé dans un onglet : l'autre ne le fait pas revenir
+      page.on("dialog", (d) => d.accept());
+      await page.click("#act-supprimer"); await page.click("#suppr-oui");
+      verifier(await attendre(autre, () => document.querySelector("#sel-profil").value === "exemple:exemple", null, { timeout: 3000 }), c, "profil supprimé ailleurs : l'onglet revient à l'exemple");
+      await autre.fill("#p-epargne", "430"); await pause(1800);
+      verifier(!(await fiches(autre))?.a, c, "un profil supprimé ne revient pas");
+      await ctx.close();
+    }
+  });
+
   // Deux appareils : « Mon plan » suit, et un profil modifié des deux côtés garde ses deux versions
   bloc("synchro : deux appareils", async () => {
     const c = "synchro : deux appareils";

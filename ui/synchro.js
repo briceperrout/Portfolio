@@ -76,7 +76,8 @@ function planifierSync(delai = 4000) {
 }
 // Toute écriture locale de données synchronisables date la modification (départage les scénarios) et programme un envoi
 async function lancerSync(manuel, options = {}) {
-  if (!syncActive() || SYNC.enCours) return false;
+  if (!syncActive()) return false;
+  if (SYNC.enCours) { if (manuel) SYNC.relance = true; return false; } // demandée pendant une autre : elle part juste après
   SYNC.derniereErreur = null;
   if (navigator.onLine === false) { if (manuel) messageSync("Hors ligne : la synchronisation reprendra avec la connexion."); return false; }
   SYNC.enCours = true;
@@ -88,6 +89,7 @@ async function lancerSync(manuel, options = {}) {
     messageSync("Synchronisation…");
     if (profilModifie()) await sauverProfilCourant(); // saisie pas encore enregistrée : comparée à l'autre version au lieu de l'écraser ensuite
     const r = await synchroniser({ code, pin: avecPin ? SYNC.pinSession : "", modifieLe, cle: avecPin ? SYNC.cle : null, connus: SYNC.cfg.connus, depuis: SYNC.cfg.derniere ?? "" }, localStorage, options);
+    if (!syncActive()) return false; // arrêtée entre-temps, ici ou dans un autre onglet
     // Clé obtenue ou renouvelée (ou, groupe encore vide, tirée ici avec un sel neuf) : gardée, le PIN est oublié
     const nouvelleCle = r.cle ?? (SYNC.cle ? null : typeof SYNC.pinSession === "string" ? await deriverCle(code, SYNC.pinSession) : null);
     if (avecPin && nouvelleCle && nouvelleCle !== SYNC.cle) {
@@ -109,7 +111,7 @@ async function lancerSync(manuel, options = {}) {
     if (e.code === "code_ou_pin_incorrect" && SYNC.cfg?.avecPin) { SYNC.pinSession = null; SYNC.cle = null; } // PIN à retaper
     messageSync(ERREURS_SYNC[e.code] ?? `Synchronisation impossible (${e.code ?? e.message}).`);
     SYNC.derniereErreur = e.code ?? "inconnue";
-  } finally { SYNC.enCours = false; rendreSynchro(); }
+  } finally { SYNC.enCours = false; rendreSynchro(); if (SYNC.relance) { SYNC.relance = false; lancerSync(true); } }
   return ok;
 }
 
@@ -231,6 +233,8 @@ export function monterSynchro() {
     }
   });
   window.addEventListener("hashchange", lireLienEntrant);
+  // Activée, arrêtée ou avancée dans un autre onglet : sans ce relais, les deux onglets se croiraient en conflit
+  window.addEventListener("storage", (e) => { if (e.key === "sync-config") { SYNC.cfg = memo.get("sync-config"); rendreSynchro(); } });
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") planifierSync(800); });
   window.addEventListener("online", () => planifierSync(800));
 }

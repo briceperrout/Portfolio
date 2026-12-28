@@ -9,7 +9,7 @@ import { lierTermes } from "../lexique.js";
 import { versCSV, versICS, echeancesProfil, echeancesGenerales } from "../calendrier.js";
 import { normaliserProfil, profilPourMoteur, lienFiche, rendreResultats, texteLie, niveauCourant, telechargerFichier, echelle, colonnesSurvol } from "../app.js";
 import { remplirProfil } from "./profil.js";
-import { ecrireDoc } from "../ui/proches.js";
+import { ecrireDoc, relireFiches } from "../ui/proches.js";
 import { daterSuivi } from "../sync.js";
 import { lireSaisieNumerique } from "../ui/saisie.js";
 import { planifierTrajectoire } from "./trajectoire.js";
@@ -179,6 +179,7 @@ async function actionSuivi(e) {
       : "Aucune ligne reconnue. Écris une ligne par compte : le nom du compte puis le montant (ex. « Livret A ; 12 345,67 »).";
     rendreSuivi(); return;
   }
+  relireFiches(); // un relevé noté dans un autre onglet doit être là avant d'ajouter ou de retirer celui-ci
   const { suivi: actuel, test, doc: d } = suiviCourant();
   let suivi = clone(actuel ?? { releves: [] });
   let fait = "", placementsNotes = null, noter = null, annulation = null;
