@@ -55,7 +55,7 @@ export function signalerAges(changements = []) {
   const utiles = changements.filter((c) => Number(c.qui === "toi" ? etat.profil.age : etat.profil.conjoint?.age) === c.apres);
   b.hidden = !utiles.length || horsSauvegarde() || memo.get("bandeau-age-masque") === marque;
   if (b.hidden) return;
-  $("#age-texte").textContent = `${utiles.map((c) => `${c.qui === "toi" ? "Ton âge" : "L'âge de ton conjoint"} est passé de ${c.avant} à ${c.apres} ans.`).join(" ")} Corrige-le dans « Mon profil » si l'anniversaire n'est pas encore passé.`;
+  $("#age-texte").textContent = `${utiles.map((c) => `${c.qui === "toi" ? "Ton âge" : "L'âge de ton conjoint"} est passé de ${c.avant} à ${c.apres} ans.`).join(" ")} À corriger si l'anniversaire n'est pas encore passé.`;
   $("#btn-age-masquer").onclick = () => { memo.set("bandeau-age-masque", marque); b.hidden = true; };
 }
 
