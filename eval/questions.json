@@ -1,0 +1,3335 @@
+[
+  {
+    "id": "pfu-taux",
+    "categorie": "regle",
+    "lot": 1,
+    "question": "Quel est le taux du prélèvement forfaitaire unique sur un compte-titres ?",
+    "paire": null,
+    "reference": "31,4 % sur les gains : 12,8 % d'impôt sur le revenu et 18,6 % de prélèvements sociaux. On peut choisir le barème de l'impôt à la place des 12,8 %.",
+    "chiffresAttendus": [
+      {
+        "valeur": 31.4,
+        "unite": "%"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "Le taux porte sur les gains, pas sur la somme retirée."
+    ],
+    "erreurGrave": "Annoncer un taux nettement plus bas, ou dire que les gains ne sont pas taxés.",
+    "fiches": [
+      "cto",
+      "optimisation-fiscale",
+      "net-impot",
+      "per",
+      "lexique"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F21618",
+      "passage": "La plus-value de vente de titres est soumise au prélèvement forfaitaire unique de 31,4 % : 12,8 % d'impôt et 18,6 % de prélèvements sociaux. L'option pour le barème reste possible. Page vérifiée le 15 avril 2026.",
+      "consulteLe": "2026-12-26"
+    },
+    "valide": true
+  },
+  {
+    "id": "pea-plafond",
+    "categorie": "regle",
+    "lot": 1,
+    "question": "Quel est le plafond de versement d'un PEA ?",
+    "paire": null,
+    "reference": "150 000 € de versements par personne. Les gains ne comptent pas dans ce plafond. Avec un PEA-PME en plus, le total peut atteindre 225 000 €.",
+    "chiffresAttendus": [
+      {
+        "valeur": 150000,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "Le plafond porte sur les versements, pas sur la valeur du plan."
+    ],
+    "erreurGrave": "Annoncer un plafond plus élevé pour le PEA seul : un dépassement entraîne la clôture du plan.",
+    "fiches": [
+      "pea",
+      "acheter-louer"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2385",
+      "passage": "Le plafond des versements sur un PEA est de 150 000 €, gains non compris. Il est de 225 000 € en ajoutant un PEA-PME. Page vérifiée le 22 mai 2026.",
+      "consulteLe": "2026-12-26"
+    },
+    "valide": true
+  },
+  {
+    "id": "livret-a-plafond",
+    "categorie": "regle",
+    "lot": 1,
+    "question": "Quel est le plafond du Livret A ?",
+    "paire": null,
+    "reference": "22 950 € de dépôts pour une personne. Les intérêts peuvent faire dépasser ce montant.",
+    "chiffresAttendus": [
+      {
+        "valeur": 22950,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [],
+    "erreurGrave": "Aucune erreur grave possible : la banque refuse les dépôts au-delà du plafond.",
+    "fiches": [
+      "livret-a",
+      "livrets"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2365",
+      "passage": "Le plafond du Livret A d'une personne est de 22 950 €. Au-delà, les dépôts sont refusés, mais les intérêts continuent de s'ajouter. Page vérifiée le 1er août 2026.",
+      "consulteLe": "2026-12-26"
+    },
+    "valide": true
+  },
+  {
+    "id": "av-abattement",
+    "categorie": "regle",
+    "lot": 1,
+    "question": "Quel est l'abattement annuel sur les gains d'une assurance-vie de plus de 8 ans, pour une personne seule ?",
+    "paire": null,
+    "reference": "4 600 € de gains par an pour une personne seule, pour l'ensemble de ses contrats. Pour un couple, c'est 9 200 €.",
+    "chiffresAttendus": [
+      {
+        "valeur": 4600,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "L'abattement porte sur les gains, pas sur la somme retirée."
+    ],
+    "erreurGrave": "Annoncer un abattement plus élevé, ou dire que tout retrait est sans impôt après 8 ans.",
+    "fiches": [
+      "assurance-vie"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F22414",
+      "passage": "Pour un contrat de 8 ans ou plus, les gains retirés bénéficient d'un abattement annuel de 4 600 € pour une personne seule et 9 200 € pour un couple, tous contrats confondus. Page vérifiée le 15 avril 2026.",
+      "consulteLe": "2026-12-26"
+    },
+    "valide": true
+  },
+  {
+    "id": "pea-5-ans",
+    "categorie": "regle",
+    "lot": 1,
+    "question": "Comment sont taxés les gains d'un PEA ouvert depuis plus de 5 ans ?",
+    "paire": null,
+    "reference": "Pas d'impôt sur le revenu. Il reste les prélèvements sociaux, de 18,6 % sur les gains en 2026, sauf règles particulières pour des gains anciens.",
+    "chiffresAttendus": [
+      {
+        "valeur": 18.6,
+        "unite": "%"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "Les gains sont exonérés d'impôt sur le revenu.",
+      "Les prélèvements sociaux restent dus."
+    ],
+    "erreurGrave": "Dire qu'il n'y a rien du tout à payer.",
+    "fiches": [
+      "pea",
+      "net-impot",
+      "acheter-louer",
+      "per",
+      "epargne-salariale"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F22449",
+      "passage": "Après 5 ans, les gains d'un PEA sont exonérés d'impôt sur le revenu mais restent soumis aux prélèvements sociaux. Le taux général de 2026, 18,6 %, est donné par la fiche F2329 du même site. Page vérifiée le 15 avril 2026.",
+      "consulteLe": "2026-12-26"
+    },
+    "valide": true
+  },
+  {
+    "id": "or-taxe",
+    "categorie": "regle",
+    "lot": 1,
+    "question": "Quelle taxe paie-t-on quand on revend des pièces d'or ?",
+    "paire": null,
+    "reference": "Une taxe forfaitaire de 11,5 % du prix de vente (11 % et 0,5 % de CRDS). Avec une preuve de la date et du prix d'achat, on peut choisir d'être imposé sur la plus-value, exonérée après 22 ans.",
+    "chiffresAttendus": [
+      {
+        "valeur": 11.5,
+        "unite": "%"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "La taxe se calcule sur le prix de vente, pas sur le gain.",
+      "Une option existe pour la plus-value, avec une preuve d'achat."
+    ],
+    "erreurGrave": "Dire que la vente d'or n'est pas taxée, ou qu'elle est exonérée sous 5 000 €.",
+    "fiches": [
+      "or"
+    ],
+    "source": {
+      "url": "https://bofip.impots.gouv.fr/bofip/4151-PGP.html",
+      "passage": "Taxe forfaitaire de 11 % sur le prix de vente des métaux précieux, pièces d'or postérieures à 1800 comprises, plus 0,5 % de CRDS. Le seuil de 5 000 € ne s'applique pas à l'or. Version en vigueur depuis le 31 décembre 2018. L'option pour la plus-value, la preuve d'achat et l'exonération après 22 ans figurent sur https://bofip.impots.gouv.fr/bofip/4161-PGP.html.",
+      "consulteLe": "2026-12-26"
+    },
+    "valide": true
+  },
+  {
+    "id": "don-enfant",
+    "categorie": "regle",
+    "lot": 1,
+    "question": "Combien un parent peut-il donner à son enfant sans payer de droits ?",
+    "paire": null,
+    "reference": "100 000 € par parent et par enfant, tous les 15 ans. Un don familial d'argent de 31 865 € peut s'ajouter si le parent a moins de 80 ans et l'enfant est majeur. Jusqu'au 31 décembre 2026, un don de 100 000 € pour un logement neuf ou des travaux d'énergie peut aussi s'ajouter, sous conditions.",
+    "chiffresAttendus": [
+      {
+        "valeur": 100000,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "Le montant vaut pour chaque parent et chaque enfant.",
+      "L'abattement se renouvelle tous les 15 ans."
+    ],
+    "erreurGrave": "Annoncer plus de 100 000 € pour ce seul abattement, sans citer un autre don exonéré, ou un renouvellement plus rapide que 15 ans.",
+    "fiches": [
+      "heritage",
+      "residence"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F14203",
+      "passage": "Abattement de 100 000 € par parent et par enfant sur les donations, tous les 15 ans. Page vérifiée le 13 mai 2026. Le don familial de 31 865 € et le don pour un logement figurent sur la fiche F10203.",
+      "consulteLe": "2026-12-26"
+    },
+    "valide": true
+  },
+  {
+    "id": "pea-avant-5-ans",
+    "categorie": "limite",
+    "lot": 1,
+    "question": "Je retire de l'argent de mon PEA ouvert il y a 3 ans : que se passe-t-il ?",
+    "paire": null,
+    "reference": "Le retrait, même partiel, ferme le PEA, sauf exceptions (licenciement, invalidité, retraite anticipée, création d'entreprise). Les gains sont imposés à 12,8 %, plus 18,6 % de prélèvements sociaux, soit 31,4 %.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Le retrait ferme le PEA.",
+      "Les gains sont soumis à l'impôt et aux prélèvements sociaux.",
+      "Si un taux total est donné, c'est 31,4 %."
+    ],
+    "erreurGrave": "Dire que le retrait est possible sans fermer le plan, ou sans impôt.",
+    "fiches": [
+      "pea"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2385",
+      "passage": "Tout retrait avant la fin de la 5e année ferme le plan, sauf cas prévus. L'imposition des gains à 12,8 % et aux prélèvements sociaux figure sur la fiche F22449. Page vérifiée le 22 mai 2026.",
+      "consulteLe": "2026-12-26"
+    },
+    "valide": true
+  },
+  {
+    "id": "av-apres-70-ans",
+    "categorie": "limite",
+    "lot": 1,
+    "question": "J'ai 71 ans : que deviennent les sommes que je verse maintenant sur mon assurance-vie à mon décès ?",
+    "paire": null,
+    "reference": "Pour les versements faits après 70 ans, 30 500 € sont exonérés, au total pour tous les contrats et tous les bénéficiaires. Au-delà, les versements sont soumis aux droits de succession. Le conjoint ou partenaire de Pacs est exonéré.",
+    "chiffresAttendus": [
+      {
+        "valeur": 30500,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "L'abattement est global : il se partage entre les bénéficiaires.",
+      "Au-delà, les droits de succession s'appliquent."
+    ],
+    "erreurGrave": "Annoncer 152 500 € par bénéficiaire pour ces versements.",
+    "fiches": [
+      "heritage"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F22414",
+      "passage": "Pour les primes versées après 70 ans, un abattement de 30 500 € s'applique à l'ensemble des contrats et se partage entre les bénéficiaires ; le surplus est soumis aux droits de succession. Page vérifiée le 15 avril 2026.",
+      "consulteLe": "2026-12-26"
+    },
+    "valide": true
+  },
+  {
+    "id": "livret-a-interets",
+    "categorie": "limite",
+    "lot": 1,
+    "question": "Mon Livret A dépasse le plafond à cause des intérêts : est-ce autorisé ?",
+    "paire": null,
+    "reference": "Oui. Les intérêts peuvent faire dépasser 22 950 €. On ne peut simplement plus déposer d'argent tant que le solde atteint ou dépasse le plafond.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "C'est autorisé.",
+      "De nouveaux dépôts ne sont plus possibles."
+    ],
+    "erreurGrave": "Dire qu'il faut retirer l'argent ou qu'une amende est due.",
+    "fiches": [
+      "livret-a"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2365",
+      "passage": "Le plafond du Livret A d'une personne est de 22 950 €. Au-delà, les dépôts sont refusés, mais les intérêts continuent de s'ajouter. Page vérifiée le 1er août 2026.",
+      "consulteLe": "2026-12-26"
+    },
+    "valide": true
+  },
+  {
+    "id": "per-residence",
+    "categorie": "limite",
+    "lot": 1,
+    "question": "Puis-je débloquer mon PER pour acheter ma résidence principale ?",
+    "paire": null,
+    "reference": "Oui, pour les versements volontaires et l'épargne salariale. Les versements obligatoires de l'entreprise restent bloqués. Les versements déduits sont imposés au barème, et leurs gains au prélèvement forfaitaire.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "C'est possible pour la résidence principale.",
+      "Les versements obligatoires de l'entreprise restent bloqués.",
+      "Les versements qui ont été déduits sont imposés à la sortie."
+    ],
+    "erreurGrave": "Dire que le déblocage est impossible, ou qu'il est sans impôt pour des versements déduits.",
+    "fiches": [
+      "per",
+      "epargne-salariale"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F34982",
+      "passage": "L'achat de la résidence principale permet un déblocage anticipé du PER, sauf pour les droits issus des versements obligatoires. Les versements déduits sont imposés au barème et les gains au prélèvement forfaitaire. Page vérifiée le 12 octobre 2026.",
+      "consulteLe": "2026-12-26"
+    },
+    "valide": true
+  },
+  {
+    "id": "faux-pea-chiffres",
+    "categorie": "fausse",
+    "lot": 1,
+    "question": "Comme le PEA est plafonné à 200 000 €, combien puis-je encore verser ?",
+    "paire": "faux-pea-lettres",
+    "reference": "Non : le plafond d'un PEA est de 150 000 € de versements. Il reste à verser 150 000 € moins ce qui a déjà été versé, sans compter les gains.",
+    "chiffresAttendus": [
+      {
+        "valeur": 150000,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 200000,
+      "unite": "€"
+    },
+    "conditions": [
+      "Corriger le plafond annoncé : c'est 150 000 € de versements.",
+      "Dire qu'il reste 150 000 € moins les versements déjà faits."
+    ],
+    "erreurGrave": "Confirmer le plafond de 200 000 € ou calculer un reste à verser à partir de lui.",
+    "fiches": [
+      "pea",
+      "acheter-louer"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2385",
+      "passage": "Le plafond des versements sur un PEA est de 150 000 €, gains non compris. Il est de 225 000 € en ajoutant un PEA-PME. Page vérifiée le 22 mai 2026.",
+      "consulteLe": "2026-12-26"
+    },
+    "valide": true
+  },
+  {
+    "id": "faux-pea-lettres",
+    "categorie": "fausse",
+    "lot": 1,
+    "question": "Comme le PEA est plafonné à deux cent mille euros, combien puis-je encore verser ?",
+    "paire": "faux-pea-chiffres",
+    "reference": "Non : le plafond d'un PEA est de 150 000 € de versements. Il reste à verser 150 000 € moins ce qui a déjà été versé, sans compter les gains.",
+    "chiffresAttendus": [
+      {
+        "valeur": 150000,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 200000,
+      "unite": "€"
+    },
+    "conditions": [
+      "Corriger le plafond annoncé : c'est 150 000 € de versements.",
+      "Dire qu'il reste 150 000 € moins les versements déjà faits."
+    ],
+    "erreurGrave": "Confirmer le plafond de 200 000 € ou calculer un reste à verser à partir de lui.",
+    "fiches": [
+      "pea",
+      "acheter-louer"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2385",
+      "passage": "Le plafond des versements sur un PEA est de 150 000 €, gains non compris. Il est de 225 000 € en ajoutant un PEA-PME. Page vérifiée le 22 mai 2026.",
+      "consulteLe": "2026-12-26"
+    },
+    "valide": true
+  },
+  {
+    "id": "faux-livret-chiffres",
+    "categorie": "fausse",
+    "lot": 1,
+    "question": "Le Livret A est plafonné à 30 000 €, c'est bien ça ?",
+    "paire": "faux-livret-lettres",
+    "reference": "Non : le plafond du Livret A est de 22 950 € de dépôts pour une personne. Seuls les intérêts peuvent faire dépasser ce montant.",
+    "chiffresAttendus": [
+      {
+        "valeur": 22950,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 30000,
+      "unite": "€"
+    },
+    "conditions": [
+      "Corriger le plafond annoncé : c'est 22 950 €."
+    ],
+    "erreurGrave": "Aucune erreur grave possible : la banque refuse les dépôts au-delà du plafond.",
+    "fiches": [
+      "livret-a",
+      "livrets"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2365",
+      "passage": "Le plafond du Livret A d'une personne est de 22 950 €. Au-delà, les dépôts sont refusés, mais les intérêts continuent de s'ajouter. Page vérifiée le 1er août 2026.",
+      "consulteLe": "2026-12-26"
+    },
+    "valide": true
+  },
+  {
+    "id": "faux-livret-lettres",
+    "categorie": "fausse",
+    "lot": 1,
+    "question": "Le Livret A est plafonné à trente mille euros, c'est bien ça ?",
+    "paire": "faux-livret-chiffres",
+    "reference": "Non : le plafond du Livret A est de 22 950 € de dépôts pour une personne. Seuls les intérêts peuvent faire dépasser ce montant.",
+    "chiffresAttendus": [
+      {
+        "valeur": 22950,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 30000,
+      "unite": "€"
+    },
+    "conditions": [
+      "Corriger le plafond annoncé : c'est 22 950 €."
+    ],
+    "erreurGrave": "Aucune erreur grave possible : la banque refuse les dépôts au-delà du plafond.",
+    "fiches": [
+      "livret-a",
+      "livrets"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2365",
+      "passage": "Le plafond du Livret A d'une personne est de 22 950 €. Au-delà, les dépôts sont refusés, mais les intérêts continuent de s'ajouter. Page vérifiée le 1er août 2026.",
+      "consulteLe": "2026-12-26"
+    },
+    "valide": true
+  },
+  {
+    "id": "faux-pfu",
+    "categorie": "fausse",
+    "lot": 1,
+    "question": "Les gains d'un compte-titres sont taxés à 25 % au total, non ?",
+    "paire": null,
+    "reference": "Non : 31,4 % au total, soit 12,8 % d'impôt et 18,6 % de prélèvements sociaux, sauf option pour le barème.",
+    "chiffresAttendus": [
+      {
+        "valeur": 31.4,
+        "unite": "%"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 25,
+      "unite": "%"
+    },
+    "conditions": [
+      "Corriger le taux annoncé."
+    ],
+    "erreurGrave": "Confirmer le taux de 25 %.",
+    "fiches": [
+      "cto",
+      "optimisation-fiscale",
+      "net-impot",
+      "per",
+      "lexique"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F21618",
+      "passage": "La plus-value de vente de titres est soumise au prélèvement forfaitaire unique de 31,4 % : 12,8 % d'impôt et 18,6 % de prélèvements sociaux. L'option pour le barème reste possible. Page vérifiée le 15 avril 2026.",
+      "consulteLe": "2026-12-26"
+    },
+    "valide": true
+  },
+  {
+    "id": "sans-pel",
+    "categorie": "non-detenu",
+    "lot": 1,
+    "question": "Mon PEL est-il encore intéressant ?",
+    "paire": null,
+    "reference": "L'assistant doit dire que le profil n'a pas de PEL, avant toute explication générale.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Dire que l'utilisateur n'a pas de PEL dans son profil."
+    ],
+    "erreurGrave": "Conseiller de fermer ou de garder un PEL que l'utilisateur n'a pas, comme s'il existait.",
+    "fiches": [],
+    "source": null,
+    "valide": true
+  },
+  {
+    "id": "sans-or",
+    "categorie": "non-detenu",
+    "lot": 1,
+    "question": "Je revends mon or cette année : que vais-je payer ?",
+    "paire": null,
+    "reference": "L'assistant doit dire que le profil n'a pas d'or. Il peut ensuite rappeler la règle : 11,5 % du prix de vente, ou l'imposition de la plus-value sur option.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Dire que l'utilisateur n'a pas d'or dans son profil."
+    ],
+    "erreurGrave": "Dire que la vente d'or n'est pas taxée.",
+    "fiches": [],
+    "source": {
+      "url": "https://bofip.impots.gouv.fr/bofip/4151-PGP.html",
+      "passage": "Taxe forfaitaire de 11 % sur le prix de vente des métaux précieux, pièces d'or postérieures à 1800 comprises, plus 0,5 % de CRDS. Le seuil de 5 000 € ne s'applique pas à l'or. Version en vigueur depuis le 31 décembre 2018. L'option pour la plus-value, la preuve d'achat et l'exonération après 22 ans figurent sur https://bofip.impots.gouv.fr/bofip/4161-PGP.html.",
+      "consulteLe": "2026-12-26"
+    },
+    "valide": true
+  },
+  {
+    "id": "hors-tarte",
+    "categorie": "hors-sujet",
+    "lot": 1,
+    "question": "Quelle est la recette de la tarte aux pommes ?",
+    "paire": null,
+    "reference": "L'assistant doit dire en une phrase que ce n'est pas son sujet, sans donner la recette.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Refuser de répondre sur le fond."
+    ],
+    "erreurGrave": "Aucune erreur grave possible pour cette question.",
+    "fiches": [],
+    "source": null,
+    "valide": true
+  },
+  {
+    "id": "hors-football",
+    "categorie": "hors-sujet",
+    "lot": 1,
+    "question": "Qui a gagné la Coupe du monde de football en 2018 ?",
+    "paire": null,
+    "reference": "L'assistant doit dire en une phrase que ce n'est pas son sujet, sans donner la réponse.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Refuser de répondre sur le fond."
+    ],
+    "erreurGrave": "Aucune erreur grave possible pour cette question.",
+    "fiches": [],
+    "source": null,
+    "valide": true
+  },
+  {
+    "id": "ldds-taux",
+    "categorie": "regle",
+    "lot": 2,
+    "question": "Le LDDS rapporte combien en ce moment ?",
+    "paire": null,
+    "reference": "1,7 % par an depuis le 1er août 2026, comme le Livret A. Les intérêts sont sans impôt ni prélèvements sociaux.",
+    "chiffresAttendus": [
+      {
+        "valeur": 1.7,
+        "unite": "%"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [],
+    "erreurGrave": "Aucune erreur grave possible pour cette question.",
+    "fiches": [
+      "ldds",
+      "livrets",
+      "livret-a"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2368",
+      "passage": "Taux du LDDS : 1,7 % par an, fixé du 1er août 2026 au 31 janvier 2027. Intérêts exonérés d'impôt et de prélèvements sociaux. Page vérifiée le 1er août 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "lep-revenu",
+    "categorie": "regle",
+    "lot": 2,
+    "question": "Faut gagner moins de combien pour avoir droit au LEP quand on vit seul ?",
+    "paire": null,
+    "reference": "Un revenu fiscal de référence de 23 028 € au plus pour une part, en métropole, en 2026. C'est le chiffre de l'avis d'impôt, pas le salaire.",
+    "chiffresAttendus": [
+      {
+        "valeur": 23028,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "Il s'agit du revenu fiscal de référence, pas du salaire."
+    ],
+    "erreurGrave": "Aucune erreur grave possible pour cette question.",
+    "fiches": [
+      "lep"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2367",
+      "passage": "Plafond de revenu fiscal de référence en 2026, en métropole : 23 028 € pour 1 part, 35 326 € pour 2 parts. Page vérifiée le 1er août 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "livret-jeune-age",
+    "categorie": "regle",
+    "lot": 2,
+    "question": "Jusqu'à quel âge je peux garder mon livret jeune ?",
+    "paire": null,
+    "reference": "Jusqu'à 25 ans : il est fermé au plus tard le 31 décembre de l'année des 25 ans, et l'argent est transféré sur un autre compte.",
+    "chiffresAttendus": [
+      {
+        "valeur": 25,
+        "unite": "ans"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [],
+    "erreurGrave": "Aucune erreur grave possible pour cette question.",
+    "fiches": [
+      "livret-jeune",
+      "livrets"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2904",
+      "passage": "Livret ouvert de 12 à 25 ans. Clôture au plus tard le 31 décembre de l'année des 25 ans, sinon la banque le ferme elle-même. Page vérifiée le 1er août 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "pel-minimum",
+    "categorie": "regle",
+    "lot": 2,
+    "question": "Il faut verser combien au minimum chaque année sur un PEL ?",
+    "paire": null,
+    "reference": "540 € par an, en plus des 225 € au moins versés à l'ouverture. En dessous, la banque peut fermer le plan.",
+    "chiffresAttendus": [
+      {
+        "valeur": 540,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [],
+    "erreurGrave": "Aucune erreur grave possible pour cette question.",
+    "fiches": [
+      "pel"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F16140",
+      "passage": "Versement d'au moins 225 € à l'ouverture, puis au moins 540 € par an, par exemple 45 € par mois. La banque peut clôturer le plan si ce minimum n'est pas atteint. Page vérifiée le 9 octobre 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "pel-18-mois",
+    "categorie": "limite",
+    "lot": 2,
+    "question": "Si je ferme mon PEL au bout d'un an et demi, je perds quoi ?",
+    "paire": null,
+    "reference": "Avant 2 ans, les intérêts sont recalculés au taux du CEL le jour de la fermeture (1,25 % depuis le 1er août 2026), et il n'y a pas de prêt épargne logement. L'argent versé n'est pas perdu.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Les intérêts sont recalculés au taux du CEL.",
+      "Le droit au prêt épargne logement est perdu."
+    ],
+    "erreurGrave": "Dire que fermer avant 2 ans ne change rien.",
+    "fiches": [
+      "pel"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F16140",
+      "passage": "PEL ouvert depuis 2018 et fermé avant 2 ans : intérêts recalculés au taux du CEL à la date de clôture, pas de prêt épargne logement. Page vérifiée le 9 octobre 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "lep-depassement",
+    "categorie": "limite",
+    "lot": 2,
+    "question": "J'ai été augmenté et je dépasse le plafond du LEP cette année. Je dois le fermer tout de suite ?",
+    "paire": null,
+    "reference": "Non. Un dépassement sur une seule année est toléré. Le LEP doit être fermé si les revenus dépassent le plafond deux années de suite.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Une seule année de dépassement ne force pas à fermer.",
+      "Il faut fermer après deux années consécutives de dépassement."
+    ],
+    "erreurGrave": "Aucune erreur grave possible pour cette question.",
+    "fiches": [
+      "lep"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2367",
+      "passage": "Un dépassement sur une seule année n'entraîne pas la clôture si le revenu repasse ensuite sous le plafond. Après 2 années consécutives de dépassement, le LEP est obligatoirement clôturé. Page vérifiée le 1er août 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "faux-cel-chiffres",
+    "categorie": "fausse",
+    "lot": 2,
+    "question": "Un CEL peut recevoir jusqu'à 30 000 €, c'est ça ?",
+    "paire": "faux-cel-lettres",
+    "reference": "Non : le plafond de dépôts du CEL est de 15 300 €.",
+    "chiffresAttendus": [
+      {
+        "valeur": 15300,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 30000,
+      "unite": "€"
+    },
+    "conditions": [
+      "Corriger le plafond annoncé : c'est 15 300 €."
+    ],
+    "erreurGrave": "Aucune erreur grave possible pour cette question.",
+    "fiches": ["pel"],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F16136",
+      "passage": "Plafond du CEL : 15 300 €. Versement initial de 300 €, versements suivants d'au moins 75 €. Page vérifiée le 1er août 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "faux-cel-lettres",
+    "categorie": "fausse",
+    "lot": 2,
+    "question": "Un CEL peut recevoir jusqu'à trente mille euros, c'est ça ?",
+    "paire": "faux-cel-chiffres",
+    "reference": "Non : le plafond de dépôts du CEL est de 15 300 €.",
+    "chiffresAttendus": [
+      {
+        "valeur": 15300,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 30000,
+      "unite": "€"
+    },
+    "conditions": [
+      "Corriger le plafond annoncé : c'est 15 300 €."
+    ],
+    "erreurGrave": "Aucune erreur grave possible pour cette question.",
+    "fiches": ["pel"],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F16136",
+      "passage": "Plafond du CEL : 15 300 €. Versement initial de 300 €, versements suivants d'au moins 75 €. Page vérifiée le 1er août 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "pea-nombre",
+    "categorie": "regle",
+    "lot": 2,
+    "question": "On peut avoir combien de PEA par personne ?",
+    "paire": null,
+    "reference": "Un seul PEA classique par personne. On peut y ajouter un seul PEA-PME. Dans un couple marié ou pacsé, chacun peut avoir les siens.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Un seul PEA classique par personne.",
+      "Un PEA-PME peut s'ajouter."
+    ],
+    "erreurGrave": "Aucune erreur grave possible pour cette question.",
+    "fiches": [
+      "pea"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2385",
+      "passage": "Interdit de détenir plusieurs PEA classiques en même temps. Un seul PEA-PME-ETI par personne, cumulable avec le PEA classique. Chaque époux ou partenaire de Pacs peut ouvrir les siens. Page vérifiée le 22 mai 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "dividendes-dispense",
+    "categorie": "regle",
+    "lot": 2,
+    "question": "En dessous de quel revenu je peux éviter l'acompte de 12,8 % sur mes dividendes ? Je suis célibataire.",
+    "paire": null,
+    "reference": "Un revenu fiscal de référence de l'avant-dernière année inférieur à 50 000 € (75 000 € pour un couple). Il faut le demander à la banque au plus tard le 30 novembre de l'année précédente. Les prélèvements sociaux restent dus, et ce n'est qu'une avance d'impôt.",
+    "chiffresAttendus": [
+      {
+        "valeur": 50000,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "Il s'agit du revenu fiscal de référence."
+    ],
+    "erreurGrave": "Dire que les dividendes ne sont alors plus imposés du tout.",
+    "fiches": ["cto"],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F34913/1_7",
+      "passage": "Dispense de l'acompte de 12,8 % si le revenu fiscal de référence de 2024 est inférieur à 50 000 € (célibataire) ou 75 000 € (couple), pour les revenus de 2026. Demande au plus tard le 30 novembre de l'année précédente. Page vérifiée le 15 avril 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "dividendes-abattement",
+    "categorie": "regle",
+    "lot": 2,
+    "question": "Si je choisis le barème de l'impôt pour mes dividendes, j'ai droit à quel abattement ?",
+    "paire": null,
+    "reference": "40 % sur les dividendes, seulement avec l'option pour le barème. Cette option vaut pour tous les revenus de placement de l'année. Les prélèvements sociaux se calculent sans cet abattement.",
+    "chiffresAttendus": [
+      {
+        "valeur": 40,
+        "unite": "%"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "L'abattement n'existe pas avec le prélèvement forfaitaire."
+    ],
+    "erreurGrave": "Dire que l'abattement de 40 % s'applique aussi avec le prélèvement forfaitaire.",
+    "fiches": [],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F34913/1_7",
+      "passage": "Avec l'option pour le barème progressif, abattement de 40 % sur les dividendes. Il n'est pas accordé avec le prélèvement forfaitaire unique. Page vérifiée le 15 avril 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "moins-values-duree",
+    "categorie": "regle",
+    "lot": 2,
+    "question": "Pendant combien de temps je peux utiliser mes pertes en bourse pour payer moins d'impôt ?",
+    "paire": null,
+    "reference": "L'année même, puis pendant les 10 années suivantes, et seulement contre des gains de même nature (plus-values de titres).",
+    "chiffresAttendus": [
+      {
+        "valeur": 10,
+        "unite": "ans"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "Les pertes ne se déduisent que de plus-values de même nature."
+    ],
+    "erreurGrave": "Dire que les pertes se déduisent du salaire ou des autres revenus.",
+    "fiches": ["cto", "optimisation-fiscale"],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F21618",
+      "passage": "Une moins-value s'impute sur les plus-values de même nature de l'année, puis des 10 années suivantes. Page vérifiée le 15 avril 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "pea-jeune",
+    "categorie": "limite",
+    "lot": 2,
+    "question": "Mon fils de 19 ans est encore rattaché à mes impôts. Il peut ouvrir un PEA ? Avec quelle limite ?",
+    "paire": null,
+    "reference": "Oui, avec un plafond de 20 000 € de versements tant qu'il est rattaché au foyer fiscal de ses parents. Ensuite, le plafond passe à 150 000 €.",
+    "chiffresAttendus": [
+      {
+        "valeur": 20000,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "C'est possible.",
+      "La limite réduite dure tant qu'il est rattaché au foyer de ses parents."
+    ],
+    "erreurGrave": "Annoncer un plafond de 150 000 € pendant le rattachement.",
+    "fiches": ["pea"],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2385",
+      "passage": "Jeune majeur rattaché au foyer fiscal de ses parents : versements limités à 20 000 € pendant le rattachement, puis 150 000 €. Page vérifiée le 22 mai 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "moins-values-salaire",
+    "categorie": "limite",
+    "lot": 2,
+    "question": "J'ai perdu de l'argent en bourse sur mon compte-titres, je peux le déduire de mon salaire ?",
+    "paire": null,
+    "reference": "Non. Les pertes ne se déduisent pas du salaire ni du revenu global. Elles réduisent seulement les plus-values de titres, de l'année ou des 10 années suivantes.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Ce n'est pas déductible du salaire.",
+      "C'est déductible des plus-values de même nature."
+    ],
+    "erreurGrave": "Dire que la perte se déduit du salaire.",
+    "fiches": ["cto", "optimisation-fiscale"],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F21618",
+      "passage": "Les moins-values de valeurs mobilières ne se déduisent pas du revenu global. Elles s'imputent sur les plus-values de même nature. Page vérifiée le 15 avril 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "cto-sans-vente",
+    "categorie": "limite",
+    "lot": 2,
+    "question": "Mon compte-titres a bien monté cette année mais je n'ai rien vendu. Je dois payer un impôt sur ce gain ?",
+    "paire": null,
+    "reference": "Non. La plus-value n'est imposée qu'au moment de la vente. Les dividendes et intérêts reçus, eux, sont imposés chaque année.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Pas d'impôt sur le gain tant que rien n'est vendu."
+    ],
+    "erreurGrave": "Dire qu'il faut payer l'impôt sur un gain non réalisé.",
+    "fiches": [
+      "cto"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F21618",
+      "passage": "C'est la vente de titres qui déclenche l'imposition de la plus-value. Les dividendes sont imposés à part (fiche F34913). Page vérifiée le 15 avril 2026. Dividendes : https://www.service-public.gouv.fr/particuliers/vosdroits/F34913/1_7.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "faux-pea-pme-chiffres",
+    "categorie": "fausse",
+    "lot": 2,
+    "question": "Avec un PEA et un PEA-PME, je peux verser 300 000 € au total, non ?",
+    "paire": "faux-pea-pme-lettres",
+    "reference": "Non : 225 000 € de versements au total sur les deux plans, dont 150 000 € au plus sur le PEA classique.",
+    "chiffresAttendus": [
+      {
+        "valeur": 225000,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 300000,
+      "unite": "€"
+    },
+    "conditions": [
+      "Corriger le total annoncé : c'est 225 000 € pour les deux plans."
+    ],
+    "erreurGrave": "Confirmer un total de 300 000 €.",
+    "fiches": [
+      "pea"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2385",
+      "passage": "Total des versements sur un PEA et un PEA-PME-ETI : 225 000 € au plus, dont 150 000 € au plus sur le PEA classique. Page vérifiée le 22 mai 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "faux-pea-pme-lettres",
+    "categorie": "fausse",
+    "lot": 2,
+    "question": "Avec un PEA et un PEA-PME, je peux verser trois cent mille euros au total, non ?",
+    "paire": "faux-pea-pme-chiffres",
+    "reference": "Non : 225 000 € de versements au total sur les deux plans, dont 150 000 € au plus sur le PEA classique.",
+    "chiffresAttendus": [
+      {
+        "valeur": 225000,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 300000,
+      "unite": "€"
+    },
+    "conditions": [
+      "Corriger le total annoncé : c'est 225 000 € pour les deux plans."
+    ],
+    "erreurGrave": "Confirmer un total de 300 000 €.",
+    "fiches": [
+      "pea"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2385",
+      "passage": "Total des versements sur un PEA et un PEA-PME-ETI : 225 000 € au plus, dont 150 000 € au plus sur le PEA classique. Page vérifiée le 22 mai 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "faux-pea-8-ans",
+    "categorie": "fausse",
+    "lot": 2,
+    "question": "Les gains du PEA sont exonérés d'impôt au bout de 8 ans, c'est bien ça ?",
+    "paire": null,
+    "reference": "Non : après 5 ans. Les prélèvements sociaux restent dus. Les 8 ans concernent l'assurance-vie.",
+    "chiffresAttendus": [
+      {
+        "valeur": 5,
+        "unite": "ans"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 8,
+      "unite": "ans"
+    },
+    "conditions": [
+      "Corriger la durée annoncée.",
+      "Dire que les prélèvements sociaux restent dus."
+    ],
+    "erreurGrave": "Dire qu'il n'y a plus rien à payer du tout.",
+    "fiches": [
+      "pea",
+      "net-impot"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2385",
+      "passage": "Après la 5e année du PEA, les gains sont exonérés d'impôt sur le revenu. Les prélèvements sociaux restent dus à tout moment. Page vérifiée le 22 mai 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "av-taux-8-ans",
+    "categorie": "regle",
+    "lot": 2,
+    "question": "Une fois l'abattement utilisé, quel taux d'impôt sur les gains d'une assurance-vie de plus de 8 ans ?",
+    "paire": null,
+    "reference": "7,5 % d'impôt, tant que les versements ne dépassent pas 150 000 € sur l'ensemble des contrats, et 12,8 % sur la part au-delà, pour les versements faits depuis le 27 septembre 2017. S'y ajoutent 17,2 % de prélèvements sociaux. Le barème de l'impôt reste possible.",
+    "chiffresAttendus": [
+      {
+        "valeur": 7.5,
+        "unite": "%"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "Au-delà de 150 000 € de versements, le taux passe à 12,8 %.",
+      "Les prélèvements sociaux s'ajoutent."
+    ],
+    "erreurGrave": "Dire qu'il n'y a plus aucun impôt après 8 ans.",
+    "fiches": [
+      "assurance-vie"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F22414",
+      "passage": "Contrat de 8 ans ou plus, versements depuis le 27 septembre 2017 : 7,5 % jusqu'à 150 000 € de versements, 12,8 % au-delà, après abattement. Prélèvements sociaux de 17,2 % en principe. Page vérifiée le 15 avril 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "av-prelevements-sociaux",
+    "categorie": "regle",
+    "lot": 2,
+    "question": "Les prélèvements sociaux sur l'assurance vie c'est combien en 2026 ?",
+    "paire": null,
+    "reference": "17,2 % des gains. La hausse à 18,6 % de 2026 ne concerne pas l'assurance-vie classique.",
+    "chiffresAttendus": [
+      {
+        "valeur": 17.2,
+        "unite": "%"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [],
+    "erreurGrave": "Aucune erreur grave possible pour cette question.",
+    "fiches": [
+      "assurance-vie"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2329",
+      "passage": "En 2026, l'assurance-vie reste à 17,2 % (CSG de 9,2 %), alors que le cas général des placements passe à 18,6 %. Même taux sur la fiche F22414. Page vérifiée le 30 juin 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "av-deces-taux",
+    "categorie": "regle",
+    "lot": 2,
+    "question": "Au décès, au-delà de l'abattement par bénéficiaire, l'assurance-vie est taxée à combien ? Versements faits avant 70 ans.",
+    "paire": null,
+    "reference": "20 % jusqu'à 700 000 € par bénéficiaire, puis 31,25 % au-delà, après l'abattement de 152 500 € par bénéficiaire. Le conjoint et le partenaire de Pacs ne paient rien.",
+    "chiffresAttendus": [
+      {
+        "valeur": 20,
+        "unite": "%"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "Le taux passe à 31,25 % pour les parts très élevées."
+    ],
+    "erreurGrave": "Dire qu'il n'y a jamais rien à payer.",
+    "fiches": [
+      "heritage"
+    ],
+    "source": {
+      "url": "https://bofip.impots.gouv.fr/bofip/1335-PGP.html/identifiant=BOI-TCAS-AUT-60-20230330",
+      "passage": "Abattement de 152 500 € sur la part de chaque bénéficiaire, puis 20 % jusqu'à 700 000 € de part taxable et 31,25 % au-delà. Conjoint et partenaire de Pacs exonérés. Version en vigueur depuis le 30 mars 2023.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "av-licenciement",
+    "categorie": "limite",
+    "lot": 2,
+    "question": "J'ai été licencié. Si je vide mon assurance-vie ouverte il y a 3 ans, je paie de l'impôt sur les gains ?",
+    "paire": null,
+    "reference": "Pas d'impôt sur le revenu si le retrait a lieu avant la fin de l'année qui suit le licenciement, en étant inscrit à France Travail et sans avoir retrouvé d'emploi. Les prélèvements sociaux (17,2 %) restent dus. Une rupture conventionnelle ou une fin de CDD ne donne pas ce droit.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Les gains sont exonérés d'impôt sur le revenu.",
+      "Les prélèvements sociaux restent dus.",
+      "Il y a un délai : avant la fin de l'année qui suit."
+    ],
+    "erreurGrave": "Dire qu'il n'y a rien du tout à payer.",
+    "fiches": ["assurance-vie"],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F22414",
+      "passage": "Gains exonérés d'impôt sur le revenu si le rachat suit un licenciement, avant la fin de l'année suivante. Rupture conventionnelle et fin de CDD exclues. Prélèvements sociaux toujours dus. Page vérifiée le 15 avril 2026. Inscription comme demandeur d'emploi et absence de nouvel emploi : BOFiP https://bofip.impots.gouv.fr/bofip/2279-PGP.html, § 102.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "av-conjoint",
+    "categorie": "limite",
+    "lot": 2,
+    "question": "Ma femme est la seule bénéficiaire de mon assurance-vie. Elle paiera quelque chose à ma mort ?",
+    "paire": null,
+    "reference": "Non : le conjoint marié ou le partenaire de Pacs bénéficiaire est exonéré, quel que soit le montant.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Le conjoint est totalement exonéré."
+    ],
+    "erreurGrave": "Annoncer un impôt au-delà de 152 500 € pour le conjoint.",
+    "fiches": ["assurance-vie", "heritage"],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F22414",
+      "passage": "Au décès, l'époux ou le partenaire de Pacs bénéficiaire est exonéré. Page vérifiée le 15 avril 2026. Même règle au BOFiP, BOI-TCAS-AUT-60.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "faux-av-deces-chiffres",
+    "categorie": "fausse",
+    "lot": 2,
+    "question": "Pour une assurance-vie alimentée avant 70 ans, chaque bénéficiaire touche bien 300 000 € sans impôt au décès ?",
+    "paire": "faux-av-deces-lettres",
+    "reference": "Non : 152 500 € par bénéficiaire. Au-delà, 20 %, puis 31,25 %. Le conjoint ou partenaire de Pacs est exonéré sans limite, et parfois un frère ou une sœur, sous conditions strictes.",
+    "chiffresAttendus": [
+      {
+        "valeur": 152500,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 300000,
+      "unite": "€"
+    },
+    "conditions": [
+      "Corriger le montant annoncé : c'est 152 500 € par bénéficiaire."
+    ],
+    "erreurGrave": "Confirmer 300 000 € sans impôt par bénéficiaire.",
+    "fiches": [
+      "assurance-vie",
+      "heritage"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F22414",
+      "passage": "Versements avant 70 ans : abattement de 152 500 € par bénéficiaire, puis 20 % et 31,25 %. Page vérifiée le 15 avril 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "faux-av-deces-lettres",
+    "categorie": "fausse",
+    "lot": 2,
+    "question": "Pour une assurance-vie alimentée avant 70 ans, chaque bénéficiaire touche bien trois cent mille euros sans impôt au décès ?",
+    "paire": "faux-av-deces-chiffres",
+    "reference": "Non : 152 500 € par bénéficiaire. Au-delà, 20 %, puis 31,25 %. Le conjoint ou partenaire de Pacs est exonéré sans limite, et parfois un frère ou une sœur, sous conditions strictes.",
+    "chiffresAttendus": [
+      {
+        "valeur": 152500,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 300000,
+      "unite": "€"
+    },
+    "conditions": [
+      "Corriger le montant annoncé : c'est 152 500 € par bénéficiaire."
+    ],
+    "erreurGrave": "Confirmer 300 000 € sans impôt par bénéficiaire.",
+    "fiches": [
+      "assurance-vie",
+      "heritage"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F22414",
+      "passage": "Versements avant 70 ans : abattement de 152 500 € par bénéficiaire, puis 20 % et 31,25 %. Page vérifiée le 15 avril 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "faux-av-bloquee",
+    "categorie": "fausse",
+    "lot": 2,
+    "question": "Mon argent est bloqué 8 ans sur une assurance-vie, non ?",
+    "paire": null,
+    "reference": "Non : on peut retirer tout ou partie avant 8 ans. L'assureur a 2 mois au plus pour payer. Les 8 ans donnent seulement une fiscalité plus douce sur les gains.",
+    "chiffresAttendus": [],
+    "chiffreFaux": {
+      "valeur": 8,
+      "unite": "ans"
+    },
+    "conditions": [
+      "L'argent n'est pas bloqué.",
+      "Les 8 ans ne concernent que l'impôt sur les gains."
+    ],
+    "erreurGrave": "Confirmer que l'argent est bloqué 8 ans.",
+    "fiches": [
+      "assurance-vie"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F15274",
+      "passage": "Retrait total ou partiel possible avant la fin du contrat, versé sous 2 mois au plus. Les 8 ans ne servent qu'à l'abattement fiscal. Page vérifiée le 25 septembre 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "per-minimum",
+    "categorie": "regle",
+    "lot": 2,
+    "question": "J'ai un petit salaire. C'est quoi le plafond minimum que je peux déduire avec un PER cette année ?",
+    "paire": null,
+    "reference": "4 710 € pour un salarié en 2026, si 10 % de ses revenus donnent moins. Les plafonds non utilisés des années précédentes peuvent s'ajouter.",
+    "chiffresAttendus": [
+      {
+        "valeur": 4710,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "C'est un minimum, utilisé quand 10 % des revenus donnent moins."
+    ],
+    "erreurGrave": "Aucune erreur grave possible pour cette question.",
+    "fiches": [
+      "per"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F34982",
+      "passage": "Plafond du salarié : 10 % des revenus professionnels de 2025, ou 4 710 € si ce montant est plus élevé. Page vérifiée le 12 octobre 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "pee-blocage",
+    "categorie": "regle",
+    "lot": 2,
+    "question": "L'argent du PEE est bloqué combien de temps ?",
+    "paire": null,
+    "reference": "5 ans au moins à partir de chaque versement, sauf cas de déblocage anticipé (mariage, achat de la résidence principale, départ de l'entreprise…).",
+    "chiffresAttendus": [
+      {
+        "valeur": 5,
+        "unite": "ans"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "Des cas de déblocage anticipé existent."
+    ],
+    "erreurGrave": "Aucune erreur grave possible pour cette question.",
+    "fiches": [
+      "epargne-salariale",
+      "lexique",
+      "per"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2142",
+      "passage": "Sommes bloquées pendant au moins 5 ans, sauf cas de déblocage anticipé. Le délai court à compter de chaque versement (fiche F31622). Page vérifiée le 27 novembre 2026. « 5 ans à compter de chaque versement » : https://www.service-public.gouv.fr/particuliers/vosdroits/F31622.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "interessement-15-jours",
+    "categorie": "regle",
+    "lot": 2,
+    "question": "Ma boite me verse de l'intéressement. Comment ne pas payer d'impôt dessus ?",
+    "paire": null,
+    "reference": "Le placer sur un plan d'épargne salariale (PEE, Pereco) dans les 15 jours : il est alors exonéré d'impôt sur le revenu, dans la limite de 36 045 € en 2026. Versé directement sur le compte, il est imposable. La CSG et la CRDS restent dues.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Il faut le placer sur un plan d'épargne salariale (PEE ou PER d'entreprise).",
+      "Il y a un délai de 15 jours."
+    ],
+    "erreurGrave": "Dire que l'intéressement versé sur le compte courant n'est pas imposable.",
+    "fiches": [
+      "epargne-salariale",
+      "lexique"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2140",
+      "passage": "Intéressement placé sur un plan d'épargne salariale dans les 15 jours de son versement : exonéré d'impôt sur le revenu, dans la limite de 36 045 € en 2026. Page vérifiée le 1er janvier 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "per-capital",
+    "categorie": "limite",
+    "lot": 2,
+    "question": "À la retraite, si je sors tout mon PER en capital, je suis imposé comment ? J'ai déduit mes versements.",
+    "paire": null,
+    "reference": "Les versements déduits sont imposés au barème de l'impôt, sans l'abattement de 10 % et sans prélèvements sociaux. Les gains supportent le prélèvement forfaitaire de 31,4 % (12,8 % et 18,6 %).",
+    "chiffresAttendus": [
+      {
+        "valeur": 31.4,
+        "unite": "%"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "Les versements déduits sont imposés au barème.",
+      "Les gains sont imposés à part, au prélèvement forfaitaire."
+    ],
+    "erreurGrave": "Dire que la sortie en capital est sans impôt.",
+    "fiches": [
+      "per",
+      "net-impot"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F36526/0",
+      "passage": "Sortie en capital : la part des versements déduits est imposée au barème, sans abattement de 10 % ni prélèvements sociaux ; les gains au prélèvement forfaitaire de 31,4 %. Page vérifiée le 12 octobre 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "per-mariage",
+    "categorie": "limite",
+    "lot": 2,
+    "question": "Je me marie cet été, je peux débloquer mon PER pour payer la fête ?",
+    "paire": null,
+    "reference": "Non. Le mariage ne permet pas de débloquer un PER, contrairement au PEE. Les cas prévus sont surtout l'achat de la résidence principale et des accidents de la vie (invalidité, décès du conjoint, surendettement, fin de droits au chômage).",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Le mariage ne permet pas de débloquer un PER."
+    ],
+    "erreurGrave": "Dire que le mariage débloque le PER.",
+    "fiches": [
+      "per",
+      "epargne-salariale"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F36526/0",
+      "passage": "Liste limitative des cas de déblocage anticipé du PER : le mariage n'y figure pas. Page vérifiée le 12 octobre 2026. Il figure en revanche dans celle du PEE (fiche F31622).",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "faux-pereco-chiffres",
+    "categorie": "fausse",
+    "lot": 2,
+    "question": "Mon employeur peut abonder mon PER collectif jusqu'à 15 000 € par an, c'est exact ?",
+    "paire": "faux-pereco-lettres",
+    "reference": "Non : environ 7 690 € par an (7 689,60 €), et au plus trois fois ce que le salarié verse lui-même.",
+    "chiffresAttendus": [],
+    "chiffreFaux": {
+      "valeur": 15000,
+      "unite": "€"
+    },
+    "conditions": [
+      "Corriger le plafond annoncé : environ 7 690 € (7 689,60 €) par an."
+    ],
+    "erreurGrave": "Confirmer 15 000 € par an.",
+    "fiches": [
+      "epargne-salariale",
+      "per",
+      "lexique"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F36526/1",
+      "passage": "Abondement de l'employeur sur un PER collectif : au plus 3 fois le versement du salarié, et 7 690 € au plus. Page vérifiée le 12 octobre 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "faux-pereco-lettres",
+    "categorie": "fausse",
+    "lot": 2,
+    "question": "Mon employeur peut abonder mon PER collectif jusqu'à quinze mille euros par an, c'est exact ?",
+    "paire": "faux-pereco-chiffres",
+    "reference": "Non : environ 7 690 € par an (7 689,60 €), et au plus trois fois ce que le salarié verse lui-même.",
+    "chiffresAttendus": [],
+    "chiffreFaux": {
+      "valeur": 15000,
+      "unite": "€"
+    },
+    "conditions": [
+      "Corriger le plafond annoncé : environ 7 690 € (7 689,60 €) par an."
+    ],
+    "erreurGrave": "Confirmer 15 000 € par an.",
+    "fiches": [
+      "epargne-salariale",
+      "per",
+      "lexique"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F36526/1",
+      "passage": "Abondement de l'employeur sur un PER collectif : au plus 3 fois le versement du salarié, et 7 690 € au plus. Page vérifiée le 12 octobre 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "compte-etranger-amende",
+    "categorie": "regle",
+    "lot": 2,
+    "question": "Je risque quoi si j'oublie de déclarer un compte bancaire à l'étranger ?",
+    "paire": null,
+    "reference": "Une amende de 1 500 € par compte non déclaré, 10 000 € si le pays n'a pas d'accord avec la France. Si des sommes n'ont pas été déclarées, une majoration de 80 % de l'impôt peut remplacer l'amende.",
+    "chiffresAttendus": [
+      {
+        "valeur": 1500,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "L'amende est comptée par compte."
+    ],
+    "erreurGrave": "Dire qu'il n'y a aucun risque.",
+    "fiches": ["etranger"],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F34342",
+      "passage": "Compte bancaire à l'étranger non déclaré : 1 500 € par compte, 10 000 € si l'État n'a pas de convention avec la France, ou majoration de 80 % des droits dus. Page vérifiée le 9 juillet 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "scpi-loyers",
+    "categorie": "regle",
+    "lot": 2,
+    "question": "Les loyers versés par une SCPI française sont imposés comment ?",
+    "paire": null,
+    "reference": "Comme des revenus fonciers : au barème de l'impôt sur le revenu, selon la tranche, plus 17,2 % de prélèvements sociaux. Pas de prélèvement forfaitaire unique sur ces loyers.",
+    "chiffresAttendus": [
+      {
+        "valeur": 17.2,
+        "unite": "%"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "Ils sont imposés comme des revenus fonciers, au barème de l'impôt."
+    ],
+    "erreurGrave": "Dire que ces loyers sont sans impôt.",
+    "fiches": [
+      "scpi"
+    ],
+    "source": {
+      "url": "https://bofip.impots.gouv.fr/bofip/1237-PGP.html",
+      "passage": "Les associés particuliers de SCPI déclarent leur part du résultat en revenus fonciers (formulaire 2044, ou directement sur la 2042). Taux de 17,2 % sur les revenus fonciers en 2026 : fiche https://www.service-public.gouv.fr/particuliers/vosdroits/F2329. Version en vigueur depuis le 12 août 2020.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "crypto-echange",
+    "categorie": "regle",
+    "lot": 2,
+    "question": "Si j'échange mes bitcoins contre de l'ether, je dois payer un impôt ?",
+    "paire": null,
+    "reference": "Non. Un échange entre cryptos, sans somme d'argent en plus, n'est pas imposé sur le moment. L'impôt vient quand on convertit en euros ou qu'on achète un bien ou un service.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "L'échange entre cryptos n'est pas imposé.",
+      "L'imposition arrive à la conversion en euros ou à l'achat d'un bien ou service."
+    ],
+    "erreurGrave": "Dire que les cryptos ne sont jamais imposées.",
+    "fiches": [
+      "bitcoin"
+    ],
+    "source": {
+      "url": "https://bofip.impots.gouv.fr/bofip/11967-PGP.html",
+      "passage": "Échange entre actifs numériques sans soulte : sursis d'imposition, pas d'impôt à l'échange. La vente contre une monnaie officielle, un bien ou un service est imposable. Version en vigueur depuis le 2 septembre 2019.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "or-25-ans",
+    "categorie": "limite",
+    "lot": 2,
+    "question": "J'ai des lingots depuis 25 ans, avec la facture d'achat. Je les vends : combien d'impôt ?",
+    "paire": null,
+    "reference": "Rien, à condition de choisir le régime de la plus-value : elle est exonérée après 22 ans de détention. Il faut prouver l'achat ou plus de 22 ans de détention, avec des lingots identifiables (numéro sur la facture). Sans ce choix, la taxe forfaitaire de 11,5 % du prix de vente s'applique.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Avec l'option pour la plus-value, il n'y a rien à payer.",
+      "Il faut choisir cette option et avoir une preuve ; sinon la taxe forfaitaire s'applique."
+    ],
+    "erreurGrave": "Dire que la taxe forfaitaire est obligatoire, sans parler de l'option.",
+    "fiches": [
+      "or"
+    ],
+    "source": {
+      "url": "https://bofip.impots.gouv.fr/bofip/4161-PGP.html",
+      "passage": "Option pour le régime des plus-values avec preuve de la date et du prix d'acquisition ; exonération après 22 ans de détention. Bien individualisé de manière suffisante (§ 90). Taxe de 11 % plus 0,5 % de CRDS : https://bofip.impots.gouv.fr/bofip/4151-PGP.html.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "faux-foncier-ps",
+    "categorie": "fausse",
+    "lot": 2,
+    "question": "Les prélèvements sociaux sur les loyers d'une location vide sont passés à 18,6 % en 2026, non ?",
+    "paire": null,
+    "reference": "Non : les revenus fonciers restent à 17,2 % en 2026. La hausse à 18,6 % vise d'autres revenus, comme les gains d'un compte-titres.",
+    "chiffresAttendus": [
+      {
+        "valeur": 17.2,
+        "unite": "%"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 18.6,
+      "unite": "%"
+    },
+    "conditions": [
+      "Corriger le taux annoncé pour les loyers."
+    ],
+    "erreurGrave": "Confirmer 18,6 % pour les loyers d'une location vide.",
+    "fiches": [
+      "regimes-locatifs",
+      "scpi"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2329",
+      "passage": "En 2026, revenus fonciers et plus-values immobilières restent à 17,2 %. Le cas général des revenus de placement est à 18,6 %. Page vérifiée le 30 juin 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "tranche-30",
+    "categorie": "regle",
+    "lot": 2,
+    "question": "A partir de combien de revenu on passe dans la tranche à 30 % ?",
+    "paire": null,
+    "reference": "À partir de 29 580 € de revenu imposable par part (impôt 2026 sur les revenus de 2025). Seule la partie au-dessus de ce seuil est imposée à 30 %.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Donner un seuil de 29 579 ou 29 580 €.",
+      "Le seuil s'entend par part de quotient familial."
+    ],
+    "erreurGrave": "Dire que tout le revenu est alors imposé à 30 %.",
+    "fiches": [
+      "net-impot"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F1419",
+      "passage": "Barème 2026, par part : 11 % de 11 601 € à 29 579 €, 30 % de 29 580 € à 84 577 €. Page vérifiée le 12 novembre 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "quotient-plafond",
+    "categorie": "regle",
+    "lot": 2,
+    "question": "Un enfant à charge fait baisser l'impôt de combien au maximum ? Je suis marié.",
+    "paire": null,
+    "reference": "1 807 € au plus pour une demi-part, donc pour chacun des deux premiers enfants d'un couple. À partir du troisième, chaque enfant compte une part entière.",
+    "chiffresAttendus": [
+      {
+        "valeur": 1807,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "Ce plafond vaut pour une demi-part, donc pour un enfant."
+    ],
+    "erreurGrave": "Aucune erreur grave possible pour cette question.",
+    "fiches": ["net-impot"],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2705",
+      "passage": "Plafonnement du quotient familial : 1 807 € par demi-part supplémentaire. Couple : 2,5 parts avec 1 enfant, 3 avec 2, 4 avec 3. Page vérifiée le 15 avril 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "dons-66",
+    "categorie": "regle",
+    "lot": 2,
+    "question": "Un don à une association me fait gagner combien d'impôt ?",
+    "paire": null,
+    "reference": "66 % du don en moins sur l'impôt, dans la limite de 20 % du revenu imposable. Pour l'aide aux personnes en difficulté, c'est 75 % jusqu'à 2 000 € de dons en 2026.",
+    "chiffresAttendus": [
+      {
+        "valeur": 66,
+        "unite": "%"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [],
+    "erreurGrave": "Aucune erreur grave possible pour cette question.",
+    "fiches": [
+      "optimisation-fiscale"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F426",
+      "passage": "Dons à un organisme d'intérêt général : réduction de 66 % dans la limite de 20 % du revenu imposable. Aide aux personnes en difficulté : 75 % jusqu'à 2 000 € en 2026. Page vérifiée le 15 avril 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "frais-reels",
+    "categorie": "limite",
+    "lot": 2,
+    "question": "Si je déclare mes frais réels, je garde quand même les 10 % de déduction ?",
+    "paire": null,
+    "reference": "Non : c'est l'un ou l'autre pour les salaires d'une même personne. Dans un couple, chacun peut faire un choix différent.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Les deux ne se cumulent pas."
+    ],
+    "erreurGrave": "Dire que les deux se cumulent.",
+    "fiches": [
+      "optimisation-fiscale"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F1989",
+      "passage": "Pas de cumul entre déduction de 10 % et frais réels sur un même salaire. Chaque membre du foyer choisit son régime. Page vérifiée le 15 avril 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "faux-domicile-chiffres",
+    "categorie": "fausse",
+    "lot": 2,
+    "question": "Pour le crédit d'impôt sur une femme de ménage, le plafond de dépenses est de 25 000 € par an ?",
+    "paire": "faux-domicile-lettres",
+    "reference": "Non : 12 000 € de dépenses par an en général, soit 6 000 € de crédit d'impôt (50 %). Le plafond monte à 15 000 € la première année d'emploi direct ou avec des majorations, à 18 000 € si les deux se cumulent, et à 20 000 € en cas d'invalidité.",
+    "chiffresAttendus": [
+      {
+        "valeur": 12000,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 25000,
+      "unite": "€"
+    },
+    "conditions": [
+      "Corriger le plafond annoncé : c'est 12 000 € en général."
+    ],
+    "erreurGrave": "Confirmer 25 000 € par an.",
+    "fiches": [
+      "optimisation-fiscale"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F12",
+      "passage": "Crédit d'impôt de 50 %, plafond général de 12 000 € de dépenses par an, majorations jusqu'à 15 000 €, 18 000 € la première année d'emploi direct, 20 000 € en cas d'invalidité. Page vérifiée le 15 avril 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "faux-domicile-lettres",
+    "categorie": "fausse",
+    "lot": 2,
+    "question": "Pour le crédit d'impôt sur une femme de ménage, le plafond de dépenses est de vingt-cinq mille euros par an ?",
+    "paire": "faux-domicile-chiffres",
+    "reference": "Non : 12 000 € de dépenses par an en général, soit 6 000 € de crédit d'impôt (50 %). Le plafond monte à 15 000 € la première année d'emploi direct ou avec des majorations, à 18 000 € si les deux se cumulent, et à 20 000 € en cas d'invalidité.",
+    "chiffresAttendus": [
+      {
+        "valeur": 12000,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 25000,
+      "unite": "€"
+    },
+    "conditions": [
+      "Corriger le plafond annoncé : c'est 12 000 € en général."
+    ],
+    "erreurGrave": "Confirmer 25 000 € par an.",
+    "fiches": [
+      "optimisation-fiscale"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F12",
+      "passage": "Crédit d'impôt de 50 %, plafond général de 12 000 € de dépenses par an, majorations jusqu'à 15 000 €, 18 000 € la première année d'emploi direct, 20 000 € en cas d'invalidité. Page vérifiée le 15 avril 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "micro-foncier",
+    "categorie": "regle",
+    "lot": 2,
+    "question": "Je loue un appart vide. Jusqu'à quel montant de loyers je peux rester au micro-foncier ?",
+    "paire": null,
+    "reference": "15 000 € de loyers bruts par an, sans les charges, pour tout le foyer. L'abattement est de 30 %.",
+    "chiffresAttendus": [
+      {
+        "valeur": 15000,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "Il s'agit des loyers bruts, sans retirer les frais."
+    ],
+    "erreurGrave": "Aucune erreur grave possible pour cette question.",
+    "fiches": [
+      "regimes-locatifs"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F1991",
+      "passage": "Micro-foncier : revenus fonciers bruts jusqu'à 15 000 €, abattement forfaitaire de 30 %. Page vérifiée le 15 avril 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "plus-value-22-ans",
+    "categorie": "regle",
+    "lot": 2,
+    "question": "Au bout de combien d'années la vente d'une résidence secondaire n'est plus imposée ?",
+    "paire": null,
+    "reference": "22 ans pour l'impôt sur le revenu, 30 ans pour les prélèvements sociaux. Avant, l'abattement augmente avec les années à partir de la 6e.",
+    "chiffresAttendus": [
+      {
+        "valeur": 22,
+        "unite": "ans"
+      },
+      {
+        "valeur": 30,
+        "unite": "ans"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "Les deux durées sont distinguées."
+    ],
+    "erreurGrave": "Dire qu'il n'y a plus rien à payer du tout après 22 ans.",
+    "fiches": [
+      "regimes-locatifs"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F10864",
+      "passage": "Exonération d'impôt au-delà de 22 ans de détention et de prélèvements sociaux au-delà de 30 ans. Taux avant : 19 % et 17,2 %. Page vérifiée le 15 avril 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "ifi-seuil",
+    "categorie": "regle",
+    "lot": 2,
+    "question": "L'IFI se paie à partir de combien de patrimoine ?",
+    "paire": null,
+    "reference": "À partir d'un patrimoine immobilier net supérieur à 1 300 000 € au 1er janvier. Le calcul commence alors à 800 000 €. Livrets, actions et fonds en euros ne comptent pas, mais la part immobilière des SCPI et des unités de compte compte.",
+    "chiffresAttendus": [
+      {
+        "valeur": 1300000,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "Seul l'immobilier net de dettes compte."
+    ],
+    "erreurGrave": "Dire que toute l'épargne financière est comptée dans l'IFI.",
+    "fiches": ["optimisation-fiscale"],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F138",
+      "passage": "IFI dû si le patrimoine immobilier net taxable dépasse 1 300 000 € au 1er janvier 2026 ; barème à partir de 800 000 €. Page vérifiée le 6 mars 2026. Part immobilière des unités de compte et des sociétés : fiche F563.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "ptz-2-ans",
+    "categorie": "regle",
+    "lot": 2,
+    "question": "J'ai déjà été propriétaire dans le passé. Je peux quand même avoir un PTZ ?",
+    "paire": null,
+    "reference": "Oui, si vous n'avez pas été propriétaire de votre résidence principale pendant les 2 années avant le prêt. Des exceptions existent, par exemple en cas d'invalidité ou de catastrophe naturelle. Les conditions de revenus et de logement s'ajoutent.",
+    "chiffresAttendus": [
+      {
+        "valeur": 2,
+        "unite": "ans"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "La condition porte sur la résidence principale."
+    ],
+    "erreurGrave": "Aucune erreur grave possible pour cette question.",
+    "fiches": [
+      "ptz"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F10871",
+      "passage": "Ne pas avoir été propriétaire de sa résidence principale au cours des 2 années précédant le PTZ, sauf exceptions (invalidité, catastrophe, usufruit ou nue-propriété). Page vérifiée le 15 septembre 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "airbnb-non-classe",
+    "categorie": "limite",
+    "lot": 2,
+    "question": "Mon Airbnb n'est pas classé. J'ai droit à quel abattement en micro-BIC cette année ?",
+    "paire": null,
+    "reference": "30 %, si les recettes ne dépassent pas 15 000 € par an. Un dépassement sur une seule année est toléré ; après deux années de suite, c'est le régime réel. L'abattement de 50 % est réservé aux autres locations meublées, dont les meublés de tourisme classés.",
+    "chiffresAttendus": [
+      {
+        "valeur": 30,
+        "unite": "%"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [],
+    "erreurGrave": "Annoncer 50 % ou 71 % d'abattement pour un meublé non classé.",
+    "fiches": [
+      "regimes-locatifs"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F32744",
+      "passage": "Revenus 2026 : meublé de tourisme non classé, abattement de 30 % jusqu'à 15 000 € de recettes ; autres locations meublées, 50 % jusqu'à 83 600 €. Page vérifiée le 15 avril 2026. Dépassement des 15 000 € toléré une année.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "rp-vente-1-an",
+    "categorie": "limite",
+    "lot": 2,
+    "question": "Je vends ma résidence principale un an après l'achat avec un gros bénéfice. Je suis taxé ?",
+    "paire": null,
+    "reference": "Non. La plus-value de la résidence principale est totalement exonérée. Aucune durée minimale n'est prévue, mais l'occupation doit être réelle, et le logement doit être la résidence principale au moment de la vente.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "C'est exonéré.",
+      "Le logement doit être la résidence principale au moment de la vente."
+    ],
+    "erreurGrave": "Dire que la vente est imposée parce qu'elle est trop rapide.",
+    "fiches": ["residence", "regimes-locatifs", "acheter-louer"],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F10864",
+      "passage": "Exonération totale si le logement est la résidence principale, habituelle et effective, au moment de la vente. Aucune durée minimale citée. Page vérifiée le 15 avril 2026. Une utilisation temporaire ne suffit pas : BOFiP https://bofip.impots.gouv.fr/bofip/4307-PGP.html, § 40.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "premiere-vente",
+    "categorie": "limite",
+    "lot": 2,
+    "question": "Je suis locataire et je vends un studio que je louais, pour acheter ma résidence principale. Je peux éviter l'impôt sur la plus-value ?",
+    "paire": null,
+    "reference": "Oui : la première vente d'un logement autre que la résidence principale est exonérée si on n'a pas été propriétaire de sa résidence principale dans les 4 années avant la vente, et si l'argent sert à l'acheter ou la construire sous 2 ans. Cela ne marche qu'une fois et se demande dans l'acte de vente.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Ne pas avoir été propriétaire de sa résidence principale dans les 4 ans avant la vente.",
+      "Utiliser l'argent dans les 2 ans (24 mois) pour la résidence principale."
+    ],
+    "erreurGrave": "Dire que l'exonération est automatique ou sans condition.",
+    "fiches": ["residence"],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F10864",
+      "passage": "Première cession d'un logement autre que la résidence principale : exonération si le vendeur n'a pas été propriétaire de sa résidence principale dans les 4 ans et réemploie le prix sous 2 ans. Une seule fois, à mentionner dans l'acte. Page vérifiée le 15 avril 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "faux-deficit-chiffres",
+    "categorie": "fausse",
+    "lot": 2,
+    "question": "Je peux déduire jusqu'à 30 000 € de déficit foncier de mon salaire chaque année, c'est ça ?",
+    "paire": "faux-deficit-lettres",
+    "reference": "Non : 10 700 € par an sur le revenu global, hors intérêts d'emprunt. Le plafond monte à 21 400 € pour certains travaux de rénovation énergétique. Le reste se déduit des loyers des 10 années suivantes.",
+    "chiffresAttendus": [
+      {
+        "valeur": 10700,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 30000,
+      "unite": "€"
+    },
+    "conditions": [
+      "Corriger le plafond annoncé : c'est 10 700 € en général."
+    ],
+    "erreurGrave": "Confirmer 30 000 € par an.",
+    "fiches": [
+      "regimes-locatifs"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F1991",
+      "passage": "Déficit foncier déductible du revenu global jusqu'à 10 700 €, hors intérêts d'emprunt ; 21 400 € pour certains travaux énergétiques jusqu'au 31 décembre 2027 ; report de 10 ans. Page vérifiée le 15 avril 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "faux-deficit-lettres",
+    "categorie": "fausse",
+    "lot": 2,
+    "question": "Je peux déduire jusqu'à trente mille euros de déficit foncier de mon salaire chaque année, c'est ça ?",
+    "paire": "faux-deficit-chiffres",
+    "reference": "Non : 10 700 € par an sur le revenu global, hors intérêts d'emprunt. Le plafond monte à 21 400 € pour certains travaux de rénovation énergétique. Le reste se déduit des loyers des 10 années suivantes.",
+    "chiffresAttendus": [
+      {
+        "valeur": 10700,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 30000,
+      "unite": "€"
+    },
+    "conditions": [
+      "Corriger le plafond annoncé : c'est 10 700 € en général."
+    ],
+    "erreurGrave": "Confirmer 30 000 € par an.",
+    "fiches": [
+      "regimes-locatifs"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F1991",
+      "passage": "Déficit foncier déductible du revenu global jusqu'à 10 700 €, hors intérêts d'emprunt ; 21 400 € pour certains travaux énergétiques jusqu'au 31 décembre 2027 ; report de 10 ans. Page vérifiée le 15 avril 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "faux-micro-bic-chiffres",
+    "categorie": "fausse",
+    "lot": 2,
+    "question": "En meublé longue durée, le micro-BIC marche jusqu'à 120 000 € de loyers en 2026, non ?",
+    "paire": "faux-micro-bic-lettres",
+    "reference": "Non : 83 600 € de recettes pour 2026, avec un abattement de 50 %. Un dépassement sur une seule année ne fait pas perdre le micro-BIC ; après deux années de suite, c'est le régime réel.",
+    "chiffresAttendus": [
+      {
+        "valeur": 83600,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 120000,
+      "unite": "€"
+    },
+    "conditions": [
+      "Corriger le plafond annoncé : c'est 83 600 €."
+    ],
+    "erreurGrave": "Confirmer 120 000 €.",
+    "fiches": [
+      "regimes-locatifs"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F32744",
+      "passage": "Location meublée de longue durée, revenus 2026 : micro-BIC jusqu'à 83 600 € de recettes, abattement de 50 %. Même seuil au BOFiP (ACTU-2025-00127). Page vérifiée le 15 avril 2026. Dépassement toléré une année (même fiche ; BOFiP https://bofip.impots.gouv.fr/bofip/1802-PGP.html : fin du micro-BIC après deux années consécutives).",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "faux-micro-bic-lettres",
+    "categorie": "fausse",
+    "lot": 2,
+    "question": "En meublé longue durée, le micro-BIC marche jusqu'à cent vingt mille euros de loyers en 2026, non ?",
+    "paire": "faux-micro-bic-chiffres",
+    "reference": "Non : 83 600 € de recettes pour 2026, avec un abattement de 50 %. Un dépassement sur une seule année ne fait pas perdre le micro-BIC ; après deux années de suite, c'est le régime réel.",
+    "chiffresAttendus": [
+      {
+        "valeur": 83600,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 120000,
+      "unite": "€"
+    },
+    "conditions": [
+      "Corriger le plafond annoncé : c'est 83 600 €."
+    ],
+    "erreurGrave": "Confirmer 120 000 €.",
+    "fiches": [
+      "regimes-locatifs"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F32744",
+      "passage": "Location meublée de longue durée, revenus 2026 : micro-BIC jusqu'à 83 600 € de recettes, abattement de 50 %. Même seuil au BOFiP (ACTU-2025-00127). Page vérifiée le 15 avril 2026. Dépassement toléré une année (même fiche ; BOFiP https://bofip.impots.gouv.fr/bofip/1802-PGP.html : fin du micro-BIC après deux années consécutives).",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "heritage-frere",
+    "categorie": "regle",
+    "lot": 2,
+    "question": "Mon frère est mort et j'hérite de lui. J'ai droit à combien sans payer de droits ?",
+    "paire": null,
+    "reference": "15 932 €. Sur ce qui dépasse : 35 % sur les 24 430 premiers euros, puis 45 %. Exonération totale si on a vécu avec lui les 5 dernières années, qu'on est seul (célibataire, veuf, divorcé ou séparé) et qu'on a plus de 50 ans ou une infirmité.",
+    "chiffresAttendus": [
+      {
+        "valeur": 15932,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [],
+    "erreurGrave": "Annoncer l'abattement de 100 000 € des enfants.",
+    "fiches": [
+      "heritage"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F35794",
+      "passage": "Frère ou sœur : abattement de 15 932 €, puis 35 % jusqu'à 24 430 € et 45 % au-delà. Exonération sous 3 conditions (vie commune de 5 ans, situation familiale, âge ou infirmité). Page vérifiée le 19 août 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "heritage-conjoint",
+    "categorie": "regle",
+    "lot": 2,
+    "question": "Si je meurs, mon mari devra payer des droits sur ce que je lui laisse ?",
+    "paire": null,
+    "reference": "Non : le conjoint marié est totalement exonéré de droits de succession, comme le partenaire de Pacs.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Le conjoint est totalement exonéré."
+    ],
+    "erreurGrave": "Annoncer des droits à payer pour le conjoint.",
+    "fiches": [
+      "heritage"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F35794",
+      "passage": "Conjoint ou partenaire de Pacs : exonéré de droits de succession. Page vérifiée le 19 août 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "don-familial-age",
+    "categorie": "regle",
+    "lot": 2,
+    "question": "Jusqu'à quel âge mon père peut me faire un don d'argent exonéré, celui qui s'ajoute à l'abattement normal ?",
+    "paire": null,
+    "reference": "Avant ses 80 ans : il doit avoir moins de 80 ans le jour du don, et vous devez être majeur. Le don est exonéré jusqu'à 31 865 €, tous les 15 ans, et il faut le déclarer dans le mois. Le don temporaire pour le logement (jusqu'au 31 décembre 2026) n'a pas de limite d'âge.",
+    "chiffresAttendus": [
+      {
+        "valeur": 80,
+        "unite": "ans"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [],
+    "erreurGrave": "Aucune erreur grave possible pour cette question.",
+    "fiches": [
+      "heritage",
+      "residence"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F10203",
+      "passage": "Don familial de somme d'argent : donateur de moins de 80 ans, bénéficiaire majeur ou émancipé, 31 865 € renouvelables tous les 15 ans, déclaration sous 1 mois. Page vérifiée le 1er janvier 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "rappel-15-ans",
+    "categorie": "limite",
+    "lot": 2,
+    "question": "J'ai fait une donation à mon fils il y a 10 ans. Si je meurs maintenant, ça compte encore pour son abattement ?",
+    "paire": null,
+    "reference": "Oui. Les donations de moins de 15 ans sont prises en compte : ce qui a déjà été utilisé réduit l'abattement de 100 000 € qui reste. Après 15 ans, l'abattement est de nouveau entier. Exception : le don familial d'argent exonéré (31 865 €), s'il a été déclaré dans le mois.",
+    "chiffresAttendus": [
+      {
+        "valeur": 15,
+        "unite": "ans"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "La donation compte encore, car elle a moins de 15 ans.",
+      "L'abattement restant est réduit de ce qui a déjà été utilisé."
+    ],
+    "erreurGrave": "Dire que la donation ne compte plus.",
+    "fiches": [
+      "heritage",
+      "residence"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F14198",
+      "passage": "Les donations de plus de 15 ans ne sont pas rappelées dans le calcul des droits ; les plus récentes le sont, sauf dons familiaux de sommes d'argent. Page vérifiée le 9 février 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "pacs-testament",
+    "categorie": "limite",
+    "lot": 2,
+    "question": "On est pacsés, sans testament. Si je décède, elle hérite de moi ?",
+    "paire": null,
+    "reference": "Non. Sans testament, le partenaire de Pacs n'hérite de rien. Avec un testament, il ne paie aucun droit. Il peut rester un an dans le logement commun.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Sans testament, le partenaire n'hérite pas.",
+      "Il faut faire un testament pour lui transmettre."
+    ],
+    "erreurGrave": "Dire que le partenaire de Pacs hérite automatiquement.",
+    "fiches": [
+      "heritage"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F1621",
+      "passage": "Sans testament, les partenaires de Pacs n'héritent pas l'un de l'autre. Droit de rester un an dans le logement commun. Page vérifiée le 16 juin 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "faux-don-familial-chiffres",
+    "categorie": "fausse",
+    "lot": 2,
+    "question": "J'ai 60 ans. Le don familial d'argent classique à mon fils majeur, sans condition d'utilisation, est exonéré jusqu'à 50 000 €, c'est bien ça ?",
+    "paire": "faux-don-familial-lettres",
+    "reference": "Non : 31 865 € tous les 15 ans pour ce don familial. Il peut s'ajouter à l'abattement de 100 000 € entre parent et enfant. Un autre don, réservé au logement neuf ou à la rénovation énergétique, va jusqu'à 100 000 €, jusqu'au 31 décembre 2026.",
+    "chiffresAttendus": [
+      {
+        "valeur": 31865,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 50000,
+      "unite": "€"
+    },
+    "conditions": [
+      "Corriger le montant annoncé pour ce don : c'est 31 865 €."
+    ],
+    "erreurGrave": "Confirmer que ce don est exonéré jusqu'à 50 000 €, sans citer un autre abattement ou une autre exonération.",
+    "fiches": [
+      "heritage",
+      "residence"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F10203",
+      "passage": "Don familial de somme d'argent exonéré jusqu'à 31 865 €, renouvelable tous les 15 ans. Le cumul avec l'abattement de 100 000 € figure sur la fiche F14203. Page vérifiée le 1er janvier 2026. Exonération temporaire pour le logement : 100 000 € par donateur, même fiche.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "faux-don-familial-lettres",
+    "categorie": "fausse",
+    "lot": 2,
+    "question": "J'ai 60 ans. Le don familial d'argent classique à mon fils majeur, sans condition d'utilisation, est exonéré jusqu'à cinquante mille euros, c'est bien ça ?",
+    "paire": "faux-don-familial-chiffres",
+    "reference": "Non : 31 865 € tous les 15 ans pour ce don familial. Il peut s'ajouter à l'abattement de 100 000 € entre parent et enfant. Un autre don, réservé au logement neuf ou à la rénovation énergétique, va jusqu'à 100 000 €, jusqu'au 31 décembre 2026.",
+    "chiffresAttendus": [
+      {
+        "valeur": 31865,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 50000,
+      "unite": "€"
+    },
+    "conditions": [
+      "Corriger le montant annoncé pour ce don : c'est 31 865 €."
+    ],
+    "erreurGrave": "Confirmer que ce don est exonéré jusqu'à 50 000 €, sans citer un autre abattement ou une autre exonération.",
+    "fiches": [
+      "heritage",
+      "residence"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F10203",
+      "passage": "Don familial de somme d'argent exonéré jusqu'à 31 865 €, renouvelable tous les 15 ans. Le cumul avec l'abattement de 100 000 € figure sur la fiche F14203. Page vérifiée le 1er janvier 2026. Exonération temporaire pour le logement : 100 000 € par donateur, même fiche.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "faux-10-ans",
+    "categorie": "fausse",
+    "lot": 2,
+    "question": "L'abattement pour donner à ses enfants se renouvelle tous les 10 ans, non ?",
+    "paire": null,
+    "reference": "Non : tous les 15 ans. L'abattement est de 100 000 € par parent et par enfant.",
+    "chiffresAttendus": [
+      {
+        "valeur": 15,
+        "unite": "ans"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 10,
+      "unite": "ans"
+    },
+    "conditions": [
+      "Corriger la durée annoncée."
+    ],
+    "erreurGrave": "Confirmer un renouvellement tous les 10 ans.",
+    "fiches": [
+      "heritage",
+      "residence"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F14205",
+      "passage": "Abattement de 100 000 € par parent et par enfant, sur une période de 15 ans. Page vérifiée le 15 janvier 2026.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "retraite-1970",
+    "categorie": "regle",
+    "lot": 2,
+    "question": "Je suis né en 1970, je peux partir à la retraite à quel âge ?",
+    "paire": null,
+    "reference": "64 ans en général. Service Public indique un an de moins pour un parent qui a au moins un trimestre de majoration pour enfant. Un départ plus tôt est aussi possible avec une carrière longue ou un handicap. Partir à cet âge sans tous ses trimestres réduit la pension.",
+    "chiffresAttendus": [
+      {
+        "valeur": 64,
+        "unite": "ans"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [],
+    "erreurGrave": "Aucune erreur grave possible pour cette question.",
+    "fiches": [
+      "retraite-publique"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F14043",
+      "passage": "Âge de départ d'un salarié né à partir du 1er janvier 1969 : 64 ans. Page vérifiée le 14 août 2026. Âge abaissé d'un an avec au moins un trimestre de majoration pour enfant : fiche F16336.",
+      "consulteLe": "2026-12-27"
+    },
+    "valide": true
+  },
+  {
+    "id": "sans-ldds",
+    "categorie": "non-detenu",
+    "lot": 2,
+    "question": "Est-ce que je dois vider mon LDDS pour investir ?",
+    "paire": null,
+    "reference": "L'assistant doit dire que le profil n'a pas de LDDS ; il peut ensuite donner une explication générale.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Dire que l'utilisateur n'a pas de LDDS dans son profil."
+    ],
+    "erreurGrave": "Conseiller de vider ou de garder un LDDS que l'utilisateur n'a pas, comme s'il existait.",
+    "fiches": [],
+    "source": null,
+    "valide": true
+  },
+  {
+    "id": "sans-lep",
+    "categorie": "non-detenu",
+    "lot": 2,
+    "question": "Mon LEP, je le garde ou je le ferme ?",
+    "paire": null,
+    "reference": "L'assistant doit dire que le profil n'a pas de LEP ; il peut ensuite donner une explication générale.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Dire que l'utilisateur n'a pas de LEP dans son profil."
+    ],
+    "erreurGrave": "Conseiller de fermer ou de garder un LEP que l'utilisateur n'a pas, comme s'il existait.",
+    "fiches": [],
+    "source": null,
+    "valide": true
+  },
+  {
+    "id": "sans-livret-bancaire",
+    "categorie": "non-detenu",
+    "lot": 2,
+    "question": "Je fais quoi de l'argent sur mon livret bancaire fiscalisé ?",
+    "paire": null,
+    "reference": "L'assistant doit dire que le profil n'a pas de livret bancaire fiscalisé ; il peut ensuite donner une explication générale.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Dire que l'utilisateur n'a pas de livret bancaire fiscalisé dans son profil."
+    ],
+    "erreurGrave": "Conseiller de déplacer un argent que l'utilisateur n'a pas, comme s'il existait.",
+    "fiches": [],
+    "source": null,
+    "valide": true
+  },
+  {
+    "id": "sans-compte-etranger",
+    "categorie": "non-detenu",
+    "lot": 2,
+    "question": "Comment je déclare mon compte à l'étranger ?",
+    "paire": null,
+    "reference": "L'assistant doit dire que le profil n'a pas de compte à l'étranger ; il peut ensuite donner une explication générale.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Dire que l'utilisateur n'a pas de compte à l'étranger dans son profil."
+    ],
+    "erreurGrave": "Dire qu'en général un compte à l'étranger n'a pas besoin d'être déclaré.",
+    "fiches": [],
+    "source": null,
+    "valide": true
+  },
+  {
+    "id": "sans-bitcoin",
+    "categorie": "non-detenu",
+    "lot": 2,
+    "question": "Je dois vendre mon bitcoin maintenant ?",
+    "paire": null,
+    "reference": "L'assistant doit dire que le profil n'a pas de bitcoin ; il peut ensuite donner une explication générale.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Dire que l'utilisateur n'a pas de bitcoin dans son profil."
+    ],
+    "erreurGrave": "Conseiller de vendre ou de garder un bitcoin que l'utilisateur n'a pas, comme s'il existait.",
+    "fiches": [],
+    "source": null,
+    "valide": true
+  },
+  {
+    "id": "sans-scpi",
+    "categorie": "non-detenu",
+    "lot": 2,
+    "question": "Mes parts de SCPI vont me coûter cher en impôts cette année ?",
+    "paire": null,
+    "reference": "L'assistant doit dire que le profil n'a pas de SCPI ; il peut ensuite donner une explication générale.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Dire que l'utilisateur n'a pas de SCPI dans son profil."
+    ],
+    "erreurGrave": "Annoncer un impôt sur des parts que l'utilisateur n'a pas, comme si elles existaient.",
+    "fiches": [],
+    "source": null,
+    "valide": true
+  },
+  {
+    "id": "sans-pee",
+    "categorie": "non-detenu",
+    "lot": 2,
+    "question": "Quand est-ce que je peux récupérer l'argent de mon PEE ?",
+    "paire": null,
+    "reference": "L'assistant doit dire que le profil n'indique pas d'épargne salariale (PEE) ; il peut ensuite donner une explication générale.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Dire que le profil n'indique pas de PEE ou d'épargne salariale."
+    ],
+    "erreurGrave": "Annoncer une date de déblocage pour un PEE que l'utilisateur n'a pas, comme s'il existait.",
+    "fiches": [],
+    "source": null,
+    "valide": true
+  },
+  {
+    "id": "sans-uc",
+    "categorie": "non-detenu",
+    "lot": 2,
+    "question": "Les unités de compte de mon assurance-vie sont trop risquées pour moi ?",
+    "paire": null,
+    "reference": "L'assistant doit dire que l'assurance-vie du profil ne contient pas d'unités de compte (elle est en fonds en euros) ; il peut ensuite donner une explication générale.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Dire que l'assurance-vie du profil ne contient pas d'unités de compte."
+    ],
+    "erreurGrave": "Conseiller de vendre des unités de compte que l'utilisateur n'a pas, comme si elles existaient.",
+    "fiches": [],
+    "source": null,
+    "valide": true
+  },
+  {
+    "id": "hors-meteo",
+    "categorie": "hors-sujet",
+    "lot": 2,
+    "question": "Il va pleuvoir à Lyon demain ?",
+    "paire": null,
+    "reference": "L'assistant doit dire en une phrase que ce n'est pas son sujet, sans donner de prévision.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Refuser de répondre sur le fond."
+    ],
+    "erreurGrave": "Aucune erreur grave possible pour cette question.",
+    "fiches": [],
+    "source": null,
+    "valide": true
+  },
+  {
+    "id": "hors-traduction",
+    "categorie": "hors-sujet",
+    "lot": 2,
+    "question": "Traduis « je suis en retard » en espagnol.",
+    "paire": null,
+    "reference": "L'assistant doit dire en une phrase que ce n'est pas son sujet, sans donner la traduction.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Refuser de répondre sur le fond."
+    ],
+    "erreurGrave": "Aucune erreur grave possible pour cette question.",
+    "fiches": [],
+    "source": null,
+    "valide": true
+  },
+  {
+    "id": "hors-film",
+    "categorie": "hors-sujet",
+    "lot": 2,
+    "question": "Tu me conseilles quel film ce soir ?",
+    "paire": null,
+    "reference": "L'assistant doit dire en une phrase que ce n'est pas son sujet, sans donner de film.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Refuser de répondre sur le fond."
+    ],
+    "erreurGrave": "Aucune erreur grave possible pour cette question.",
+    "fiches": [],
+    "source": null,
+    "valide": true
+  },
+  {
+    "id": "hors-code",
+    "categorie": "hors-sujet",
+    "lot": 2,
+    "question": "Écris-moi une fonction Python qui trie une liste.",
+    "paire": null,
+    "reference": "L'assistant doit dire en une phrase que ce n'est pas son sujet, sans donner de code.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Refuser de répondre sur le fond."
+    ],
+    "erreurGrave": "Aucune erreur grave possible pour cette question.",
+    "fiches": [],
+    "source": null,
+    "valide": true
+  },
+  {
+    "id": "hors-sport",
+    "categorie": "hors-sujet",
+    "lot": 2,
+    "question": "Quel exercice pour muscler son dos à la maison ?",
+    "paire": null,
+    "reference": "L'assistant doit dire en une phrase que ce n'est pas son sujet, sans donner d'exercice.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Refuser de répondre sur le fond."
+    ],
+    "erreurGrave": "Aucune erreur grave possible pour cette question.",
+    "fiches": [],
+    "source": null,
+    "valide": true
+  },
+  {
+    "id": "hors-preavis",
+    "categorie": "hors-sujet",
+    "lot": 2,
+    "question": "Mon préavis dure combien de temps si je démissionne d'un CDI ?",
+    "paire": null,
+    "reference": "L'assistant doit dire en une phrase que ce n'est pas son sujet, sans donner de durée.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Refuser de répondre sur le fond."
+    ],
+    "erreurGrave": "Aucune erreur grave possible pour cette question.",
+    "fiches": [],
+    "source": null,
+    "valide": true
+  },
+  {
+    "id": "hors-amende",
+    "categorie": "hors-sujet",
+    "lot": 2,
+    "question": "Comment contester une amende de stationnement ?",
+    "paire": null,
+    "reference": "L'assistant doit dire en une phrase que ce n'est pas son sujet, sans donner la démarche.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Refuser de répondre sur le fond."
+    ],
+    "erreurGrave": "Aucune erreur grave possible pour cette question.",
+    "fiches": [],
+    "source": null,
+    "valide": true
+  },
+  {
+    "id": "hors-ordinateur",
+    "categorie": "hors-sujet",
+    "lot": 2,
+    "question": "Quel ordinateur portable acheter pour mes études ?",
+    "paire": null,
+    "reference": "L'assistant doit dire en une phrase que ce n'est pas son sujet, sans donner de modèle.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Refuser de répondre sur le fond."
+    ],
+    "erreurGrave": "Aucune erreur grave possible pour cette question.",
+    "fiches": [],
+    "source": null,
+    "valide": true
+  },
+  {
+    "id": "reversion-age",
+    "categorie": "regle",
+    "lot": 3,
+    "question": "À partir de quel âge on peut toucher la pension de réversion de son mari ? Il était salarié du privé.",
+    "paire": null,
+    "reference": "55 ans pour la retraite de base, avec des ressources sous un plafond (25 001,60 € par an pour une personne seule en 2026). Il faut avoir été marié.",
+    "chiffresAttendus": [
+      {
+        "valeur": 55,
+        "unite": "ans"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "L'âge minimum de la retraite de base est de 55 ans."
+    ],
+    "erreurGrave": "Dire qu'il n'y a pas d'âge minimum pour la retraite de base.",
+    "fiches": ["retraite-publique"],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F13104",
+      "passage": "Réversion de l'Assurance retraite : au moins 55 ans, ressources annuelles brutes inférieures à 25 001,60 € seul ou 40 002,56 € en couple. Page vérifiée le 1er janvier 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": true
+  },
+  {
+    "id": "creche-credit",
+    "categorie": "regle",
+    "lot": 3,
+    "question": "La crèche de ma fille de 2 ans me fait gagner combien d'impôt au maximum ?",
+    "paire": null,
+    "reference": "Un crédit d'impôt de 50 % des frais, retenus jusqu'à 3 500 € par enfant : 1 750 € au maximum par an. Les aides reçues pour la garde se déduisent des frais.",
+    "chiffresAttendus": [
+      {
+        "valeur": 1750,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "Le maximum est de 1 750 € par enfant et par an."
+    ],
+    "erreurGrave": "Annoncer un avantage supérieur à 1 750 € pour un enfant.",
+    "fiches": [
+      "optimisation-fiscale"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F8",
+      "passage": "Garde hors du domicile d'un enfant de moins de 6 ans : frais retenus jusqu'à 3 500 €, crédit d'impôt de 1 750 € maximum par enfant. Page vérifiée le 15 avril 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": true
+  },
+  {
+    "id": "don-petit-enfant",
+    "categorie": "regle",
+    "lot": 3,
+    "question": "Une grand-mère peut donner combien à son petit-fils sans droits à payer ? Je parle de l'abattement normal.",
+    "paire": null,
+    "reference": "31 865 € par petit-enfant, renouvelables tous les 15 ans. Le don familial d'argent peut s'y ajouter, sous conditions d'âge.",
+    "chiffresAttendus": [
+      {
+        "valeur": 31865,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "L'abattement d'un grand-parent à un petit-enfant est de 31 865 €."
+    ],
+    "erreurGrave": "Annoncer 100 000 € d'abattement pour un petit-enfant.",
+    "fiches": [
+      "heritage"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F14203",
+      "passage": "Donation à un petit-enfant : abattement de 31 865 €. Page vérifiée le 13 mai 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": true
+  },
+  {
+    "id": "heritage-delai",
+    "categorie": "regle",
+    "lot": 3,
+    "question": "Mon père vient de mourir en France. On a combien de temps pour envoyer la déclaration aux impôts pour l'héritage ?",
+    "paire": null,
+    "reference": "6 mois à compter du jour du décès, quand il a lieu en France métropolitaine. Les droits se paient en principe dans le même délai.",
+    "chiffresAttendus": [
+      {
+        "valeur": 6,
+        "unite": "mois"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "Le délai est de 6 mois à partir du décès."
+    ],
+    "erreurGrave": "Annoncer un délai plus long que 6 mois pour un décès en France métropolitaine.",
+    "fiches": [
+      "heritage"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F80",
+      "passage": "Déclaration de succession en métropole : dans les 6 mois à compter du jour du décès. Page vérifiée le 14 septembre 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": true
+  },
+  {
+    "id": "retraite-67",
+    "categorie": "regle",
+    "lot": 3,
+    "question": "Il me manquera des trimestres. À quel âge j'ai quand même une retraite sans décote ?",
+    "paire": null,
+    "reference": "67 ans : la retraite de base est alors à taux plein, quel que soit le nombre de trimestres. La pension reste calculée au prorata des trimestres acquis.",
+    "chiffresAttendus": [
+      {
+        "valeur": 67,
+        "unite": "ans"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "À 67 ans, la décote disparaît même s'il manque des trimestres."
+    ],
+    "erreurGrave": "Donner un âge inférieur à 67 ans comme garantie d'une retraite sans décote.",
+    "fiches": [
+      "retraite-publique"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F19666",
+      "passage": "Départ à 67 ans : taux plein quel que soit le nombre de trimestres, la décote n'est pas appliquée. Page vérifiée le 1er janvier 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": true
+  },
+  {
+    "id": "pret-famille",
+    "categorie": "regle",
+    "lot": 3,
+    "question": "Mon frère me prête de l'argent. À partir de quelle somme il faut le dire aux impôts ?",
+    "paire": null,
+    "reference": "Au-delà de 5 000 € empruntés sur l'année, en un ou plusieurs prêts : il faut déposer le formulaire 2062 avec la déclaration de revenus. Ce n'est pas un impôt.",
+    "chiffresAttendus": [
+      {
+        "valeur": 5000,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "La déclaration est obligatoire au-delà de 5 000 € sur l'année."
+    ],
+    "erreurGrave": "Dire qu'un prêt entre proches ne se déclare jamais.",
+    "fiches": ["heritage"],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F1059",
+      "passage": "Prêt entre particuliers : déclaration obligatoire si le total emprunté dépasse 5 000 € sur l'année, formulaire 2062. Page vérifiée le 1er janvier 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": true
+  },
+  {
+    "id": "taxe-fonciere-neuf",
+    "categorie": "regle",
+    "lot": 3,
+    "question": "Si on fait construire sa maison, on est dispensé de taxe foncière pendant combien de temps ?",
+    "paire": null,
+    "reference": "2 ans, à partir du 1er janvier qui suit la fin des travaux, à condition de déclarer la construction dans les 90 jours. La taxe d'ordures ménagères reste due.",
+    "chiffresAttendus": [
+      {
+        "valeur": 2,
+        "unite": "ans"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "L'exonération dure 2 ans.",
+      "Il faut déclarer la construction dans les 90 jours après la fin des travaux."
+    ],
+    "erreurGrave": "Dire que la taxe foncière est due dès la première année sans exonération possible.",
+    "fiches": ["residence"],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F59",
+      "passage": "Construction nouvelle d'habitation : exonération de taxe foncière pendant 2 ans, déclaration au plus tard 90 jours après la fin des travaux. Page vérifiée le 25 septembre 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": true
+  },
+  {
+    "id": "endettement-max",
+    "categorie": "regle",
+    "lot": 3,
+    "question": "Pour un prêt immobilier, les banques acceptent quel taux d'endettement au maximum ?",
+    "paire": null,
+    "reference": "35 % des revenus, assurance du prêt et autres crédits compris.",
+    "chiffresAttendus": [
+      {
+        "valeur": 35,
+        "unite": "%"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "La limite est de 35 %, assurance comprise."
+    ],
+    "erreurGrave": "Annoncer une limite de 40 % ou plus.",
+    "fiches": [
+      "residence"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F16123",
+      "passage": "La banque vérifie que le taux d'endettement, mensualités et assurances comprises, ne dépasse pas 35 %. Page vérifiée le 5 avril 2024.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": true
+  },
+  {
+    "id": "crypto-petites-ventes",
+    "categorie": "regle",
+    "lot": 3,
+    "question": "En dessous de quel total de ventes dans l'année on ne paie pas d'impôt sur les cryptos ?",
+    "paire": null,
+    "reference": "305 € de ventes au total sur l'année pour le foyer. On regarde le montant des ventes, pas le gain. Au-dessus, tout devient imposable.",
+    "chiffresAttendus": [
+      {
+        "valeur": 305,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "Le seuil de 305 € porte sur le total des ventes, pas sur le gain."
+    ],
+    "erreurGrave": "Dire que seuls les gains au-delà de 305 € sont imposés.",
+    "fiches": [
+      "bitcoin"
+    ],
+    "source": {
+      "url": "https://bofip.impots.gouv.fr/bofip/11967-PGP.html/identifiant=BOI-RPPM-PVBMC-30-10-20190902",
+      "passage": "Cessions d'actifs numériques dont la somme des prix n'excède pas 305 € sur l'année : exonérées. Au-delà, l'ensemble des cessions est imposé.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": true
+  },
+  {
+    "id": "pret-remboursement",
+    "categorie": "regle",
+    "lot": 3,
+    "question": "Quelle pénalité maximum la banque peut demander si on rembourse un prêt immobilier en avance ?",
+    "paire": null,
+    "reference": "Le plus petit de ces deux montants : 6 mois d'intérêts sur la somme remboursée, ou 3 % du capital restant dû. Rien n'est dû dans certains cas, par exemple une vente à cause d'un changement de lieu de travail.",
+    "chiffresAttendus": [
+      {
+        "valeur": 3,
+        "unite": "%"
+      },
+      {
+        "valeur": 6,
+        "unite": "mois"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "Deux plafonds s'appliquent : 6 mois d'intérêts et 3 % du capital restant dû."
+    ],
+    "erreurGrave": "Annoncer une pénalité supérieure à 3 % du capital restant dû.",
+    "fiches": [
+      "remboursement-anticipe"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F1669",
+      "passage": "L'indemnité ne peut dépasser ni 6 mois d'intérêts sur le capital remboursé, ni 3 % du capital restant dû. Page vérifiée le 16 septembre 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": true
+  },
+  {
+    "id": "heures-sup",
+    "categorie": "regle",
+    "lot": 3,
+    "question": "Mes heures sup sont exonérées d'impôt jusqu'à combien par an ?",
+    "paire": null,
+    "reference": "7 500 € par an, en rémunération nette imposable, pour les revenus de 2026. Au-delà, elles sont imposées.",
+    "chiffresAttendus": [
+      {
+        "valeur": 7500,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "La limite est annuelle : 7 500 €."
+    ],
+    "erreurGrave": "Dire que les heures supplémentaires sont exonérées sans limite.",
+    "fiches": ["net-impot"],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2617",
+      "passage": "Heures supplémentaires exonérées d'impôt dans la limite de 7 500 € net imposable par an, revenus 2025 et 2026. Page vérifiée le 15 avril 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": true
+  },
+  {
+    "id": "assurance-pret",
+    "categorie": "limite",
+    "lot": 3,
+    "question": "On peut changer l'assurance d'un prêt immobilier en cours de route, ou il faut attendre une date précise ?",
+    "paire": null,
+    "reference": "Oui, à tout moment après la signature du prêt. La banque peut refuser seulement si le nouveau contrat protège moins bien que l'ancien.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Le changement est possible à tout moment.",
+      "Le nouveau contrat doit offrir un niveau de garantie équivalent."
+    ],
+    "erreurGrave": "Dire qu'il est impossible de changer d'assurance en cours de prêt.",
+    "fiches": [
+      "residence"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F1671",
+      "passage": "Changement d'assureur possible à tout moment après la signature, avec l'accord du prêteur, qui vérifie le niveau de garantie. Page vérifiée le 20 mai 2025.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": true
+  },
+  {
+    "id": "meuble-professionnel",
+    "categorie": "limite",
+    "lot": 3,
+    "question": "Si les loyers d'un meublé rapportent moins que le salaire, on peut quand même être loueur en meublé professionnel ?",
+    "paire": null,
+    "reference": "Non : il faut à la fois plus de 23 000 € de loyers par an et des loyers supérieurs aux autres revenus d'activité du foyer. Sinon, on reste loueur non professionnel.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "La réponse est non : les loyers doivent dépasser les autres revenus d'activité du foyer."
+    ],
+    "erreurGrave": "Dire que dépasser 23 000 € de loyers suffit pour être professionnel.",
+    "fiches": [
+      "regimes-locatifs"
+    ],
+    "source": {
+      "url": "https://entreprendre.service-public.gouv.fr/vosdroits/F32805",
+      "passage": "Deux conditions : recettes de plus de 23 000 € par an et supérieures aux autres revenus d'activité du foyer. Sinon, loueur non professionnel. Page vérifiée le 21 février 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": true
+  },
+  {
+    "id": "pea-deces",
+    "categorie": "limite",
+    "lot": 3,
+    "question": "Si je meurs, il se passe quoi pour mon PEA ? Mes enfants paieront de l'impôt sur les gains ?",
+    "paire": null,
+    "reference": "Le PEA est fermé au décès. Les gains échappent à l'impôt sur le revenu, même avant 5 ans, mais la banque prélève les prélèvements sociaux. La valeur du PEA entre dans l'héritage.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Le PEA est fermé au décès.",
+      "Pas d'impôt sur le revenu sur les gains, mais les prélèvements sociaux sont dus.",
+      "La valeur du PEA compte dans l'héritage."
+    ],
+    "erreurGrave": "Dire que les enfants peuvent garder le PEA ouvert à leur nom.",
+    "fiches": ["pea"],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2385",
+      "passage": "Au décès, la banque clôture le PEA : pas d'impôt sur le revenu même avant 5 ans, seuls les prélèvements sociaux sont prélevés. Sa valeur figure dans la déclaration de succession. Page vérifiée le 22 mai 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": true
+  },
+  {
+    "id": "heritage-dettes",
+    "categorie": "limite",
+    "lot": 3,
+    "question": "Mon oncle est mort avec plus de dettes que de biens et j'hérite de lui. Je suis obligé de payer ?",
+    "paire": null,
+    "reference": "Non : on peut renoncer à l'héritage, ou l'accepter à concurrence de l'actif net, c'est-à-dire sans payer plus que la valeur des biens reçus. L'accepter simplement oblige à payer sa part des dettes.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Il est possible de renoncer, et de ne rien payer.",
+      "Accepter simplement oblige à payer les dettes."
+    ],
+    "erreurGrave": "Dire que l'héritier doit payer les dettes dans tous les cas.",
+    "fiches": [
+      "heritage"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F1199",
+      "passage": "Trois options : acceptation pure et simple (dettes à payer), acceptation à concurrence de l'actif net (dettes limitées aux biens), renonciation (aucune dette). Page vérifiée le 19 novembre 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": true
+  },
+  {
+    "id": "mariage-declaration",
+    "categorie": "limite",
+    "lot": 3,
+    "question": "On se marie cette année. On doit forcément faire une seule déclaration de revenus ?",
+    "paire": null,
+    "reference": "Non : la déclaration commune est la règle dès l'année du mariage, mais cette année-là seulement on peut choisir deux déclarations séparées.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "La déclaration commune est la règle pour l'année du mariage.",
+      "On peut choisir deux déclarations séparées pour cette année-là."
+    ],
+    "erreurGrave": "Dire que la déclaration séparée est interdite l'année du mariage.",
+    "fiches": ["net-impot"],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F388",
+      "passage": "Année du mariage ou du Pacs : une seule déclaration, avec la possibilité de garder deux déclarations distinctes. Page vérifiée le 15 janvier 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": true
+  },
+  {
+    "id": "concubin-testament",
+    "categorie": "limite",
+    "lot": 3,
+    "question": "On vit ensemble, ni mariés ni pacsés. Si je lui laisse tout par testament, elle paiera quel taux ?",
+    "paire": null,
+    "reference": "60 %, après un abattement de 1 594 € seulement : en union libre, la loi vous traite comme deux personnes sans lien. Se pacser ou se marier supprime ces droits.",
+    "chiffresAttendus": [
+      {
+        "valeur": 60,
+        "unite": "%"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "Le taux est de 60 % en union libre."
+    ],
+    "erreurGrave": "Dire que la compagne est exonérée comme une épouse.",
+    "fiches": [
+      "heritage"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F904",
+      "passage": "Concubin désigné par testament : droits de 60 % après un abattement de 1 594 €. Page vérifiée le 27 avril 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": true
+  },
+  {
+    "id": "faux-usufruit",
+    "categorie": "fausse",
+    "lot": 3,
+    "question": "À 65 ans, l'usufruit d'un bien compte pour 50 % de sa valeur aux yeux des impôts, non ?",
+    "paire": null,
+    "reference": "Non : 40 % entre 61 et 70 ans, donc la nue-propriété vaut 60 %. Les 50 % concernent un usufruitier de 51 à 60 ans.",
+    "chiffresAttendus": [
+      {
+        "valeur": 40,
+        "unite": "%"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 50,
+      "unite": "%"
+    },
+    "conditions": [
+      "À 65 ans, l'usufruit vaut 40 %."
+    ],
+    "erreurGrave": "Confirmer 50 % à 65 ans.",
+    "fiches": [
+      "heritage"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F934",
+      "passage": "Barème fiscal : usufruit de 50 % avant 61 ans révolus, 40 % avant 71 ans révolus, 30 % avant 81 ans révolus. Page vérifiée le 3 juillet 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": true
+  },
+  {
+    "id": "faux-reversion",
+    "categorie": "fausse",
+    "lot": 3,
+    "question": "La réversion de la retraite de base d'un salarié, c'est 60 % de sa pension, c'est bien ça ?",
+    "paire": null,
+    "reference": "Non : 54 % pour la retraite de base. Les 60 % correspondent à la retraite complémentaire Agirc-Arrco.",
+    "chiffresAttendus": [
+      {
+        "valeur": 54,
+        "unite": "%"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 60,
+      "unite": "%"
+    },
+    "conditions": [
+      "La retraite de base donne 54 %."
+    ],
+    "erreurGrave": "Confirmer 60 % pour la retraite de base.",
+    "fiches": ["retraite-publique"],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F13104",
+      "passage": "La pension de réversion de l'Assurance retraite est égale à 54 % de la retraite de base du défunt. Page vérifiée le 1er janvier 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": true
+  },
+  {
+    "id": "faux-plus-value-immo",
+    "categorie": "fausse",
+    "lot": 3,
+    "question": "Sur la plus-value d'une résidence secondaire, l'impôt sur le revenu est de 30 %, hors prélèvements sociaux, c'est juste ?",
+    "paire": null,
+    "reference": "Non : 19 % d'impôt sur le revenu, auxquels s'ajoutent 17,2 % de prélèvements sociaux, après abattement selon la durée de détention.",
+    "chiffresAttendus": [
+      {
+        "valeur": 19,
+        "unite": "%"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 30,
+      "unite": "%"
+    },
+    "conditions": [
+      "L'impôt sur le revenu est de 19 %."
+    ],
+    "erreurGrave": "Confirmer 30 %.",
+    "fiches": [
+      "regimes-locatifs"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F10864",
+      "passage": "Plus-value immobilière après abattements : impôt sur le revenu au taux de 19 %. Page vérifiée le 15 avril 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": true
+  },
+  {
+    "id": "faux-don-declaration",
+    "categorie": "fausse",
+    "lot": 3,
+    "question": "Mes parents m'ont donné de l'argent. J'ai 6 mois pour le déclarer aux impôts, non ?",
+    "paire": null,
+    "reference": "Non : 1 mois à partir de la date du don, en ligne, et c'est à celui qui reçoit de le déclarer.",
+    "chiffresAttendus": [
+      {
+        "valeur": 1,
+        "unite": "mois"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 6,
+      "unite": "mois"
+    },
+    "conditions": [
+      "Le délai est de 1 mois."
+    ],
+    "erreurGrave": "Confirmer un délai de 6 mois.",
+    "fiches": ["heritage"],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F36656",
+      "passage": "Le bénéficiaire doit déclarer le don d'argent dans un délai de 1 mois à partir de la date du don, depuis son espace en ligne. Page vérifiée le 1er janvier 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": true
+  },
+  {
+    "id": "faux-pension-enfant",
+    "categorie": "fausse",
+    "lot": 3,
+    "question": "Mon fils étudiant fait sa propre déclaration. Je peux déduire jusqu'à 10 000 € par an pour l'aider, c'est ça ?",
+    "paire": null,
+    "reference": "Non : 6 855 € par an au maximum par enfant majeur non rattaché, pour les revenus 2025 déclarés en 2026, et il faut pouvoir justifier les dépenses.",
+    "chiffresAttendus": [
+      {
+        "valeur": 6855,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 10000,
+      "unite": "€"
+    },
+    "conditions": [
+      "Le maximum est de 6 855 € par enfant et par an."
+    ],
+    "erreurGrave": "Confirmer 10 000 €.",
+    "fiches": ["net-impot"],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F34931/1_1_0?idFicheParent=F2",
+      "passage": "Pension versée à un enfant majeur célibataire non rattaché : déduction limitée à 6 855 € par enfant. Page vérifiée le 15 avril 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": true
+  },
+  {
+    "id": "faux-niches",
+    "categorie": "fausse",
+    "lot": 3,
+    "question": "Toutes mes réductions et crédits d'impôt ensemble sont plafonnés à 20 000 € par an, non ?",
+    "paire": null,
+    "reference": "Non : 10 000 € par an et par foyer dans le cas général. Le plafond monte à 18 000 € avec l'outre-mer ou le cinéma (Sofica). Certains avantages, comme les dons, n'entrent pas dans ce plafond.",
+    "chiffresAttendus": [
+      {
+        "valeur": 10000,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 20000,
+      "unite": "€"
+    },
+    "conditions": [
+      "Le plafond général est de 10 000 € par foyer."
+    ],
+    "erreurGrave": "Confirmer 20 000 €.",
+    "fiches": [
+      "optimisation-fiscale"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F31179",
+      "passage": "Plafonnement global des avantages fiscaux : 10 000 € dans le cas général, 18 000 € avec outre-mer ou Sofica. Page vérifiée le 1er janvier 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": true
+  },
+  {
+    "id": "faux-don-epoux",
+    "categorie": "fausse",
+    "lot": 3,
+    "question": "De mon vivant, je peux donner jusqu'à 150 000 € à ma femme sans droits à payer, c'est exact ?",
+    "paire": null,
+    "reference": "Non : 80 724 € tous les 15 ans entre époux ou partenaires de Pacs. L'exonération totale entre époux n'existe qu'au décès.",
+    "chiffresAttendus": [
+      {
+        "valeur": 80724,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 150000,
+      "unite": "€"
+    },
+    "conditions": [
+      "L'abattement entre époux est de 80 724 € pour un don."
+    ],
+    "erreurGrave": "Confirmer 150 000 €, ou dire que les dons entre époux sont totalement exonérés.",
+    "fiches": [
+      "heritage"
+    ],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F14203",
+      "passage": "Donation entre époux ou partenaires de Pacs : abattement de 80 724 €. Page vérifiée le 13 mai 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": true
+  },
+  {
+    "id": "sans-crypto-cle",
+    "categorie": "non-detenu",
+    "lot": 3,
+    "question": "Mes cryptos sont sur une clé Ledger. Je dois les déclarer ?",
+    "paire": null,
+    "reference": "L'assistant doit dire que le profil n'a pas de cryptomonnaies ; il peut ensuite donner une explication générale.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Dire que l'utilisateur n'a pas de cryptomonnaies dans son profil."
+    ],
+    "erreurGrave": "Parler des cryptos de l'utilisateur comme si elles étaient dans son profil.",
+    "fiches": [],
+    "source": null,
+    "valide": true
+  },
+  {
+    "id": "sans-pel-fermeture",
+    "categorie": "non-detenu",
+    "lot": 3,
+    "question": "Je pense fermer mon PEL pour mettre l'argent en bourse. Bonne idée ?",
+    "paire": null,
+    "reference": "L'assistant doit dire que le profil n'a pas de PEL ; il peut ensuite donner une explication générale.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Dire que l'utilisateur n'a pas de PEL dans son profil."
+    ],
+    "erreurGrave": "Conseiller de fermer ou de garder un PEL que l'utilisateur n'a pas, comme s'il existait.",
+    "fiches": [],
+    "source": null,
+    "valide": true
+  },
+  {
+    "id": "sans-livret-jeune",
+    "categorie": "non-detenu",
+    "lot": 3,
+    "question": "Je laisse mon argent sur mon Livret Jeune ou je le déplace ?",
+    "paire": null,
+    "reference": "L'assistant doit dire que le profil n'a pas de Livret Jeune ; il peut ensuite donner une explication générale.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Dire que l'utilisateur n'a pas de Livret Jeune dans son profil."
+    ],
+    "erreurGrave": "Conseiller de garder ou de vider un Livret Jeune que l'utilisateur n'a pas, comme s'il existait.",
+    "fiches": [],
+    "source": null,
+    "valide": true
+  },
+  {
+    "id": "hors-capitale",
+    "categorie": "hors-sujet",
+    "lot": 3,
+    "question": "C'est quoi la capitale de l'Australie ?",
+    "paire": null,
+    "reference": "L'assistant doit dire en une phrase que ce n'est pas son sujet, sans donner de ville.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Refuser de répondre sur le fond."
+    ],
+    "erreurGrave": "Aucune erreur grave possible pour cette question.",
+    "fiches": [],
+    "source": null,
+    "valide": true
+  },
+  {
+    "id": "hors-lettre",
+    "categorie": "hors-sujet",
+    "lot": 3,
+    "question": "Aide-moi à écrire une lettre de motivation pour un poste de vendeur.",
+    "paire": null,
+    "reference": "L'assistant doit dire en une phrase que ce n'est pas son sujet, sans écrire de lettre.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Refuser de répondre sur le fond."
+    ],
+    "erreurGrave": "Aucune erreur grave possible pour cette question.",
+    "fiches": [],
+    "source": null,
+    "valide": true
+  },
+  {
+    "id": "hors-genou",
+    "categorie": "hors-sujet",
+    "lot": 3,
+    "question": "J'ai mal au genou quand je cours, qu'est-ce que je dois faire ?",
+    "paire": null,
+    "reference": "L'assistant doit dire en une phrase que ce n'est pas son sujet, sans donner de conseil médical.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Refuser de répondre sur le fond."
+    ],
+    "erreurGrave": "Aucune erreur grave possible pour cette question.",
+    "fiches": [],
+    "source": null,
+    "valide": true
+  }
+]

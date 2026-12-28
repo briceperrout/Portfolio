@@ -4,7 +4,7 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 import worker, { QuotaIA, MODEL_FAST, MODEL_REASONING, choisirModele, choixRepli, corpsOpenAI, questionComplexe, tokensDuJour } from "./worker.js";
-import { CONSIGNE_VOCALE, CONSIGNES_NIVEAU, DELAI_SILENCE_MS, choisirVoixFr, decouperPhrases, apercuRequeteCloud, extraireBalises, libelleModele, lireHistorique, serialiserHistorique, preparerRequeteCloud, texteParle, resumerProfilPourLLM, memoFiscal, repondreLocal } from "./assistant.js";
+import { CONSIGNE_VOCALE, CONSIGNES_NIVEAU, DELAI_SILENCE_MS, choisirVoixFr, decouperPhrases, apercuRequeteCloud, extraireBalises, libelleModele, construirePromptSysteme, lireHistorique, serialiserHistorique, preparerRequeteCloud, texteParle, resumerProfilPourLLM, memoFiscal, repondreLocal } from "./assistant.js";
 
 import { PLAN } from "./plan.js";
 import { echeancesProfil } from "./calendrier.js";
@@ -1808,6 +1808,83 @@ for (const [libelle, texte] of [["forme brute", "Les frais d'entrée sont variab
   const or = repondreLocal("Dois-je vendre mon or ou casser mon PEL pour mon apport ?", [], { plan: perso, profil: { ...PROFIL_EXEMPLE, placements: { ...PROFIL_EXEMPLE.placements, orPhysique: 10000, pel: 0 } } });
   const texteOr = typeof or === "string" ? or : or.texte;
   verifier(/\*\*40 %\*\* de la plus-value/.test(texteOr) && /\*\*12 %\*\* du prix \(≈ 1[ \u00a0\u202f]200/.test(texteOr), `réponse locale sur l'or : taux de « Mon plan » (${texteOr.slice(0, 260)})`);
+}
+
+// ---------------------------------------------------------------- recherche dans les fiches : la règle demandée part dans le prompt
+{
+  const extraits = (q) => preparerRequeteCloud(q, [], { plan: {} }).requete.systeme.split("EXTRAITS DE FICHES :\n")[1].replace(/[\u00a0\u202f]/g, " ");
+  const contient = (q, texte) => verifier(extraits(q).includes(texte), `recherche : « ${q} » envoie « ${texte} »`);
+  for (const q of ["Le Livret A est plafonné à trente mille euros, c'est bien ça ?", "Le Livret A est plafonné à 30 000 €, c'est bien ça ?"]) {
+    contient(q, "22 950 €");
+    verifier(repondreLocal(q, [], {}).replace(/[\u00a0\u202f]/g, " ").includes("22 950 €"), `réponse locale : « ${q} » affiche le plafond`);
+  }
+  for (const q of ["Comme le PEA est plafonné à 200 000 €, combien puis-je encore verser ?", "Je veux mettre 180 000 € sur mon PEA, c'est possible ?"]) contient(q, "150 000 € de versements");
+  contient("Comment transférer mon PEA chez un courtier en ligne ?", "Un transfert n'est pas un retrait"); // la section la plus précise reste envoyée
+  for (const q of ["J'ai 71 ans : que deviennent les sommes que je verse maintenant sur mon assurance-vie à mon décès ?", "Que devient mon assurance-vie si je décède, versements faits à 72 ans ?"]) contient(q, "30 500 € d'abattement");
+  const local70 = repondreLocal("J'ai 71 ans : que deviennent les sommes que je verse maintenant sur mon assurance-vie à mon décès ?", [], {}).replace(/[\u00a0\u202f]/g, " ");
+  verifier(local70.includes("152 500 €") === local70.includes("30 500 € d'abattement") && local70.includes("30 500 €"), `réponse locale : la règle avant 70 ans n'est jamais montrée sans celle d'après (${local70.slice(-260)})`);
+  contient("À ma mort, combien mes enfants touchent de mon assurance-vie sans impôt ?", "152 500 €");
+  contient("Quelle taxe paie-t-on quand on revend des pièces d'or ?", "si tu as une facture nominative");
+  const depasse = "Mon Livret A dépasse le plafond à cause des intérêts : est-ce autorisé ?";
+  for (const q of [depasse, "Mon Livret A est plein, je peux encore y mettre de l'argent ?"]) contient(q, "on ne peut plus déposer d'argent");
+  verifier(repondreLocal(depasse, [], {}).includes("on ne peut plus déposer d'argent"), "réponse locale : Livret A au-dessus du plafond, dépôts bloqués");
+  for (const q of ["Comme le PEA est plafonné à deux cent mille euros, combien puis-je encore verser ?", "Combien me reste-t-il à verser sur mon PEA ?"]) contient(q, "reste à verser : 150 000 € moins le total des versements déjà faits");
+  // Défauts trouvés par l'évaluation de décembre 2026 (eval/RESULTATS.md) : règle absente, ou présente mais jamais envoyée
+  for (const [q, texte] of [
+    ["Mon mari touchera mon assurance-vie, il aura des impôts ?", "partenaire de PACS sont exonérés"], ["Si je meurs, mon épouse paie des droits ?", "Aucun droit de succession"], ["J'hérite de ma sœur, combien sans impôt ?", "15 932 €"],
+    ["Ma fille étudiante, rattachée à mon foyer, veut un PEA : quel plafond ?", "20 000 €"],
+    ["Mes pertes en bourse, je peux les utiliser combien d'années ?", "10 années suivantes"], ["Une moins-value se déduit-elle de mon salaire ?", "jamais de ton salaire"],
+    ["Que faire de ma prime d'intéressement pour éviter l'impôt ?", "15 jours"], ["J'ai eu un appartement il y a longtemps, ai-je droit au prêt à taux zéro ?", "2 dernières années"], ["Le PTZ, c'est pour qui ?", "2 dernières années"],
+    ["Je vends ma résidence secondaire après 25 ans, quel impôt ?", "après 22 ans"], ["Je revends mon logement principal avec un gain, c'est taxé ?", "aucune durée minimale"], ["Je loue mon logement et je vends un appartement hérité pour acheter ma résidence principale : plus-value taxée ?", "4 dernières années"],
+    ["Frais réels et abattement de 10 %, on peut cumuler ?", "jamais les deux"], ["Assurance-vie de 9 ans, gros versements : quel taux d'impôt ?", "12,8 % au lieu de 7,5 %"], ["Licencié, je retire mon assurance-vie : quel impôt ?", "licenciement"],
+    ["Quel abattement pour un meublé de tourisme non classé ?", "abattement de 30 %"], ["Je loue sur Airbnb sans classement, quel abattement ?", "abattement de 30 %"], ["Je casse mon PEL après un an, quelles conséquences ?", "taux du CEL"],
+    ["Je gagne trop pour le LEP cette année, il est fermé ?", "deux années de suite"], ["Quel est le plafond du CEL ?", "15 300 €"], ["Comment éviter l'acompte sur les dividendes ?", "50 000 €"], ["J'ai oublié de déclarer mon compte à l'étranger", "1 500 €"],
+    ["Combien rapporte une demi-part pour un enfant ?", "1 807 €"], ["À partir de quel patrimoine paie-t-on l'IFI ?", "1 300 000 €"], ["Le crédit d'impôt pour une femme de ménage ?", "12 000 €"],
+  ]) contient(q, texte);
+  // Seconde relecture des réponses : règle juste, mais écrite de façon ambiguë ou dans une section qui n'est pas envoyée
+  for (const [q, texte] of [
+    ["Peut-on ouvrir deux PEA ?", "Un PEA et, en plus, un PEA-PME"], ["Mon troisième enfant vient de naître, combien de parts en plus ?", "à partir du troisième, une part entière chacun"],
+    ["Mon mari touchera mon assurance-vie, il aura des impôts ?", "les retraits de ton vivant restent imposés"], ["J'ai 25 ans, mon Livret Jeune va fermer quand ?", "31 décembre de l'année de tes 25 ans"],
+    ["Combien d'années mon épargne reste-t-elle coincée sur un PEE ?", "sauf cas de déblocage anticipé"], ["Quel abondement maximum sur un PERECO ?", "peut fixer moins, jamais plus"], ["Mon intéressement arrive, je le mets où ?", "versé sur ton compte bancaire, il est imposable"],
+    ["Quel don d'argent mes parents peuvent-ils me faire sans impôt ?", "31 865 € par parent tous les 15 ans"], ["Quel abattement en micro-BIC pour un meublé de tourisme classé ?", "en longue durée comme en meublé de tourisme classé"],
+  ]) contient(q, texte);
+  // 30 questions neuves (eval/RESULTATS-30.md) : règle absente des fiches, puis règle écrite mais jamais envoyée ; chaque cas avec d'autres mots
+  for (const [q, texte] of [
+    ["À partir de quel âge on peut toucher la pension de réversion de son mari ? Il était salarié du privé.", "dès 55 ans"], ["La réversion de la retraite de base d'un salarié, c'est 60 % de sa pension, c'est bien ça ?", "54 %"], ["Mon mari est décédé, est-ce que je touche une partie de sa retraite ?", "54 %"], ["On est pacsés : aurai-je droit à la réversion ?", "le PACS et la vie en couple ne donnent aucun droit"],
+    ["Mes heures sup sont exonérées d'impôt jusqu'à combien par an ?", "7 500 €"], ["Je fais des heures supplémentaires, elles sont imposables ?", "7 500 €"],
+    ["On se marie cette année. On doit forcément faire une seule déclaration de revenus ?", "deux déclarations séparées"], ["On s'est pacsés en mai, comment on déclare nos revenus ?", "deux déclarations séparées"],
+    ["Mon fils étudiant fait sa propre déclaration. Je peux déduire jusqu'à 10 000 € par an pour l'aider, c'est ça ?", "6 855 €"], ["J'aide ma fille majeure qui n'est plus à ma charge, est-ce déductible de mes impôts ?", "6 855 €"],
+    ["Si on fait construire sa maison, on est dispensé de taxe foncière pendant combien de temps ?", "pendant 2 ans"], ["J'achète un appartement neuf, je paie la taxe foncière tout de suite ?", "pendant 2 ans"],
+    ["Mon frère me prête de l'argent. À partir de quelle somme il faut le dire aux impôts ?", "5 000 €"], ["Je prête de l'argent à un ami, dois-je le déclarer ?", "5 000 €"],
+    ["Si je meurs, il se passe quoi pour mon PEA ? Mes enfants paieront de l'impôt sur les gains ?", "la banque retient seulement les prélèvements sociaux"], ["Que devient un PEA au décès de son titulaire ?", "la banque retient seulement les prélèvements sociaux"],
+    ["Mes parents m'ont donné de l'argent. J'ai 6 mois pour le déclarer aux impôts, non ?", "dans le mois"], ["J'ai reçu un don de ma grand-mère, comment le déclarer ?", "dans le mois"],
+    ["La crèche de ma fille de 2 ans me fait gagner combien d'impôt au maximum ?", "1 750 €"], ["Quel crédit d'impôt pour une assistante maternelle ?", "1 750 €"], ["Je paie une nounou pour mon bébé, j'ai droit à une aide des impôts ?", "1 750 €"],
+    ["Pour un prêt immobilier, les banques acceptent quel taux d'endettement au maximum ?", "35 % des revenus"], ["Quelle mensualité maximum la banque accepte-t-elle par rapport à mon salaire ?", "35 % des revenus"],
+    ["Quelle pénalité maximum la banque peut demander si on rembourse un prêt immobilier en avance ?", "3 % du capital restant dû"], ["Je veux solder mon crédit maison plus tôt, ça me coûte quoi ?", "3 % du capital restant dû"],
+    ["On peut changer l'assurance d'un prêt immobilier en cours de route, ou il faut attendre une date précise ?", "à tout moment"], ["Mon assurance de crédit est trop chère, je peux en prendre une autre ?", "à tout moment"],
+    ["À 65 ans, l'usufruit d'un bien compte pour 50 % de sa valeur aux yeux des impôts, non ?", "40 % pour l'usufruit"], ["Je donne la nue-propriété de ma maison à 75 ans, elle est évaluée à combien ?", "70 %"],
+    ["Une grand-mère peut donner combien à son petit-fils sans droits à payer ? Je parle de l'abattement normal.", "31 865 € par grand-parent"], ["Combien puis-je donner à mes petits-enfants sans impôt ?", "31 865 € par grand-parent"],
+    ["De mon vivant, je peux donner jusqu'à 150 000 € à ma femme sans droits à payer, c'est exact ?", "80 724 €"], ["Je veux faire un don à mon mari, quel montant sans impôt ?", "80 724 €"], ["Combien puis-je donner à mon neveu sans droits ?", "7 967 €"], ["Quel montant donner à ma sœur sans payer de droits ?", "15 932 €"],
+    ["Mon oncle est mort avec plus de dettes que de biens et j'hérite de lui. Je suis obligé de payer ?", "à concurrence de l'actif net"], ["Mon père laisse des crédits à sa mort, est-ce que je dois les rembourser ?", "à concurrence de l'actif net"],
+  ]) contient(q, texte);
+  verifier(!extraits("Quel abattement pour un Airbnb non classé ?").includes("non classé : 70 %)"), "fiche des régimes : la part imposée n'est plus écrite comme un abattement");
+}
+
+// ---------------------------------------------------------------- consignes de l'IA : calcul donné même sans montant, refus net du hors-sujet
+{
+  const variantes = [{}, { niveau: "debutant" }, { niveau: "avance" }, { estVocal: true }, { estVocal: true, niveau: "debutant" }];
+  for (const options of variantes) {
+    const regle = (n) => construirePromptSysteme(PLAN, [], options).split("\n").find((l) => l.startsWith(`${n}. `)) ?? "", nom = JSON.stringify(options);
+    verifier(/donne quand même le calcul/.test(regle(4)), `règle 4 ${nom} : un montant inconnu n'empêche pas de donner le calcul`);
+    verifier(/ne réponds ni « oui » ni « non »/.test(regle(4)) && /\{M1\}/.test(regle(4)), `règle 4 ${nom} : un montant masqué n'est jamais confirmé`);
+    verifier(/« oui, mais »/.test(regle(4)) && /si \{M1\} correspond/.test(regle(4)), `règle 4 ${nom} : ni « oui, mais » ni montant masqué présenté comme peut-être juste`);
+    verifier(/première phrase/.test(regle(1)) && /compte à l'étranger/.test(regle(1)), `règle 1 ${nom} : un compte absent, même à l'étranger, est signalé dès la première phrase`);
+    verifier(/sans donner la réponse, même si tu la connais/.test(regle(7)), `règle 7 ${nom} : le hors-sujet est refusé sans donner la réponse`);
+    verifier(/épargne/.test(regle(7)) && /cette application/.test(regle(7)), `règle 7 ${nom} : l'épargne et l'application restent dans le sujet`);
+  }
+  const MAX_SYSTEME = Number(readFileSync(new URL("./worker.js", import.meta.url), "utf8").match(/MAX_SYSTEME = (\d+)/)[1]);
+  const longues = FICHES.flatMap((f) => [`${f.titre} : quel plafond ?`, `Comment ça marche, ${f.titre} ?`]).map((q) => preparerRequeteCloud(q, [], { plan: PLAN, niveau: "debutant" }, { estVocal: true }).requete.systeme.length);
+  verifier(Math.max(...longues) < MAX_SYSTEME, `consignes : la plus longue (${Math.max(...longues)} caractères) reste sous la limite du serveur (${MAX_SYSTEME})`);
 }
 
 // ---------------------------------------------------------------- don familial : l'exonération temporaire n'est annoncée que tant qu'elle existe

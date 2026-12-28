@@ -1,0 +1,6 @@
+# Le dépôt ignore tous les .json (sauvegardes personnelles) : seuls les questions, le profil fictif et les fausses réponses sont suivis
+!questions.json
+!profil.json
+!temoins.json
+# Réponses brutes des campagnes
+resultats/

@@ -17,13 +17,15 @@ jobs:
           python-version: '3.12'
       - name: Syntaxe JavaScript
         run: |
-          for f in *.js *.mjs ui/*.js vues/*.js outils/*.mjs; do
+          for f in *.js *.mjs ui/*.js vues/*.js outils/*.mjs eval/*.mjs; do
             node --check "$f"
           done
       - name: Types JSDoc (modules marqués // @ts-check, voir jsconfig.json)
         run: npx -y -p typescript@7.0.2 tsc -p jsconfig.json --noEmit
       - name: Suites JavaScript
         run: node --test test_*.mjs
+      - name: Évaluation de l'assistant (questions et recherche, sans appel d'IA)
+        run: node --test eval/test_eval.mjs
       - name: Syntaxe Python
         run: |
           python3 -m py_compile serveur.py
