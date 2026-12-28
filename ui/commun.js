@@ -340,7 +340,7 @@ const geler = (o) => { for (const v of Object.values(o)) if (v && typeof v === "
 // Champs absents du schéma : conservés tels quels (nettoyés des clés interdites), pour ne perdre aucune donnée.
 export const SCHEMA_PROFIL = geler(objet({
   age: age(), ageSaisiLe: MOIS, salaireNetMensuel: mensuel(), epargneMensuelle: mensuel(), depensesMensuelles: mensuel(), creditsMensuels: mensuel(), loyerMensuel: mensuel(),
-  salaireDans10Ans: mensuel(NUL), plafondPER: capital(NUL), impotGainsPays: nombre(0, 60, NUL), enfants: nombre(0, 15, NUL_ENTIER), avPartEuros: pourcent(),
+  salaireDans10Ans: mensuel(NUL), plafondPER: capital(NUL), impotGainsPays: nombre(0, 60, NUL), enfants: nombre(0, 15, NUL_ENTIER), nombreEnfants: nombre(0, 15, NUL_ENTIER), avPartEuros: pourcent(),
   tmi: choix(["", "0", "11", "30", "41", "45"], NUL),
   statutPro: choix(["", "stable", "precaire", "independant", "etudiant", "retraite"]),
   pays: TEXTE, profilRisque: TEXTE, carriere: TEXTE, rythmeReequilibrage: TEXTE,
@@ -708,6 +708,7 @@ export function incoherencesProfil(p) {
       if (source === "inconnue") ajouter("logement.finCredit", `Indique l'année de fin ou la mensualité : sans elles, le calcul suppose un crédit remboursé en ${DUREE_CREDIT_SUPPOSEE} ans.`);
       if (source === "insuffisante") ajouter("logement.finCredit", `Avec cette mensualité et ce taux, le crédit ne se rembourse pas : vérifie-les ou indique l'année de fin. En attendant, le calcul suppose ${DUREE_CREDIT_SUPPOSEE} ans.`);
     }
+    if (p.nombreEnfants != null && p.nombreEnfants !== "" && num(p.nombreEnfants) < num(p.enfants)) ajouter("nombreEnfants", "C'est moins que tes enfants à charge : normal si certains sont ceux de ton conjoint, sinon corrige l'un des deux.");
     // Âges
     const age = num(p.age), R = estObjet(p.retraite) ? p.retraite : {}, F = estObjet(p.futur) ? p.futur : {}, PL = estObjet(p.projetLocatif) ? p.projetLocatif : {};
     if (R.ageDepart != null && R.ageDepart !== "" && num(R.ageDepart) < age && p.statutPro !== "retraite") ajouter("retraite.ageDepart", `Cet âge est déjà passé : indique un âge d'arrêt d'au moins ${age} ans.`);

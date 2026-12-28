@@ -50,6 +50,13 @@ export function alerteMillesime(millesime = MILLESIME, date = new Date()) {
 // Parts pour enfants à charge : 0,5 pour chacun des deux premiers, 1 à partir du troisième
 /** @param {unknown} n @returns {number} */
 export const partsEnfants = (n) => { const k = Math.max(0, Math.round(Number(n) || 0)); return Math.min(k, 2) * 0.5 + Math.max(0, k - 2); };
+// Enfants en tout, même adultes et partis du foyer : héritiers (succession.js) et +10 % de retraite à partir de trois (pension.js).
+// Non saisi : les enfants à charge. Les parts d'impôt, elles, ne comptent que les enfants à charge (`enfants`).
+/** @param {{ enfants?: number | null, nombreEnfants?: number | string | null }} profil @returns {number} */
+export const nombreEnfants = (profil) => {
+  const saisi = profil.nombreEnfants;
+  return Math.max(0, Math.round(Number(saisi == null || saisi === "" ? profil.enfants : saisi) || 0));
+};
 export const PLAFOND_DEMI_PART = FISCALITE.ir.plafondDemiPart; // avantage maximal par demi-part pour enfant
 
 // Impôt annuel d'un foyer à partir de son revenu imposable (après l'abattement de 10 %).

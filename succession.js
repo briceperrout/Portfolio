@@ -25,7 +25,7 @@
 // }
 // Toutes les fonctions sont déterministes et ne mutent jamais leurs arguments.
 // =====================================================================
-import { DMTG, AV_DECES, BAREME_USUFRUIT, PRELEVEMENTS, revenusImposablesConjoints, impotSelonStatut } from "./fiscal.js";
+import { DMTG, AV_DECES, BAREME_USUFRUIT, PRELEVEMENTS, revenusImposablesConjoints, impotSelonStatut, nombreEnfants } from "./fiscal.js";
 
 /** @typedef {import("./types").Profil} Profil */
 /** @typedef {import("./types").Bareme} Bareme */
@@ -568,7 +568,7 @@ export function entreeDepuisProfil(profil, annee = 2026) {
     situation,
     regime,
     ageConjoint: foyerActif ? Number(p.conjoint?.age) || 0 : 0,
-    enfants: Math.max(0, Math.round(Number(p.enfants) || 0)),
+    enfants: nombreEnfants(p),
     enfantsNonCommuns: Math.max(0, Math.round(Number(s.enfantsNonCommuns) || 0)),
     optionConjoint: s.optionConjoint || "auto",
     donationDernierVivant: !!s.donationDernierVivant,
@@ -692,7 +692,7 @@ export function reserveAVTransmissible(profil) {
   const clause = p.succession?.clauseAV === "enfants" ? "enfants" : "conjoint_puis_enfants";
   if (clause === "conjoint_puis_enfants" && (situation === "mariage" || situation === "pacs")) return 0;
   if (clause === "conjoint_puis_enfants" && situation === "concubin") return AV_DECES.ABATTEMENT_990I;
-  return AV_DECES.ABATTEMENT_990I * Math.max(1, Math.round(Number(p.enfants) || 0));
+  return AV_DECES.ABATTEMENT_990I * Math.max(1, nombreEnfants(p));
 }
 
 // ==== Droits de succession sur le registre final d'une décumulation ===

@@ -117,7 +117,10 @@ export interface Profil {
   salaireDans10Ans?: number | null;
   plafondPER?: number | null;
   impotGainsPays?: number | null;
+  /** Enfants à charge (parts d'impôt). */
   enfants?: number | null;
+  /** Enfants en tout, même adultes (succession, +10 % de retraite) ; vide : les enfants à charge. */
+  nombreEnfants?: number | null;
   avPartEuros?: number;
   /** Tranche marginale saisie ("" = non renseignée). */
   tmi?: "" | "0" | "11" | "30" | "41" | "45" | number | null;

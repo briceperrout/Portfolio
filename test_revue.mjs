@@ -6,11 +6,11 @@ import { PLAN } from "./plan.js";
 import { ventesFaites, analyser, comptesBloques, eur, mouvementsDuMois, normaliserFoyer, reequilibrage, achatResidence, repartirEnEnveloppes, tauxGains } from "./moteur.js";
 import { evaluerRetraite, contexteRetraite, parametresRetraite, projeterCentral, impotsReequilibrage } from "./projection.js";
 import { pensionAutomatique, planifierRetraits, estimerPension, pensionConjointNette } from "./pension.js";
-import { simulerSuccession } from "./succession.js";
-import { FISCALITE, PFU, TAUX_LIVRETS, enTaux, decomposerSalaire, foyerFiscal, impotBareme, pensionsApresImpot, revenuImposablePension } from "./fiscal.js";
+import { entreeDepuisProfil, reserveAVTransmissible, simulerSuccession } from "./succession.js";
+import { FISCALITE, PFU, TAUX_LIVRETS, enTaux, decomposerSalaire, foyerFiscal, nombreEnfants, impotBareme, pensionsApresImpot, revenuImposablePension } from "./fiscal.js";
 import { CLE_SUPPRESSIONS, appliquerInstantane, daterSuivi, fusionnerInstantanes } from "./sync.js";
 import { FICHES } from "./fiches.js";
-import { PROFIL_VIDE, TYPES_EV, lireMois, lireSuivi, validerProfil, vieillirProfil, validerPlan, mettreDeCoteIllisibles } from "./ui/commun.js";
+import { PROFIL_VIDE, TYPES_EV, incoherencesProfil, lireMois, lireSuivi, validerProfil, vieillirProfil, validerPlan, mettreDeCoteIllisibles } from "./ui/commun.js";
 import { capitalRestantLogement, dureeCredit } from "./locatif.js";
 import { mensualitesConsoAn } from "./credits.js";
 
@@ -474,4 +474,22 @@ test("mois : chaque champ de mois porte la garde de saisie (data-mois) et un exe
     const L = readFileSync(new URL(f, import.meta.url), "utf8").match(/<input[^>]*type="month"[^>]*>|nd\("input", \{ type: "month"[^}]*\}/g) ?? [];
     assert.ok(L.length > 0, f); for (const x of L) assert.ok(/data-mois/.test(x) && /placeholder/.test(x), `${f} : ${x}`);
   }
+});
+
+// ---------------------------------------------------------------- enfants : à charge (impôt) ou en tout (succession, retraite)
+test("enfants : partis du foyer, ils héritent et comptent pour la retraite, sans donner de part d'impôt", () => {
+  const p = profil({ age: 60, salaireNetMensuel: 3000, enfants: 0, nombreEnfants: 3, placements: { livretA: 20000, cto: 600000 } }), sans = { ...p, nombreEnfants: null };
+  assert.equal(entreeDepuisProfil(p).enfants, 3); assert.equal(entreeDepuisProfil(sans).enfants, 0);
+  assert.equal(reserveAVTransmissible(p), 3 * 152500);
+  assert.equal(foyerFiscal(p).parts, 1);
+  const est = (q) => estimerPension(PLAN, q, { ageArret: 64 }).demande.net;
+  proche(est(p) / est(sans), 1.1, 0.001, "+10 % pour trois enfants");
+});
+test("enfants : sans nombre total saisi, ce sont les enfants à charge, comme avant", () => {
+  for (const vide of [undefined, null, ""]) assert.equal(nombreEnfants({ enfants: 2, nombreEnfants: vide }), 2);
+  assert.equal(nombreEnfants({ enfants: 2, nombreEnfants: 0 }), 0, "zéro saisi est une réponse (enfants du conjoint)"); assert.equal(nombreEnfants({}), 0);
+});
+test("enfants : moins d'enfants en tout que d'enfants à charge est signalé, sans rien changer", () => {
+  const signale = (o) => incoherencesProfil(profil(o)).some((i) => i.chemin === "nombreEnfants");
+  assert.ok(signale({ enfants: 3, nombreEnfants: 1 })); assert.ok(!signale({ enfants: 1, nombreEnfants: 3 })); assert.ok(!signale({ enfants: 3, nombreEnfants: null }));
 });

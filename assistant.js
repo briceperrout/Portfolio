@@ -31,7 +31,7 @@ import { FICHES, VERIFIE_LE } from "./fiches.js";
 import { LEXIQUE, lierTermes } from "./lexique.js";
 import { eur, pct, endettementBancaire, seuilAchatBitcoin, recordBitcoinPerime, revenuImposableDe } from "./moteur.js";
 import { echapper } from "./utilitaires.js";
-import { MILLESIME, tauxMarginalEffectif, PRELEVEMENTS, PFU, TAUX_PEL, TAUX_AV_8ANS, OR_PHYSIQUE, ABATTEMENT_AV, SEUIL_PRIMES_AV, enTaux } from "./fiscal.js";
+import { MILLESIME, nombreEnfants, tauxMarginalEffectif, PRELEVEMENTS, PFU, TAUX_PEL, TAUX_AV_8ANS, OR_PHYSIQUE, ABATTEMENT_AV, SEUIL_PRIMES_AV, enTaux } from "./fiscal.js";
 import { tauxEffectifs, consoliderEtrangers, expositionChange } from "./devises.js";
 import { texteAuNiveau } from "./niveaux.js";
 import { anonymiser } from "./anonymisation.js";
@@ -263,7 +263,7 @@ export function resumerProfilPourLLM(ctx) {
   const cap = Number(res?.capital) || 0;
   const pl = P.placements ?? {};
   const couple = !!P.couple || !!P.foyer?.actif;
-  L.push(`- Âge : ${P.agePrincipal ?? P.age} ans. Foyer : ${couple ? `en couple (${P.marie === false ? "concubinage" : "marié ou pacsé"})` : "seul"}. Enfants à charge : ${Number(P.enfants) || 0}${!couple && P.parentIsole && Number(P.enfants) > 0 ? " (parent isolé)" : ""}. Propriétaire de sa résidence principale : ${P.proprietaire ? "oui" : "non"}.`);
+  L.push(`- Âge : ${P.agePrincipal ?? P.age} ans. Foyer : ${couple ? `en couple (${P.marie === false ? "concubinage" : "marié ou pacsé"})` : "seul"}. Enfants à charge : ${Number(P.enfants) || 0}${!couple && P.parentIsole && Number(P.enfants) > 0 ? " (parent isolé)" : ""}. Enfants en tout, même adultes : ${nombreEnfants(P)}. Propriétaire de sa résidence principale : ${P.proprietaire ? "oui" : "non"}.`);
   L.push(`- Pays de résidence fiscale : ${P.pays || "FR"}. Statut professionnel : ${P.statutPro || "non précisé"}. Profil de risque : ${P.profilRisque || "par défaut"}. Tranche marginale d'impôt : ${P.tmi === "" || P.tmi == null ? "inconnue" : `${P.tmi} %${P.tmiEstimee ? " (estimée)" : ""}`}.`);
   const FT = revenuImposableDe(P);
   if (FT) L.push(`- Taux marginal effectif (décote et quotient familial compris) : ${fr(tauxMarginalEffectif(FT.revenu, FT.parts, FT.partsBase, 100, FT.isole), 0)} %.`);

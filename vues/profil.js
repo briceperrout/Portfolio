@@ -10,7 +10,7 @@ import { FICHES as CONTENU_FICHES } from "../fiches.js";
 import { LEXIQUE } from "../lexique.js";
 import { DEPARTEMENTS, chargerPrix, chargerDepartement, departementCharge, departementDe, prixCharges, estimer, estimerLoyer, libelleCommune, chercherCommunes, codeCommune } from "../immobilier.js";
 import { estimerPension, pensionAutomatique, pensionConjointNette, ageEnTexte } from "../pension.js";
-import { decomposerSalaire, foyerFiscal, impotBareme, tauxMarginalEffectif, BAREME, PLAFONDS, PLUS_VALUES_IMMO, LOCATIF, TAUX_LIVRETS, PRELEVEMENTS, enTaux } from "../fiscal.js";
+import { decomposerSalaire, foyerFiscal, nombreEnfants, impotBareme, tauxMarginalEffectif, BAREME, PLAFONDS, PLUS_VALUES_IMMO, LOCATIF, TAUX_LIVRETS, PRELEVEMENTS, enTaux } from "../fiscal.js";
 import { plafondPEREstime, revenuImposableDe, economieInteressement, lepEstime, simulerIndependant, releveDepuisImport } from "../moteur.js";
 import { TYPES_CREDIT, creditsDuProfil, mensualitesConso, prioriserCredits, arbitrerRemboursement } from "../credits.js";
 import { $, moisDe, lireMois, ouvrirPli, poserCle, suivrePlis, lire, ecrire, memo, etat, echapper, cle, verifierNombre, verifierChamp, bornesDuChemin, incoherencesProfil, marquerChamp, BORNES_PROFIL, equilibrerBudget, saisisInitiaux } from "../ui/commun.js";
@@ -869,6 +869,7 @@ function majVisibiliteProfil() {
   }
   if (chezSoi && p.projetRP?.actif && L.vendrePourAchat) $("#note-logement").textContent += " Au moment du nouvel achat, ce logement est revendu : sa valeur nette du crédit restant rejoint l'apport.";
   planifierEndettement(p);
+  $("#p-nombre-enfants").placeholder = String(Number(p.enfants) || 0); // vide : les enfants à charge
   $("#ligne-parent-isole").hidden = !!p.foyer?.actif || !(Number(p.enfants) >= 1);
   $("#bloc-conjoint").hidden = !p.foyer?.actif || (p.foyer.statut === "concubin" && p.foyer.vue === "moi");
   { const n = $("#note-pl-pea"), couple = !$("#bloc-conjoint").hidden; // un seul champ pour le couple : le solde des deux PEA
@@ -1001,7 +1002,7 @@ export function majClesProfil() {
   o("impots", p.tmi !== "" && p.tmi != null ? `Tranche à ${p.tmi} %` : "Tranche à indiquer");
   const A = p.abondement ?? {};
   o("employeur", A.actif ? (A.taux > 0 ? `Abondement de ${A.taux} %` : "Épargne salariale activée") : A.acces === "non" ? "Pas d'épargne salariale" : "À vérifier");
-  o("foyer", [p.foyer?.actif ? "En couple" : "Seul(e)", p.enfants > 0 ? pluriel(Number(p.enfants), "enfant") : "", !p.foyer?.actif && p.enfants > 0 && p.parentIsole ? "parent isolé" : ""].filter(Boolean).join(", "));
+  o("foyer", [p.foyer?.actif ? "En couple" : "Seul(e)", nombreEnfants(p) > 0 ? pluriel(nombreEnfants(p), "enfant") : "", !p.foyer?.actif && p.enfants > 0 && p.parentIsole ? "parent isolé" : ""].filter(Boolean).join(", "));
   o("futur", p.futur?.actif ? `Activée : à ${p.futur.age} ans` : "Désactivée");
   const etranger = consoliderEtrangers(p, tauxEffectifs(p, etat.tauxDuJour).taux).totalEUR;
   o("etranger", etranger > 0 ? eur(etranger) : "Aucun compte");
