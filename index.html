@@ -17,6 +17,53 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Patrimoine">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<!-- Tous les modules du démarrage, demandés d'un coup au lieu d'un niveau d'import après l'autre (liste vérifiée par test_revue.mjs) -->
+<link rel="modulepreload" href="ui/secours.js">
+<link rel="modulepreload" href="app.js">
+<link rel="modulepreload" href="plan.js">
+<link rel="modulepreload" href="fiscal.js">
+<link rel="modulepreload" href="fiscalite/2026.js">
+<link rel="modulepreload" href="devises.js">
+<link rel="modulepreload" href="utilitaires.js">
+<link rel="modulepreload" href="moteur.js">
+<link rel="modulepreload" href="alternatifs.js">
+<link rel="modulepreload" href="locatif.js">
+<link rel="modulepreload" href="achat.js">
+<link rel="modulepreload" href="credits.js">
+<link rel="modulepreload" href="projection.js">
+<link rel="modulepreload" href="pension.js">
+<link rel="modulepreload" href="succession.js">
+<link rel="modulepreload" href="calendrier.js">
+<link rel="modulepreload" href="alertes.js">
+<link rel="modulepreload" href="recap.js">
+<link rel="modulepreload" href="niveaux.js">
+<link rel="modulepreload" href="fiches.js">
+<link rel="modulepreload" href="lexique.js">
+<link rel="modulepreload" href="assistant.js">
+<link rel="modulepreload" href="anonymisation.js">
+<link rel="modulepreload" href="discretion.js">
+<link rel="modulepreload" href="ui/commun.js">
+<link rel="modulepreload" href="ui/saisie.js">
+<link rel="modulepreload" href="ui/donnees.js">
+<link rel="modulepreload" href="ui/proches.js">
+<link rel="modulepreload" href="vues/suivi.js">
+<link rel="modulepreload" href="vues/profil.js">
+<link rel="modulepreload" href="immobilier.js">
+<link rel="modulepreload" href="ui/decouverte.js">
+<link rel="modulepreload" href="ui/import-releve.js">
+<link rel="modulepreload" href="vues/trajectoire.js">
+<link rel="modulepreload" href="historique.js">
+<link rel="modulepreload" href="evolution-fiscale.js">
+<link rel="modulepreload" href="vues/projection-commune.js">
+<link rel="modulepreload" href="ui/calcul.js">
+<link rel="modulepreload" href="vues/retraite.js">
+<link rel="modulepreload" href="sync.js">
+<link rel="modulepreload" href="ui/synchro.js">
+<link rel="modulepreload" href="vues/transmission.js">
+<link rel="modulepreload" href="vues/fiches.js">
+<link rel="modulepreload" href="entreprises.js">
+<link rel="modulepreload" href="vues/accueil.js">
+<link rel="modulepreload" href="vues/mon-plan.js">
 <link rel="preload" href="vendor/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="vendor/fonts/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <style>
@@ -127,6 +174,8 @@ nav.onglets a:focus-visible, button:focus-visible, input:focus-visible, select:f
 .liste-priorite-credits { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
 .res-arbitrage-credit { display: grid; gap: 6px; margin-top: 8px; }
 .res-arbitrage-credit .verdict-credit { font-weight: 600; }
+.champ:has(input[type="month"]) { grid-template-columns: minmax(0, 1fr) 150px; }
+.champ input[type="month"] { min-width: 0; width: 100%; box-sizing: border-box; }
 .champ input[readonly] { color: var(--muted); cursor: default; }
 .champs .ligne-pd { display: grid; gap: 4px; }
 .ligne-pd button.lien { justify-self: start; padding-left: 0; color: var(--accent); text-decoration: underline; }
@@ -838,7 +887,7 @@ details.methode { margin-top: 10px; }
   header.top.ouvert .tiroir { display: flex; gap: 12px; position: fixed; inset: auto 0 calc(61px + env(safe-area-inset-bottom)) 0; z-index: 44; max-height: calc(100vh - 120px); overflow-y: auto; background: var(--surface); border-radius: 16px 16px 0 0; border-top: 1px solid var(--line); padding: 16px 20px; }
   header.top.ouvert::before { content: ""; position: fixed; inset: 0; z-index: 43; background: rgba(0, 0, 0, 0.4); }
   html.tiroir-ouvert { overflow: hidden; }
-  button.principal, a.bouton { min-height: 44px; } a.bouton { display: inline-flex; align-items: center; gap: 0.35em; box-sizing: border-box; }
+  button.principal, a.bouton { min-height: 44px; } a.bouton { display: inline-flex; align-items: center; gap: 0.35em; box-sizing: border-box; max-width: 100%; white-space: normal; }
   .tiroir-titre { display: block; margin: 0; font: 700 var(--t-xl)/1.2 var(--font-display); }
   header.top nav.onglets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; border: 0; overflow: visible; -webkit-mask-image: none; mask-image: none; }
   nav.onglets a { min-height: 48px; display: flex; align-items: center; padding: 0 12px; margin: 0; border: 1px solid var(--line); border-radius: var(--r); color: var(--fg); white-space: normal; }
@@ -920,6 +969,13 @@ details.methode { margin-top: 10px; }
     <span>Nouvelle version disponible.</span>
     <button type="button" class="principal" id="bandeau-maj-recharger">Recharger</button>
   </div>
+
+  <!-- Ancienne adresse du site (app.js) : les données y restent, à exporter puis importer sur la nouvelle -->
+  <div class="bandeau-scenario" id="bandeau-adresse" role="status" hidden>
+    <span>Le site a une nouvelle adresse : <a id="lien-adresse">plan-patrimoine.pages.dev</a>. Tes données restent dans ce navigateur, à cette adresse-ci : télécharge-les (profil par profil), puis importe le fichier là-bas, dans « Mon profil ».</span>
+    <button type="button" class="principal" id="btn-adresse-export">Télécharger mes données</button>
+  </div>
+  <p class="sr" id="annonce-vue" role="status" aria-live="polite"></p>
 
   <!-- Profil mal formé (stockage, import, synchro, lien) : champs corrigés par validerProfil, détail repliable (rempli par app.js) -->
   <div class="bandeau-scenario" id="bandeau-corrections" role="status" aria-live="polite" hidden></div>

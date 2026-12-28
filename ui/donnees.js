@@ -12,7 +12,7 @@ let importEnAttente = null;
 function versionImport(data) { return Number.isInteger(data?.format) ? { version: data.format } : {}; }
 /** Date du dernier export de ce profil, sous les boutons de « Tes données ». */
 export function rendreEtatSauvegarde() {
-  const el = $("#etat-sauvegarde"), s = etat.partage || etat.db ? null : suivreSauvegarde();
+  const el = $("#etat-sauvegarde"), s = etat.partage ? null : suivreSauvegarde();
   el.hidden = !s;
   if (s) el.textContent = s.derniere ? `Dernière sauvegarde de ce profil : ${new Date(s.derniere).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}.` : "Ce profil n'a encore jamais été sauvegardé dans un fichier.";
 }
@@ -30,7 +30,7 @@ export async function exporterDonnees() {
     confirmer("Sauvegarde téléchargée");
     if (!etat.partage && !etat.simulation) { noterSauvegarde(d); rendreEtatSauvegarde(); rafraichirAlertes(); }
     return null;
-  } catch (e) { return ($("#msg-donnees").textContent = e?.code === "dismissed" || e?.code === "declined" ? "Export annulé." : `Export impossible (${e?.code ?? e?.message ?? "erreur"}).`); }
+  } catch (e) { return ($("#msg-donnees").textContent = `Export impossible (${e?.code ?? e?.message ?? "erreur"}).`); }
 }
 // Suivi d'un fichier importé : un objet dont les relevés, s'il y en a, forment un tableau d'objets datés d'un mois lisible ; sinon il est ignoré
 function suiviImportable(suivi) {
@@ -38,7 +38,7 @@ function suiviImportable(suivi) {
   return objet(suivi) && (suivi.releves === undefined || (Array.isArray(suivi.releves) && suivi.releves.every((r) => objet(r) && lireMois(r.date) !== null)));
 }
 // Plan personnalisé d'un fichier importé, ou null (fichier ancien, plan par défaut, plan illisible)
-const planImportable = (data) => { const p = data?.plan?.plan; return p && typeof p === "object" && !Array.isArray(p) && !etat.db ? p : null; };
+const planImportable = (data) => { const p = data?.plan?.plan; return p && typeof p === "object" && !Array.isArray(p) ? p : null; };
 export function monterDonnees() {
   $("#btn-export-json").addEventListener("click", () => exporterDonnees());
   $("#btn-import-json").addEventListener("click", () => $("#fichier-import").click());

@@ -251,7 +251,6 @@ export function rendreMonPlan() {
     return `<section class="panneau groupe${g.special === "paliers" ? " large" : ""}">${ouvrirPli(`plan-${g.id}`, g.titre, echapper(cleGroupe(g, plan)), "h2")}<p class="aide">${g.aide}</p>${corps}${champs ? `<div class="champs" ${corps ? 'style="margin-top:14px"' : ""}>${champs}</div>` : ""}</details></section>`;
   }).join("");
   $("#reglages").innerHTML = html;
-  appliquerDroitsPlan();
   majBoutonPlis();
 }
 function cleGroupe(g, plan) { try { return g.cle(plan); } catch { return "À vérifier"; } } // plan partiel : la section reste ouvrable
@@ -261,20 +260,6 @@ function majClesPlan() {
 }
 const plisPlan = () => [...document.querySelectorAll("#reglages details.pli")];
 function majBoutonPlis() { $("#btn-deplier-plan").textContent = plisPlan().every((d) => d.open) ? "Tout replier" : "Tout déplier"; }
-
-// Lecture seule pour les proches : ils voient le plan sans pouvoir le modifier
-export function appliquerDroitsPlan() {
-  const lecture = !etat.auteur;
-  $("#lien-plan").textContent = lecture ? "Le plan" : "Mon plan";
-  $("#btn-enregistrer").hidden = lecture || !etat.peutEnregistrer && !!window.claude;
-  $("#btn-annuler").hidden = lecture;
-  $("#zone-defaut").hidden = lecture;
-  document.querySelectorAll("#reglages input, #reglages select, #reglages button").forEach((el) => { el.disabled = lecture; });
-  if (lecture) {
-    if (modifie()) { etat.brouillon = clone(etat.reference); }
-    $("#info-droits").textContent = "Plan de l'auteur, en lecture seule. Pour essayer un autre niveau de risque, choisis un « Profil de risque » dans « Mon profil ».";
-  }
-}
 
 export function apresChangementPlan() { rendreChoixEtablissements(); rendreChoixProfil(); rendreStatut(); rendreResultats(); planifierTrajectoire(); }
 
@@ -288,7 +273,6 @@ export function monterMonPlan() {
   $("#btn-deplier-plan").addEventListener("click", () => { const L = plisPlan(), ouvrir = L.some((d) => !d.open); for (const d of L) d.open = ouvrir; majBoutonPlis(); });
   for (const type of ["input", "change", "focusout"]) $("#reglages").addEventListener(type, () => setTimeout(majClesPlan)); // après la vérification du champ
   $("#reglages").addEventListener("input", (e) => {
-    if (!etat.auteur) return;
     const el = e.target; const plan = etat.brouillon;
     let brut = null;
     if (el.type === "number") { // hors bornes ou illisible : rien n'est écrit dans le plan, message sous le champ
@@ -308,7 +292,6 @@ export function monterMonPlan() {
     apresChangementPlan();
   });
   $("#reglages").addEventListener("click", (e) => {
-    if (!etat.auteur) return;
     const plan = etat.brouillon; const t = e.target;
     if (t.id === "ajout-palier") {
       const der = plan.paliers[plan.paliers.length - 1];
@@ -324,34 +307,28 @@ export function monterMonPlan() {
 
   // Boutons
   $("#btn-annuler").addEventListener("click", () => {
-    if (!etat.auteur) return; etat.brouillon = clone(etat.reference); rendreMonPlan(); apresChangementPlan(); });
+    etat.brouillon = clone(etat.reference); rendreMonPlan(); apresChangementPlan(); });
 
   $("#zone-defaut").addEventListener("click", (e) => {
     if (e.target.id === "btn-defaut") {
       $("#zone-defaut").innerHTML = `<span class="small">Remplacer tous les réglages par ceux du fichier plan.js ?</span>
         <button type="button" id="defaut-oui">Oui, remplacer</button> <button type="button" class="lien" id="defaut-non">Non</button>`;
-    } else if (e.target.id === "defaut-oui" && etat.auteur) {
+    } else if (e.target.id === "defaut-oui") {
       etat.brouillon = clone(PLAN); zoneDefautInitiale(); rendreMonPlan(); apresChangementPlan();
     } else if (e.target.id === "defaut-non") zoneDefautInitiale();
   });
 
   $("#btn-enregistrer").addEventListener("click", async () => {
-    if (!etat.auteur) return;
     const bouton = $("#btn-enregistrer");
     bouton.disabled = true; bouton.textContent = "Enregistrement…";
     const majLe = new Date().toISOString();
     try {
-      if (etat.db) {
-        await etat.db.doc("plan/actuel").set({ plan: clone(etat.brouillon), majLe });
-        etat.source = "partage";
-      } else {
-        // Plan identique à celui du site : rien de personnel à garder, il suivra ses mises à jour (null daté : le retour se propage aux autres appareils)
-        const parDefaut = JSON.stringify(etat.brouillon) === JSON.stringify(PLAN);
-        if (!memo.set("planLocal", { plan: parDefaut ? null : etat.brouillon, majLe })) throw { code: "stockage du navigateur plein ou bloqué" };
-        etat.source = parDefaut ? "defaut" : "local";
-      }
+      // Plan identique à celui du site : rien de personnel à garder, il suivra ses mises à jour (null daté : le retour se propage aux autres appareils)
+      const parDefaut = JSON.stringify(etat.brouillon) === JSON.stringify(PLAN);
+      if (!memo.set("planLocal", { plan: parDefaut ? null : etat.brouillon, majLe })) throw { code: "stockage du navigateur plein ou bloqué" };
+      etat.source = parDefaut ? "defaut" : "local";
       etat.reference = clone(etat.brouillon); etat.majLe = majLe;
-      $("#info-droits").textContent = etat.db ? "Enregistré. Tes proches voient ce plan." : "Enregistré dans ce navigateur.";
+      $("#info-droits").textContent = "Enregistré dans ce navigateur.";
       confirmer("Plan enregistré");
     } catch (err) {
       $("#info-droits").textContent = `Échec de l'enregistrement (${err?.code ?? err?.message ?? "erreur"}). Tes modifications sont toujours là, réessaie dans un instant.`;

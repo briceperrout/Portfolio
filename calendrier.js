@@ -116,6 +116,28 @@ export function echeancesGenerales(plan) {
   return ev;
 }
 
+/** Export iCalendar (.ics), ouvert directement par Calendrier (iPhone, Mac), Google Agenda et Outlook. Un même événement garde son identifiant : le réimporter ne le double pas. */
+export function versICS(evenements, maintenant = new Date()) {
+  const deux = (n) => String(n).padStart(2, "0"), jour = (d) => `${d.getFullYear()}${deux(d.getMonth() + 1)}${deux(d.getDate())}`;
+  const texte = (s) => String(s).replace(/[\\;,]/g, "\\$&").replace(/\r?\n/g, "\\n");
+  // Une ligne fait 75 octets au plus : la suite commence par une espace
+  const plier = (ligne) => {
+    const morceaux = []; let courant = "", taille = 0;
+    for (const c of ligne) { const n = new TextEncoder().encode(c).length; if (taille + n > 75) { morceaux.push(courant); courant = " "; taille = 1; } courant += c; taille += n; }
+    return [...morceaux, courant].join("\r\n");
+  };
+  const identifiant = (s) => { let h = 0; for (const c of s) h = (Math.imul(h, 31) + (c.codePointAt(0) ?? 0)) >>> 0; return h.toString(36); };
+  const horodatage = maintenant.toISOString().replace(/[-:]|\.\d+/g, "");
+  const lignes = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Plan Patrimoine//Echeances//FR", "CALSCALE:GREGORIAN"];
+  for (const e of evenements) {
+    const debut = e.jourPrecis ? e.date : debutMois(e.date), titre = e.qui ? `${e.titre} · ${e.qui}` : e.titre;
+    lignes.push("BEGIN:VEVENT", `UID:${jour(debut)}-${identifiant(titre)}@plan-patrimoine`, `DTSTAMP:${horodatage}`,
+      `DTSTART;VALUE=DATE:${jour(debut)}`, `DTEND;VALUE=DATE:${jour(new Date(debut.getFullYear(), debut.getMonth(), debut.getDate() + 1))}`,
+      `SUMMARY:${texte(titre)}`, `DESCRIPTION:${texte(e.detail + (e.approx ? " (date approximative)" : ""))}`, "TRANSP:TRANSPARENT", "END:VEVENT");
+  }
+  return [...lignes, "END:VCALENDAR"].map(plier).join("\r\n") + "\r\n";
+}
+
 // Export CSV au format accepté par Google Agenda et Outlook
 export function versCSV(evenements) {
   // Une cellule qui commence par = + - @ serait lue comme une formule par un tableur : précédée d'une apostrophe

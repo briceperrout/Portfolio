@@ -23,7 +23,7 @@ import { monterDonnees, exporterDonnees, rendreEtatSauvegarde } from "./ui/donne
 import { donneesBrutes } from "./ui/secours.js";
 import { monterSynchro, demarrerSynchro } from "./ui/synchro.js";
 import { monterDecouverte, profilEstVierge, ouvrirDecouverte, exempleAffiche } from "./ui/decouverte.js";
-import { monterProches, profilModifie, chargerDansFormulaire, planifierSauvegardeProfil, sauverProfilCourant, rendreEtatProfil, rendreProches, brancherProches, nouvelId, profilDeFiche } from "./ui/proches.js";
+import { monterProches, profilModifie, chargerDansFormulaire, planifierSauvegardeProfil, sauverProfilCourant, rendreEtatProfil, rendreProches, chargerLocal, nouvelId, profilDeFiche } from "./ui/proches.js";
 import { planifierResultatProfil, ouvrirResultatProfil, majClesProfil, plisProfilAuNiveau, monterProfil, rendreChampsPlacements, rendreArbitrageCredit, rendreScpi, blocExpositionChange, remplirProfil, apresSaisieProfil, majAideRetraite0, rendreEquilibre } from "./vues/profil.js";
 import { rendreTransmission, monterTransmission } from "./vues/transmission.js";
 import { rendreSuivi, monterSuivi, suiviCourant, ouvrirSuivi } from "./vues/suivi.js";
@@ -31,7 +31,7 @@ import { rendreFiches, rendreEpargneIdeale, monterFiches } from "./vues/fiches.j
 import { rendreTrajectoire, planifierTrajectoire, monterTrajectoire } from "./vues/trajectoire.js";
 import { rendreAccueil, monterAccueil } from "./vues/accueil.js";
 import { rendreRetraite, monterRetraite } from "./vues/retraite.js";
-import { rendreMonPlan, monterMonPlan, appliquerDroitsPlan, apresChangementPlan } from "./vues/mon-plan.js";
+import { rendreMonPlan, monterMonPlan, apresChangementPlan } from "./vues/mon-plan.js";
 
 // ---------------------------------------------------------------- outils
 
@@ -131,15 +131,9 @@ Object.assign(etat, {
   simulation: null,                       // { base } pendant une simulation What-If (non enregistrée)
   reference: clone(PLAN),     // dernier plan enregistré (ou défaut)
   brouillon: clone(PLAN),     // plan en cours d'édition, appliqué en direct
-  source: "defaut",           // defaut | partage | local
+  source: "defaut",           // defaut | local
   majLe: null,
   profil: PROFIL_INITIAL.profil,
-  db: null,
-  peutEnregistrer: false,
-  // Seul l'auteur (droit de modifier la page) peut changer le plan. Hors de
-  // claude.ai (aperçu local), pas de droits à vérifier.
-  auteur: !window.claude,
-  chargement: true,
   tauxDuJour: null,           // taux de change du jour (BCE) : rempli plus tard, jamais enregistré ; sinon taux de référence de devises.js
 });
 export function modifie() { return JSON.stringify(etat.brouillon) !== JSON.stringify(etat.reference); }
@@ -256,10 +250,9 @@ export function rendreStatut() {
   const el = $("#statut");
   el.classList.toggle("sale", modifie());
   if (modifie()) el.textContent = "Modifications non enregistrées";
-  else if (etat.source === "partage") el.textContent = `Plan enregistré le ${new Date(etat.majLe).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}`;
   else if (etat.source === "local") el.textContent = "Plan enregistré dans ce navigateur";
-  else el.textContent = etat.chargement ? "Chargement du plan…" : "Plan par défaut";
-  $("#btn-enregistrer").disabled = !modifie() || !etat.peutEnregistrer;
+  else el.textContent = "Plan par défaut";
+  $("#btn-enregistrer").disabled = !modifie();
   $("#btn-annuler").disabled = !modifie();
 }
 
@@ -759,7 +752,6 @@ $("#resultats").addEventListener("change", (e) => {
 
 // Téléchargement unique : API « downloads » de l'hôte si elle existe, sinon Blob + <a download> (localhost, Cloudflare Pages)
 export async function telechargerFichier(fichier, blob) {
-  if (etat.downloads) { await etat.downloads.save({ filename: fichier, data: blob }); return; }
   const a = document.createElement("a");
   const url = URL.createObjectURL(blob);
   a.href = url; a.download = fichier;
@@ -780,8 +772,7 @@ $("#resultats").addEventListener("click", async (e) => {
     const proj = projeter(plan, profilPourMoteur(), { inclureAchat: true });
     const { suivi } = suiviCourant();
     const echeances = [...echeancesProfil(plan, profilPourMoteur(), { releves: suivi?.releves ?? [] }), ...echeancesGenerales(plan)].sort((a, b) => a.date - b.date);
-    const planDate = etat.source === "partage" && etat.majLe ? new Date(etat.majLe).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : null;
-    const html = genererRecapHTML({ plan, nom, profil: res.profil, res, proj, echeances, fiches: CONTENU_FICHES, planDate, niveau: niveauCourant(), niveauNom: INFOS_NIVEAUX[niveauCourant()].nom, tauxDuJour: etat.tauxDuJour });
+    const html = genererRecapHTML({ plan, nom, profil: res.profil, res, proj, echeances, fiches: CONTENU_FICHES, planDate: etat.source === "local" && etat.majLe ? new Date(etat.majLe).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : null, niveau: niveauCourant(), niveauNom: INFOS_NIVEAUX[niveauCourant()].nom, tauxDuJour: etat.tauxDuJour });
     const d = new Date();
     await telechargerFichier(`plan-action-${slug(nom)}-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}.html`, new Blob([html], { type: "text/html" }));
     confirmer("Récapitulatif téléchargé");
@@ -1242,7 +1233,12 @@ export function rendreVue() {
   }
   for (const a of document.querySelectorAll(".barre-bas a")) { if (a.dataset.vue === vue) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }
   $("#btn-menu").classList.toggle("ici", !document.querySelector('.barre-bas a[aria-current]'));
-  $("#titre-vue").textContent = nomVue(vue, niveauCourant()); // titre de la page sur téléphone, à la place du nom de l'app
+  const nom = nomVue(vue, niveauCourant()), titre = vue === "accueil" ? "Plan Patrimoine" : `${nom} · Plan Patrimoine`;
+  $("#titre-vue").textContent = nom; // titre de la page sur téléphone, à la place du nom de l'app
+  if (document.title !== titre) { // historique et onglets du navigateur ; le changement est aussi dit aux lecteurs d'écran, sauf à l'ouverture
+    document.title = titre;
+    if (avant && avant !== `vue-${vue}`) $("#annonce-vue").textContent = `Page ${nom}`;
+  }
   document.documentElement.dataset.vue = vue;
   if (vue === "accueil") rendreAccueil();
   if (vue === "profil" && avant !== "vue-profil") ouvrirResultatProfil();
@@ -1292,10 +1288,9 @@ function appliquerPlanEnregistre(doc, source) {
 }
 
 /** Plan personnalisé enregistré sur cet appareil, ou null (plan par défaut, plan partagé par son auteur, lien partagé). */
-export const planPersonnel = () => { const l = etat.db || etat.partage ? null : memo.get("planLocal"); return l?.plan ? l : null; };
+export const planPersonnel = () => { const l = etat.partage ? null : memo.get("planLocal"); return l?.plan ? l : null; };
 /** Relit le plan enregistré : après un import ou une synchronisation. Des réglages en cours de modification restent à l'écran. */
 export function rechargerPlan() {
-  if (etat.db) return;
   const local = memo.get("planLocal");
   if (local?.plan) appliquerPlanEnregistre(local, "local");
   else appliquerPlanEnregistre({ plan: clone(PLAN), majLe: null }, "defaut");
@@ -1304,7 +1299,7 @@ export function rechargerPlan() {
 /** Enregistre un plan importé à la place du plan actuel, réglages non enregistrés compris ; false si le navigateur refuse l'écriture. */
 export function remplacerPlan(brut) {
   const { plan, corrections } = validerPlan(brut);
-  if (etat.db || !memo.set("planLocal", { plan, majLe: new Date().toISOString() })) return false;
+  if (!memo.set("planLocal", { plan, majLe: new Date().toISOString() })) return false;
   etat.brouillon = clone(etat.reference); // rien « en cours » : le plan importé prend la place
   rechargerPlan();
   signalerCorrectionsPlan(corrections); // le plan écrit est déjà corrigé : sa relecture n'a plus rien à signaler
@@ -1312,50 +1307,12 @@ export function remplacerPlan(brut) {
 }
 
 async function brancherStockage() {
-  const claude = window.claude;
-  const db = claude?.use ? await claude.use("db") : null;
-  etat.downloads = claude?.use ? await claude.use("downloads") : null;
-  const user = claude?.use ? await claude.use("user") : null;
-  if (!db) {
-    etat.chargement = false;
-    // Sur claude.ai sans base (visiteur non connecté) : lecture seule. En local : tout est permis.
-    etat.auteur = !claude;
-    etat.peutEnregistrer = etat.auteur;
-    const local = memo.get("planLocal");
-    if (local?.plan && etat.auteur) appliquerPlanEnregistre(local, "local");
-    $("#info-droits").textContent = "Enregistrement dans ce navigateur uniquement.";
-    appliquerDroitsPlan();
-    brancherProches(null, null, true);
-    rendreStatut();
-    return;
-  }
-  etat.db = db;
-  const peutEcrire = (await user?.canEdit?.()) ?? false;
-  etat.peutEnregistrer = peutEcrire;
-  etat.auteur = peutEcrire;
-  $("#info-droits").textContent = "Le plan enregistré est celui que voient tes proches.";
-  appliquerDroitsPlan();
-  brancherProches(db, user, peutEcrire);
-
-  const minuteur = setTimeout(() => { etat.chargement = false; $("#info-droits").textContent = "Le plan enregistré n'est pas joignable pour l'instant : le plan par défaut s'affiche."; rendreStatut(); }, 10000);
-  db.doc("plan/actuel").onSnapshot((snap) => {
-    if (!snap.metadata?.fromCache) clearTimeout(minuteur);
-    etat.chargement = false;
-    if (snap.exists && snap.data()?.plan) appliquerPlanEnregistre(snap.data(), "partage");
-    else {
-      // Rien de partagé : reprendre un plan enregistré auparavant dans ce navigateur
-      const local = memo.get("planLocal");
-      if (local?.plan && !modifie() && etat.auteur) {
-        etat.brouillon = validerPlan(local.plan).plan; rendreMonPlan();
-        $("#info-droits").textContent = "Plan retrouvé dans ce navigateur : enregistre-le pour que tes proches le voient.";
-      }
-      apresChangementPlan();
-    }
-  }, (err) => {
-    clearTimeout(minuteur); etat.chargement = false;
-    $("#info-droits").textContent = `Plan enregistré illisible (${err.code}). Le plan par défaut s'affiche.`;
-    rendreStatut();
-  });
+  const local = memo.get("planLocal");
+  if (local?.plan) appliquerPlanEnregistre(local, "local");
+  $("#info-droits").textContent = "Enregistrement dans ce navigateur uniquement.";
+  proches.pret = true;
+  chargerLocal();
+  rendreStatut();
 }
 
 // ---------------------------------------------------------------- scénarios hors enregistrement
@@ -1506,7 +1463,7 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || ["localho
 // Nouvelle version installée pendant qu'un ancien worker contrôle la page : bandeau « Recharger » au lieu d'un remplacement silencieux.
 function surveillerMiseAJour(registration) {
   const bandeau = $("#bandeau-maj");
-  if (!bandeau || !navigator.serviceWorker.controller) return; // premier chargement : rien à mettre à jour
+  if (!bandeau) return;
   const proposer = (worker) => {
     bandeau.hidden = false;
     $("#bandeau-maj-recharger").onclick = () => {
@@ -1515,11 +1472,27 @@ function surveillerMiseAJour(registration) {
       worker.postMessage("passer-a-la-nouvelle-version");
     };
   };
-  if (registration.waiting) proposer(registration.waiting);
+  if (registration.waiting && navigator.serviceWorker.controller) proposer(registration.waiting);
   registration.addEventListener("updatefound", () => {
     const worker = registration.installing;
-    worker?.addEventListener("statechange", () => { if (worker.state === "installed") proposer(worker); });
+    worker?.addEventListener("statechange", () => { if (worker.state === "installed" && navigator.serviceWorker.controller) proposer(worker); }); // sans contrôleur : première installation
   });
+  // Une app installée reste ouverte des jours : le navigateur ne cherche une nouvelle version qu'au chargement de la page
+  let derniere = Date.now();
+  const chercher = () => {
+    if (document.visibilityState !== "visible" || Date.now() - derniere < 3600 * 1000) return;
+    derniere = Date.now();
+    registration.update().catch(() => { /* hors ligne : nouvel essai plus tard */ });
+  };
+  document.addEventListener("visibilitychange", chercher);
+  setInterval(chercher, 15 * 60 * 1000);
+}
+
+// Ancienne adresse (GitHub Pages) : elle reste ouverte, car les données y sont rangées dans le navigateur ; la nouvelle est proposée
+if (location.hostname.endsWith(".github.io")) {
+  $("#lien-adresse").href = "https://plan-patrimoine.pages.dev/";
+  $("#bandeau-adresse").hidden = false;
+  $("#btn-adresse-export").addEventListener("click", () => exporterDonnees());
 }
 
 // Alerte de millésime fiscal : bandeau d'information, masquable ; le masquage est mémorisé par appareil (jamais synchronisé)
@@ -1610,7 +1583,7 @@ function majAlertes(analyse, gele = false) {
     }
     let releves = null, reference = null;
     try { const { suivi, test } = suiviCourant(); if (!test && suivi?.releves?.length) { releves = suivi.releves; reference = suivi.reference ?? null; } } catch { /* sans Suivi : pas de bilan mensuel */ }
-    try { alertesCourantes = detecterAlertes(etat.brouillon, profilPourMoteur(), { analyse, releves, reference, sauvegarde: etat.db || memo.get("sync-config")?.code ? null : suivreSauvegarde() }); alertesProfil = cleProfilCourant(); }
+    try { alertesCourantes = detecterAlertes(etat.brouillon, profilPourMoteur(), { analyse, releves, reference, sauvegarde: memo.get("sync-config")?.code ? null : suivreSauvegarde() }); alertesProfil = cleProfilCourant(); }
     catch (e) { console.warn("Alertes indisponibles", e); alertesCourantes = []; }
     afficherAlertes();
   } catch (e) { console.warn("Alertes : rendu impossible", e); }

@@ -307,8 +307,7 @@ for (const groupe of ["livrets", "assuranceVie", "bourse"]) for (const montant o
   const fin = debut < 0 ? -1 : app.indexOf("\n}\n", debut);
   const corps = debut < 0 ? "" : app.slice(debut, fin);
   const hors = app.slice(0, Math.max(debut, 0)) + app.slice(fin < 0 ? 0 : fin);
-  verifier(debut >= 0 && /etat\.downloads\.save\(/.test(corps), "app.js : telechargerFichier appelle etat.downloads.save");
-  verifier(!/etat\.downloads\.save\(/.test(hors), "app.js : etat.downloads.save n'est appelé que dans telechargerFichier");
+  verifier(debut >= 0 && /createObjectURL\(/.test(corps) && !/createObjectURL\(/.test(hors), "app.js : un fichier ne se télécharge que par telechargerFichier");
   verifier(/OPTIONS_OBSERVATEUR_DISCRET\s*=\s*\{[^}]*attributes:\s*true/.test(app), "app.js : l'observateur du mode discret déclare attributes: true");
   verifier(/import \{[^}]*masquerTexte[^}]*\} from "\.\/discretion\.js"/.test(app), "app.js : importe discretion.js");
 }

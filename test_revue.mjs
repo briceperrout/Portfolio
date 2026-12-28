@@ -2,6 +2,7 @@
 // `node --test test_revue.mjs`, sans dépendance ni réseau.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
 import { PLAN } from "./plan.js";
 import { ecartAgeFoyer, ventesFaites, analyser, comptesBloques, eur, mouvementsDuMois, normaliserFoyer, reequilibrage, achatResidence, repartirEnEnveloppes, tauxGains } from "./moteur.js";
 import { capitalNecessaire, evaluerRetraite, projeter, contexteRetraite, parametresRetraite, projeterCentral, impotsReequilibrage } from "./projection.js";
@@ -469,7 +470,6 @@ test("suivi : les relevés datés « 11/2026 » redeviennent lisibles, à leur p
   const sain = { reference: null, releves: [{ date: "2026-09" }] }; assert.equal(lireSuivi(sain), sain); assert.equal(lireSuivi(null), null);
 });
 test("mois : chaque champ de mois porte la garde de saisie (data-mois) et un exemple d'écriture", async () => {
-  const { readFileSync } = await import("node:fs");
   for (const f of ["index.html", "vues/suivi.js", "vues/profil.js"]) {
     const L = readFileSync(new URL(f, import.meta.url), "utf8").match(/<input[^>]*type="month"[^>]*>|nd\("input", \{ type: "month"[^}]*\}/g) ?? [];
     assert.ok(L.length > 0, f); for (const x of L) assert.ok(/data-mois/.test(x) && /placeholder/.test(x), `${f} : ${x}`);
@@ -611,4 +611,57 @@ test("achat à date fixée : l'échéance se rapproche avec le temps", () => {
   assert.equal(le(2040, 1).profil.projetRP.horizonAnnees, 0, "jamais négatif");
   assert.equal(validerProfil(r.profil).profil.projetRP.horizonAnneesSaisiLe, "2028-12", "date gardée");
   const libre = vieillirProfil({ ...p, projetRP: { ...p.projetRP, imperatif: false } }, new Date(2028, 11, 15)); assert.equal(libre.profil.projetRP.horizonAnnees, 5, "date non fixée : rien ne bouge");
+});
+
+// ---------------------------------------------------------------- publication, vitesse, agenda (points 26 à 33 de la revue)
+const lireFichier = (f) => readFileSync(new URL(f, import.meta.url), "utf8");
+test("agenda : l'export .ics est un calendrier valide, sans doublon à la réimportation", async () => {
+  const { versICS } = await import("./calendrier.js");
+  const ev = [{ date: new Date(2027, 1, 1), titre: "PEA : 5 ans, enfin", detail: `Ligne 1\nLigne; 2 ${"é".repeat(60)}`, approx: true, qui: "Léa" }, { date: new Date(2026, 11, 29), titre: "Dernier jour", detail: "J", jourPrecis: true }];
+  const t = versICS(ev, new Date(Date.UTC(2026, 11, 28, 9, 0, 0)));
+  const plat = t.replace(/\r\n /g, "");
+  assert.ok(t.startsWith("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:") && t.endsWith("END:VCALENDAR\r\n"));
+  assert.ok(t.split("\r\n").every((l) => Buffer.byteLength(l) <= 75), "lignes de 75 octets au plus");
+  assert.ok(!/[^\r]\n/.test(t), "fins de ligne CRLF seulement");
+  assert.match(plat, /SUMMARY:PEA : 5 ans\\, enfin · Léa\r\n/);
+  assert.match(plat, /DTSTART;VALUE=DATE:20270201\r\nDTEND;VALUE=DATE:20270202\r\n/);
+  assert.match(plat, /DTSTART;VALUE=DATE:20261229\r\nDTEND;VALUE=DATE:20261230\r\n/);
+  assert.match(plat, /DESCRIPTION:Ligne 1\\nLigne\\; 2 é+ \(date approximative\)\r\n/);
+  assert.match(plat, /DTSTAMP:20261228T090000Z/);
+  const uid = (x) => x.replace(/\r\n /g, "").match(/UID:.*/g);
+  assert.equal(new Set(uid(t)).size, 2);
+  assert.deepEqual(uid(versICS(ev, new Date())), uid(t));
+});
+test("vitesse : index.html précharge tous les modules du démarrage, et eux seuls", () => {
+  const vus = new Set(), suivre = (f) => { if (vus.has(f)) return; vus.add(f);
+    for (const m of lireFichier(f).matchAll(/^(?:import|export)\s[^;]*?from\s+"(\.[^"]+)"|^import\s+"(\.[^"]+)"/gm)) suivre(new URL(m[1] ?? m[2], `http://x/${f}`).pathname.slice(1)); };
+  suivre("ui/secours.js"); suivre("app.js");
+  const html = lireFichier("index.html"), precharges = [...html.matchAll(/<link rel="modulepreload" href="([^"]+)">/g)].map((m) => m[1]);
+  assert.ok(vus.size > 40);
+  assert.deepEqual([...precharges].sort(), [...vus].filter((f) => f.endsWith(".js")).sort());
+});
+test("taux de change : le site public les demande à la même adresse que l'application", async () => {
+  const { onRequestGet } = await import("./functions/api/taux.js");
+  const vrai = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => new Response("<Cube time='2026-12-28'><Cube currency='USD' rate='1.17'/><Cube currency='GBP' rate='0.87'/></Cube>");
+    const r = await onRequestGet();
+    assert.equal(r.status, 200);
+    assert.deepEqual(await r.json(), { date: "2026-12-28", source: "BCE", base: "EUR", taux: { USD: 1.17, GBP: 0.87 } });
+    assert.match(r.headers.get("Cache-Control"), /max-age=21600/);
+    assert.equal(r.headers.get("X-Content-Type-Options"), "nosniff");
+    globalThis.fetch = async () => { throw new Error("panne"); };
+    assert.equal((await onRequestGet()).status, 502);
+  } finally { globalThis.fetch = vrai; }
+  assert.match(lireFichier(".assetsignore"), /^functions$/m);
+});
+test("ancien stockage partagé : plus aucun code qui en dépend", () => {
+  for (const f of ["app.js", "types.d.ts", ...["ui", "vues"].flatMap((d) => readdirSync(new URL(d, import.meta.url)).map((n) => `${d}/${n}`))])
+    assert.doesNotMatch(lireFichier(f), /window\.claude|etat\.db\b|etat\.auteur|etat\.downloads|peutEnregistrer|proches\.(mode|auteur|moi)\b/, f);
+});
+test("abondements des entreprises : une date de vérification, signalée après un an", async () => {
+  const { ENTREPRISES_VERIFIE_LE, entreprisesARelire } = await import("./entreprises.js");
+  assert.match(ENTREPRISES_VERIFIE_LE, /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(entreprisesARelire(new Date(`${ENTREPRISES_VERIFIE_LE}T12:00:00`)), false);
+  assert.equal(entreprisesARelire(new Date("2028-01-01T12:00:00")), true);
 });

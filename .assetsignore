@@ -20,6 +20,7 @@
 
 # Sources serveur, configuration et outillage (le Worker est déployé via « main », pas comme fichier statique)
 worker.js
+functions
 config-ia.json
 outils
 serveur.py

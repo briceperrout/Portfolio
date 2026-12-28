@@ -783,7 +783,7 @@ export function marquerChamp(el, message) {
 
 // Profils des proches : état partagé par app.js et les vues (Suivi, calendrier)
 export const proches = {
-  liste: [], situations: [], auteur: false, moi: null, mode: "local", // local | partage | lecture
+  liste: [], situations: [], // situations : fiches d'anciennes versions, toujours lues
   courant: memo.get("profil-courant") ?? { col: "exemple", id: "exemple" },
   reference: null, statut: "", zone: null, minuteur: null, enCours: false,
 };

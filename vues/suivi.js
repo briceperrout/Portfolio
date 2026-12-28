@@ -6,7 +6,7 @@ import { referenceSuivi, moisEntre, prevuA } from "../projection.js";
 import { releveDepuisImport, lireReleveColle, eur, pct, COMPTES_PRU, analyser, comparerReleve, etatReleve, calculerPRU } from "../moteur.js";
 import { nomVue, texteAuNiveau } from "../niveaux.js";
 import { lierTermes } from "../lexique.js";
-import { versCSV, echeancesProfil, echeancesGenerales } from "../calendrier.js";
+import { versCSV, versICS, echeancesProfil, echeancesGenerales } from "../calendrier.js";
 import { normaliserProfil, profilPourMoteur, lienFiche, rendreResultats, texteLie, niveauCourant, telechargerFichier, echelle, colonnesSurvol } from "../app.js";
 import { remplirProfil } from "./profil.js";
 import { ecrireDoc } from "../ui/proches.js";
@@ -23,7 +23,7 @@ const LIB_TYPE = { action: "À faire", fiscal: "Fiscalité", projet: "Projet", s
 function evenementsCalendrier() {
   const plan = etat.brouillon;
   let ev = [];
-  if (calendrier.vue === "tous" && proches.auteur) {
+  if (calendrier.vue === "tous") {
     for (const d of [...proches.liste, ...proches.situations]) {
       try {
         const p = normaliserProfil(fusion(PROFIL_VIDE, d.profil));
@@ -49,9 +49,9 @@ function blocCalendrier() {
       <span class="quand num">${quand(e)}</span>
       <div><span class="etiquette ${e.type}">${LIB_TYPE[e.type] ?? ""}</span> <b>${echapper(e.titre)}</b>${e.qui ? ` <span class="qui">${echapper(e.qui)}</span>` : ""}
         <div class="note">${echapper(e.detail)}${e.fiche ? ` ${lienFiche(e.fiche)}` : ""}</div></div></li>`).join("")}</ul>`).join("");
-  const choix = proches.auteur && proches.liste.length + proches.situations.length > 0
+  const choix = proches.liste.length + proches.situations.length > 0
     ? `<label for="cal-vue" class="small">Afficher</label><select id="cal-vue" style="width:auto"><option value="profil" ${calendrier.vue === "profil" ? "selected" : ""}>Ce profil</option><option value="tous" ${calendrier.vue === "tous" ? "selected" : ""}>Tous mes proches</option></select>` : "";
-  const exporter = `<button type="button" id="cal-export">Exporter pour un agenda (CSV)</button>`;
+  const exporter = `<button type="button" id="cal-ics">Ajouter à mon agenda (.ics)</button><button type="button" class="lien" id="cal-export">Exporter en CSV</button>`;
   return `<section class="panneau">${ouvrirPli("suivi-echeances", "Prochaines échéances", ev.length ? `Prochaine : ${quand(ev[0])}` : "Aucune", "h2")}
     <p class="note" style="margin:4px 0 10px">Dates clés des ${etat.brouillon.calendrier?.horizonAnnees ?? 15} prochaines années. « Vers » : date estimée à partir de l'âge.</p>
     ${choix || exporter ? `<div class="ligne-actions" style="margin-bottom:8px">${choix}${exporter}</div>` : ""}
@@ -114,7 +114,7 @@ export function suiviCourant() {
     return { suivi: suivisTest.get(k), test: true, exemple: true, doc: null };
   }
   const d = docCourant();
-  if (d && proches.mode !== "lecture") return { suivi: lireSuivi(d.suivi ?? null), test: false, exemple: false, doc: d };
+  if (d) return { suivi: lireSuivi(d.suivi ?? null), test: false, exemple: false, doc: d };
   return { suivi: suivisTest.get(k) ?? null, test: true, exemple: false, doc: d };
 }
 
@@ -504,13 +504,14 @@ export function monterSuivi() {
   $("#contenu-suivi").addEventListener("click", async (e) => {
     if (e.target.id === "btn-aller-releve") { const m = $("#suivi-mois"); montrer(m); m.focus({ preventScroll: true }); }
     if (e.target.id === "cal-tout") { calendrier.complet = !calendrier.complet; rendreSuivi(); }
-    if (e.target.id === "cal-export") {
+    if (e.target.id === "cal-export" || e.target.id === "cal-ics") {
+      const ics = e.target.id === "cal-ics";
       try {
-        await telechargerFichier("echeances-plan-patrimoine.csv", new Blob(["﻿" + versCSV(evenementsCalendrier())], { type: "text/csv" }));
+        await telechargerFichier(`echeances-plan-patrimoine.${ics ? "ics" : "csv"}`, ics ? new Blob([versICS(evenementsCalendrier())], { type: "text/calendar" }) : new Blob(["﻿" + versCSV(evenementsCalendrier())], { type: "text/csv" }));
         confirmer("Calendrier téléchargé");
-        calendrier.message = "Fichier enregistré. Dans Google Agenda : Paramètres > Importer et exporter > Importer ; dans Outlook : Fichier > Ouvrir et exporter > Importer.";
+        calendrier.message = ics ? "Fichier enregistré : ouvre-le pour ajouter les échéances à ton agenda. Dans Google Agenda, sur ordinateur : Paramètres > Importer et exporter > Importer." : "Fichier enregistré. Dans Google Agenda : Paramètres > Importer et exporter > Importer ; dans Outlook : Fichier > Ouvrir et exporter > Importer.";
       } catch (err) {
-        calendrier.message = err?.code === "declined" ? "Export annulé." : `Export impossible ici (${err?.code ?? "erreur"}).`;
+        calendrier.message = `Export impossible ici (${err?.code ?? "erreur"}).`;
       }
       rendreSuivi();
     }
