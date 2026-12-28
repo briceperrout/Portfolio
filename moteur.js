@@ -455,6 +455,7 @@ export function repartirEnEnveloppes(plan, alloc, placements = {}, profil = {}) 
   }
   const classes = Object.keys(plan.classes);
   const reste = Object.fromEntries(classes.map((c) => [c, alloc[c] ?? 0]));
+  const ordre = Object.fromEntries(classes.map((c) => [c, reste[c] > 0.005 ? entrees(plan, c) : []])); // classe vide : rien à placer
   const utilise = Object.fromEntries(classes.map((c) => [c, new Map()]));
   const lignes = [];
   const placer = (c, e, m, source) => {
@@ -467,19 +468,19 @@ export function repartirEnEnveloppes(plan, alloc, placements = {}, profil = {}) 
   const borne = (c, e) => Math.min(reste[c], capacite[e.id] ?? 0, e.max - (utilise[c].get(e.id) ?? 0));
 
   // 1. L'argent déjà placé reste sur son compte
-  for (const c of classes) for (const e of entrees(plan, c)) {
+  for (const c of classes) for (const e of ordre[c]) {
     const m = Math.min(borne(c, e), existant[e.id] ?? 0);
     if (m > 0.005) placer(c, e, m, e.id);
   }
   // 2. Arbitrages dans le même contrat (ex. fonds euros → unités de compte)
-  if (plan.reequilibrage?.arbitrageInterne) for (const c of classes) for (const e of entrees(plan, c)) {
+  if (plan.reequilibrage?.arbitrageInterne) for (const c of classes) for (const e of ordre[c]) {
     const src = plan.enveloppes[e.id]?.arbitrageDepuis;
     if (!src) continue;
     const m = Math.min(borne(c, e), existant[src] ?? 0);
     if (m > 0.005) placer(c, e, m, src);
   }
   // 3. L'argent neuf suit l'ordre du plan
-  for (const c of classes) for (const e of entrees(plan, c)) {
+  for (const c of classes) for (const e of ordre[c]) {
     const m = borne(c, e);
     if (m > 0.005) placer(c, e, m);
   }

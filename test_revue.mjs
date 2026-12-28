@@ -3,8 +3,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { PLAN } from "./plan.js";
-import { ventesFaites, analyser, comptesBloques, eur, mouvementsDuMois, normaliserFoyer, reequilibrage, achatResidence, repartirEnEnveloppes } from "./moteur.js";
-import { evaluerRetraite, contexteRetraite, parametresRetraite, projeterCentral } from "./projection.js";
+import { ventesFaites, analyser, comptesBloques, eur, mouvementsDuMois, normaliserFoyer, reequilibrage, achatResidence, repartirEnEnveloppes, tauxGains } from "./moteur.js";
+import { evaluerRetraite, contexteRetraite, parametresRetraite, projeterCentral, impotsReequilibrage } from "./projection.js";
 import { pensionAutomatique, planifierRetraits, estimerPension, pensionConjointNette } from "./pension.js";
 import { simulerSuccession } from "./succession.js";
 import { FISCALITE, PFU, enTaux, decomposerSalaire, foyerFiscal, impotBareme, pensionsApresImpot, revenuImposablePension } from "./fiscal.js";
@@ -292,4 +292,50 @@ test("pensions : l'estimation automatique et le tableau détaillé donnent le m�
   const marie = pensionAutomatique(PLAN, p("marie", 1800)), concubin = pensionAutomatique(PLAN, p("concubin", 1800));
   assert.ok(marie.pension > concubin.pension, "marié avec des pensions inégales : moins d'impôt");
   assert.ok(estimerPension(PLAN, p("marie", 0), { ageArret: 64 }).demande.apres > estimerPension(PLAN, profil({ age: 45, salaireNetMensuel: 4500 }), { ageArret: 64 }).demande.apres * 0.99);
+});
+
+// ---------------------------------------------------------------- impôt des ventes faites pour rééquilibrer
+const CLASSES0 = Object.fromEntries(Object.keys(PLAN.classes).map((c) => [c, 0]));
+const impotVentes = (o, v, base, cible, plan = PLAN, annees = 0) => {
+  const p = normaliserFoyer(plan, profil(o));
+  return impotsReequilibrage(plan, { ...CLASSES0, ...v }, { ...CLASSES0, ...base }, { ...CLASSES0, ...cible }, p, (e) => tauxGains(plan, p, e), null, annees);
+};
+const PEA100 = { placements: { pea: 100000 }, pea: { ouvert: true, dateOuverture: "2015-01", versements: 50000, etablissement: "" } };
+test("rééquilibrage : vendre 20 000 € d'un PEA à moitié en gain coûte 1 860 €", () => {
+  proche(impotVentes(PEA100, { bourse: 100000 }, { bourse: 50000 }, { bourse: 80000, securite: 20000 }), 1860, 0.5, "impôt");
+  assert.equal(impotVentes(PEA100, { bourse: 100000 }, { bourse: 100000 }, { bourse: 80000, securite: 20000 }), 0, "aucun gain");
+  assert.equal(impotVentes(PEA100, { bourse: 100000 }, { bourse: 50000 }, { bourse: 100000 }), 0, "aucune vente");
+});
+test("rééquilibrage : arbitrage dans la même assurance-vie et retrait d'un livret sans impôt", () => {
+  const av = { placements: { assuranceVie: 60000 }, assuranceVie: { ouverte: true, dateOuverture: "2010-01", type: "" } };
+  assert.equal(impotVentes(av, { prudent: 60000 }, { prudent: 30000 }, { prudent: 30000, bourse: 30000 }), 0, "fonds euros vers unités de compte");
+  assert.ok(impotVentes(av, { prudent: 60000 }, { prudent: 30000 }, { prudent: 40000, securite: 20000 }) > 0, "sortie du contrat : imposée");
+  assert.equal(impotVentes({ placements: { livretA: 20000 } }, { securite: 20000 }, { securite: 10000 }, { securite: 5000, bourse: 15000 }), 0, "livret");
+});
+test("rééquilibrage : or au régime le plus favorable", () => {
+  const F = PLAN.fiscalite.or, or = { placements: { orPhysique: 10000 } };
+  proche(impotVentes(or, { or: 10000 }, { or: 9000 }, { or: 5000, securite: 5000 }), Math.min(F.taxeForfaitaire * 50, F.plusValue * 5), 0.5, "plus-value de 10 %");
+  assert.equal(impotVentes(or, { or: 10000 }, { or: 9000 }, { or: 5000, securite: 5000 }, PLAN, 60), 0, "exonéré après une longue détention");
+});
+test("rééquilibrage : l'impôt sort des placements, une seule fois, et rien ne se perd sans gain", () => {
+  const p = profil({ epargneMensuelle: 0, placements: { livretA: 22950, pea: 200000, cto: 50000 }, pea: { ouvert: true, dateOuverture: "2015-01", versements: 100000, etablissement: "" }, verses: { cto: 25000 } });
+  const c = projeterCentral(PLAN, p).central;
+  assert.ok(c.reduce((s, x) => s + (x.impotReequilibrage ?? 0), 0) > 0, "impôt exposé");
+  const nul = structuredClone(PLAN);
+  for (const k of Object.keys(nul.hypotheses.rendements)) nul.hypotheses.rendements[k] = 0;
+  nul.hypotheses.fraisEntreeScpi = 0;
+  const sansGain = profil({ epargneMensuelle: 0, placements: { livretA: 22950, pea: 100000 }, pea: { ouvert: true, dateOuverture: "2015-01", versements: 100000, etablissement: "" } });
+  const plat = projeterCentral(nul, sansGain).central;
+  for (const x of plat) { assert.equal(x.impotReequilibrage ?? 0, 0); assert.ok(x.financier <= 122950.5); }
+  const avecGain = projeterCentral(nul, { ...sansGain, pea: { ...sansGain.pea, versements: 50000 } }).central;
+  const a63 = (c) => c.find((x) => x.age === 63).financier, paye = avecGain.filter((x) => x.age < 63).reduce((s, x) => s + (x.impotReequilibrage ?? 0), 0);
+  assert.ok(paye > 1000, `impôt payé : ${paye}`);
+  proche(a63(plat) - a63(avecGain), paye, 0.02 * paye, "seul l'impôt manque (aux frais d'entrée des SCPI près)");
+});
+test("rééquilibrage : un compte-titres vendu n'est pas vendu une deuxième fois", () => {
+  const p = profil({ epargneMensuelle: 0, placements: { livretA: 22950, pea: 200000, cto: 50000 }, pea: { ouvert: true, dateOuverture: "2015-01", versements: 200000, etablissement: "" }, verses: { cto: 25000 } });
+  const [avant, apres] = projeterCentral(PLAN, p).central, taux = PLAN.fiscalite.gains;
+  assert.ok(avant.classes.bourse - apres.classes.bourse > 50000, "la première année vend plus que le compte-titres");
+  // Le compte-titres parti, le gain restant est sur le PEA : l'impôt de sortie ne dépasse plus son taux
+  assert.ok((100 * apres.impotPlacements) / apres.gains <= taux.pea + 0.01, `taux moyen ${(100 * apres.impotPlacements) / apres.gains} %`);
 });
