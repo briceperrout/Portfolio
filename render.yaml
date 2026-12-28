@@ -1,0 +1,39 @@
+# Production : site statique gratuit sur Render, publié depuis main quand les tests GitHub passent.
+# La version de développement est sur GitHub Pages (branche dev).
+# Les en-têtes reprennent _headers (Cloudflare), que Render ne lit pas : test_deploiement.mjs vérifie l'égalité.
+services:
+  - type: web
+    name: plan-patrimoine
+    runtime: static
+    branch: main
+    autoDeployTrigger: checksPass
+    buildCommand: node outils/construire-site.mjs
+    staticPublishPath: ./site
+    headers:
+      - path: /*
+        name: Content-Security-Policy
+        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+      - path: /*
+        name: X-Content-Type-Options
+        value: "nosniff"
+      - path: /*
+        name: X-Frame-Options
+        value: "DENY"
+      - path: /*
+        name: Referrer-Policy
+        value: "no-referrer"
+      - path: /*
+        name: Permissions-Policy
+        value: "camera=(), geolocation=(), payment=(), microphone=(self)"
+      - path: /*
+        name: Strict-Transport-Security
+        value: "max-age=31536000; includeSubDomains"
+      - path: /service-worker.js
+        name: Cache-Control
+        value: "no-cache"
+      - path: /manifest.json
+        name: Cache-Control
+        value: "no-cache"
+      - path: /dvf/*
+        name: Cache-Control
+        value: "public, max-age=0, must-revalidate"

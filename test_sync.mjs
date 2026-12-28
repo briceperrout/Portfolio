@@ -93,7 +93,7 @@ const F = fusionnerInstantanes(L, D);
 egal(Object.keys(F.instantane.donnees["local-profils"]).sort(), ["a", "b", "c"], "union des fiches");
 egal(F.instantane.donnees["local-profils"].b.nom, "B-récent", "la fiche la plus récente l'emporte");
 egal(F.instantane.donnees["local-profils"].b.majLe, "2026-01-10", "…même quand l'autre appareil a un instantané plus récent");
-egal(F.instantane.donnees["scenarios:x"], [{ n: "local" }], "scénarios : l'instantané le plus récent l'emporte");
+egal(F.instantane.donnees["scenarios:x"], [{ n: "distant" }, { n: "local" }], "scénarios : ceux des deux appareils sont gardés");
 egal(F.instantane.donnees["scenarios:y"], [{ n: "y" }], "scénarios présents d'un seul côté conservés");
 verifier(F.changeLocal && F.changeDistant, "changements détectés des deux côtés");
 const F2 = fusionnerInstantanes(F.instantane, F.instantane);

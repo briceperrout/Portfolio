@@ -9,8 +9,8 @@ import { fluxLocatif } from "../projection.js";
 import { FICHES as CONTENU_FICHES } from "../fiches.js";
 import { LEXIQUE } from "../lexique.js";
 import { DEPARTEMENTS, chargerPrix, chargerDepartement, departementCharge, departementDe, prixCharges, estimer, estimerLoyer, libelleCommune, chercherCommunes, codeCommune } from "../immobilier.js";
-import { estimerPension, ageEnTexte } from "../pension.js";
-import { decomposerSalaire, foyerFiscal, impotBareme, tauxMarginalEffectif, BAREME, PLAFONDS, PLUS_VALUES_IMMO, LOCATIF, TAUX_LIVRETS, enTaux } from "../fiscal.js";
+import { estimerPension, pensionAutomatique, ageEnTexte } from "../pension.js";
+import { decomposerSalaire, foyerFiscal, impotBareme, tauxMarginalEffectif, BAREME, PLAFONDS, PLUS_VALUES_IMMO, LOCATIF, TAUX_LIVRETS, PRELEVEMENTS, enTaux } from "../fiscal.js";
 import { plafondPEREstime, revenuImposableDe, economieInteressement, lepEstime, simulerIndependant, releveDepuisImport } from "../moteur.js";
 import { TYPES_CREDIT, creditsDuProfil, mensualitesConso, prioriserCredits, arbitrerRemboursement } from "../credits.js";
 import { $, ouvrirPli, poserCle, suivrePlis, lire, ecrire, memo, etat, echapper, cle, verifierNombre, verifierChamp, bornesDuChemin, incoherencesProfil, marquerChamp, BORNES_PROFIL, equilibrerBudget, saisisInitiaux } from "../ui/commun.js";
@@ -20,7 +20,7 @@ import { planifierSauvegardeProfil } from "../ui/proches.js";
 import { monterImportReleve, libelleCompte } from "../ui/import-releve.js";
 import { planifierTrajectoire } from "../vues/trajectoire.js";
 import { projectionEnCache, obtenirProjection, chiffresAvenir } from "./projection-commune.js";
-import { verdictRetraite, VERDICT_RETRAITE } from "./retraite.js";
+import { verdictRetraite, VERDICT_RETRAITE, detailPensionCouple } from "./retraite.js";
 import { arrondiLisible, eurArrondi, eurEnviron, pourcentChances } from "../utilitaires.js";
 import { titreFiche, lienFiche, profilPourMoteur, texteTauxLoyers, planifierEndettement, normaliserProfil, rendreResultats, cadre, comparerPERPEA, rendreEvenements, majAideFrais } from "../app.js";
 // ---------------------------------------------------------------- profil
@@ -91,7 +91,7 @@ export function rendreChoixProfil() {
   const interN = Number(AB.interessement) || 0, tmiI = Number(etat.profil.tmi) || 0, eI = economieInteressement(etat.profil, interN), ecoI = eI.economie;
   $("#aide-interessement").textContent = interN > 0
     ? (AB.placer !== false
-      ? `Placés, ils échappent à l'impôt sur le revenu${ecoI > 0.5 ? ` (environ ${eur(ecoI)} d'économie par an${eI.exact ? ", calculée sur ton revenu" : ` avec ta tranche à ${tmiI} %`})` : ""} : seulement 9,7 % de CSG et CRDS. Le plan les ajoute à ta bourse chaque année. Ne les compte pas dans ton épargne mensuelle.`
+      ? `Placés, ils échappent à l'impôt sur le revenu${ecoI > 0.5 ? ` (environ ${eur(ecoI)} d'économie par an${eI.exact ? ", calculée sur ton revenu" : ` avec ta tranche à ${tmiI} %`})` : ""} : seulement ${enTaux(PRELEVEMENTS.CSG_CRDS_ACTIVITE)} de CSG et CRDS. Le plan les ajoute à ta bourse chaque année. Ne les compte pas dans ton épargne mensuelle.`
       : `Reçus directement, ils sont imposés comme ton salaire${ecoI > 0.5 ? ` (environ ${eur(ecoI)} d'impôt par an${eI.exact ? "" : ` avec ta tranche à ${tmiI} %`})` : ""}. Le plan ne les compte pas.`)
     : "Primes versées par l'entreprise en plus du salaire, en général au printemps. Tu as 15 jours pour choisir de les placer.";
   $("#aide-interessement").insertAdjacentHTML("beforeend", ` Pour te faire une idée : de 0 € (Stellantis en 2026) à environ 10 000 € (TotalEnergies). <a class="lien-fiche" href="#fiche-epargne-salariale">Exemples d'entreprises</a>`);
@@ -115,7 +115,7 @@ export function rendreChoixProfil() {
     let foyerTxt = "";
     if (ff.commun) {
       const dc = decomposerSalaire(Number(pN.conjoint?.salaireNetMensuel) || 0, { parts: 1 });
-      const tot = impotBareme((d.netAvant + dc.netAvant) * 12 * 0.9, ff.parts, ff.partsBase).impot;
+      const tot = impotBareme((d.netAvant + dc.netAvant) * 12 * 0.9, ff.parts, ff.partsBase, ff.isole).impot;
       foyerTxt = ` Pour le foyer (${String(ff.parts).replace(".", ",")} parts) : environ <b>${eur(tot)}</b> par an au total.`;
     }
     const perEco = etat.resultat?.per?.actif ? etat.resultat.per.economie : 0;
@@ -130,7 +130,7 @@ export function rendreChoixProfil() {
       selon += ` Le plan utilise ${saisie} % pour le PER : chaque 100 € versé y économise ${eur(saisie)}. Ton avis d'impôt fait foi.`;
     } else if (saisie == null) selon = " Cette tranche estimée est utilisée par le plan ; si ton avis d'impôt indique autre chose, choisis-la dans la liste.";
     // Taux marginal effectif (décote, quotient familial) : affiché seulement s'il s'écarte d'au moins 1 point de la tranche
-    const FT = revenuImposableDe(pN), tme = FT ? tauxMarginalEffectif(FT.revenu, FT.parts, FT.partsBase) : null;
+    const FT = revenuImposableDe(pN), tme = FT ? tauxMarginalEffectif(FT.revenu, FT.parts, FT.partsBase, 100, FT.isole) : null;
     const marginalTxt = tme != null && Math.abs(tme - d.tmi) >= 1
       ? ` Taux marginal effectif : <b>${Math.round(tme)} %</b>. La décote fait que chaque euro de revenu en plus te coûte ${tme > d.tmi ? "plus" : "moins"} que ta tranche.`
       : "";
@@ -871,6 +871,7 @@ function majVisibiliteProfil() {
   }
   if (chezSoi && p.projetRP?.actif && L.vendrePourAchat) $("#note-logement").textContent += " Au moment du nouvel achat, ce logement est revendu : sa valeur nette du crédit restant rejoint l'apport.";
   planifierEndettement(p);
+  $("#ligne-parent-isole").hidden = !!p.foyer?.actif || !(Number(p.enfants) >= 1);
   $("#bloc-conjoint").hidden = !p.foyer?.actif || (p.foyer.statut === "concubin" && p.foyer.vue === "moi");
   { const n = $("#note-pl-pea"), couple = !$("#bloc-conjoint").hidden; // un seul champ pour le couple : le solde des deux PEA
     if (n) { n.hidden = !couple; n.textContent = couple ? "En couple : la valeur de vos deux PEA additionnés." : ""; } }
@@ -954,9 +955,9 @@ function afficherEtatsProfil() {
 // Retraite publique estimée en un clic depuis « Mon profil »
 function estimerPensionProfil() {
   const plan = etat.brouillon, p0 = normaliserProfil(etat.profil), rr = p0.retraite ?? {};
-  const ageArret = Math.min(plan.hypotheses.ageRetraite ?? 64, Number(rr.ageDepart) || (plan.hypotheses.ageRetraite ?? 64));
+  const ageArret = Number(rr.ageDepart) || Math.max(plan.hypotheses.ageRetraite ?? 64, Math.ceil(Number(p0.age) || 0));
   const est = estimerPension(plan, p0, { ageDebut: rr.ageDebutCarriere, trimestresDeja: rr.trimestresDeja, ageArret, ageDemande: rr.ageDemande, trimestresEnfants: rr.trimestresEnfants });
-  return { est, ageArret, montant: Math.round(est.demande.apres / 10) * 10, age: Math.ceil(est.demande.age) };
+  return { est, ageArret, montant: pensionAutomatique(plan, p0).pension, age: Math.ceil(est.demande.age) };
 }
 export function majAideRetraite0() {
   const el = $("#aide-retraite0"); if (!el) return;
@@ -971,17 +972,17 @@ export function majAideRetraite0() {
   if ($("#r0-mode") && document.activeElement !== $("#r0-mode")) $("#r0-mode").value = mode;
   if ($("#r0-loyers")) { $("#r0-loyers").checked = etat.profil.retraite?.compterLoyers !== false; $("#r0-loyers").closest("label").hidden = !(etat.profil.proprietaire && etat.profil.logement?.usage === "loue") && !etat.profil.projetLocatif?.actif; }
   if ($("#r0-or")) { $("#r0-or").checked = !!etat.profil.retraite?.vendreOr; }
-  const legal = plan.hypotheses?.ageRetraite ?? 64, dep = Math.min(legal, Number(rr.ageDepart) || legal), x = rr.pensionParAge?.[dep];
+  const legal = plan.hypotheses?.ageRetraite ?? 64, dep = Math.max(Math.ceil(Number(etat.profil.age) || 0), Number(rr.ageDepart) || legal), x = rr.pensionParAge?.[dep];
   // Retraité : plus d'âge d'arrêt à choisir, et sa pension est le revenu saisi
   const retraite = etat.profil.statutPro === "retraite", champAge = $("#r0-age")?.closest(".champ");
   if (champAge) champAge.hidden = retraite;
   if ($("#r0-revenu")) $("#r0-revenu").placeholder = (retraite && Number(etat.profil.depensesMensuelles) > 0 ? Math.round(etat.profil.depensesMensuelles) : plan.retraite?.revenuMensuelDefaut ?? 2000).toLocaleString("fr-FR");
   if (retraite && mode === "auto") {
-    el.innerHTML = pension > 0 ? `Tu es à la retraite : le revenu indiqué dans « Ton budget » (${eur(pension)} par mois) est compté comme ta pension.` : "Tu es à la retraite : indique ta pension dans « Ton budget », à la place du salaire.";
+    el.innerHTML = pension > 0 ? `Tu es à la retraite : le revenu indiqué dans « Ton budget » (${eur(pension - (rr.pensionConjoint ?? 0))} par mois) est compté comme ta pension.${detailPensionCouple(rr)}` : "Tu es à la retraite : indique ta pension dans « Ton budget », à la place du salaire.";
     return;
   }
   if (mode === "auto") {
-    el.innerHTML = x ? `En arrêtant à <b>${dep} ans</b> : environ <b>${eur(x.pension)}</b> par mois après impôt, versés à partir de ${x.agePension} ans (${x.trimestres} trimestres sur ${x.requis} pour le taux plein${x.decote ? `, décote de ${x.decote} trimestres` : ""}). Arrêter plus tôt, c'est moins de trimestres et une retraite plus basse.${rr.pensionParAge?.[legal] && dep < legal ? ` À ${legal} ans, ce serait ${eur(rr.pensionParAge[legal].pension)}.` : ""} Estimation pour un salarié du privé${etat.profil.foyer?.actif ? ", pour toi seul (pas celle de ton conjoint)" : ""}. <a class="lien-fiche" href="#retraite">Le détail dans l'onglet 4</a>` : "Indique ton âge et ton salaire pour estimer ta retraite publique.";
+    el.innerHTML = x ? `En arrêtant à <b>${dep} ans</b> : environ <b>${eur(x.pension)}</b> par mois après impôt, versés à partir de ${x.agePension} ans (${x.trimestres} trimestres sur ${x.requis} pour le taux plein${x.decote ? `, décote de ${x.decote} trimestres` : ""}). Arrêter plus tôt, c'est moins de trimestres et une retraite plus basse.${rr.pensionParAge?.[legal] && dep < legal ? ` À ${legal} ans, ce serait ${eur(rr.pensionParAge[legal].pension)}.` : ""} Estimation pour un salarié du privé.${detailPensionCouple({ pension: x.pension, pensionConjoint: x.pensionConjoint })} <a class="lien-fiche" href="#retraite">Le détail dans l'onglet 4</a>` : "Indique ton âge et ton salaire pour estimer ta retraite publique.";
     return;
   }
   let est = null; try { est = estimerPensionProfil(); } catch { /* profil incomplet */ }
@@ -997,7 +998,7 @@ export function majClesProfil() {
   o("impots", p.tmi !== "" && p.tmi != null ? `Tranche à ${p.tmi} %` : "Tranche à indiquer");
   const A = p.abondement ?? {};
   o("employeur", A.actif ? (A.taux > 0 ? `Abondement de ${A.taux} %` : "Épargne salariale activée") : A.acces === "non" ? "Pas d'épargne salariale" : "À vérifier");
-  o("foyer", [p.foyer?.actif ? "En couple" : "Seul(e)", p.enfants > 0 ? pluriel(Number(p.enfants), "enfant") : ""].filter(Boolean).join(", "));
+  o("foyer", [p.foyer?.actif ? "En couple" : "Seul(e)", p.enfants > 0 ? pluriel(Number(p.enfants), "enfant") : "", !p.foyer?.actif && p.enfants > 0 && p.parentIsole ? "parent isolé" : ""].filter(Boolean).join(", "));
   o("futur", p.futur?.actif ? `Activée : à ${p.futur.age} ans` : "Désactivée");
   const etranger = consoliderEtrangers(p, tauxEffectifs(p, etat.tauxDuJour).taux).totalEUR;
   o("etranger", etranger > 0 ? eur(etranger) : "Aucun compte");
@@ -1186,7 +1187,7 @@ export function monterProfil() {
     if (el.dataset.p === "futur.actif" && v && !(etat.profil.futur.age > etat.profil.age)) {
       etat.profil.futur.age = (etat.profil.age ?? 30) + 10; $("#p-futur-age").value = etat.profil.futur.age;
     }
-    if (["profilRisque", "age", "salaireNetMensuel", "salaireDans10Ans", "epargneMensuelle", "depensesMensuelles", "carriere", "tmi", "refusPER", "eligibleLEP", "foyer.actif", "foyer.statut", "foyer.situation", "foyer.vue", "conjoint.salaireNetMensuel", "conjoint.epargneMensuelle", "conjoint.depensesMensuelles", "enfants"].includes(el.dataset.p) || el.dataset.p.startsWith("abondement.")) rendreChoixProfil();
+    if (["profilRisque", "age", "salaireNetMensuel", "salaireDans10Ans", "epargneMensuelle", "depensesMensuelles", "carriere", "tmi", "refusPER", "eligibleLEP", "foyer.actif", "foyer.statut", "foyer.situation", "foyer.vue", "conjoint.salaireNetMensuel", "conjoint.epargneMensuelle", "conjoint.depensesMensuelles", "enfants", "parentIsole"].includes(el.dataset.p) || el.dataset.p.startsWith("abondement.")) rendreChoixProfil();
     memo.set("profil-v2", etat.profil);
     majVisibiliteProfil();
     majAideRetraite0();
@@ -1195,7 +1196,7 @@ export function monterProfil() {
     if (/^(projetRP|logement|projetLocatif)\./.test(el.dataset.p)) majEstimations();
     rendreResultats();
     // Les notes d'impôt citent l'économie du PER calculée par le plan : on les remet à jour après le calcul
-    if (["tmi", "salaireNetMensuel", "epargneMensuelle", "refusPER", "plafondPER", "foyer.actif", "foyer.statut", "foyer.situation", "foyer.vue", "conjoint.salaireNetMensuel", "enfants"].includes(el.dataset.p)) rendreChoixProfil();
+    if (["tmi", "salaireNetMensuel", "epargneMensuelle", "refusPER", "plafondPER", "foyer.actif", "foyer.statut", "foyer.situation", "foyer.vue", "conjoint.salaireNetMensuel", "enfants", "parentIsole"].includes(el.dataset.p)) rendreChoixProfil();
     afficherEtatsProfil();
     planifierTrajectoire();
     planifierSauvegardeProfil();

@@ -19,8 +19,8 @@ export const FICHES = [
     role: "À lire en premier.",
     essentiel: [
       ["Le principe", "Les règles (paliers de capital, âge, apport, PER…) sont écrites une seule fois dans « Mon plan ». Le site n'a pas d'opinion propre : il applique ces règles au profil choisi."],
-      ["Ce qui est enregistré", "Le plan, les profils des proches, les situations envoyées par les proches et leurs relevés de suivi, sur l'espace de stockage de la page."],
-      ["Ce qui reste dans ton navigateur", "Le profil « Exemple » et la saisie en cours. Pour un visiteur non connecté à un compte Claude, tout reste uniquement dans son navigateur : rien n'est partagé."],
+      ["Ce qui est enregistré", "Le plan, les profils que tu crées (le tien, ceux de tes proches), leurs relevés de suivi et leurs scénarios : tout est gardé dans ce navigateur, sur cet appareil. Aucun compte à créer."],
+      ["Ce qui peut se perdre", "Effacer les données du navigateur efface tout, et le profil « Exemple » n'est jamais enregistré. Dans « Mon profil », « Exporter mes données » crée un fichier de sauvegarde, à réimporter ici ou sur un autre appareil."],
       ["Ce qu'il ne faut jamais saisir", "Numéros de compte, identifiants, mots de passe, mots de récupération bitcoin : le site n'a besoin que de montants et de dates."],
       ["Raccourcis pratiques", "Alt + H (⌥ + H sur Mac) masque ou affiche tous les montants en euros d'un coup, par exemple pendant un partage d'écran. Le bouton « Mode sombre », en haut (dans « Plus » sur téléphone), passe en mode clair ou sombre. Cmd + P (Mac) ou Ctrl + P (PC) imprime proprement l'onglet ouvert, ou l'enregistre en PDF : sans les boutons ni la navigation, toujours en clair."],
     ],
@@ -34,29 +34,26 @@ export const FICHES = [
           ["1. Mon profil", "Choisir un profil et décrire sa situation : âge, profil de risque, pays, salaire, épargne, placements compte par compte, contrats, couple, projet d'achat, aide familiale. Salaire, épargne et dépenses se complètent : deux suffisent, le troisième se calcule. On peut aussi simuler un âge futur (« et si j'avais 30 ans ? »)."],
           ["2. Rééquilibrage", "Ce que le plan propose pour ce profil, rangé en trois blocs : « À étudier » (les pistes, dans l'ordre), « Attention » (les risques) et « Bon à savoir » (les informations). Puis les versements du mois, le montant cible de chaque compte (avec le rythme du rééquilibrage : automatique, ou sur 1 à 5 ans) et la répartition cible. Le récapitulatif se télécharge ici."],
           ["3. Trajectoire", "L'achat de la résidence principale : âge idéal, un âge à tester soi-même et un tableau « plus tôt ou plus tard » qui signale clairement un budget dépassé. Puis le patrimoine tous les 5 ans (âge, salaire, épargne, répartition) avec les bascules du plan (or, immobilier, prudence…), la projection, et une crise rejouée (2000, 2008, 2022 ou pire) pour voir ce qu'on risque et ce que coûte la panique. En bas : « Et si la fiscalité changeait ? », pour tester des changements de règles (flat tax, assurance-vie, PEA, livrets, PER, meublé) et voir lesquels pèseraient le plus sur ton plan."],
-          ["4. Retraite", "La retraite par capitalisation : à partir de 64 ans, un revenu mensuel (2 000 € d'aujourd'hui par défaut) pris sur les placements, sans compter sur la retraite publique. Capital au départ, revenu possible sans entamer le capital ou en le consommant d'ici 94 ans (scénario central et pessimiste, 9 cas sur 10), chances que l'argent dure, montant à transmettre, et comment se verser ce revenu. Le site calcule aussi l'âge le plus tôt où l'on peut s'arrêter de travailler en transmettant intact le capital de départ, et permet de simuler ce départ anticipé (64 ans au plus tard). On peut aussi estimer sa retraite publique (base et complémentaire) et la compter à partir de l'âge où on la demande. En haut, les chances de réussite de chaque objectif."],
+          ["4. Retraite", "Le revenu mensuel que tu veux à la retraite (2 000 € d'aujourd'hui par défaut), à partir de l'âge de départ choisi (64 ans par défaut, 70 ans au plus). Ta retraite publique est estimée et comptée automatiquement, celle de ton conjoint aussi en couple ; tes placements paient le reste. Capital au départ, revenu possible sans entamer le capital ou en le consommant d'ici 94 ans (scénario central et pessimiste, 9 cas sur 10), chances que l'argent dure, montant à transmettre, et comment se verser ce revenu. Le site calcule aussi l'âge le plus tôt où l'on peut s'arrêter de travailler en transmettant intact le capital de départ, et permet de simuler ce départ. Tu peux aussi saisir toi-même le montant de ta retraite publique, ou ne pas la compter. En haut, les chances de réussite de chaque objectif."],
           ["Épargne idéale", "Les placements qu'il faut avoir et dont il faut profiter quand on y a droit (LEP, Livret A, épargne salariale avec abondement, PEA, PER, assurance-vie…), dans l'ordre où les remplir, avec pour chacun ce que tu as déjà et ce qu'il te reste à faire, et ce que tu laisses sur la table chaque année."],
           ["Suivi", "Chaque mois, on recopie le solde de chaque compte : le site compare au plan, montre l'évolution compte par compte et recalcule les versements du mois suivant. Avec le profil « Exemple », on peut tout essayer sans rien enregistrer. En bas, le calendrier des échéances."],
           ["Fiches", "Un mémo par compte (Livret A, LDDS, LEP, PEL, PEA…) et un lexique. Dans tout le site, les mots soulignés en pointillé mènent à leur fiche ; les survoler affiche leur définition."],
-          ["Mon plan", "Toutes les règles et hypothèses. L'auteur les modifie (aperçu en direct, puis « Enregistrer le plan ») ; les proches voient cet onglet sous le nom « Le plan », en lecture seule."],
+          ["Mon plan", "Toutes les règles et hypothèses. Au niveau Avancé, tu peux les modifier : aperçu en direct, puis « Enregistrer le plan ». Les règles modifiées valent pour tous les profils de ce navigateur."],
         ],
       } },
-      { titre: "Qui a accès à quoi", tableau: {
-        entetes: ["Élément", "L'auteur du plan", "Un proche avec qui la page est partagée"],
+      { titre: "Garder, déplacer ou partager ses données", tableau: {
+        entetes: ["Ce que tu veux faire", "Comment", "Ce qui est transmis"],
         lignes: [
-          ["Le plan (règles et hypothèses)", "Voit, modifie et enregistre", "Voit seulement, en lecture seule ; choisit son profil de risque dans « Mon profil »"],
-          ["Les profils créés par l'auteur", "Voit, modifie, renomme, supprime", "Aucun accès, pas même à la liste"],
-          ["La situation envoyée par un proche", "Voit, peut corriger ou supprimer", "Seulement la sienne : la voit et la modifie"],
-          ["Les relevés de suivi", "Ceux de tous les profils", "Seulement ceux de sa propre situation"],
-          ["Le profil « Exemple »", "Disponible, jamais enregistré", "Disponible, jamais enregistré"],
-          ["Le récapitulatif téléchargé", "Pour le profil affiché", "Pour le profil affiché (le sien ou l'exemple)"],
+          ["Garder une copie", "« Mon profil », « Tes données » : « Exporter mes données (.json) »", "Rien : le fichier est enregistré sur ton appareil (profil, relevés, scénarios)"],
+          ["Passer sur un autre appareil", "Sur l'autre appareil : « Importer un fichier… »", "Le fichier que tu y copies toi-même"],
+          ["Montrer un profil à quelqu'un", "« Partager ce profil » copie un lien", "Les montants du profil, sans prénom ni nom d'établissement. La personne l'ouvre sans toucher à ses propres données"],
+          ["Garder plusieurs appareils à jour", "« Synchroniser mes appareils », si le site est installé avec un serveur", "Profils, relevés et scénarios chiffrés : le serveur ne peut pas les lire"],
         ],
       } },
-      { titre: "Le partage de la page", points: [
-        "La page est privée : personne ne peut l'ouvrir tant que l'auteur ne l'a pas partagée depuis le menu « Partager » de la page.",
-        "Pour qu'un proche puisse enregistrer sa situation, il faut lui donner un accès qui permet d'interagir avec la page, pas seulement de la consulter. Avec un accès en lecture seule, il peut tester des chiffres mais rien n'est enregistré.",
-        "Chaque proche doit être connecté à son compte Claude pour enregistrer quoi que ce soit.",
-        "Ne donner le droit de modifier la page (accès éditeur) qu'à quelqu'un qui doit pouvoir changer le plan et voir tous les profils : c'est ce droit qui déverrouille l'onglet « Mon plan ».",
+      { titre: "Les profils de tes proches", points: [
+        "« Nouveau proche » crée un profil de plus dans ton navigateur : c'est toi qui saisis ses montants, et rien ne lui est envoyé.",
+        "Un proche qui préfère garder ses montants pour lui ouvre le site chez lui et crée son propre profil : vous ne voyez pas les données l'un de l'autre.",
+        "Supprimer un profil supprime aussi ses relevés et ses scénarios, sur tous les appareils synchronisés. Exporte-le avant si tu veux en garder une copie.",
       ] },
       { titre: "Comment le plan calcule une répartition", ordonne: true, points: [
         "Épargne de sécurité : le plus grand entre un minimum, un pourcentage du capital et des mois de dépenses (davantage pour un indépendant ou un contrat court).",
@@ -67,26 +64,25 @@ export const FICHES = [
         "Comptes : chaque classe est répartie sur les comptes (Livret A, PEA, assurance-vie…). L'argent déjà placé reste où il est quand c'est possible ; l'épargne du mois comble les manques et les excédents sont déplacés progressivement.",
         "En plus : PER si la tranche d'imposition le justifie, plafonds doublés pour un couple, pistes sur les frais (comparer ceux de son PEA, contrat d'assurance-vie sans frais sur versement…).",
       ] },
-      { titre: "Pour un proche qui découvre le site", points: [
-        "Ouvrir le lien partagé en étant connecté à son compte Claude.",
+      { titre: "Pour découvrir le site", points: [
         "Regarder le profil « Exemple » pour comprendre les écrans.",
-        "Remplir sa situation dans « 1. Mon profil », puis cliquer sur « Enregistrer ma situation » et indiquer son prénom. Ensuite, chaque modification s'enregistre toute seule.",
+        "Dans « 1. Mon profil », cliquer sur « Nouveau proche », donner un nom au profil et remplir sa situation. Ensuite, chaque modification s'enregistre toute seule.",
         "Passer à « 2. Rééquilibrage » : regarder les pistes « À étudier » dans l'ordre, lire les fiches liées, et télécharger son récapitulatif pour le garder.",
         "Chaque mois, dans « Suivi » : recopier le solde de chaque compte pour savoir quoi verser le mois suivant.",
       ] },
     ],
     etapes: [
-      "Auteur : régler et vérifier les règles dans « Mon plan », puis cliquer sur « Enregistrer le plan ».",
-      "Partager la page avec les proches depuis le menu « Partager », avec un accès qui leur permet d'interagir.",
-      "Créer un profil pour chaque proche (« Nouveau proche »), ou attendre qu'ils envoient leur situation. Pour soi-même, créer un profil à son propre nom.",
+      "Créer un profil à ton nom (« Nouveau proche » dans « Mon profil »), puis un par proche si tu les aides.",
+      "Au niveau Avancé : vérifier les règles dans « Mon plan » et, si tu les changes, cliquer sur « Enregistrer le plan ».",
       "Saisir les montants compte par compte et les dates d'ouverture ; suivre les consignes et télécharger le récapitulatif.",
       "Chaque mois (ou chaque trimestre) : noter un relevé de chaque compte dans l'onglet Suivi, puis suivre les versements proposés.",
+      "De temps en temps : exporter ses données pour en garder une copie.",
       "Chaque janvier : revue annuelle du plan (fiscalité, plafonds, taux des livrets, tarifs des courtiers).",
     ],
     attention: [
       "Les résultats sont des simulations fondées sur les règles et les hypothèses du plan (rendements moyens, fiscalité vérifiée le 11 novembre 2026) : ils sont indicatifs.",
       "Taux, plafonds et fiscalité changent : les fiches indiquent leur date de vérification ; revérifier avant d'agir.",
-      "Changer une règle dans « Mon plan » change les résultats de tous les profils. Après un changement important, recaler la prévision de suivi des proches concernés.",
+      "Changer une règle dans « Mon plan » change les résultats de tous les profils. Après un changement important, recaler la prévision de suivi des profils concernés.",
     ],
     sources: [],
   },
@@ -111,7 +107,8 @@ export const FICHES = [
         "Données datées que le site ne peut pas vérifier seul (record du bitcoin, taux des livrets, tarifs des courtiers) : chacune porte sa date ; revérifie-les avant d'agir.",
       ] },
       { titre: "Hébergement", points: [
-        "Site statique et assistant hébergés par Cloudflare (Cloudflare Pages et Workers).",
+        "La version publique est un site statique hébergé par Render : l'assistant y répond en mode local et la synchronisation entre appareils n'y est pas disponible.",
+        "L'assistant en ligne et la synchronisation demandent une installation avec serveur (Cloudflare Workers, ou le petit serveur Python du projet).",
       ] },
     ],
     attention: [
@@ -230,7 +227,7 @@ export const FICHES = [
       } },
       { titre: "Attention : banque et assureur, ce n'est pas la marque", points: [
         "La garantie compte par établissement, pas par marque. Exemple : Hello bank! est une marque de BNP Paribas ; un compte chez les deux compte comme une seule banque. La liste officielle est sur le site du FGDR.",
-        "Pour l'assurance-vie, ce qui compte est l'assureur écrit dans les conditions du contrat, pas le site qui le vend. Exemples : Linxea Spirit 2 est assuré par Suravenir ; Lucya Cardif par BNP Paribas Cardif. Deux contrats vendus par deux sites différents peuvent avoir le même assureur.",
+        "Pour l'assurance-vie, ce qui compte est l'assureur écrit dans les conditions du contrat, pas le site qui le vend. Exemples : Linxea Spirit 2 est assuré par Spirica ; Lucya Cardif par BNP Paribas Cardif. Deux contrats vendus par deux sites différents peuvent avoir le même assureur.",
         "Un couple a deux fois les garanties : 100 000 € chacun par banque, 70 000 € chacun par assureur (et 70 000 € par souscripteur sur un contrat ouvert à deux).",
         "Argent reçu ponctuellement (vente d'un logement, héritage, indemnité) : garanti jusqu'à 500 000 € de plus pendant 3 mois, le temps de le placer.",
       ] },
@@ -487,7 +484,7 @@ export const FICHES = [
       ["C'est quoi", "Un livret d'épargne proposé librement par chaque banque, souvent appelé « super livret », « livret+ » ou « compte sur livret »."],
       ["Ce que ce n'est pas", "Pas un compte courant (il ne sert pas à payer) et pas des obligations : l'argent est garanti et disponible à tout moment."],
       ["Taux", "Libre, choisi par la banque, souvent bas ; parfois un taux « boosté » pendant quelques mois pour les nouveaux clients"],
-      ["Impôt", "Intérêts imposés à 30 % (12,8 % d'impôt et 17,2 % de prélèvements sociaux)"],
+      ["Impôt", "Intérêts imposés à 31,4 % (12,8 % d'impôt et 18,6 % de prélèvements sociaux)"],
       ["Plafond", "Souvent aucun, ou fixé par la banque"],
     ],
     sections: [
@@ -1144,7 +1141,7 @@ export const FICHES = [
   {
     id: "per",
     titre: "PER (plan d'épargne retraite)",
-    accroche: "Le placement le plus sous-estimé : chaque versement fait baisser ton impôt tout de suite, l'argent est investi en bourse comme sur un PEA, et à la retraite tu récupères bien plus que sur un compte-titres ou un PEA.",
+    accroche: "Chaque versement fait baisser ton impôt sur le revenu, mais l'argent est bloqué jusqu'à la retraite et les versements sont imposés à la sortie. Utile surtout si ta tranche d'impôt baisse à la retraite.",
     role: "Prend une part de l'épargne destinée à la bourse quand la tranche d'imposition (TMI) atteint le seuil du plan (30 % par défaut).",
     frais: [
       ["Frais sur versement", "0 %", "2 à 5 %"],
@@ -1161,11 +1158,11 @@ export const FICHES = [
       ["À la sortie (capital)", "Versements déduits imposés au barème de l'impôt sur le revenu ; gains taxés à 31,4 %"],
     ],
     sections: [
-      { titre: "Pourquoi c'est si avantageux", points: [
-        "Ce n'est pas un livret : c'est une enveloppe où l'on investit en bourse (des ETF, comme sur le PEA), avec un énorme bonus fiscal à l'entrée.",
-        "Chaque euro versé est retiré de ton revenu imposable. Avec une tranche à 30 %, 1 000 € versés te font payer 300 € d'impôt en moins l'année suivante : c'est comme si l'État payait 30 % de ton épargne. À 41 %, il en paie 41 %.",
-        "Ces 300 € ne sont pas perdus : le plan les réépargne. Pour un même effort de 700 € de ta poche, ce sont 1 000 € qui travaillent pendant des dizaines d'années.",
-        "À la retraite, les versements sont imposés au barème, mais ta tranche est souvent plus basse qu'aujourd'hui (11 % au lieu de 30 %, par exemple) : tu as déduit à 30 % et tu paies à 11 %.",
+      { titre: "Comment marche l'avantage fiscal", points: [
+        "Ce n'est pas un livret : c'est une enveloppe où l'on investit en bourse (des ETF, comme sur le PEA). Sa valeur peut donc baisser ; l'avantage fiscal, lui, est à l'entrée.",
+        "Chaque euro versé est retiré de ton revenu imposable. Avec une tranche à 30 %, 1 000 € versés te font payer 300 € d'impôt en moins l'année suivante . À 41 %, c'est 410 €. C'est en partie un report : ces versements seront imposés quand tu les récupéreras.",
+        "Le gain dépend de ce que tu fais de ces 300 € : le plan suppose que tu les réépargnes. Pour un même effort de 700 € de ta poche, ce sont 1 000 € qui travaillent pendant des dizaines d'années.",
+        "À la retraite, les versements sont imposés au barème, et ta tranche est souvent plus basse qu'en activité (11 % au lieu de 30 %, par exemple) : tu as déduit à 30 % et tu paies à 11 %. Si elle reste la même, le gain est bien plus faible.",
         "Beaucoup de gens y ont droit sans le savoir : il suffit de payer des impôts. Ton plafond de déduction est écrit sur ton avis d'impôt, chaque année, et les plafonds non utilisés se gardent plusieurs années (5 ans pour ceux de 2026 et après, 3 ans pour les précédents).",
       ] },
       { titre: "L'abondement : l'argent que ton employeur ajoute", points: [
@@ -1329,7 +1326,7 @@ export const FICHES = [
         "Les frais de tenue de compte sont en général payés par l'employeur : souvent moins cher qu'un compte ailleurs.",
       ] },
       { titre: "PEE, PER d'entreprise, PEA, PER individuel : lequel pour quoi", tableau: {
-        entetes: ["", "PEE", "PER d'entreprise", "PEA", "PER individuel"],
+        entetes: ["Critère", "PEE", "PER d'entreprise", "PEA", "PER individuel"],
         lignes: [
           ["Argent de l'employeur", "Oui (jusqu'à 3 844,80 €/an)", "Oui (jusqu'à 7 689,60 €/an)", "Non", "Non"],
           ["Réduction d'impôt sur tes versements", "Non", "Oui", "Non", "Oui"],

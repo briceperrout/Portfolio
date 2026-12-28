@@ -125,6 +125,10 @@ export interface Profil {
   eligibleLEP?: boolean;
   proprietaire?: boolean;
   refusPER?: boolean;
+  /** Vit seul avec au moins un enfant à charge (case T de la déclaration). */
+  parentIsole?: boolean;
+  /** Dernière vente groupée faite, par compte : « AAAA-MM ». */
+  ventesGroupees?: Record<string, string>;
   placements?: Montants;
   lignesBourse?: Montants;
   prixETF?: Montants;

@@ -1,7 +1,7 @@
 import { PLAN } from "./plan.js";
 import { DEVISES, NOM_DEVISE, devisesParDefaut, tauxEffectifs, consoliderEtrangers, avecComptesEtrangers } from "./devises.js";
 import { decouperPiste, libelleMouvement as mouvementEnPhrase } from "./utilitaires.js";
-import { analyser, grouperAllocation, eur, pct, pretTauxZero, profilRisque, dureeTexte, diagnosticAchat, normaliserFoyer } from "./moteur.js";
+import { analyser, grouperAllocation, eur, pct, pretTauxZero, profilRisque, dureeTexte, diagnosticAchat, normaliserFoyer, ventesFaites, cleTransfert } from "./moteur.js";
 import { mensualitePret, psLoyers } from "./locatif.js";
 import { SIMULATIONS_MAX, achatPourProjection, comparaisonAchatLocation, projeter, situationFuture } from "./projection.js";
 import { echeancesProfil, echeancesGenerales } from "./calendrier.js";
@@ -625,11 +625,14 @@ export function rendreResultats() {
     const tete = `<span class="mvt-nom">${echapper(verse ? env(m.enveloppe) : libelleMouvement(m))}</span><b class="num mvt-montant ${m.sens === "retrait" ? "ecart-moins" : verse ? "ecart-plus" : ""}">${m.sens === "retrait" ? "−" : verse ? "+" : "⇄ "}${eur(m.montant)}</b>`
       + (note ? `<span class="mvt-note">${echapper(note)}</span>` : "") + (verse ? `<span class="mvt-part" aria-hidden="true"><i style="width:${((100 * m.montant) / verseMax).toFixed(1)}%"></i></span>` : "");
     const detail = contenuPourquoi(m.pourquoi) + (fiche && FICHES[fiche] ? `<p class="fiche">${lienFiche(fiche)}</p>` : "");
-    return `<li>${detail ? `<details class="mvt"><summary>${tete}</summary><div class="mvt-detail">${detail}</div></details>` : `<div class="mvt">${tete}</div>`}</li>`;
+    // Vente groupée ou transfert : une opération par an. Marquée faite, elle n'est plus proposée avant 12 mois
+    const fait = m.annuel || m.transfert ? `<button type="button" class="mvt-fait" data-vente-faite="${m.transfert ? cleTransfert(m.enveloppe) : m.enveloppe}" aria-label="${m.transfert ? "Transfert fait" : "Vente faite"} : ${echapper(env(m.enveloppe))}">${m.transfert ? "Transfert fait" : "Vente faite"}</button>` : "";
+    return `<li>${detail ? `<details class="mvt"><summary>${tete}</summary><div class="mvt-detail">${detail}</div></details>` : `<div class="mvt">${tete}</div>`}${fait}</li>`;
   };
   const groupeMvts = (titreGroupe, L) => (L.length ? `<h3 class="mvts-titre">${titreGroupe}</h3><ul class="mvts">${L.map(ligneMvt).join("")}</ul>` : "");
   const versements = mouvementsTries.filter((m) => m.sens === "versement"), deplacements = mouvementsTries.filter((m) => m.sens !== "versement");
   const mvts = groupeMvts("D'abord, déplacer", deplacements) + groupeMvts(deplacements.length ? "Puis, verser sur" : "Verser sur", versements);
+  const dejaFaites = ventesFaites(plan, res.profil).map((x) => `<li><span>${echapper(env(x.enveloppe))} : ${x.transfert ? "transfert fait" : "vente de l'année faite"} en ${x.faite}, ${x.transfert ? "le suivant" : "la suivante"} à partir de ${x.suivante}.</span> <button type="button" class="lien" data-vente-annuler="${x.cle}" aria-label="Annuler ${x.transfert ? "le transfert" : "la vente"} : ${echapper(env(x.enveloppe))}">Annuler</button></li>`).join("");
   const sommeMvt = (sens) => res.mouvements.filter((m) => m.sens === sens).reduce((s, m) => s + m.montant, 0);
   const bilanMvts = (() => {
     if (!aRetraits) return `${eur(res.profil.epargneMensuelle)} d'épargne du mois.`;
@@ -679,7 +682,8 @@ export function rendreResultats() {
         <section class="panneau" id="res-mois"><h2>Ce mois-ci</h2>
           ${versements.length ? `<p class="ac-total"><b class="num">${eur(sommeMvt("versement"))}</b><span>à placer</span></p>` : ""}
           <p class="note" style="margin:2px 0 0">${bilanMvts ? `<span id="res-bilan-mvts">${bilanMvts}</span> ` : ""}Exemple calculé par le plan pour rapprocher chaque compte de sa cible : à adapter à ta situation.</p>
-          ${mvts || '<p class="muted" style="margin:10px 0 0">Aucun mouvement ce mois-ci.</p>'}</section>
+          ${mvts || '<p class="muted" style="margin:10px 0 0">Aucun mouvement ce mois-ci.</p>'}
+          ${dejaFaites ? `<div id="res-ventes-faites"><ul class="note points">${dejaFaites}</ul><p class="note" style="margin:4px 0 0">Pense à noter tes nouveaux soldes dans « ${nomVue(niveau === "debutant" ? "profil" : "suivi", niveau)} » : le plan part d'eux.</p></div>` : ""}</section>
         <section class="panneau" id="res-pistes">${titre("À étudier", aFaire.length)}
           <p class="note" style="margin:4px 0 0">Calculées par les règles du plan, de la plus importante à la moins urgente. Ce ne sont pas des recommandations personnalisées : à toi de décider.</p>
           ${aFaireHTML}
@@ -893,9 +897,19 @@ $("#resultats").addEventListener("change", (e) => {
   }
 });
 $("#resultats").addEventListener("click", (e) => {
+  const vente = e.target.dataset?.venteFaite, annulee = e.target.dataset?.venteAnnuler;
+  if (vente || annulee) {
+    const d = new Date(), V = { ...(etat.profil.ventesGroupees ?? {}) };
+    if (vente) V[vente] = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; else delete V[annulee];
+    etat.profil.ventesGroupees = V;
+    memo.set("profil-v2", etat.profil); planifierSauvegardeProfil(); rendreResultats();
+    confirmer(vente ? "Noté : plus proposé avant 12 mois" : "Annulé : l'opération est proposée à nouveau");
+    return;
+  }
   if (e.target.id === "dca-auto") { montantDCA = null; rendreResultats(); }
   if (e.target.id === "devises-defaut") { delete etat.profil.devisesBourse; memo.set("profil-v2", etat.profil); planifierSauvegardeProfil(); rendreResultats(); const d = document.querySelector("#poche-bourse details.devises-etf"); if (d) d.open = true; }
 });
+document.addEventListener("profil:change", () => { if (montantDCA != null) { montantDCA = null; rendreResultats(); } }); // montant saisi pour un profil : jamais repris pour un autre
 // ---------------------------------------------------------------- retraite
 monterRetraite(); // écouteurs de l'onglet Retraite (vues/retraite.js), attachés à cet endroit comme avant le découpage
 // PER et PEA pour un même effort de 100 € par mois pendant n ans à 6 % par an, sortie en capital
@@ -1181,7 +1195,7 @@ export function syncRetraite0() {
 }
 export function choisirAgeDepart(a) {
   etat.profil.retraite ??= {};
-  etat.profil.retraite.ageDepart = a >= (etat.brouillon.hypotheses.ageRetraite ?? 64) ? null : a;
+  etat.profil.retraite.ageDepart = a === (etat.brouillon.hypotheses.ageRetraite ?? 64) ? null : a; // null = l'âge du plan
   memo.set("profil-v2", etat.profil);
   syncRetraite0();
   planifierSauvegardeProfil();
@@ -1721,7 +1735,7 @@ function appliquerSimulation(patch) {
     }
     const p = clone(etat.profil);
     const ageLegalPlan = etat.brouillon.hypotheses?.ageRetraite ?? 64;
-    for (const [chemin, v] of Object.entries(patch)) ecrire(p, chemin, chemin === "retraite.ageDepart" && v >= ageLegalPlan ? null : v); // l'âge du plan = pas d'arrêt anticipé
+    for (const [chemin, v] of Object.entries(patch)) ecrire(p, chemin, chemin === "retraite.ageDepart" && v === ageLegalPlan ? null : v); // l'âge du plan = pas d'âge choisi
     etat.profil = completerProfil(p);
     remplirProfil(); rendreResultats(); planifierTrajectoire();
     if (!$("#vue-ideale").hidden) rendreEpargneIdeale();

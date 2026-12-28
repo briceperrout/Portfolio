@@ -71,3 +71,6 @@ build/
 # ── Documents de travail non destinés au dépôt public ─
 Prompt/
 dossier sans titre/
+
+# ── Site construit pour la production (outils/construire-site.mjs) ──
+/site/

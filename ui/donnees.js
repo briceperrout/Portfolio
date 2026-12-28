@@ -62,17 +62,18 @@ export function monterDonnees() {
     etat.profil = entree.profil;
     memo.set("profil-v2", etat.profil);
     signalerCorrections(entree.corrections);
-    if (Array.isArray(data.scenarios)) garderScenarios(data.scenarios);
+    if (Array.isArray(data.scenarios)) garderScenarios(data.scenarios.slice(0, 3));
     else if (data.scenarioA) garderScenarios([data.scenarioA]);
+    let echecSuivi = null;
     if (data.suivi && suiviImportable(data.suivi)) {
       const { test, doc: d } = suiviCourant();
       try { if (test) suivisTest.set(cle(proches.courant), clone(data.suivi)); else await ecrireSuivi(d, clone(data.suivi)); }
-      catch (err) { console.error(err); }
+      catch (err) { console.error(err); echecSuivi = err?.code ?? "erreur"; }
     }
     noterSauvegarde(new Date(data.exporteLe)); // le fichier importé est une sauvegarde
     rendreChampsPlacements(); remplirProfil(); apresSaisieProfil(); rendreEtatSauvegarde();
-    confirmer("Données importées");
-    $("#msg-donnees").textContent = "Données importées : profil, relevés et scénarios remplacés.";
+    if (!echecSuivi) confirmer("Données importées");
+    $("#msg-donnees").textContent = echecSuivi ? `Profil et scénarios importés, mais pas les relevés : enregistrement impossible (${echecSuivi}). Libère de la place dans ce navigateur, puis recommence l'import.` : "Données importées : profil, relevés et scénarios remplacés.";
   });
 
 }

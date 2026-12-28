@@ -191,12 +191,15 @@ function masseDe(e) {
   const rpAdmise = e.situation === "mariage" || e.situation === "pacs" || e.enfantMineurAuFoyer;
   const abattementRP = rpAdmise ? partRP * DMTG.ABATTEMENT_RP / 100 : 0;
   const masseNette = Math.max(0, actifBrut - abattementRP - passif - DMTG.FORFAIT_FUNERAIRE);
+  // Valeur réellement transmise : l'abattement sur la résidence principale ne réduit que la base des droits
+  const masseTransmise = Math.max(0, actifBrut - passif - DMTG.FORFAIT_FUNERAIRE);
   return {
     actifBrut: cts(actifBrut),
     abattementRP: cts(abattementRP),
     passif: cts(passif),
     forfaitFuneraire: DMTG.FORFAIT_FUNERAIRE,
     masseNette: cts(masseNette),
+    masseTransmise: cts(masseTransmise),
     partCommuneConjoint: cts(Math.max(0, communNet)),
     attributionIntegrale: e.situation === "mariage" && e.regime === "communaute_universelle",
   };
@@ -321,7 +324,8 @@ function simulerAvecOption(e, option) {
     "Droits des enfants non communs au décès du beau-parent",
   ];
   const masse = masseDe(e);
-  const M = masse.masseNette;
+  // Le partage se fait sur la valeur réelle ; les droits se calculent sur la part taxable (abattement de la résidence déduit)
+  const M = masse.masseTransmise, taxable = M > 0 ? masse.masseNette / M : 0;
   const dev = devolution(e, M, option, hypotheses, horsPerimetre);
   const av = repartirAV(e, hypotheses);
   const rappelOpts = { donations: e.donations, annee: e.annee };
@@ -333,10 +337,11 @@ function simulerAvecOption(e, option) {
     const a = av.parts[id] || { capital: 0, primes: 0, droits990: 0, base757: 0 };
     let droitsSuccession = 0, droitsAV = 0, abattement = 0, baseTaxable = 0;
     if (p.lien === "concubin") {
-      droitsSuccession = droitsConcubin(p.recu);
-      droitsAV = a.droits990 + droitsConcubin(p.recu + a.base757) - droitsSuccession;
-      abattement = Math.min(p.recu + a.base757, DMTG.CONCUBIN.abattement);
-      baseTaxable = Math.max(0, p.recu + a.base757 - DMTG.CONCUBIN.abattement);
+      const base = p.recu * taxable;
+      droitsSuccession = droitsConcubin(base);
+      droitsAV = a.droits990 + droitsConcubin(base + a.base757) - droitsSuccession;
+      abattement = Math.min(base + a.base757, DMTG.CONCUBIN.abattement);
+      baseTaxable = Math.max(0, base + a.base757 - DMTG.CONCUBIN.abattement);
     }
     if (p.recu > 0 || a.capital + a.primes > 0 || p.lien !== "concubin") {
       const droitsTotal = cts(droitsSuccession + droitsAV);
@@ -355,8 +360,8 @@ function simulerAvecOption(e, option) {
     for (let i = 1; i <= e.enfants; i++) {
       const id = `enfant${i}`;
       const a = av.parts[id] || { capital: 0, primes: 0, droits990: 0, base757: 0 };
-      const seul = droitsEnfant(part, rappelOpts);
-      const total = droitsEnfant(part + a.base757, rappelOpts);
+      const seul = droitsEnfant(part * taxable, rappelOpts);
+      const total = droitsEnfant(part * taxable + a.base757, rappelOpts);
       const droitsAV = a.droits990 + total.droits - seul.droits;
       const droitsTotal = cts(seul.droits + droitsAV);
       heritiers.push({
