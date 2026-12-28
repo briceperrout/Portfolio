@@ -4,7 +4,7 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 import worker, { QuotaIA, MODEL_FAST, MODEL_REASONING, choisirModele, choixRepli, corpsOpenAI, questionComplexe, tokensDuJour } from "./worker.js";
-import { CONSIGNE_VOCALE, CONSIGNES_NIVEAU, DELAI_SILENCE_MS, choisirVoixFr, decouperPhrases, apercuRequeteCloud, extraireBalises, libelleModele, preparerRequeteCloud, texteParle, resumerProfilPourLLM, memoFiscal, repondreLocal } from "./assistant.js";
+import { CONSIGNE_VOCALE, CONSIGNES_NIVEAU, DELAI_SILENCE_MS, choisirVoixFr, decouperPhrases, apercuRequeteCloud, extraireBalises, libelleModele, lireHistorique, serialiserHistorique, preparerRequeteCloud, texteParle, resumerProfilPourLLM, memoFiscal, repondreLocal } from "./assistant.js";
 
 import { PLAN } from "./plan.js";
 import { echeancesProfil } from "./calendrier.js";
@@ -43,13 +43,13 @@ const valider = (question, extra = {}) => ({ ...demande(question, extra), approf
 // ---------------------------------------------------------------- worker.js : routage et payload
 for (const q of ["Une SASU ou une EURL ?", "Quelle holding", "Démembrement", "Nue-propriété et usufruit", "Ma SUCCESSION", "Des donations", "Suis-je soumis à l'IFI ?", "Ma décumulation", "Fais un audit complet"]) {
   verifier(questionComplexe(q), `mot-clé non détecté : ${q}`);
-  egal(choisirModele(valider(q), ENV).modele, "o3", `routage de « ${q} »`);
+  egal(choisirModele(valider(q), ENV).modele, "gpt-6.1-sol", `routage de « ${q} »`);
 }
 for (const q of ["Quel bénéfice espérer ?", "Combien de PEA ?", "audit simple"]) verifier(!questionComplexe(q), `faux positif : ${q}`);
 egal(choisirModele(valider("Bonjour"), ENV).modele, "gpt-5.4-mini", "question simple → modèle rapide");
-egal(choisirModele(valider("Bonjour", { modeApprofondi: true }), ENV).modele, "o3", "mode approfondi → raisonnement");
+egal(choisirModele(valider("Bonjour", { modeApprofondi: true }), ENV).modele, "gpt-6.1-sol", "mode approfondi → raisonnement");
 egal(choisirModele(valider("Bonjour", { modeApprofondi: true }), { ...ENV, OPENAI_ENABLE_REASONING: "0" }).modele, "gpt-5.4-mini", "coupe-circuit");
-egal([MODEL_FAST, MODEL_REASONING], ["gpt-5.4-mini", "o3"], "constantes");
+egal([MODEL_FAST, MODEL_REASONING], ["gpt-5.4-mini", "gpt-6.1-sol"], "constantes");
 egal(choisirModele(valider("Bonjour"), ENV).effort, "low", "modèle rapide : effort low");
 {
   // Concordance avec config-ia.json (source unique partagée avec serveur.py).
@@ -71,14 +71,14 @@ egal(choisirModele(valider("Bonjour"), ENV).effort, "low", "modèle rapide : eff
   const source = readFileSync(new URL("./worker.js", import.meta.url), "utf-8");
   verifier(source.includes('"./config-ia.json"'), "worker.js doit importer config-ia.json");
 }
-egal(choisirModele(valider("IFI"), { ...ENV, OPENAI_MODEL_REASONING: "o3-pro" }).modele, "o3-pro", "modèle de raisonnement configurable");
-egal(choisirModele(valider("IFI"), ENV, { raisonnement: 224999 }).modele, "o3", "pool o3 juste sous le plafond");
+egal(choisirModele(valider("IFI"), { ...ENV, OPENAI_MODEL_REASONING: "gpt-5.6-sol" }).modele, "gpt-5.6-sol", "modèle de raisonnement configurable");
+egal(choisirModele(valider("IFI"), ENV, { raisonnement: 224999 }).modele, "gpt-6.1-sol", "pool gpt-6.1-sol juste sous le plafond");
 {
   const repli = choisirModele(valider("IFI"), ENV, { raisonnement: 225000 });
-  egal([repli.modele, repli.effort, repli.maxCompletion, repli.pool], ["gpt-5.4-mini", "high", 2500, "rapide"], "pool o3 épuisé → gpt-5.4-mini effort high");
-  egal(repli.libelle, "gpt-5.4-mini (raisonnement élevé · quota o3 préservé)", "libellé du repli");
+  egal([repli.modele, repli.effort, repli.maxCompletion, repli.pool], ["gpt-5.4-mini", "high", 2500, "rapide"], "pool gpt-6.1-sol épuisé → gpt-5.4-mini effort high");
+  egal(repli.libelle, "gpt-5.4-mini (raisonnement élevé · quota gpt-6.1-sol préservé)", "libellé du repli");
   egal(choisirModele(valider("Bonjour"), ENV, { raisonnement: 300000 }).libelle, "gpt-5.4-mini", "question simple : libellé normal");
-  egal(choisirModele(valider("IFI"), ENV, { rapide: 2400000, raisonnement: 10 }).modele, "o3", "pools indépendants");
+  egal(choisirModele(valider("IFI"), ENV, { rapide: 2400000, raisonnement: 10 }).modele, "gpt-6.1-sol", "pools indépendants");
   for (const [demande, tokens] of [[valider("Bonjour"), { rapide: 2350000 }], [valider("IFI"), { rapide: 2350000, raisonnement: 225000 }]]) {
     let erreur = null;
     try { choisirModele(demande, ENV, tokens); } catch (e) { erreur = e; }
@@ -89,9 +89,9 @@ egal(choisirModele(valider("IFI"), ENV, { raisonnement: 224999 }).modele, "o3", 
 {
   const d = valider("Parle-moi de la succession");
   const [corps, modele] = corpsOpenAI(d, ENV);
-  egal(modele, "o3", "modèle du payload");
+  egal(modele, "gpt-6.1-sol", "modèle du payload");
   egal(corps.messages[0].role, "developer", "rôle developer");
-  verifier(!("temperature" in corps) && !("max_tokens" in corps), "ni temperature ni max_tokens pour o3");
+  verifier(!("temperature" in corps) && !("max_tokens" in corps), "ni temperature ni max_tokens pour gpt-6.1-sol");
   egal(corps.reasoning_effort, "medium", "reasoning_effort");
   egal(corps.max_completion_tokens, 2500, "max_completion_tokens");
   egal(corps.stream_options, { include_usage: true }, "stream_options");
@@ -104,14 +104,14 @@ egal(choisirModele(valider("IFI"), ENV, { raisonnement: 224999 }).modele, "o3", 
 }
 
 {
-  const o3 = choisirModele(valider("IFI"), ENV);
+  const phare = choisirModele(valider("IFI"), ENV);
   for (const statut of [400, 403, 404, 429]) {
-    const r = choixRepli(o3, statut, ENV);
-    egal([r?.modele, r?.effort, r?.maxCompletion, r?.pool, r?.libelle], ["gpt-5.4-mini", "high", 2500, "rapide", "gpt-5.4-mini (raisonnement élevé · o3 indisponible)"], `repli après un refus ${statut}`);
+    const r = choixRepli(phare, statut, ENV);
+    egal([r?.modele, r?.effort, r?.maxCompletion, r?.pool, r?.libelle], ["gpt-5.4-mini", "high", 2500, "rapide", "gpt-5.4-mini (raisonnement élevé · gpt-6.1-sol indisponible)"], `repli après un refus ${statut}`);
   }
-  egal(choixRepli(o3, 401, ENV), null, "pas de repli sur 401");
-  egal(choixRepli(o3, 500, ENV), null, "pas de repli sur 500");
-  egal(choixRepli(o3, 404, ENV, { rapide: 2350000 }), null, "pas de repli si le pool rapide est plein");
+  egal(choixRepli(phare, 401, ENV), null, "pas de repli sur 401");
+  egal(choixRepli(phare, 500, ENV), null, "pas de repli sur 500");
+  egal(choixRepli(phare, 404, ENV, { rapide: 2350000 }), null, "pas de repli si le pool rapide est plein");
   egal(choixRepli(choisirModele(valider("Bonjour"), ENV), 404, ENV), null, "pas de repli pour le modèle rapide");
 }
 
@@ -143,54 +143,54 @@ async function appeler(charge) {
 try {
   fauxAmont({ prompt_tokens: 1000, completion_tokens: 700, completion_tokens_details: { reasoning_tokens: 500 } });
   let { rep, evenements } = await appeler({ messages: [{ role: "user", content: "La succession" }] });
-  egal(recu.model, "o3", "e2e : succession → o3");
+  egal(recu.model, "gpt-6.1-sol", "e2e : succession → gpt-6.1-sol");
   egal(recu.messages[0].role, "developer", "e2e : rôle developer");
   verifier(!("temperature" in recu), "e2e : pas de temperature");
   egal([recu.reasoning_effort, recu.max_completion_tokens], ["medium", 2500], "e2e : effort et plafond");
-  egal(rep.headers.get("X-Model-Used"), "o3", "e2e : en-tête X-Model-Used");
-  egal(evenements[0], { modele: "o3" }, "e2e : premier événement SSE");
+  egal(rep.headers.get("X-Model-Used"), "gpt-6.1-sol", "e2e : en-tête X-Model-Used");
+  egal(evenements[0], { modele: "gpt-6.1-sol" }, "e2e : premier événement SSE");
   egal(evenements.filter((e) => e.delta).map((e) => e.delta).join(""), "Voici {M1} [[SUGGESTION:Et ensuite ?]]", "e2e : deltas intacts (jetons et balises)");
   egal(evenements.at(-1).fin, true, "e2e : événement fin");
-  egal(evenements.at(-1).modele, "o3", "e2e : modèle dans fin");
+  egal(evenements.at(-1).modele, "gpt-6.1-sol", "e2e : modèle dans fin");
   egal(tokensDuJour(), { rapide: 0, raisonnement: 1700 }, "e2e : prompt + completion crédités au pool raisonnement");
 
   ({ rep, evenements } = await appeler({ modeApprofondi: true }));
-  egal(recu.model, "o3", "e2e : modeApprofondi → o3");
+  egal(recu.model, "gpt-6.1-sol", "e2e : modeApprofondi → gpt-6.1-sol");
   ({ rep, evenements } = await appeler({}));
   egal([recu.model, rep.headers.get("X-Model-Used"), evenements[0]], ["gpt-5.4-mini", "gpt-5.4-mini", { modele: "gpt-5.4-mini" }], "e2e : question simple");
   egal(tokensDuJour(), { rapide: 1700, raisonnement: 3400 }, "e2e : pools comptés séparément");
 
-  // o3 introuvable (404 déprécié) : une seule relance sur gpt-5.4-mini en effort « high », flux complet et pool rapide crédité.
-  fauxAmont({ prompt_tokens: 1000, completion_tokens: 700 }, { o3: 404 });
+  // gpt-6.1-sol introuvable (404 déprécié) : une seule relance sur gpt-5.4-mini en effort « high », flux complet et pool rapide crédité.
+  fauxAmont({ prompt_tokens: 1000, completion_tokens: 700 }, { "gpt-6.1-sol": 404 });
   const avant = tokensDuJour();
   ({ rep, evenements } = await appeler({ modeApprofondi: true }));
-  egal(appels, ["o3", "gpt-5.4-mini"], "e2e : o3 refusé puis une relance");
+  egal(appels, ["gpt-6.1-sol", "gpt-5.4-mini"], "e2e : gpt-6.1-sol refusé puis une relance");
   egal([recu.reasoning_effort, recu.max_completion_tokens, recu.messages[0].role], ["high", 2500, "developer"], "e2e : payload du repli (404)");
   verifier(!("temperature" in recu), "e2e : repli sans temperature");
-  egal([rep.headers.get("X-Model-Used"), evenements[0], evenements.at(-1).modele], ["gpt-5.4-mini", { modele: "gpt-5.4-mini (raisonnement élevé · o3 indisponible)" }, "gpt-5.4-mini (raisonnement élevé · o3 indisponible)"], "e2e : annonce du repli (404)");
+  egal([rep.headers.get("X-Model-Used"), evenements[0], evenements.at(-1).modele], ["gpt-5.4-mini", { modele: "gpt-5.4-mini (raisonnement élevé · gpt-6.1-sol indisponible)" }, "gpt-5.4-mini (raisonnement élevé · gpt-6.1-sol indisponible)"], "e2e : annonce du repli (404)");
   egal(evenements.filter((e) => e.delta).map((e) => e.delta).join(""), "Voici {M1} [[SUGGESTION:Et ensuite ?]]", "e2e : flux du repli intact");
   egal(tokensDuJour(), { rapide: avant.rapide + 1700, raisonnement: avant.raisonnement }, "e2e : le repli consomme le pool rapide");
-  fauxAmont({ prompt_tokens: 1, completion_tokens: 1 }, { o3: 403 });
+  fauxAmont({ prompt_tokens: 1, completion_tokens: 1 }, { "gpt-6.1-sol": 403 });
   ({ evenements } = await appeler({ messages: [{ role: "user", content: "Ma succession ?" }] }));
-  egal([appels, evenements[0].modele], [["o3", "gpt-5.4-mini"], "gpt-5.4-mini (raisonnement élevé · o3 indisponible)"], "e2e : repli après un 403");
+  egal([appels, evenements[0].modele], [["gpt-6.1-sol", "gpt-5.4-mini"], "gpt-5.4-mini (raisonnement élevé · gpt-6.1-sol indisponible)"], "e2e : repli après un 403");
   for (const [refus, attendu, appelsAttendus, nom] of [
-    [{ o3: 401, "gpt-5.4-mini": 401 }, "openai_401", ["o3"], "clé refusée : aucune relance"],
-    [{ o3: 404, "gpt-5.4-mini": 404 }, "openai_404", ["o3", "gpt-5.4-mini"], "repli refusé aussi : une seule relance"],
+    [{ "gpt-6.1-sol": 401, "gpt-5.4-mini": 401 }, "openai_401", ["gpt-6.1-sol"], "clé refusée : aucune relance"],
+    [{ "gpt-6.1-sol": 404, "gpt-5.4-mini": 404 }, "openai_404", ["gpt-6.1-sol", "gpt-5.4-mini"], "repli refusé aussi : une seule relance"],
     [{ "gpt-5.4-mini": 404 }, "openai_404", ["gpt-5.4-mini"], "modèle rapide refusé : aucune relance"],
   ]) {
     fauxAmont({ prompt_tokens: 1, completion_tokens: 1 }, refus);
-    const r = await worker.fetch(new Request("https://exemple.test/api/chat", { method: "POST", headers: ENTETES_CHAT, body: JSON.stringify(demande("Bonjour", appelsAttendus[0] === "o3" ? { modeApprofondi: true } : {})) }), ENV);
+    const r = await worker.fetch(new Request("https://exemple.test/api/chat", { method: "POST", headers: ENTETES_CHAT, body: JSON.stringify(demande("Bonjour", appelsAttendus[0] === "gpt-6.1-sol" ? { modeApprofondi: true } : {})) }), ENV);
     egal([r.status, (await r.json()).erreur, appels], [502, attendu, appelsAttendus], `e2e : ${nom}`);
   }
 
-  // Pool o3 (250 k gratuits) : une réponse de 230 000 tokens dépasse le plafond de 225 000 → repli gpt-5.4-mini en effort « high ».
+  // Pool gpt-6.1-sol (250 k gratuits) : une réponse de 230 000 tokens dépasse le plafond de 225 000 → repli gpt-5.4-mini en effort « high ».
   fauxAmont({ prompt_tokens: 200_000, completion_tokens: 30_000 });
   await appeler({ modeApprofondi: true });
   egal(tokensDuJour("raisonnement"), 233_400, "e2e : pool raisonnement au-delà du plafond");
   ({ rep, evenements } = await appeler({ modeApprofondi: true }));
   egal([recu.model, recu.reasoning_effort, recu.max_completion_tokens], ["gpt-5.4-mini", "high", 2500], "e2e : repli effort élevé");
   egal(rep.headers.get("X-Model-Used"), "gpt-5.4-mini", "e2e : en-tête du repli");
-  egal(evenements[0], { modele: "gpt-5.4-mini (raisonnement élevé · quota o3 préservé)" }, "e2e : libellé du repli");
+  egal(evenements[0], { modele: "gpt-5.4-mini (raisonnement élevé · quota gpt-6.1-sol préservé)" }, "e2e : libellé du repli");
 
   // Pool rapide (2,5 M gratuits) : au-delà de 2 350 000, l'appel est refusé (429) et OpenAI n'est pas contacté.
   fauxAmont({ prompt_tokens: 2_000_000, completion_tokens: 400_000 });
@@ -259,7 +259,7 @@ try {
     await post(inst, "/ajouter", { pool: "raisonnement", tokens: 225_000 });
     r = await worker.fetch(requeteChat(ENTETES_CHAT, { messages: [{ role: "user", content: "La succession" }] }), envDO);
     const ev = (await r.text()).split("\n\n").filter((x) => x.startsWith("data:")).map((x) => JSON.parse(x.slice(5)));
-    egal([recu.model, recu.reasoning_effort, ev[0].modele], ["gpt-5.4-mini", "high", "gpt-5.4-mini (raisonnement élevé · quota o3 préservé)"], "DO : pool raisonnement plein → modèle rapide");
+    egal([recu.model, recu.reasoning_effort, ev[0].modele], ["gpt-5.4-mini", "high", "gpt-5.4-mini (raisonnement élevé · quota gpt-6.1-sol préservé)"], "DO : pool raisonnement plein → modèle rapide");
     await post(inst, "/ajouter", { pool: "rapide", tokens: 2_350_000 });
     recu = null;
     r = await worker.fetch(requeteChat(), envDO);
@@ -343,12 +343,12 @@ try {
     egal([r.status, (await r.json()).erreur], [502, "openai_500"], "refus OpenAI : 502");
     l = await lire(instR);
     egal([l.tokens?.rapide, l.reserves?.rapide], [0, 0], "refus OpenAI : réservation libérée");
-    // o3 refusé (404) : réservation raisonnement libérée, une réservation rapide prend le relais.
-    fauxAmont({ prompt_tokens: 1000, completion_tokens: 700 }, { o3: 404 });
+    // gpt-6.1-sol refusé (404) : réservation raisonnement libérée, une réservation rapide prend le relais.
+    fauxAmont({ prompt_tokens: 1000, completion_tokens: 700 }, { "gpt-6.1-sol": 404 });
     r = await worker.fetch(requeteChat(ENTETES_CHAT, { modeApprofondi: true }), envR);
     await r.text();
     l = await lire(instR);
-    egal([appels, l.tokens, l.reserves], [["o3", "gpt-5.4-mini"], { rapide: 1700, raisonnement: 0 }, { rapide: 0, raisonnement: 0 }], "repli o3 → rapide : seul le pool rapide est compté");
+    egal([appels, l.tokens, l.reserves], [["gpt-6.1-sol", "gpt-5.4-mini"], { rapide: 1700, raisonnement: 0 }, { rapide: 0, raisonnement: 0 }], "repli gpt-6.1-sol → rapide : seul le pool rapide est compté");
     // Erreur réseau : la requête a pu partir chez OpenAI, le majorant reste compté.
     const instN = instNeuve();
     globalThis.fetch = async () => { throw new TypeError("réseau coupé"); };
@@ -356,15 +356,15 @@ try {
     l = await lire(instN);
     egal([r.status, l.tokens?.rapide, l.reserves?.rapide], [504, mRapide, 0], "erreur réseau : 504, majorant compté");
 
-    // Pool o3 presque plein : le majorant n'y tient plus → modèle rapide en effort « high » (quota o3 préservé).
+    // Pool gpt-6.1-sol presque plein : le majorant n'y tient plus → modèle rapide en effort « high » (quota gpt-6.1-sol préservé).
     const instP = instNeuve();
     await post(instP, "/ajouter", { pool: "raisonnement", tokens: 225_000 - 100 });
     fauxAmont({ prompt_tokens: 10, completion_tokens: 5 });
     r = await worker.fetch(requeteChat(ENTETES_CHAT, { modeApprofondi: true }), { ...ENVL, QUOTA_IA: espaceDO(instP) });
     const evP = (await r.text()).split("\n\n").filter((x) => x.startsWith("data:")).map((x) => JSON.parse(x.slice(5)));
-    egal([appels, evP[0]?.modele], [["gpt-5.4-mini"], "gpt-5.4-mini (raisonnement élevé · quota o3 préservé)"], "pool o3 presque plein : repli avant l'appel");
+    egal([appels, evP[0]?.modele], [["gpt-5.4-mini"], "gpt-5.4-mini (raisonnement élevé · quota gpt-6.1-sol préservé)"], "pool gpt-6.1-sol presque plein : repli avant l'appel");
     l = await lire(instP);
-    egal([l.tokens, l.reserves], [{ rapide: 15, raisonnement: 224_900 }, { rapide: 0, raisonnement: 0 }], "pool o3 presque plein : rien de réservé ni de compté sur o3");
+    egal([l.tokens, l.reserves], [{ rapide: 15, raisonnement: 224_900 }, { rapide: 0, raisonnement: 0 }], "pool gpt-6.1-sol presque plein : rien de réservé ni de compté sur gpt-6.1-sol");
 
     // Flux annulé par le navigateur : l'usage réel est inconnu, le majorant reste compté (avant : rien n'était compté).
     const instA = instNeuve(); const attentesA = [];
@@ -436,13 +436,13 @@ try {
       egal(statuts, [[200, "ok"], [200, "ok"], [429, "quota_ip"]], "par IP (DO) : 2 questions, puis 429 quota_ip");
       r = await depuis("198.51.100.4"); await r.text();
       egal(r.status, 200, "par IP (DO) : une autre IP passe");
-      // Budget o3 de l'IP épuisé : modèle rapide en effort « high », comme pour le pool o3 global.
+      // Budget gpt-6.1-sol de l'IP épuisé : modèle rapide en effort « high », comme pour le pool gpt-6.1-sol global.
       const envO3 = { ...ENVL, OPENAI_QUOTA_IP_RAISONNEMENT_MAX: "100" };
       const instO = new QuotaIA({ storage: pileComplete() }, envO3);
       fauxAmont({ prompt_tokens: 10, completion_tokens: 5 });
       r = await worker.fetch(requeteChat({ ...ENTETES_CHAT, "CF-Connecting-IP": "203.0.113.7" }, { modeApprofondi: true }), { ...envO3, QUOTA_IA: espaceDO(instO) });
       const evO = (await r.text()).split("\n\n").filter((b) => b.startsWith("data:")).map((b) => JSON.parse(b.slice(5)));
-      egal([appels, recu?.reasoning_effort, evO[0]?.modele], [["gpt-5.4-mini"], "high", "gpt-5.4-mini (raisonnement élevé · quota o3 préservé)"], "par IP : budget o3 de l'IP épuisé → modèle rapide");
+      egal([appels, recu?.reasoning_effort, evO[0]?.modele], [["gpt-5.4-mini"], "high", "gpt-5.4-mini (raisonnement élevé · quota gpt-6.1-sol préservé)"], "par IP : budget gpt-6.1-sol de l'IP épuisé → modèle rapide");
     }
 
     // Sans Durable Object : même règle dans le registre mémoire de l'isolat.
@@ -468,11 +468,16 @@ try {
   egal(montants.M1, 500, "requête : table des montants gardée en local");
   egal(preparerRequeteCloud("Bonjour", [], { plan: {} }).requete.modeApprofondi, false, "requête : modeApprofondi false par défaut");
 }
-egal(libelleModele("o3"), "o3 · raisonnement", "libellé o3");
+egal(libelleModele("gpt-6.1-sol"), "gpt-6.1-sol · raisonnement", "libellé gpt-6.1-sol");
+egal(libelleModele("o3"), "o3 · raisonnement", "libellé o3 (anciennes conversations enregistrées)");
 egal(libelleModele("o4-mini"), "o4-mini · raisonnement", "libellé famille o");
 egal(libelleModele("gpt-5.4-mini"), "gpt-5.4-mini", "libellé gpt-5.4-mini");
-egal(libelleModele("gpt-5.4-mini (raisonnement élevé · quota o3 préservé)"), "gpt-5.4-mini (raisonnement élevé · quota o3 préservé)", "libellé du repli");
+egal(libelleModele("gpt-5.4-mini (raisonnement élevé · quota gpt-6.1-sol préservé)"), "gpt-5.4-mini (raisonnement élevé · quota gpt-6.1-sol préservé)", "libellé du repli");
 egal(libelleModele(undefined), "", "libellé absent");
+for (const etat of ["quota gpt-6.1-sol préservé", "gpt-6.1-sol indisponible"]) {
+  const modele = `gpt-5.4-mini (raisonnement élevé · ${etat})`;
+  egal(lireHistorique(JSON.stringify(serialiserHistorique([{ role: "ia", texte: "Bonjour", source: "openai", modele }])))[0].modele, modele, `historique : libellé relu en entier (${etat})`);
+}
 {
   const brut = 'Épargner {M1} par mois aide.\n[[ACTION:{"label":"Épargner {M1}/mois","patch":{"epargneMensuelle":"{M1}"}}]]\n[[SUGGESTION:Et après ?]]\n[[SUGGESTION:Autre piste ?]]';
   const b = extraireBalises(brut, { M1: 500 });

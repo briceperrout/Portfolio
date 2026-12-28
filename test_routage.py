@@ -38,9 +38,9 @@ ENV_NEUTRE = {
     "OPENAI_DAILY_TOKEN_ALERT": "",
     "OPENAI_DAILY_TOKEN_ALERT_REASONING": "",
 }
-LIBELLE_REPLI = "gpt-5.4-mini (raisonnement élevé · quota o3 préservé)"
-LIBELLE_INDISPO = "gpt-5.4-mini (raisonnement élevé · o3 indisponible)"
-ERREUR_404 = json.dumps({"error": {"message": "The model `o3` does not exist or you do not have access to it.", "type": "invalid_request_error", "param": None, "code": "model_not_found"}})
+LIBELLE_REPLI = "gpt-5.4-mini (raisonnement élevé · quota gpt-6.1-sol préservé)"
+LIBELLE_INDISPO = "gpt-5.4-mini (raisonnement élevé · gpt-6.1-sol indisponible)"
+ERREUR_404 = json.dumps({"error": {"message": "The model `gpt-6.1-sol` does not exist or you do not have access to it.", "type": "invalid_request_error", "param": None, "code": "model_not_found"}})
 
 
 def requete(question="Combien de PEA puis-je ouvrir ?", **extra):
@@ -75,7 +75,7 @@ class RoutageUnitaire(unittest.TestCase):
                   "Fais un audit complet de mon plan"):
             with self.subTest(q=q):
                 self.assertTrue(serveur.question_complexe(q))
-                self.assertEqual(serveur.choisir_modele(requete(q))["modele"], "o3")
+                self.assertEqual(serveur.choisir_modele(requete(q))["modele"], "gpt-6.1-sol")
 
     def test_pas_de_faux_positif_sur_un_fragment_de_mot(self):
         for q in ("Quel bénéfice espérer ?", "Un fichier ifixe", "audit simple du budget"):
@@ -84,7 +84,7 @@ class RoutageUnitaire(unittest.TestCase):
 
     def test_mode_approfondi_force_le_raisonnement(self):
         choix = serveur.choisir_modele(requete(modeApprofondi=True))
-        self.assertEqual((choix["modele"], choix["pool"], choix["effort"], choix["max_completion"]), ("o3", "raisonnement", "medium", 2500))
+        self.assertEqual((choix["modele"], choix["pool"], choix["effort"], choix["max_completion"]), ("gpt-6.1-sol", "raisonnement", "medium", 2500))
         self.assertEqual(serveur.choisir_modele(requete(modeApprofondi=False))["modele"], "gpt-5.4-mini")
         self.assertEqual(serveur.choisir_modele(requete(modeApprofondi="true"))["modele"], "gpt-5.4-mini")  # booléen strict
 
@@ -94,17 +94,17 @@ class RoutageUnitaire(unittest.TestCase):
         self.assertEqual((choix["modele"], choix["libelle"], choix["effort"]), ("gpt-5.4-mini", "gpt-5.4-mini", "low"))
 
     def test_modele_de_raisonnement_configurable(self):
-        with mock.patch.dict(os.environ, {"OPENAI_MODEL_REASONING": "o3-pro"}):
-            self.assertEqual(serveur.choisir_modele(requete(modeApprofondi=True))["modele"], "o3-pro")
+        with mock.patch.dict(os.environ, {"OPENAI_MODEL_REASONING": "gpt-5.6-sol"}):
+            self.assertEqual(serveur.choisir_modele(requete(modeApprofondi=True))["modele"], "gpt-5.6-sol")
 
-    def test_quota_o3_proche_puis_epuise(self):
+    def test_quota_modele_phare_proche_puis_epuise(self):
         d = requete(modeApprofondi=True)
-        self.assertEqual(serveur.choisir_modele(d, {"raisonnement": 224_999})["modele"], "o3")
+        self.assertEqual(serveur.choisir_modele(d, {"raisonnement": 224_999})["modele"], "gpt-6.1-sol")
         choix = serveur.choisir_modele(d, {"raisonnement": 225_000})
         self.assertEqual((choix["modele"], choix["pool"], choix["effort"], choix["max_completion"]), ("gpt-5.4-mini", "rapide", "high", 2500))
         self.assertEqual(choix["libelle"], LIBELLE_REPLI)
 
-    def test_question_simple_avec_quota_o3_epuise_garde_le_libelle_normal(self):
+    def test_question_simple_avec_quota_modele_phare_epuise_garde_le_libelle_normal(self):
         choix = serveur.choisir_modele(requete(), {"raisonnement": 300_000})
         self.assertEqual((choix["libelle"], choix["effort"]), ("gpt-5.4-mini", "low"))
 
@@ -118,9 +118,9 @@ class RoutageUnitaire(unittest.TestCase):
                 self.assertEqual((c.exception.statut, c.exception.code), (429, "quota_journalier"))
 
     def test_pools_independants(self):
-        """Pool rapide saturé mais o3 disponible : o3 reste utilisable (ses 250 k sont comptés à part)."""
+        """Pool rapide saturé mais gpt-6.1-sol disponible : gpt-6.1-sol reste utilisable (ses 250 k sont comptés à part)."""
         choix = serveur.choisir_modele(requete(modeApprofondi=True), {"rapide": 2_400_000, "raisonnement": 10})
-        self.assertEqual(choix["modele"], "o3")
+        self.assertEqual(choix["modele"], "gpt-6.1-sol")
 
     def test_plafonds_configurables(self):
         with mock.patch.dict(os.environ, {"OPENAI_QUOTA_RAISONNEMENT_MAX": "1000", "OPENAI_QUOTA_RAPIDE_MAX": "5000"}):
@@ -129,25 +129,25 @@ class RoutageUnitaire(unittest.TestCase):
                 serveur.choisir_modele(requete(), {"rapide": 5000})
 
     def test_choix_repli_si_le_modele_de_raisonnement_est_refuse(self):
-        o3 = serveur.choisir_modele(requete(modeApprofondi=True))
+        phare = serveur.choisir_modele(requete(modeApprofondi=True))
         for statut in (400, 403, 404, 429):
             with self.subTest(statut=statut):
-                repli = serveur.choix_repli(o3, statut)
+                repli = serveur.choix_repli(phare, statut)
                 self.assertEqual((repli["modele"], repli["effort"], repli["max_completion"], repli["pool"]), ("gpt-5.4-mini", "high", 2500, "rapide"))
                 self.assertEqual(repli["libelle"], LIBELLE_INDISPO)
 
     def test_pas_de_repli_dans_les_autres_cas(self):
-        o3 = serveur.choisir_modele(requete(modeApprofondi=True))
-        self.assertIsNone(serveur.choix_repli(o3, 401))   # clé refusée : le modèle rapide échouerait aussi
-        self.assertIsNone(serveur.choix_repli(o3, 500))
-        self.assertIsNone(serveur.choix_repli(o3, 404, {"rapide": 2_350_000}))  # plafond du pool rapide atteint
+        phare = serveur.choisir_modele(requete(modeApprofondi=True))
+        self.assertIsNone(serveur.choix_repli(phare, 401))   # clé refusée : le modèle rapide échouerait aussi
+        self.assertIsNone(serveur.choix_repli(phare, 500))
+        self.assertIsNone(serveur.choix_repli(phare, 404, {"rapide": 2_350_000}))  # plafond du pool rapide atteint
         self.assertIsNone(serveur.choix_repli(serveur.choisir_modele(requete()), 404))  # déjà le modèle rapide
 
-    def test_payload_o3(self):
+    def test_payload_modele_phare(self):
         d = requete("Succession ?")
         corps, modele = serveur.corps_openai(d, serveur.choisir_modele(d))
-        self.assertEqual(modele, "o3")
-        self.assertEqual(corps["model"], "o3")
+        self.assertEqual(modele, "gpt-6.1-sol")
+        self.assertEqual(corps["model"], "gpt-6.1-sol")
         self.assertEqual(corps["messages"][0]["role"], "developer")
         self.assertNotIn("temperature", corps)
         self.assertNotIn("max_tokens", corps)
@@ -243,7 +243,7 @@ class ConcordanceConfig(unittest.TestCase):
     def test_worker_sans_litteral_duplique(self):
         code = re.sub(r"/\*.*?\*/", "", self.worker, flags=re.S)
         code = re.sub(r"(^|\s)//.*$", "", code, flags=re.M)
-        for litteral in ('"gpt-5.4-mini"', '"o3"', "2350000", "225000", "2200000", "200000"):
+        for litteral in ('"gpt-5.4-mini"', '"gpt-6.1-sol"', "2350000", "225000", "2200000", "200000"):
             with self.subTest(litteral=litteral):
                 self.assertNotIn(litteral, code)
 
@@ -459,26 +459,26 @@ class RoutageDeBoutEnBout(unittest.TestCase):
             evenements = [json.loads(b[5:]) for b in rep.read().decode().split("\n\n") if b.startswith("data:")]
             return rep.headers, evenements
 
-    def test_succession_bascule_sur_o3_avec_flux_complet(self):
+    def test_succession_bascule_sur_modele_phare_avec_flux_complet(self):
         entetes, ev = self.poster(messages=[{"role": "user", "content": "Parle-moi de la succession"}])
-        self.assertEqual(FauxOpenAI.recu["model"], "o3")
+        self.assertEqual(FauxOpenAI.recu["model"], "gpt-6.1-sol")
         self.assertEqual(FauxOpenAI.recu["messages"][0]["role"], "developer")
         self.assertNotIn("temperature", FauxOpenAI.recu)
         self.assertEqual(FauxOpenAI.recu["reasoning_effort"], "medium")
         self.assertEqual(FauxOpenAI.recu["max_completion_tokens"], 2500)
         self.assertEqual(FauxOpenAI.recu["stream_options"], {"include_usage": True})
-        self.assertEqual(entetes["X-Model-Used"], "o3")
-        self.assertEqual(ev[0], {"modele": "o3"})  # premier événement : modèle retenu
+        self.assertEqual(entetes["X-Model-Used"], "gpt-6.1-sol")
+        self.assertEqual(ev[0], {"modele": "gpt-6.1-sol"})  # premier événement : modèle retenu
         self.assertEqual("".join(e["delta"] for e in ev if "delta" in e), "Voici {M1} [[SUGGESTION:Et ensuite ?]]")  # balises et jetons intacts
         self.assertEqual(ev[-1]["fin"], True)
-        self.assertEqual(ev[-1]["modele"], "o3")
+        self.assertEqual(ev[-1]["modele"], "gpt-6.1-sol")
         # prompt + completion (raisonnement inclus), crédités au pool « raisonnement » seulement
         self.assertEqual(serveur.QUOTA.tokens_du_jour(), {"rapide": 0, "raisonnement": 1700})
 
     def test_mode_approfondi_bascule(self):
         _, ev = self.poster(modeApprofondi=True)
-        self.assertEqual(FauxOpenAI.recu["model"], "o3")
-        self.assertEqual(ev[0], {"modele": "o3"})
+        self.assertEqual(FauxOpenAI.recu["model"], "gpt-6.1-sol")
+        self.assertEqual(ev[0], {"modele": "gpt-6.1-sol"})
 
     def test_question_simple_reste_rapide_et_credite_le_pool_rapide(self):
         entetes, ev = self.poster()
@@ -489,7 +489,7 @@ class RoutageDeBoutEnBout(unittest.TestCase):
         self.assertEqual(ev[0], {"modele": "gpt-5.4-mini"})
         self.assertEqual(serveur.QUOTA.tokens_du_jour(), {"rapide": 1700, "raisonnement": 0})
 
-    def test_quota_o3_epuise_repli_gpt54_effort_eleve(self):
+    def test_quota_modele_phare_epuise_repli_gpt54_effort_eleve(self):
         serveur.QUOTA.tokens["raisonnement"] = 226_000
         entetes, ev = self.poster(modeApprofondi=True)
         self.assertEqual(FauxOpenAI.recu["model"], "gpt-5.4-mini")
@@ -540,13 +540,13 @@ class RoutageDeBoutEnBout(unittest.TestCase):
         self.assertEqual(c.exception.code, 502)
         self.assertEqual((serveur.QUOTA.tokens_du_jour(), serveur.QUOTA.reserves()), ({"rapide": 0, "raisonnement": 0}, {"rapide": 0, "raisonnement": 0}))
 
-    def test_repli_o3_libere_le_pool_raisonnement(self):
-        FauxOpenAI.erreurs_modele = {"o3": (404, ERREUR_404)}
+    def test_repli_modele_phare_libere_le_pool_raisonnement(self):
+        FauxOpenAI.erreurs_modele = {"gpt-6.1-sol": (404, ERREUR_404)}
         with mock.patch("sys.stderr", io.StringIO()):
             self.poster(modeApprofondi=True)
         self.assertEqual((serveur.QUOTA.tokens_du_jour(), serveur.QUOTA.reserves()), ({"rapide": 1700, "raisonnement": 0}, {"rapide": 0, "raisonnement": 0}))
 
-    def test_pool_o3_presque_plein_repli_avant_l_appel(self):
+    def test_pool_modele_phare_presque_plein_repli_avant_l_appel(self):
         serveur.QUOTA.tokens["raisonnement"] = 225_000 - 100  # sous le plafond, mais le majorant n'y tient plus
         _, ev = self.poster(modeApprofondi=True)
         self.assertEqual((FauxOpenAI.appels, ev[0]), (["gpt-5.4-mini"], {"modele": LIBELLE_REPLI}))
@@ -573,16 +573,16 @@ class RoutageDeBoutEnBout(unittest.TestCase):
                                        headers={"Content-Type": "application/json"}, method="POST")
             with urllib.request.urlopen(r, timeout=10) as rep:
                 entetes, ev = rep.headers, json.loads(rep.read())
-        self.assertEqual(ev["modele"], "o3")
-        self.assertEqual(entetes["X-Model-Used"], "o3")
+        self.assertEqual(ev["modele"], "gpt-6.1-sol")
+        self.assertEqual(entetes["X-Model-Used"], "gpt-6.1-sol")
         self.assertEqual(ev["reponse"], "ok")
         self.assertEqual(serveur.QUOTA.tokens_du_jour("raisonnement"), 15)
 
-    def test_o3_introuvable_repli_gpt54_effort_eleve(self):
-        FauxOpenAI.erreurs_modele = {"o3": (404, ERREUR_404)}
+    def test_modele_phare_introuvable_repli_gpt54_effort_eleve(self):
+        FauxOpenAI.erreurs_modele = {"gpt-6.1-sol": (404, ERREUR_404)}
         with mock.patch("sys.stderr", io.StringIO()) as err:
             entetes, ev = self.poster(modeApprofondi=True)
-        self.assertEqual(FauxOpenAI.appels, ["o3", "gpt-5.4-mini"])  # o3 refusé, puis une seule relance
+        self.assertEqual(FauxOpenAI.appels, ["gpt-6.1-sol", "gpt-5.4-mini"])  # gpt-6.1-sol refusé, puis une seule relance
         self.assertEqual(FauxOpenAI.recu["messages"][0]["role"], "developer")
         self.assertNotIn("temperature", FauxOpenAI.recu)
         self.assertEqual((FauxOpenAI.recu["reasoning_effort"], FauxOpenAI.recu["max_completion_tokens"]), ("high", 2500))
@@ -591,15 +591,15 @@ class RoutageDeBoutEnBout(unittest.TestCase):
         self.assertEqual(ev[-1]["modele"], LIBELLE_INDISPO)
         self.assertEqual("".join(e["delta"] for e in ev if "delta" in e), "Voici {M1} [[SUGGESTION:Et ensuite ?]]")
         self.assertEqual(serveur.QUOTA.tokens_du_jour(), {"rapide": 1700, "raisonnement": 0})  # le repli consomme le pool rapide
-        self.assertIn("OpenAI a répondu 404 (modèle o3)", err.getvalue())  # le refus d'origine reste diagnostiquable
+        self.assertIn("OpenAI a répondu 404 (modèle gpt-6.1-sol)", err.getvalue())  # le refus d'origine reste diagnostiquable
         self.assertIn("model_not_found", err.getvalue())
         self.assertIn("Repli : gpt-5.4-mini en effort « high »", err.getvalue())
 
-    def test_o3_refuse_403_organisation_non_verifiee_repli(self):
-        FauxOpenAI.erreurs_modele = {"o3": (403, json.dumps({"error": {"message": "Your organization must be verified to stream this model.", "code": "unsupported_value"}}))}
+    def test_modele_phare_refuse_403_organisation_non_verifiee_repli(self):
+        FauxOpenAI.erreurs_modele = {"gpt-6.1-sol": (403, json.dumps({"error": {"message": "Your organization must be verified to stream this model.", "code": "unsupported_value"}}))}
         with mock.patch("sys.stderr", io.StringIO()):
             _, ev = self.poster(messages=[{"role": "user", "content": "Ma succession ?"}])
-        self.assertEqual(FauxOpenAI.appels, ["o3", "gpt-5.4-mini"])
+        self.assertEqual(FauxOpenAI.appels, ["gpt-6.1-sol", "gpt-5.4-mini"])
         self.assertEqual(ev[0], {"modele": LIBELLE_INDISPO})
 
     def test_pas_de_repli_si_cle_refusee(self):
@@ -608,7 +608,7 @@ class RoutageDeBoutEnBout(unittest.TestCase):
             with self.assertRaises(urllib.error.HTTPError) as c:
                 self.poster(modeApprofondi=True)
         self.assertEqual(c.exception.code, 502)
-        self.assertEqual(FauxOpenAI.appels, ["o3"])  # aucune relance
+        self.assertEqual(FauxOpenAI.appels, ["gpt-6.1-sol"])  # aucune relance
 
     def test_repli_qui_echoue_aussi_renvoie_une_erreur(self):
         FauxOpenAI.erreur = (404, ERREUR_404)  # tous les modèles refusés
@@ -616,16 +616,16 @@ class RoutageDeBoutEnBout(unittest.TestCase):
             with self.assertRaises(urllib.error.HTTPError) as c:
                 self.poster(modeApprofondi=True)
         self.assertEqual((c.exception.code, json.loads(c.exception.read())), (502, {"erreur": "openai_404"}))
-        self.assertEqual(FauxOpenAI.appels, ["o3", "gpt-5.4-mini"])  # une seule relance, pas de boucle
+        self.assertEqual(FauxOpenAI.appels, ["gpt-6.1-sol", "gpt-5.4-mini"])  # une seule relance, pas de boucle
 
     def test_pas_de_repli_si_plafond_du_pool_rapide_atteint(self):
         serveur.QUOTA.tokens["rapide"] = 2_350_000
-        FauxOpenAI.erreurs_modele = {"o3": (404, ERREUR_404)}
+        FauxOpenAI.erreurs_modele = {"gpt-6.1-sol": (404, ERREUR_404)}
         with mock.patch("sys.stderr", io.StringIO()):
             with self.assertRaises(urllib.error.HTTPError) as c:
                 self.poster(modeApprofondi=True)
         self.assertEqual(c.exception.code, 502)
-        self.assertEqual(FauxOpenAI.appels, ["o3"])
+        self.assertEqual(FauxOpenAI.appels, ["gpt-6.1-sol"])
 
     def test_modele_rapide_refuse_pas_de_repli(self):
         FauxOpenAI.erreurs_modele = {"gpt-5.4-mini": (404, ERREUR_404)}
@@ -651,7 +651,7 @@ class RoutageDeBoutEnBout(unittest.TestCase):
         self.assertEqual(c.exception.code, 502)  # le navigateur ne reçoit qu'un code générique…
         self.assertEqual(json.loads(c.exception.read()), {"erreur": "openai_400"})
         journal = err.getvalue()
-        self.assertIn("OpenAI a répondu 400 (modèle o3)", journal)  # … le détail exact reste dans la console du serveur
+        self.assertIn("OpenAI a répondu 400 (modèle gpt-6.1-sol)", journal)  # … le détail exact reste dans la console du serveur
         self.assertIn(corps, journal)
 
     def test_journal_d_erreur_masque_toute_cle(self):

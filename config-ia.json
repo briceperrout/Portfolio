@@ -1,6 +1,6 @@
 {
-  "_commentaire": "Source unique du routage IA (worker.js et serveur.py). Toute modification : relancer node --test test_*.mjs et python3 test_routage.py, puis mettre à jour CLAUDE.md.",
-  "modeles": { "rapide": "gpt-5.4-mini", "raisonnement": "o3" },
+  "_commentaire": "Source unique du routage IA (worker.js et serveur.py). Toute modification : relancer node --test test_*.mjs et python3 test_routage.py, puis mettre à jour CLAUDE.md. Les modèles doivent figurer dans la liste des tokens gratuits du partage de données d'OpenAI (gpt-6.2-sol n'y était pas en décembre 2026).",
+  "modeles": { "rapide": "gpt-5.4-mini", "raisonnement": "gpt-6.1-sol" },
   "efforts": { "rapide": "low", "raisonnement": "medium", "repli": "high" },
   "plafonds": { "rapide": 2350000, "raisonnement": 225000 },
   "alertes": { "rapide": 2200000, "raisonnement": 200000 },
