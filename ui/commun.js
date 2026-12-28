@@ -307,10 +307,13 @@ const BOOLEEN = { t: "booleen" }, TEXTE = { t: "texte" };
 const MOIS = { t: "mois" }; // « AAAA-MM » ; toute autre valeur est retirée
 const FIN = { t: "fin" }; // fin de crédit : année (nombre), « AAAA-MM » ou null
 // Liste fermée : un nombre est accepté s'il s'écrit comme l'une des valeurs (tmi 30 ↔ "30", tranche PTZ 2 ↔ "2")
-const choix = (valeurs, o = {}) => ({ t: "choix", valeurs, nul: !!o.nul });
+// defaut : valeur de remplacement quand PROFIL_VIDE n'en donne pas (sinon le champ est retiré)
+const choix = (valeurs, o = {}) => ({ t: "choix", valeurs, nul: !!o.nul, ...(o.defaut ? { defaut: o.defaut } : {}) });
 const objet = (champs) => ({ t: "objet", champs });
 const liste = (element) => ({ t: "liste", element });
 const carte = (valeur) => ({ t: "carte", valeur }); // clés libres, valeurs du même type (placements, frais…)
+// Types d'événements de vie (schéma, menu et libellés des bascules du plan)
+export const TYPES_EV = [["entree", "Rentrée d'argent"], ["depense", "Dépense"], ["pause", "Pause d'épargne"]];
 const REGIMES_LOCATIFS = ["micro", "reel", "lmnp-micro", "lmnp-reel"];
 const TYPES_MEUBLE = ["longueDuree", "tourismeClasse", "tourismeNonClasse"]; // même liste que TYPES_MEUBLE de locatif.js (vérifié par test_immobilier.mjs)
 const geler = (o) => { for (const v of Object.values(o)) if (v && typeof v === "object") geler(v); return Object.freeze(o); };
@@ -329,6 +332,7 @@ export const SCHEMA_PROFIL = geler(objet({
     id: TEXTE, type: TEXTE, libelle: TEXTE, usage: TEXTE, capitalRestant: capital(), taux: nombre(0, 30, NUL), finCredit: FIN,
     mensualite: mensuel(NUL), assuranceMensuelle: mensuel(), tauxVariable: BOOLEEN, regimeReel: BOOLEEN,
   })),
+  evenements: liste(objet({ libelle: TEXTE, type: choix(TYPES_EV.map(([v]) => v), { defaut: "depense" }), age: age(NUL), montant: capital(NUL), annees: nombre(1, 40, NUL) })),
   comptesEtrangers: liste(objet({ id: TEXTE, type: TEXTE, devise: TEXTE, solde: capital(), libelle: TEXTE })),
   scpiDetail: objet({ partEtrangere: pourcent(NUL), impotEtranger: nombre(0, 60, NUL), delaiJouissanceMois: nombre(0, 12, NUL) }),
   futur: objet({ actif: BOOLEEN, age: age(NUL), capital: capital(NUL), salaire: mensuel(NUL), epargne: mensuel(NUL) }),
@@ -370,6 +374,8 @@ export const SCHEMA_PROFIL = geler(objet({
   retraite: objet({
     revenu: mensuel(NUL), ageDepart: age(NUL), ageDemande: age(NUL), modePension: choix(["auto", "manuel", "zero"]), pension: mensuel(NUL),
     compterLoyers: BOOLEEN, vendreOr: BOOLEEN, priorite: choix(["transmettre", "consommer"]),
+    ageDebutCarriere: nombre(14, 40, NUL), trimestresDeja: nombre(0, 200, NUL), trimestresEnfants: nombre(0, 80, NUL), // vues/retraite.js
+    agePension: age(NUL), pensionConjoint: mensuel(NUL),
   }),
   succession: objet({
     union: choix(["mariage", "pacs"]), regime: choix(["communaute_legale", "separation", "communaute_universelle"]),
@@ -436,7 +442,7 @@ function repli(noeud, chemin) {
     case "texte": return typeof d === "string" ? d : "";
     case "fin": return null;
     case "mois": return ABSENT;
-    case "choix": return accepteChoix(noeud, d) ? d : ABSENT;
+    case "choix": return accepteChoix(noeud, d) ? d : noeud.defaut ?? ABSENT;
     case "liste": return Array.isArray(d) ? d : [];
     default: return estObjet(d) ? d : {};
   }
@@ -787,9 +793,6 @@ export const COULEUR = { bourse: "--s1", bitcoin: "--s2", prudent: "--s3", or: "
 /** Méthode de calcul, repliée sous le résultat : rien n'est retiré, mais la réponse se lit d'abord. */
 export const methode = (html, titre = "Comment c'est calculé") => `<details class="pourquoi methode"><summary>${titre}</summary><p>${html}</p></details>`;
 export const COULEUR_FAMILLE = { abri: "--s6", prudent: "--s4", dynamique: "--s1" }; // les trois familles (grouperAllocation)
-
-// Types d'événements de vie (menu et libellés des bascules du plan)
-export const TYPES_EV = [["entree", "Rentrée d'argent"], ["depense", "Dépense"], ["pause", "Pause d'épargne"]];
 
 // Cède la main au navigateur entre deux calculs longs
 export const pause = () => new Promise((r) => setTimeout(r, 0));

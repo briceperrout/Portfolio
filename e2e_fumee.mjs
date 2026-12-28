@@ -793,6 +793,18 @@ try {
       verifier(etatApres.salaire >= 0 && !(etatApres.pea < 0) && etatApres.retraite === "object" && etatApres.credits, c, `fichier piégé : profil assaini (${JSON.stringify(etatApres)})`);
       await parcourir(page, "intermediaire", c, false);
     }
+    // Événements de vie mal formés : l'application démarre encore, et rien du fichier n'est lu comme du HTML
+    const html = '"><img class="pirate" src="x">';
+    for (const [cas, evenements] of [["texte", "n'importe quoi"], ["liste de vides", [null]], ["HTML", [{ libelle: html, type: html, age: html, montant: html, annees: html }]]]) {
+      await importer("evenements.json", JSON.stringify({ app: "plan-patrimoine", version: 2, nom: `Événements ${cas}`, profil: { age: 40, salaireNetMensuel: 2500, evenements } }));
+      if (await page.isVisible("#btn-import-ok")) await page.click("#btn-import-ok");
+      await pause(600);
+      await page.reload({ waitUntil: "load" });
+      const demarre = await page.waitForSelector('a[id^="lien-"]', { state: "visible", timeout: 8000 }).then(() => true, () => false);
+      const vu = await page.evaluate(() => ({ secours: !!document.querySelector("#ecran-secours:not([hidden])"), pirate: document.querySelectorAll("img.pirate").length, lignes: document.querySelectorAll("#liste-evenements .evenement").length }));
+      verifier(demarre && !vu.secours && vu.pirate === 0 && vu.lignes === (cas === "HTML" ? 1 : 0), c, `événements « ${cas} » : application démarrée, fichier assaini (${JSON.stringify({ demarre, ...vu })})`);
+      if (await page.isVisible("#lien-profil")) await page.click("#lien-profil");
+    }
     await ctx.close();
   }
 

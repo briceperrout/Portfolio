@@ -10,7 +10,7 @@ import { simulerSuccession } from "./succession.js";
 import { FISCALITE, PFU, TAUX_LIVRETS, enTaux, decomposerSalaire, foyerFiscal, impotBareme, pensionsApresImpot, revenuImposablePension } from "./fiscal.js";
 import { CLE_SUPPRESSIONS, appliquerInstantane, daterSuivi, fusionnerInstantanes } from "./sync.js";
 import { FICHES } from "./fiches.js";
-import { PROFIL_VIDE, validerProfil, vieillirProfil, validerPlan, mettreDeCoteIllisibles } from "./ui/commun.js";
+import { PROFIL_VIDE, TYPES_EV, validerProfil, vieillirProfil, validerPlan, mettreDeCoteIllisibles } from "./ui/commun.js";
 import { capitalRestantLogement, dureeCredit } from "./locatif.js";
 import { mensualitesConsoAn } from "./credits.js";
 
@@ -417,4 +417,31 @@ test("plan : illisible, il est mis de côté au lieu d'être écrasé", () => {
     assert.equal(mettreDeCoteIllisibles(s).copies.length, 1, brut); assert.equal(s.getItem("planLocal"), null); assert.ok([...s.m.values()].includes(brut));
   }
   for (const v of [{ plan: null, majLe: "2026-12-28" }, { plan: { version: 3 } }]) assert.equal(mettreDeCoteIllisibles(faux({ planLocal: JSON.stringify(v) })).copies.length, 0);
+});
+
+// ---------------------------------------------------------------- profils importés : champs autrefois absents du schéma
+test("import : des événements de vie illisibles ne bloquent plus l'application", () => {
+  for (const [brut, attendu] of [["n'importe quoi", []], [[null], []], [{ 0: "x" }, []], [[null, { libelle: "Voiture", type: "depense", age: 40, montant: 9000, annees: 1 }], [{ libelle: "Voiture", type: "depense", age: 40, montant: 9000, annees: 1 }]]]) {
+    const { profil: p, corrections } = validerProfil({ ...PROFIL_VIDE, evenements: brut });
+    assert.deepEqual(p.evenements, attendu, JSON.stringify(brut));
+    assert.ok(corrections.some((c) => c.chemin.startsWith("evenements")), "correction signalée");
+  }
+});
+test("import : un événement de vie ne peut porter ni HTML ni valeur hors bornes", () => {
+  const html = '"><img src=x onerror=alert(1)>';
+  const [e] = validerProfil({ evenements: [{ libelle: "x", type: html, age: html, montant: html, annees: html }] }).profil.evenements;
+  assert.deepEqual(e, { libelle: "x", type: "depense", age: null, montant: null, annees: null });
+  const [f] = validerProfil({ evenements: [{ libelle: "x", type: "entree", age: 300, montant: 1e300, annees: -4 }] }).profil.evenements;
+  assert.deepEqual(f, { libelle: "x", type: "entree", age: 120, montant: 100_000_000, annees: 1 });
+});
+test("import : un événement de vie valide, même à moitié rempli, n'est pas corrigé", () => {
+  const evenements = TYPES_EV.map(([type]) => ({ libelle: "", type, montant: null, annees: null, age: null }));
+  const r = validerProfil({ evenements });
+  assert.deepEqual(r.corrections, []); assert.deepEqual(r.profil.evenements, evenements);
+});
+test("import : les champs de carrière de la retraite sont contrôlés comme les autres", () => {
+  const r = validerProfil({ retraite: { ageDebutCarriere: "abc", trimestresDeja: 5000, trimestresEnfants: -8, agePension: "<b>", pensionConjoint: -50 } }).profil.retraite;
+  assert.deepEqual(r, { ageDebutCarriere: null, trimestresDeja: 200, trimestresEnfants: 0, agePension: null, pensionConjoint: 0 });
+  const bon = { ageDebutCarriere: 22, trimestresDeja: 80, trimestresEnfants: null, agePension: 64, pensionConjoint: 900 };
+  assert.deepEqual(validerProfil({ retraite: bon }), { profil: { retraite: bon }, corrections: [] });
 });

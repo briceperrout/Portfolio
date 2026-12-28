@@ -1153,9 +1153,9 @@ export function rendreEvenements() {
   $("#liste-evenements").innerHTML = L.length ? L.map((e, i) => `<div class="evenement">
       <div><label for="ev-${i}-l">Quoi</label><input id="ev-${i}-l" type="text" class="texte" maxlength="50" data-ev="${i}.libelle" value="${echapper(e.libelle ?? "")}" placeholder="Libellé"></div>
       <div><label for="ev-${i}-t">Type</label><select id="ev-${i}-t" data-ev="${i}.type">${TYPES_EV.map(([v, l]) => `<option value="${v}" ${v === e.type ? "selected" : ""}>${l}</option>`).join("")}</select></div>
-      <div><label for="ev-${i}-a">À ton âge</label><input id="ev-${i}-a" type="number" min="18" max="120" step="1" data-ev="${i}.age" value="${e.age ?? ""}"></div>
-      <div><label for="ev-${i}-m">${e.type === "pause" ? "Montant (inutile)" : "Montant par an"}</label><input id="ev-${i}-m" type="number" min="0" max="${BORNES_PROFIL.capitalMax}" step="500" data-ev="${i}.montant" value="${e.montant ?? 0}" ${e.type === "pause" ? "disabled" : ""}></div>
-      <div><label for="ev-${i}-n">Pendant</label><input id="ev-${i}-n" type="number" min="1" max="40" step="1" data-ev="${i}.annees" value="${e.annees ?? 1}" title="années"></div>
+      <div><label for="ev-${i}-a">À ton âge</label><input id="ev-${i}-a" type="number" min="18" max="120" step="1" data-ev="${i}.age" value="${echapper(String(e.age ?? ""))}"></div>
+      <div><label for="ev-${i}-m">${e.type === "pause" ? "Montant (inutile)" : "Montant par an"}</label><input id="ev-${i}-m" type="number" min="0" max="${BORNES_PROFIL.capitalMax}" step="500" data-ev="${i}.montant" value="${echapper(String(e.montant ?? 0))}" ${e.type === "pause" ? "disabled" : ""}></div>
+      <div><label for="ev-${i}-n">Pendant</label><input id="ev-${i}-n" type="number" min="1" max="40" step="1" data-ev="${i}.annees" value="${echapper(String(e.annees ?? 1))}" title="années"></div>
       <button type="button" class="lien ev-suppr" data-suppr-ev="${i}" aria-label="Supprimer cet événement">Supprimer</button>
     </div>`).join("") + `<p class="note" style="margin:6px 0 0">${resumeEvenements(L)}</p>`
     : `<p class="small muted" style="margin:8px 0 0">Aucun événement prévu. Ajoute un héritage attendu, les études d'un enfant, une voiture, des travaux ou une année sans épargne.</p>`;
