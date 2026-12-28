@@ -16,7 +16,7 @@ export function echeancesProfil(plan, profil, { releves = null, aujourdhui = new
   const C = plan.calendrier ?? {};
   const maintenant = debutMois(aujourdhui);
   const fin = plusMois(maintenant, 12 * (C.horizonAnnees ?? 15));
-  const res = analyser(plan, profil);
+  const res = analyser(plan, profil, { aujourdhui });
   const ev = [];
   const ajouter = (date, titre, detail, type, fiche = null, approx = false) => {
     if (date >= maintenant && date <= fin) ev.push({ date, titre, detail, type, fiche, approx });
@@ -80,7 +80,7 @@ export function echeancesProfil(plan, profil, { releves = null, aujourdhui = new
   // Âges clés (approximatifs : seul l'âge en années est connu)
   const debutPrudence = plan.age.ageDebut + (profilRisque(plan, profil).decalageAge ?? 0);
   if (age < debutPrudence) ajouter(dansAns(debutPrudence - age), `Vers ${debutPrudence} ans : début du passage vers la prudence`, `Chaque année, ${plan.age.pointsParAn.toLocaleString("fr-FR")} point(s) de la répartition passent des placements risqués vers l'assurance-vie et les obligations.`, "projet", null, true);
-  const retraite = plan.hypotheses.ageRetraite;
+  const retraite = Number(profil.retraite?.ageDepart) || plan.hypotheses.ageRetraite;
   if (retraite && age < retraite) ajouter(dansAns(retraite - age), `Vers ${retraite} ans : retraite prévue`, "Fin de l'épargne mensuelle dans les projections.", "projet", null, true);
   if (age < 70) ajouter(dansAns(70 - age), "Vers 70 ans : versements en assurance-vie", `Les sommes versées après 70 ans ont un abattement successoral bien plus faible (${eur(AV_DECES.ABATTEMENT_757B)} au total, au lieu de ${eur(AV_DECES.ABATTEMENT_990I)} par bénéficiaire) : verser avant si possible.`, "fiscal", "assurance-vie", true);
 
@@ -118,7 +118,8 @@ export function echeancesGenerales(plan) {
 
 // Export CSV au format accepté par Google Agenda et Outlook
 export function versCSV(evenements) {
-  const champ = (s) => `"${String(s).replace(/"/g, '""')}"`;
+  // Une cellule qui commence par = + - @ serait lue comme une formule par un tableur : précédée d'une apostrophe
+  const champ = (s) => `"${String(s).replace(/^(?=[=+\-@\t\r])/, "'").replace(/"/g, '""')}"`;
   const date = (d, jourPrecis) => `${String(d.getMonth() + 1).padStart(2, "0")}/${jourPrecis ? String(d.getDate()).padStart(2, "0") : "01"}/${d.getFullYear()}`; // jour exact seulement pour les échéances datées au jour près
   const lignes = [["Subject", "Start Date", "All Day Event", "Description"].join(",")];
   for (const e of evenements) {

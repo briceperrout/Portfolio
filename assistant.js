@@ -229,10 +229,10 @@ export function resumerProfilPourLLM(ctx) {
   const cap = Number(res?.capital) || 0;
   const pl = P.placements ?? {};
   const couple = !!P.couple || !!P.foyer?.actif;
-  L.push(`- Âge : ${P.agePrincipal ?? P.age} ans. Foyer : ${couple ? `en couple (${P.marie === false ? "concubinage" : "marié ou pacsé"})` : "seul"}. Enfants à charge : ${Number(P.enfants) || 0}. Propriétaire de sa résidence principale : ${P.proprietaire ? "oui" : "non"}.`);
+  L.push(`- Âge : ${P.agePrincipal ?? P.age} ans. Foyer : ${couple ? `en couple (${P.marie === false ? "concubinage" : "marié ou pacsé"})` : "seul"}. Enfants à charge : ${Number(P.enfants) || 0}${!couple && P.parentIsole && Number(P.enfants) > 0 ? " (parent isolé)" : ""}. Propriétaire de sa résidence principale : ${P.proprietaire ? "oui" : "non"}.`);
   L.push(`- Pays de résidence fiscale : ${P.pays || "FR"}. Statut professionnel : ${P.statutPro || "non précisé"}. Profil de risque : ${P.profilRisque || "par défaut"}. Tranche marginale d'impôt : ${P.tmi === "" || P.tmi == null ? "inconnue" : `${P.tmi} %${P.tmiEstimee ? " (estimée)" : ""}`}.`);
   const FT = revenuImposableDe(P);
-  if (FT) L.push(`- Taux marginal effectif (décote et quotient familial compris) : ${fr(tauxMarginalEffectif(FT.revenu, FT.parts, FT.partsBase), 0)} %.`);
+  if (FT) L.push(`- Taux marginal effectif (décote et quotient familial compris) : ${fr(tauxMarginalEffectif(FT.revenu, FT.parts, FT.partsBase, 100, FT.isole), 0)} %.`);
   if (sal > 0) L.push(`- Budget (en % du salaire net) : épargne mensuelle ${fr((100 * ep) / sal)} %, dépenses ${fr((100 * dep) / sal)} %, crédits en cours ${fr((100 * cred) / sal)} %.`);
   if (sal > 0 && cap > 0) L.push(`- Capital total ≈ ${fr(cap / (sal * 12), 1)} fois le salaire net annuel.`);
   const liquide = somme(pl, ["livretA", "ldds", "livretBancaire", "lep", "livretJeune"]);
@@ -333,7 +333,7 @@ export const PATCH_AUTORISES = {
   "projetRP.prix": { libelle: "prix du bien", type: "eur", min: 20000, max: 5000000 },
   "projetRP.type": { libelle: "type de bien", type: "enum", valeurs: ["ancien", "neuf"] },
   "projetRP.horizonAnnees": { libelle: "achat dans", type: "annees", min: 0, max: 30 },
-  "retraite.ageDepart": { libelle: "arrêt de l'activité à", type: "age", min: 50, max: 75 },
+  "retraite.ageDepart": { libelle: "arrêt de l'activité à", type: "age", min: 50, max: 70 },
 };
 function descriptionPatchs() {
   return Object.entries(PATCH_AUTORISES).map(([c, r]) => {
@@ -714,7 +714,7 @@ function lignesPER(ctx) {
   if (P?.refusPER) return ["Tu as indiqué renoncer au PER : le plan n'en prévoit pas."];
   if (!per) return ["Le plan ne contient pas de règle PER."];
   if (per.actif) return [`Le plan te conseille de verser **${eur(per.mensuel)} par mois** sur un PER, soit **${eur(per.economie)}** d'impôt en moins par an (tranche ${P.tmi} %).`, "L'argent est bloqué jusqu'à la retraite, sauf achat de la résidence principale."];
-  const raisons = { "non-resident": "tu n'es pas résident fiscal français", "tmi-inconnue": "ta tranche d'impôt n'est pas renseignée", "tmi-faible": `ta tranche (${P.tmi} %) est trop basse pour que la déduction compense le blocage`, age: "tu as plus de 70 ans", "pas-de-flux-bourse": "aucune épargne n'est prévue pour la bourse ce mois-ci" };
+  const raisons = { "non-resident": "tu n'es pas résident fiscal français", retraite: "tu es déjà à la retraite", "tmi-inconnue": "ta tranche d'impôt n'est pas renseignée", "tmi-faible": `ta tranche (${P.tmi} %) est trop basse pour que la déduction compense le blocage`, age: "tu as plus de 70 ans", "pas-de-flux-bourse": "aucune épargne n'est prévue pour la bourse ce mois-ci" };
   return [`Le plan ne prévoit pas de PER pour toi : ${raisons[per.raison] ?? "conditions non remplies"}.`];
 }
 function lignesMois(ctx) {

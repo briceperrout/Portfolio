@@ -107,6 +107,10 @@ verifier(prevuA(ref, 6).c === 10500 && prevuA(ref, -1) === null && prevuA(null, 
 const ech = echeancesProfil(PLAN, avecCTO, { aujourdhui: AUJOURDHUI }).find((e) => e.titre.startsWith("Dernier jour de cession"));
 verifier(ech && ech.type === "fiscal" && ech.date.getFullYear() === 2026 && ech.date.getMonth() === 11 && ech.date.getDate() === 29, "calendrier : échéance CTO au 29/12/2026");
 verifier(ech && versCSV([ech]).includes("12/29/2026"), "calendrier : CSV avec le jour exact");
+{
+  const e = { titre: "=1+1", detail: "+33", date: new Date(2026, 0, 1), approx: false };
+  verifier(versCSV([e]).endsWith(`"'=1+1",01/01/2026,True,"'+33"`), "calendrier : une cellule du CSV n'est jamais lue comme une formule");
+}
 const apres = echeancesProfil(PLAN, avecCTO, { aujourdhui: new Date(2026, 11, 30) }).find((e) => e.titre.startsWith("Dernier jour de cession"));
 verifier(apres && apres.date.getFullYear() === 2027, "calendrier : année suivante une fois la date passée");
 verifier(!echeancesProfil(PLAN, sansCTO, { aujourdhui: AUJOURDHUI }).some((e) => e.titre.startsWith("Dernier jour de cession")), "calendrier : rien sans CTO");

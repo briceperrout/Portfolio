@@ -35,6 +35,8 @@ export const FISCALITE_2026 = deepFreeze({
     decote: { seul: 897, couple: 1483, taux: 45.25 },
     // Avantage maximal par demi-part pour enfant — art. 197 I-2 CGI
     plafondDemiPart: 1807,
+    // Parent isolé (case T) : avantage maximal de la part entière du premier enfant — art. 197 I-2 CGI, BOI-IR-LIQ-20-20-20
+    plafondParentIsole: 4262,
   },
 
   // Taux de prélèvement en % : source unique pour plan.js, evolution-fiscale.js et locatif.js

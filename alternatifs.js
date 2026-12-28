@@ -21,7 +21,7 @@ import { triAnnuel } from "./locatif.js";
 /** Valeur saisie : nombre, texte d'un champ de formulaire, ou vide ("" et null valent « non renseigné »).
  * @typedef {number | string | null | undefined} Saisie */
 /** Foyer fiscal vu par la SCPI (adaptateur foyerScpiDe de moteur.js).
- * @typedef {{ revenuImposable?: Saisie, parts?: Saisie, partsBase?: Saisie, tmi?: Saisie }} FoyerScpi */
+ * @typedef {{ revenuImposable?: Saisie, parts?: Saisie, partsBase?: Saisie, isole?: boolean, tmi?: Saisie }} FoyerScpi */
 /** @typedef {{ partEtrangere?: Saisie, impotEtranger?: Saisie }} OptionsScpi */
 
 // Hypothèse (non réglementaire) quand la tranche marginale est inconnue : tranche courante des épargnants qui investissent en SCPI
@@ -50,7 +50,7 @@ export function fiscaliteScpi(foyer, revenuScpi, { partEtrangere = 0, impotEtran
   let irFrance, surcout = 0, tmiEstimee = false;
   if (exact) {
     const base = positif(foyer?.partsBase) > 0 ? positif(foyer?.partsBase) : parts;
-    const impot = (/** @type {number} */ r) => impotBareme(r, parts, base).impot;
+    const impot = (/** @type {number} */ r) => impotBareme(r, parts, base, !!foyer?.isole).impot;
     irFrance = impot(R0 + Rfr) - impot(R0);
     // Taux effectif : les revenus étrangers, exonérés en France, relèvent le taux appliqué aux revenus français
     const total = R0 + Rfr + Re;

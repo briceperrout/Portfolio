@@ -54,11 +54,13 @@ export const PLAFOND_DEMI_PART = FISCALITE.ir.plafondDemiPart; // avantage maxim
 
 // Impôt annuel d'un foyer à partir de son revenu imposable (après l'abattement de 10 %).
 // partsBase : parts sans les enfants (1 ou 2), pour plafonner l'avantage des enfants.
-/** @param {number} revenuImposable @param {number} [parts] @param {number} [partsBase] @returns {ResultatImpot} */
-export function impotBareme(revenuImposable, parts = 1, partsBase = parts) {
+// isole : parent isolé (case T), dont la part entière du premier enfant a son propre plafond.
+/** @param {number} revenuImposable @param {number} [parts] @param {number} [partsBase] @param {boolean} [isole] @returns {ResultatImpot} */
+export function impotBareme(revenuImposable, parts = 1, partsBase = parts, isole = false) {
   if (parts > partsBase) {
     const avec = impotBrut(revenuImposable, parts), sans = impotBrut(revenuImposable, partsBase);
-    const plafond = PLAFOND_DEMI_PART * (parts - partsBase) * 2;
+    const premiere = isole ? Math.min(1, parts - partsBase) : 0;
+    const plafond = FISCALITE.ir.plafondParentIsole * premiere + PLAFOND_DEMI_PART * (parts - partsBase - premiere) * 2;
     return decoter(sans.impot - avec.impot > plafond ? { ...sans, impot: sans.impot - plafond } : avec, revenuImposable, partsBase);
   }
   return decoter(impotBrut(revenuImposable, parts), revenuImposable, parts);
@@ -105,10 +107,10 @@ const pfuDe = (/** @type {Prelevements} */ pr) => pr.IR_PFU + pr.PS_CAPITAL;
 const partGain = (/** @type {number} */ valeur, /** @type {number} */ prixDeRevient) => (valeur > 0 ? Math.max(0, 1 - prixDeRevient / valeur) : 0);
 
 // Barème indexé sur l'inflation simulée : le barème est homogène de degré 1 (seuils, décote, plafond du quotient familial).
-/** @param {number} revenu @param {number} [parts] @param {number} [partsBase] @param {number} [indexation] @returns {ResultatImpot} */
-export function impotBaremeIndexe(revenu, parts = 1, partsBase = parts, indexation = 1) {
+/** @param {number} revenu @param {number} [parts] @param {number} [partsBase] @param {number} [indexation] @param {boolean} [isole] @returns {ResultatImpot} */
+export function impotBaremeIndexe(revenu, parts = 1, partsBase = parts, indexation = 1, isole = false) {
   const k = indexation > 0 ? indexation : 1;
-  const r = impotBareme(revenu / k, parts, partsBase);
+  const r = impotBareme(revenu / k, parts, partsBase, isole);
   const impot = r.impot * k;
   return { impot, tmi: r.tmi, tauxMoyen: revenu > 0 ? (100 * impot) / (revenu / 0.9) : 0 };
 }
@@ -125,9 +127,9 @@ export function revenuImposablePension(pensionAnnuelle, { pensionnes = 1, indexa
 }
 
 // Plus grand revenu supplémentaire que le foyer peut encore recevoir sans dépasser la tranche cible
-/** @param {number} revenuImposable @param {{ parts: number, partsBase: number, indexation?: number, tmiCible: number }} options */
-export function margeTranche(revenuImposable, { parts, partsBase, indexation = 1, tmiCible }) {
-  const tmiDe = (/** @type {number} */ x) => impotBaremeIndexe(revenuImposable + x, parts, partsBase, indexation).tmi;
+/** @param {number} revenuImposable @param {{ parts: number, partsBase: number, isole?: boolean, indexation?: number, tmiCible: number }} options */
+export function margeTranche(revenuImposable, { parts, partsBase, isole = false, indexation = 1, tmiCible }) {
+  const tmiDe = (/** @type {number} */ x) => impotBaremeIndexe(revenuImposable + x, parts, partsBase, indexation, isole).tmi;
   if (tmiDe(0) > tmiCible) return 0;
   let bas = 0, haut = 2000000;
   if (tmiDe(haut) <= tmiCible) return haut;
@@ -176,14 +178,14 @@ export function impotRetraitCTO({ montant, valeur, base }, prelevements = PRELEV
 
 // Sortie en capital du PER : versements déduits au barème (sans abattement de 10 %), plus-values au PFU
 /**
- * @param {{ montant: number, valeur: number, versementsDeduits: number, revenuImposableAutre?: number, parts: number, partsBase: number, indexation?: number }} retrait
+ * @param {{ montant: number, valeur: number, versementsDeduits: number, revenuImposableAutre?: number, parts: number, partsBase: number, isole?: boolean, indexation?: number }} retrait
  * @param {Prelevements} [prelevements]
  */
-export function impotRetraitPER({ montant, valeur, versementsDeduits, revenuImposableAutre = 0, parts, partsBase, indexation = 1 }, prelevements = PRELEVEMENTS) {
+export function impotRetraitPER({ montant, valeur, versementsDeduits, revenuImposableAutre = 0, parts, partsBase, isole = false, indexation = 1 }, prelevements = PRELEVEMENTS) {
   const partVersements = valeur > 0 ? montant * Math.min(1, versementsDeduits / valeur) : 0;
   const gain = montant - partVersements;
   const R = revenuImposableAutre;
-  const ir = impotBaremeIndexe(R + partVersements, parts, partsBase, indexation).impot - impotBaremeIndexe(R, parts, partsBase, indexation).impot;
+  const ir = impotBaremeIndexe(R + partVersements, parts, partsBase, indexation, isole).impot - impotBaremeIndexe(R, parts, partsBase, indexation, isole).impot;
   const pfu = (gain * pfuDe(prelevements)) / 100;
   const impot = ir + pfu;
   return { partVersements, gain, ir, pfu, impot, net: montant - impot };
@@ -192,13 +194,13 @@ export function impotRetraitPER({ montant, valeur, versementsDeduits, revenuImpo
 // Du net après impôt (mensuel) au net avant impôt et au brut.
 // autresMensuels : net après impôt du conjoint quand le foyer est imposé ensemble
 // (remonté avec le même rapport que le tien).
-/** @param {unknown} netApres @param {{ parts?: number, partsBase?: number, autresMensuels?: number, netSurBrut?: number }} [options] */
-export function decomposerSalaire(netApres, { parts = 1, partsBase = parts, autresMensuels = 0, netSurBrut = 78 } = {}) {
+/** @param {unknown} netApres @param {{ parts?: number, partsBase?: number, isole?: boolean, autresMensuels?: number, netSurBrut?: number }} [options] */
+export function decomposerSalaire(netApres, { parts = 1, partsBase = parts, isole = false, autresMensuels = 0, netSurBrut = 78 } = {}) {
   const n = Math.max(0, Number(netApres) || 0);
   let avant = n, r = { impot: 0, tmi: 0 };
   for (let i = 0; i < 40; i++) {
     const foyer = (avant + (n > 0 ? (autresMensuels * avant) / n : 0)) * 12;
-    r = impotBareme(foyer * 0.9, parts, partsBase);
+    r = impotBareme(foyer * 0.9, parts, partsBase, isole);
     const maPart = foyer > 0 ? (r.impot * avant * 12) / foyer : 0;
     const suivant = n + maPart / 12;
     if (Math.abs(suivant - avant) < 0.01) { avant = suivant; break; }
@@ -219,10 +221,12 @@ export function apresImpot(netAvantMensuel, parts = 1) {
 /** @param {Profil} profil @param {number | null} [conjointNetApres] */
 export function foyerFiscal(profil, conjointNetApres = null) {
   const commun = !!profil.foyer?.actif && (profil.foyer?.statut ?? "marie") === "marie";
-  const enfants = partsEnfants(profil.enfants);
-  if (!commun) return { parts: 1 + enfants, partsBase: 1, autresMensuels: 0, commun, enfants };
+  // Parent isolé (case T) : vit seul avec au moins un enfant à charge, une demi-part de plus
+  const isole = !profil.foyer?.actif && !!profil.parentIsole && Number(profil.enfants) >= 1;
+  const enfants = partsEnfants(profil.enfants) + (isole ? 0.5 : 0);
+  if (!commun) return { parts: 1 + enfants, partsBase: 1, isole, autresMensuels: 0, commun, enfants };
   const c = conjointNetApres ?? (Number(profil.conjoint?.salaireNetMensuel) || 0);
-  return { parts: 2 + enfants, partsBase: 2, autresMensuels: c, commun, enfants };
+  return { parts: 2 + enfants, partsBase: 2, isole, autresMensuels: c, commun, enfants };
 }
 
 // Revenu imposable du foyer tiré des salaires (net avant impôt, moins l'abattement de 10 %).
@@ -233,7 +237,7 @@ export function revenuImposableSalaires(profil) {
   const total = Math.max(0, Number(profil.salaireNetMensuel) || 0);
   const conj = profil.foyer?.actif ? Math.max(0, Number(profil.conjoint?.salaireNetMensuel) || 0) : 0;
   const base = ff.commun ? (profil.couple ? total : total + conj) : profil.couple ? Math.max(0, total - conj) : total;
-  return decomposerSalaire(base, { parts: ff.parts, partsBase: ff.partsBase }).netAvant * 12 * 0.9;
+  return decomposerSalaire(base, { parts: ff.parts, partsBase: ff.partsBase, isole: ff.isole }).netAvant * 12 * 0.9;
 }
 
 // Revenus imposables ANNUELS (après l'abattement de 10 %, comme revenuImposableSalaires) de chaque conjoint, ou null hors couple.
@@ -250,7 +254,7 @@ export function revenusImposablesConjoints(profil) {
   const ff = foyerFiscal({ ...profil, foyer });
   if (ff.commun) {
     const total = sA + sB;
-    const avant = fini(decomposerSalaire(total, { parts: ff.parts, partsBase: ff.partsBase, autresMensuels: ff.autresMensuels }).netAvant);
+    const avant = fini(decomposerSalaire(total, { parts: ff.parts, partsBase: ff.partsBase, isole: ff.isole, autresMensuels: ff.autresMensuels }).netAvant);
     const partA = total > 0 ? sA / total : 0.5;
     return { a: avant * 12 * 0.9 * partA, b: avant * 12 * 0.9 * (total > 0 ? 1 - partA : 0.5) };
   }
@@ -285,26 +289,26 @@ export function impotSelonStatut({ revenuA = 0, revenuB = 0, enfants = 0 } = {})
 // Taux marginal EFFECTIF : ce que coûte réellement le dernier euro de revenu (impôt(R) − impôt(R − pas)) / pas, en %.
 // Il diffère de la tranche légale (`tmi`) : la décote le majore (≈ 1,4525 × le taux de tranche dans sa zone, soit ≈ 16 % en tranche à 11 %),
 // il peut être nul quand la tranche est à 11 % (impôt annulé par la décote), et le plafonnement du quotient familial le fait varier.
-/** @param {number} revenuImposable @param {number} [parts] @param {number} [partsBase] @param {number} [pas] */
-export function tauxMarginalEffectif(revenuImposable, parts = 1, partsBase = parts, pas = 100) {
+/** @param {number} revenuImposable @param {number} [parts] @param {number} [partsBase] @param {number} [pas] @param {boolean} [isole] */
+export function tauxMarginalEffectif(revenuImposable, parts = 1, partsBase = parts, pas = 100, isole = false) {
   const R = Number(revenuImposable);
   if (!Number.isFinite(R) || R <= 0) return 0;
   const p = Number.isFinite(Number(pas)) && Number(pas) > 0 ? Number(pas) : 100;
   const bas = Math.max(0, R - p);
-  return (100 * (impotBareme(R, parts, partsBase).impot - impotBareme(bas, parts, partsBase).impot)) / Math.min(p, R);
+  return (100 * (impotBareme(R, parts, partsBase, isole).impot - impotBareme(bas, parts, partsBase, isole).impot)) / Math.min(p, R);
 }
 
 // Économie d'impôt exacte d'une déduction (versement PER, intéressement placé…) : impôt avant − impôt après.
 // Contrairement à « montant × tranche », elle tient compte du changement de tranche, de la décote et du plafond des demi-parts.
 // tauxEffectif = économie / déduction (en %) ; sans déduction, le taux marginal effectif du revenu.
-/** @param {number} revenuImposable @param {number} deduction @param {number} [parts] @param {number} [partsBase] */
-export function economieDeduction(revenuImposable, deduction, parts = 1, partsBase = parts) {
+/** @param {number} revenuImposable @param {number} deduction @param {number} [parts] @param {number} [partsBase] @param {boolean} [isole] */
+export function economieDeduction(revenuImposable, deduction, parts = 1, partsBase = parts, isole = false) {
   const R0 = Number(revenuImposable), D0 = Number(deduction);
   const R = Number.isFinite(R0) ? Math.max(0, R0) : 0;
   const d = Number.isFinite(D0) ? Math.min(Math.max(0, D0), R) : 0;
   if (!(R > 0)) return { economie: 0, tauxEffectif: 0 };
-  const economie = impotBareme(R, parts, partsBase).impot - impotBareme(R - d, parts, partsBase).impot;
-  return { economie, tauxEffectif: d > 0 ? (100 * economie) / d : tauxMarginalEffectif(R, parts, partsBase) };
+  const economie = impotBareme(R, parts, partsBase, isole).impot - impotBareme(R - d, parts, partsBase, isole).impot;
+  return { economie, tauxEffectif: d > 0 ? (100 * economie) / d : tauxMarginalEffectif(R, parts, partsBase, 100, isole) };
 }
 
 // Taux d'impôt réel sur un revenu en plus (loyers…) : impôt avec − impôt sans, divisé par ce revenu (en %).
@@ -314,7 +318,7 @@ export function economieDeduction(revenuImposable, deduction, parts = 1, partsBa
 export function tauxSurRevenuEnPlus(profil, extra) {
   const ff = foyerFiscal(profil);
   const R = revenuImposableSalaires(profil);
-  const sans = impotBareme(R, ff.parts, ff.partsBase), avec = impotBareme(R + Math.max(0, extra), ff.parts, ff.partsBase);
+  const sans = impotBareme(R, ff.parts, ff.partsBase, ff.isole), avec = impotBareme(R + Math.max(0, extra), ff.parts, ff.partsBase, ff.isole);
   const marginal = extra > 0 ? (100 * (avec.impot - sans.impot)) / extra : sans.tmi;
   const saisi = profil.tmi === "" || profil.tmi == null ? null : Number(profil.tmi);
   const parSaisie = saisi != null && !profil.tmiEstimee && saisi > marginal + 0.5;
@@ -333,10 +337,10 @@ export const INDEPENDANTS_2026 = FISCALITE.independants;
 const I = INDEPENDANTS_2026;
 
 // Impôt supplémentaire dû à un revenu d'indépendant : impôt(autres + revenu) − impôt(autres)
-/** @param {number} revenuIndependant @param {number} autres @param {number} parts @param {number} partsBase */
-function impotAttribue(revenuIndependant, autres, parts, partsBase) {
+/** @param {number} revenuIndependant @param {number} autres @param {number} parts @param {number} partsBase @param {boolean} [isole] */
+function impotAttribue(revenuIndependant, autres, parts, partsBase, isole = false) {
   const a = Math.max(0, Number(autres) || 0), r = Math.max(0, Number(revenuIndependant) || 0);
-  const avec = impotBareme(a + r, parts, partsBase), sans = impotBareme(a, parts, partsBase);
+  const avec = impotBareme(a + r, parts, partsBase, isole), sans = impotBareme(a, parts, partsBase, isole);
   return { impot: Math.max(0, avec.impot - sans.impot), impotFoyer: avec.impot, tmi: avec.tmi, tmiSans: sans.tmi };
 }
 
@@ -344,8 +348,8 @@ function impotAttribue(revenuIndependant, autres, parts, partsBase) {
 /** @type {Readonly<Record<string, { cotisations: number, abattement: number, vl: number, seuil: number }>>} */
 const ACTIVITES_MICRO = { bnc: I.micro.bnc, bicServices: I.micro.bicServices, bicVente: I.micro.bicVente };
 
-/** @param {{ ca: number, activite?: string, versementLiberatoire?: boolean, autresRevenusImposables?: number, parts?: number, partsBase?: number }} saisie */
-export function microEntreprise({ ca, activite = "bnc", versementLiberatoire = false, autresRevenusImposables = 0, parts = 1, partsBase = parts }) {
+/** @param {{ ca: number, activite?: string, versementLiberatoire?: boolean, autresRevenusImposables?: number, parts?: number, partsBase?: number, isole?: boolean }} saisie */
+export function microEntreprise({ ca, activite = "bnc", versementLiberatoire = false, autresRevenusImposables = 0, parts = 1, partsBase = parts, isole = false }) {
   const P = Object.hasOwn(ACTIVITES_MICRO, activite) ? ACTIVITES_MICRO[activite] : I.micro.bnc;
   const c = Math.max(0, Number(ca) || 0);
   const cotisations = (c * P.cotisations) / 100;
@@ -354,13 +358,13 @@ export function microEntreprise({ ca, activite = "bnc", versementLiberatoire = f
   const alertes = [];
   let impot, impotFoyer, tmi;
   if (versementLiberatoire) {
-    const t = impotAttribue(0, autresRevenusImposables, parts, partsBase);
+    const t = impotAttribue(0, autresRevenusImposables, parts, partsBase, isole);
     impot = (c * P.vl) / 100;
     impotFoyer = t.impotFoyer + impot;
     tmi = t.tmi;
     alertes.push("Éligibilité au versement libératoire selon le revenu fiscal de référence N-2 non vérifiée.");
   } else {
-    const t = impotAttribue(revenuImposable, autresRevenusImposables, parts, partsBase);
+    const t = impotAttribue(revenuImposable, autresRevenusImposables, parts, partsBase, isole);
     impot = t.impot; impotFoyer = t.impotFoyer; tmi = t.tmi;
   }
   if (c > P.seuil) alertes.push(`Dépassement du seuil micro (${P.seuil.toLocaleString("fr-FR")} €) : bascule vers le régime réel.`);
@@ -378,10 +382,10 @@ export const impotSurLesSocietes = impotsSociete;
 
 /**
  * @typedef {{ forme: string, resultatAvantRemuneration: number, remunerationNette: number, capitalEtCCA?: number, tauxDistribution?: number,
- *   autresRevenusImposables?: number, parts?: number, partsBase?: number }} SaisieSociete
+ *   autresRevenusImposables?: number, parts?: number, partsBase?: number, isole?: boolean }} SaisieSociete
  */
 /** @param {SaisieSociete} saisie */
-export function remunerationSociete({ forme, resultatAvantRemuneration, remunerationNette, capitalEtCCA = 0, tauxDistribution = 100, autresRevenusImposables = 0, parts = 1, partsBase = parts }) {
+export function remunerationSociete({ forme, resultatAvantRemuneration, remunerationNette, capitalEtCCA = 0, tauxDistribution = 100, autresRevenusImposables = 0, parts = 1, partsBase = parts, isole = false }) {
   const eurl = forme === "eurl";
   const resultat = Number(resultatAvantRemuneration) || 0;
   const net = Math.max(0, Number(remunerationNette) || 0);
@@ -416,7 +420,7 @@ export function remunerationSociete({ forme, resultatAvantRemuneration, remunera
     if (exces > 0) alertes.push("Dividendes d'EURL au-delà de 10 % du capital soumis aux cotisations TNS.");
   }
   const dividendesNets = dividendesBruts - pfu - tns - irSurExcedent;
-  const t = impotAttribue(remunerationImposable, autresRevenusImposables, parts, partsBase);
+  const t = impotAttribue(remunerationImposable, autresRevenusImposables, parts, partsBase, isole);
   if (!eurl && net === 0) alertes.push("Aucune cotisation retraite : aucun trimestre validé.");
   const netEnPoche = net - t.impot + dividendesNets;
   return {

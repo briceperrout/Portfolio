@@ -1,4 +1,4 @@
-import { PLAFONDS, ABATTEMENT_AV, DMTG, TAUX_LIVRETS, enTaux, decomposerSalaire, foyerFiscal, revenuImposableSalaires, impotBareme, economieDeduction, microEntreprise, remunerationSociete, optimiserRemuneration, plafondPERIndependant } from "./fiscal.js";
+import { PLAFONDS, ABATTEMENT_AV, DMTG, TAUX_LIVRETS, PRELEVEMENTS, enTaux, decomposerSalaire, foyerFiscal, revenuImposableSalaires, impotBareme, economieDeduction, microEntreprise, remunerationSociete, optimiserRemuneration, plafondPERIndependant } from "./fiscal.js";
 import { echapperRegex as echapperRegexp } from "./utilitaires.js";
 import { projetLocatifDe, dureeCredit } from "./locatif.js";
 import { tauxFiscalScpi } from "./alternatifs.js";
@@ -343,7 +343,7 @@ export function comptesBloques(plan, profil) {
     const age = anneesDepuis(profil[e]?.dateOuverture);
     bloque[e] = age == null || age < ans;
   }
-  if ((profil.placements?.per ?? 0) > 0 && (profil.age ?? 0) < (plan.hypotheses?.ageRetraite ?? 64)) bloque.per = true;
+  if ((profil.placements?.per ?? 0) > 0 && profil.statutPro !== "retraite" && (profil.age ?? 0) < (plan.hypotheses?.ageRetraite ?? 64)) bloque.per = true;
   if ((profil.placements?.pel ?? 0) > 0) bloque.pel = true; // pas de retrait partiel : un retrait clôture le PEL
   if ((profil.placements?.epargneSalariale ?? 0) > 0) bloque.epargneSalariale = true; // PEE 5 ans, PER d'entreprise jusqu'à la retraite
   if ((profil.placements?.comptesEtrangers ?? 0) > 0) bloque.comptesEtrangers = true; // 401(k), 3a, etc. : jamais vendus pour rééquilibrer (mobilisables seulement en retraite)
@@ -632,7 +632,7 @@ export function financement(plan, prix, type, ageAchat, salaire, autresCredits =
 export function netAvantFoyer(profil, salaireFoyer = profil.salaireNetMensuel) {
   const ff = foyerFiscal(profil);
   const s = Math.max(0, Number(salaireFoyer) || 0);
-  if (!profil.couple || ff.commun) return decomposerSalaire(s, { parts: ff.parts, partsBase: ff.partsBase }).netAvant;
+  if (!profil.couple || ff.commun) return decomposerSalaire(s, { parts: ff.parts, partsBase: ff.partsBase, isole: ff.isole }).netAvant;
   const tot0 = Math.max(0, Number(profil.salaireNetMensuel) || 0);
   const partC = tot0 > 0 ? Math.min(1, Math.max(0, Number(profil.conjoint?.salaireNetMensuel) || 0) / tot0) : 0.5;
   return decomposerSalaire(s * (1 - partC), { parts: ff.parts, partsBase: 1 }).netAvant + decomposerSalaire(s * partC, { parts: 1 }).netAvant;
@@ -827,7 +827,27 @@ const ciblesComptes = (plan, profil, placements) => {
   return { total: parEnveloppe(lignes), prio: parEnveloppe(lignes, (l) => prio.includes(l.classe)) };
 };
 
-export function reequilibrage(plan, profil) {
+// Dernière vente groupée (clé : le compte) ou dernier transfert (clé : « transfert-compte ») marqués faits (profil.ventesGroupees : { clé: "AAAA-MM" }) : mois écoulés, ou null s'il y a un an ou plus
+const MOIS_ENTRE_VENTES = 12;
+function moisDepuisVente(profil, e, aujourdhui) {
+  const m = /^(\d{4})-(\d{2})$/.exec(profil.ventesGroupees?.[e] ?? "");
+  if (!m) return null;
+  const n = (aujourdhui.getFullYear() - Number(m[1])) * 12 + aujourdhui.getMonth() + 1 - Number(m[2]);
+  return n >= 0 && n < MOIS_ENTRE_VENTES ? n : null;
+}
+const moisTexte = (d) => d.toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+export const cleTransfert = (e) => `transfert-${e}`;
+// Opérations de l'année déjà marquées faites : [{ cle, enveloppe, transfert, faite, suivante }] (mois en toutes lettres)
+export function ventesFaites(plan, profil, aujourdhui = new Date()) {
+  const transferts = Object.values(plan.enveloppes).flatMap((x) => (x.transfertDepuis ? [x.transfertDepuis] : []));
+  return [...(plan.reequilibrage?.venteGroupee ?? []).map((e) => ({ cle: e, enveloppe: e, transfert: false })), ...transferts.map((e) => ({ cle: cleTransfert(e), enveloppe: e, transfert: true }))].flatMap((x) => {
+    const n = moisDepuisVente(profil, x.cle, aujourdhui);
+    if (n == null) return [];
+    const mois = (k) => moisTexte(new Date(aujourdhui.getFullYear(), aujourdhui.getMonth() - n + k, 1));
+    return [{ ...x, faite: mois(0), suivante: mois(MOIS_ENTRE_VENTES) }];
+  });
+}
+export function reequilibrage(plan, profil, { aujourdhui = new Date() } = {}) {
   const R = plan.reequilibrage ?? { dureeMois: 12, toleranceEuros: 500 };
   const envs = Object.keys(plan.enveloppes);
   const h = Object.fromEntries(envs.map((e) => [e, profil.placements?.[e] ?? 0]));
@@ -858,6 +878,10 @@ export function reequilibrage(plan, profil) {
   const nbVentesDe = (montant) => (montant <= venteUnique ? 1 : Math.max(1, Math.min(Math.round(duree / 12), Math.floor(montant / venteMin))));
   const nbVentes = Math.max(1, Math.round(duree / 12)); // une vente par an sur la durée (une seule pour un petit montant)
 
+  // Une vente par an : comptée depuis la dernière vente marquée faite, sinon à partir de ce mois
+  const ecoule = Object.fromEntries([...groupees, ...Object.keys(transferable).map(cleTransfert)].map((k) => [k, moisDepuisVente(profil, k, aujourdhui)]));
+  const moisDeVente = (k, m) => (m + (ecoule[k] ?? 0)) % MOIS_ENTRE_VENTES === 0 && !(m === 0 && ecoule[k] != null);
+
   let mois1 = null, moisEquilibre = null;
   for (let m = 0; m < 120; m++) {
     const cap = somme(h) + S;
@@ -875,7 +899,7 @@ export function reequilibrage(plan, profil) {
       if (!src || (transfert ? bloque0[src] : bloque[src] || !R.arbitrageInterne)) continue;
       const exces = h[src] - (c.total[src] ?? 0), manque = (c.total[dest] ?? 0) - h[dest];
       if (exces <= tol || manque <= 0) continue;
-      const a = transfert ? (m % 12 === 0 ? Math.min(exces, manque) : 0) : Math.min(exces, manque, (exces0[src] > 0 ? exces0[src] : exces) / duree);
+      const a = transfert ? (moisDeVente(cleTransfert(src), m) ? Math.min(exces, manque) : 0) : Math.min(exces, manque, (exces0[src] > 0 ? exces0[src] : exces) / duree);
       if (a <= 0.5) continue;
       h[src] -= a; h[dest] += a; arbitrages.push({ de: src, vers: dest, montant: a, transfert, exces, manque, rythme: transfert ? null : (exces0[src] > 0 ? exces0[src] : exces) / duree });
     }
@@ -887,7 +911,7 @@ export function reequilibrage(plan, profil) {
       // le rythme mensuel inclut ce qui a déjà été arbitré depuis ce compte
       const dejaArbitre = arbitrages.filter((x) => x.de === e).reduce((s2, x) => s2 + x.montant, 0);
       let r = groupees.has(e)
-        ? (m % 12 === 0 ? Math.min(exces, Math.max(venteMin, (exces0[e] > 0 ? exces0[e] : exces) / nbVentesDe(exces0[e] > 0 ? exces0[e] : exces))) : 0)
+        ? (moisDeVente(e, m) ? Math.min(exces, Math.max(venteMin, (exces0[e] > 0 ? exces0[e] : exces) / nbVentesDe(exces0[e] > 0 ? exces0[e] : exces))) : 0)
         : Math.max(0, Math.min(exces, (exces0[e] > 0 ? exces0[e] : exces) / duree - dejaArbitre));
       const r0 = r, urgence0 = urgence;
       if (urgence > 0) { const u = Math.min(exces - r, urgence); r += u; urgence -= u; }
@@ -922,7 +946,7 @@ export function reequilibrage(plan, profil) {
     for (const [e, v] of Object.entries(versements)) h[e] += v;
     if (versements.pea) peaVerse += versements.pea;
 
-    if (m === 0) mois1 = { retraits, versements, arbitrages, groupees: [...groupees].filter((e) => retraits[e] > 0), nbVentesPar: Object.fromEntries([...groupees].map((e) => [e, nbVentesDe(exces0[e] ?? 0)])),
+    if (m === 0) mois1 = { retraits, versements, arbitrages, groupees: [...groupees].filter((e) => detailRetraits[e]?.base > 0.5), nbVentesPar: Object.fromEntries([...groupees].map((e) => [e, nbVentesDe(exces0[e] ?? 0)])),
       // Pour expliquer chaque mouvement (« Pourquoi ? ») : les grandeurs que la boucle vient d'utiliser, sans rien recalculer
       detail: { epargne: S, dispo: dispoDepart, dispoApresPrio, totalManques, part: totalManques > 0 ? Math.min(1, dispoApresPrio / totalManques) : 0, manqueP, manques, prio, prorata, solde, retraits: detailRetraits, duree, cible: { ...c.total } } };
     const ecartMax = Math.max(...envs.map((e) => (bloque[e] ? Math.max(0, (c.total[e] ?? 0) - h[e]) : Math.abs((c.total[e] ?? 0) - h[e]))));
@@ -930,20 +954,26 @@ export function reequilibrage(plan, profil) {
   }
 
   // Tableau par compte (cible pour le capital d'aujourd'hui)
+  const aTransferer = (e) => transferable[e]?.montant > tol && ecoule[cleTransfert(e)] == null;
   const comptes = envs.filter((e) => (profil.placements?.[e] ?? 0) > 0.5 || (cible0[e] ?? 0) > 0.5).map((e) => {
     const actuel = profil.placements?.[e] ?? 0, cible = cible0[e] ?? 0, ecart = cible - actuel;
-    let statut, texte;
+    let statut, texte, raison = null, groupe = false;
     if (Math.abs(ecart) <= tol) { statut = "ok"; texte = "À l'équilibre"; }
     else if (ecart > 0) { statut = "alimenter"; texte = "À alimenter avec l'épargne du mois"; }
     else if (petitExces[e]) { statut = "garder"; texte = `Léger excédent (${eur(-ecart)}) : pas de vente pour si peu, les frais coûteraient plus que l'écart. On arrête de l'alimenter, et l'épargne des autres comptes rééquilibre`; }
     else if (bloque[e]) { statut = "garder"; texte = `Excédent conservé (${RAISON_BLOCAGE[e] ?? "retrait impossible pour l'instant"}) : on arrête de l'alimenter`; }
-    else if (transferable[e]?.montant > tol) {
-      statut = "reduire";
+    else if (ecoule[e] != null && !aTransferer(e)) {
+      const { faite, suivante } = ventesFaites(plan, profil, aujourdhui).find((x) => x.cle === e);
+      statut = "garder"; raison = `vente de l'année déjà faite, la suivante à partir de ${suivante}`;
+      texte = `Vente de l'année déjà faite en ${faite}. Il reste ${eur(-ecart)} au-dessus de la cible : la prochaine vente se regarde à partir de ${suivante}`;
+    }
+    else if (aTransferer(e)) {
+      statut = "reduire"; groupe = true;
       const t = transferable[e], reste = Math.max(0, -ecart - t.montant);
-      texte = `${eur(t.montant)} à transférer vers « ${plan.enveloppes[t.vers].libelle} », en une fois : ce n'est pas une vente, donc pas d'impôt, seulement les frais de retrait de la plateforme${reste > venteMin ? `. Le reste (${eur(reste)}) est à vendre en une vente groupée par an` : reste > tol ? `. Le petit reste (${eur(reste)}) est gardé, sans vente` : ""}`;
+      texte = `${eur(t.montant)} à transférer vers « ${plan.enveloppes[t.vers].libelle} », en une fois : ce n'est pas une vente, donc pas d'impôt, seulement les frais de retrait de la plateforme${reste > venteMin ? `. Le reste (${eur(reste)}) ${ecoule[e] != null ? `attend la prochaine vente annuelle, à partir de ${ventesFaites(plan, profil, aujourdhui).find((x) => x.cle === e).suivante}` : "est à vendre en une vente groupée par an"}` : reste > tol ? `. Le petit reste (${eur(reste)}) est gardé, sans vente` : ""}`;
     }
     else if (groupees.has(e)) {
-      statut = "reduire";
+      statut = "reduire"; groupe = true;
       const n = nbVentesDe(-ecart);
       texte = n === 1 ? `À réduire de ${eur(-ecart)}, en une seule vente cette année (une vente groupée limite les frais : 1 € sur ${eur(-ecart)} est négligeable)`
         : `À réduire de ${eur(-ecart)} en ${n} ventes d'environ ${eur(-ecart / n)}, une par an (une vente groupée par an limite les frais)`;
@@ -954,7 +984,7 @@ export function reequilibrage(plan, profil) {
       const arb = vers && (cible0[vers] ?? 0) > (profil.placements?.[vers] ?? 0) + tol;
       texte = `À réduire d'environ ${eur(-ecart / duree)} par mois pendant ${dureeTexte(duree)}${arb ? `, en partie par arbitrage vers « ${plan.enveloppes[vers].libelle} »` : ""}`;
     }
-    return { enveloppe: e, actuel, cible, ecart, statut, texte };
+    return { enveloppe: e, actuel, cible, ecart, statut, texte, raison, groupe };
   });
   return { comptes, mois1, moisEquilibre, bloque, duree, dureeAuto: auto, aDeplacer, automatique: !(choix > 0) };
 }
@@ -1156,7 +1186,7 @@ export function simulerIndependant(plan, profil, optimiser = true) {
   const ff = foyerFiscal(profil);
   const autres = ff.commun && ff.autresMensuels > 0 ? decomposerSalaire(ff.autresMensuels).netAvant * 12 * 0.9 : 0;
   const pass = plan.retraitePublique?.pass ?? PLAFONDS.pass, passN1 = (plan.per?.plafondMin ?? PLAFONDS.per.plafondMin) * 10;
-  const commun = { autresRevenusImposables: autres, parts: ff.parts, partsBase: ff.partsBase };
+  const commun = { autresRevenusImposables: autres, parts: ff.parts, partsBase: ff.partsBase, isole: ff.isole };
   let resultat, formePER, optimisation = null;
   if (FORMES_MICRO[I.forme]) {
     resultat = microEntreprise({ ca: Number(I.ca) || 0, activite: FORMES_MICRO[I.forme], versementLiberatoire: !!I.vl, ...commun });
@@ -1188,13 +1218,13 @@ export function revenuImposableDe(profil) {
   const ff = foyerFiscal(profil), revenu = revenuImposableSalaires(profil);
   if (!(revenu > 0)) return null;
   const saisi = tmiDe(profil);
-  if (saisi != null && !profil.tmiEstimee && saisi !== impotBareme(revenu, ff.parts, ff.partsBase).tmi) return null;
-  return { revenu, parts: ff.parts, partsBase: ff.partsBase };
+  if (saisi != null && !profil.tmiEstimee && saisi !== impotBareme(revenu, ff.parts, ff.partsBase, ff.isole).tmi) return null;
+  return { revenu, parts: ff.parts, partsBase: ff.partsBase, isole: ff.isole };
 }
 // Foyer fiscal tel que l'attend alternatifs.js : revenu imposable et parts quand ils se déduisent des salaires, tranche marginale sinon (null si inconnue)
 export function foyerScpiDe(profil) {
   const F = revenuImposableDe(profil), tmi = tmiDe(profil ?? {});
-  return { revenuImposable: F ? F.revenu : null, parts: F ? F.parts : null, partsBase: F ? F.partsBase : null, tmi: tmi ?? (F ? impotBareme(F.revenu, F.parts, F.partsBase).tmi : null) };
+  return { revenuImposable: F ? F.revenu : null, parts: F ? F.parts : null, partsBase: F ? F.partsBase : null, isole: !!F?.isole, tmi: tmi ?? (F ? impotBareme(F.revenu, F.parts, F.partsBase, F.isole).tmi : null) };
 }
 // Taux d'impôt (%) sur les gains d'une enveloppe : lecture unique de plan.fiscalite.gains. Pour les SCPI, tant que le plan ne fixe pas de taux (null),
 // il suit la fiscalité réelle du foyer (tranche, part européenne et impôt étranger du profil) ; une réforme des prélèvements sociaux s'y ajoute.
@@ -1210,7 +1240,7 @@ export function tauxGains(plan, profil, enveloppe) {
 // supplement : revenu qui s'ajoute au revenu des salaires (intéressement perçu au lieu d'être placé)
 export function economieImpot(profil, montant, supplement = 0) {
   const m = Math.max(0, Number(montant) || 0), tmi = tmiDe(profil) ?? 0, F = revenuImposableDe(profil);
-  if (F) { const e = economieDeduction(F.revenu + Math.max(0, supplement), m, F.parts, F.partsBase); return { economie: e.economie, tauxEffectif: m > 0 ? e.tauxEffectif : tmi, exact: true }; }
+  if (F) { const e = economieDeduction(F.revenu + Math.max(0, supplement), m, F.parts, F.partsBase, F.isole); return { economie: e.economie, tauxEffectif: m > 0 ? e.tauxEffectif : tmi, exact: true }; }
   return { economie: (m * tmi) / 100, tauxEffectif: tmi, exact: false };
 }
 // Impôt évité en plaçant l'intéressement sur le PEE : perçu, il serait imposé comme un salaire, après l'abattement de 10 % (même convention × 0,9 que fiscal.js)
@@ -1224,6 +1254,7 @@ export function conseilPER(plan, profil, mouvements = []) {
   const plafond = !plafondEstime ? profil.plafondPER : profil.plafondPEREstime ?? plafondPERIndependantDe(plan, profil) ?? plafondPEREstime(plan, profil.salaireNetMensuel);
   const base = { tmi, plafond, plafondEstime, mensuel: 0, annuel: 0, economie: 0, tauxEffectif: tmi, exact: false };
   if (!resideEnFrance(profil)) return { ...base, actif: false, raison: "non-resident" };
+  if (profil.statutPro === "retraite") return { ...base, actif: false, raison: "retraite" };
   if (tmi == null) return { ...base, actif: false, raison: "tmi-inconnue" };
   if (tmi < R.tmiMin) return { ...base, actif: false, raison: "tmi-faible" };
   if ((profil.age ?? 0) >= 70) return { ...base, actif: false, raison: "age" };
@@ -1347,7 +1378,7 @@ export function consignes(plan, profil, { alloc, lignes, reeq, achat, per, abond
   } else if (acces !== "non" && acces !== "?" && inter > 0) {
     const gainI = economieInteressement(profil, inter), gain = gainI.economie;
     out.push(A.placer !== false
-      ? { niveau: "action", fiche: "epargne-salariale", texte: `Intéressement et participation (environ ${eur(inter)} par an) : à chaque avis, tu as 15 jours pour choisir. Place-les sur ${abondement?.interessement > 0 ? (abondement.surPER ? "ton PER d'entreprise" : "ton PEE") : lieuES}${gain > 0.5 ? ` : environ ${eur(gain)} d'impôt sur le revenu en moins chaque année (${gainI.exact ? `soit ${Math.round(gainI.tauxEffectif)} % de ce montant` : `estimation à ta tranche de ${tmiN} %`})` : " : pas d'impôt sur le revenu"}, seulement 9,7 % de CSG et CRDS. Sans réponse, l'intéressement part sur le PEE et la moitié de la participation sur le PER d'entreprise.`, pourquoi: Q("Placés sur le plan d'épargne de l'entreprise, l'intéressement et la participation échappent à l'impôt sur le revenu ; perçus, ils sont imposés comme le salaire.", [entree("Intéressement et participation par an", inter, "eur", true), entree("Part imposable si perçu (après 10 %)", 0.9 * inter), ...(gain > 0.5 ? [entree("Impôt évité par an", gain, "eur", true)] : [])], gain > 0.5 ? `Impôt sur ${eur(inter)} − 10 % = ${eur(0.9 * inter)} ajoutés au revenu imposable : environ ${eur(gain)} par an` : "Ta tranche d'imposition est nulle : pas d'impôt évité, seulement la CSG et la CRDS.", { fiche: "epargne-salariale", article: "art. 163 bis AA du CGI" }, inter) }
+      ? { niveau: "action", fiche: "epargne-salariale", texte: `Intéressement et participation (environ ${eur(inter)} par an) : à chaque avis, tu as 15 jours pour choisir. Place-les sur ${abondement?.interessement > 0 ? (abondement.surPER ? "ton PER d'entreprise" : "ton PEE") : lieuES}${gain > 0.5 ? ` : environ ${eur(gain)} d'impôt sur le revenu en moins chaque année (${gainI.exact ? `soit ${Math.round(gainI.tauxEffectif)} % de ce montant` : `estimation à ta tranche de ${tmiN} %`})` : " : pas d'impôt sur le revenu"}, seulement ${enTaux(PRELEVEMENTS.CSG_CRDS_ACTIVITE)} de CSG et CRDS. Sans réponse, l'intéressement part sur le PEE et la moitié de la participation sur le PER d'entreprise.`, pourquoi: Q("Placés sur le plan d'épargne de l'entreprise, l'intéressement et la participation échappent à l'impôt sur le revenu ; perçus, ils sont imposés comme le salaire.", [entree("Intéressement et participation par an", inter, "eur", true), entree("Part imposable si perçu (après 10 %)", 0.9 * inter), ...(gain > 0.5 ? [entree("Impôt évité par an", gain, "eur", true)] : [])], gain > 0.5 ? `Impôt sur ${eur(inter)} − 10 % = ${eur(0.9 * inter)} ajoutés au revenu imposable : environ ${eur(gain)} par an` : "Ta tranche d'imposition est nulle : pas d'impôt évité, seulement la CSG et la CRDS.", { fiche: "epargne-salariale", article: "art. 163 bis AA du CGI" }, inter) }
       : { niveau: "info", fiche: "epargne-salariale", texte: `Tu reçois ton intéressement et ta participation (environ ${eur(inter)} par an) : ils sont imposés comme ton salaire.${gain > 0.5 ? ` Les placer sur ${lieuES} t'éviterait environ ${eur(gain)} d'impôt par an.` : ""} Le plan ne les compte pas dans ton épargne.` });
   }
   if ((acces === "per" || acces === "les2") && per?.actif) {
@@ -1499,9 +1530,12 @@ export function consignes(plan, profil, { alloc, lignes, reeq, achat, per, abond
     const reduire = reeq.comptes.filter((x) => x.statut === "reduire");
     const alimenter = reeq.comptes.filter((x) => x.statut === "alimenter");
     const garder = reeq.comptes.filter((x) => x.statut === "garder");
-    if (reduire.length) out.push({ niveau: "action", texte: `Comptes à réduire progressivement sur ${dureeTexte(duree)} : ${reduire.map((x) => `${lib(x.enveloppe)} (−${eur(-x.ecart)}, environ ${eur(-x.ecart / duree)} par mois)`).join(" ; ")}.`, pourquoi: Q("Les comptes au-dessus de leur cible sont réduits petit à petit, sur la durée du rééquilibrage, pour éviter des ventes brusques.", [...reduire.map((x) => entree(`Excédent de « ${lib(x.enveloppe)} »`, -x.ecart, "eur", true)), entree("Durée du rééquilibrage", duree, "mois")], reduire.map((x) => `${eur(-x.ecart)} ÷ ${duree} mois = ${eur(-x.ecart / duree)}`).join(" ; "), { reglage: REGLAGE_REEQ }) });
+    // Ventes groupées et transferts : une opération par an ; les autres comptes : un peu chaque mois
+    const parMois = reduire.filter((x) => !x.groupe), parAn = reduire.filter((x) => x.groupe);
+    if (parMois.length) out.push({ niveau: "action", texte: `Comptes à réduire progressivement sur ${dureeTexte(duree)} : ${parMois.map((x) => `${lib(x.enveloppe)} (−${eur(-x.ecart)}, environ ${eur(-x.ecart / duree)} par mois)`).join(" ; ")}.`, pourquoi: Q("Les comptes au-dessus de leur cible sont réduits petit à petit, sur la durée du rééquilibrage, pour éviter des ventes brusques.", [...parMois.map((x) => entree(`Excédent de « ${lib(x.enveloppe)} »`, -x.ecart, "eur", true)), entree("Durée du rééquilibrage", duree, "mois")], parMois.map((x) => `${eur(-x.ecart)} ÷ ${duree} mois = ${eur(-x.ecart / duree)}`).join(" ; "), { reglage: REGLAGE_REEQ }) });
+    if (parAn.length) out.push({ niveau: "action", texte: `Comptes à réduire en une opération par an, pas chaque mois : ${parAn.map((x) => `${lib(x.enveloppe)} (−${eur(-x.ecart)} au total)`).join(" ; ")}. Le montant de cette année est dans « Ce mois-ci ».`, pourquoi: Q("Ces comptes ont des frais à chaque opération : une vente groupée par an (ou un transfert en une fois) en coûte moins que de petites ventes chaque mois.", parAn.map((x) => entree(`Excédent de « ${lib(x.enveloppe)} »`, -x.ecart, "eur", true)), parAn.map((x) => `${eur(x.actuel)} actuels − ${eur(x.cible)} visés = ${eur(-x.ecart)}`).join(" ; "), { reglage: REGLAGE_REEQ }) });
     if (alimenter.length) out.push({ niveau: "action", texte: `Comptes à alimenter avec l'épargne du mois : ${alimenter.map((x) => `${lib(x.enveloppe)} (+${eur(x.ecart)})`).join(" ; ")}.`, pourquoi: Q("Les comptes sous leur cible reçoivent l'épargne du mois, au prorata de ce qui leur manque, jusqu'à l'équilibre.", alimenter.map((x) => entree(`Manque de « ${lib(x.enveloppe)} »`, x.ecart, "eur", true)), alimenter.map((x) => `${eur(x.cible)} visés − ${eur(x.actuel)} actuels = ${eur(x.ecart)}`).join(" ; "), { reglage: reglage("Paliers de capital") }) });
-    if (garder.length) out.push({ niveau: "info", texte: `Comptes au-dessus de leur cible mais conservés : ${garder.map((x) => `${lib(x.enveloppe)} (${RAISON_BLOCAGE[x.enveloppe] ?? "retrait impossible"})`).join(" ; ")}. On arrête simplement de les alimenter.` });
+    if (garder.length) out.push({ niveau: "info", texte: `Comptes au-dessus de leur cible mais conservés : ${garder.map((x) => `${lib(x.enveloppe)} (${x.raison ?? RAISON_BLOCAGE[x.enveloppe] ?? "retrait impossible"})`).join(" ; ")}. On arrête simplement de les alimenter.` });
   }
 
   if (achat?.aide > 0) out.push({ niveau: "info", fiche: "residence", texte: texteDonFamilial(achat.aide, aujourdhui) });
@@ -1527,6 +1561,7 @@ export function consignes(plan, profil, { alloc, lignes, reeq, achat, per, abond
     const reco = E.per?.recommande;
     const aUnPER = (profil.placements?.per ?? 0) > 0;
     if (per.raison === "non-resident") { if (aUnPER) out.push({ niveau: "info", fiche: "per", texte: "PER : hors de France, les versements ne sont plus déductibles. Le conserver, sans l'alimenter." }); }
+    else if (per.raison === "retraite") { if (aUnPER) out.push({ niveau: "info", fiche: "per", texte: "PER : tu es à la retraite, il est disponible. Le vider en plusieurs années plutôt qu'en une fois limite l'impôt : les versements déduits s'ajoutent à tes revenus de l'année." }); }
     else if (per.raison === "tmi-inconnue") out.push({ niveau: "info", fiche: "per", texte: "Indique ta tranche marginale d'imposition (sur l'avis d'impôt) pour savoir si un PER est intéressant." });
     else if (per.raison === "refus") out.push({ niveau: "info", fiche: "per", texte: `Pas de PER, comme tu l'as choisi : l'épargne qui y serait allée reste en bourse (PEA, compte-titres, assurance-vie), disponible.${per.economiePossible > 0.5 ? ` Pour information, avec ta tranche à ${per.tmi} %, un PER ferait économiser environ ${eur(per.economiePossible)} d'impôt par an, en échange d'un argent bloqué jusqu'à la retraite (sauf achat de la résidence principale).` : ""}${aUnPER ? " Ton PER actuel est conservé, sans nouveaux versements." : ""}` });
     else if (per.raison === "tmi-faible") out.push({ niveau: "info", fiche: "per", texte: `Tranche d'imposition à ${per.tmi} % : l'avantage du PER est faible${aUnPER ? ", ne pas l'alimenter en priorité" : ", pas de PER pour l'instant"}.` });
@@ -1549,7 +1584,7 @@ export function analyser(plan, profilSaisi, { aujourdhui = new Date() } = {}) {
   const { alloc, etapes } = allocationCible(plan, profil);
   const lignes = repartirEnEnveloppes(plan, alloc, profil.placements, profil);
   const actuel = actuelParClasse(plan, alloc, profil.placements ?? {});
-  const reeq = reequilibrage(plan, profil);
+  const reeq = reequilibrage(plan, profil, { aujourdhui });
   const abondement = conseilAbondement(plan, profil, mouvementsDuMois(plan, profil, reeq.mois1));
   const base0 = appliquerAbondement(mouvementsDuMois(plan, profil, reeq.mois1), abondement);
   const per0 = conseilPER(plan, profil, base0);

@@ -37,9 +37,10 @@ function blocRisques(res) {
 // Fiche PER : ce que le PER rapporterait au proche, pour un même effort
 function blocCalculPER(res) {
   const plan = etat.brouillon, p = res.profil, per = res.per ?? {};
+  if (per.raison === "retraite") return `<p class="small" style="margin:0">Tu es à la retraite : le plan ne propose pas de nouveaux versements. ${(p.placements?.per ?? 0) > 0 ? "Ton PER est disponible : le vider en plusieurs années plutôt qu'en une fois limite l'impôt, car les versements déduits s'ajoutent à tes revenus de l'année." : "Ouvrir un PER maintenant n'aurait presque pas d'intérêt : il sert à déduire pendant la vie active."}</p>`;
   const tmi = per.tmi ?? (p.tmi !== "" && p.tmi != null ? Number(p.tmi) : null);
   if (tmi == null) return '<p class="small" style="margin:0">Indique ta tranche d\'imposition (TMI) dans « Mon profil » pour voir ce qu\'un PER te rapporterait.</p>';
-  const n = Math.max(1, (plan.hypotheses.ageRetraite ?? 64) - (p.agePrincipal ?? p.age ?? 30));
+  const n = Math.max(1, (Number(p.retraite?.ageDepart) || (plan.hypotheses.ageRetraite ?? 64)) - (p.agePrincipal ?? p.age ?? 30));
   const tret = plan.per?.tmiRetraite ?? 11, r = 0.06 / 12, F = (Math.pow(1 + r, 12 * n) - 1) / r;
   const effort = 100, tauxPER = per.exact ? per.tauxEffectif : tmi, mPER = effort / (1 - tauxPER / 100);
   const capPER = mPER * F, versePER = mPER * 12 * n, netPER = capPER - (versePER * tret) / 100 - (capPER - versePER) * (PFU / 100);
@@ -179,13 +180,14 @@ function produitsIdeaux(res) {
   const tauxE = per?.exact ? per.tauxEffectif : tmi, cmp = tmi != null ? comparerPERPEA(tmi, tret, 20, tauxE) : null;
   const calcul = cmp ? `100 € versés font baisser l'impôt de ${eur(tauxE)}${p.tmiEstimee ? ` (tranche estimée à ${tmi} % d'après tes revenus)` : ""}, mais ces versements seront imposés à la sortie (environ ${tret} % à la retraite). Sur 20 ans, pour 100 € par mois de ta poche : ${eur(cmp.per)} avec le PER contre ${eur(cmp.pea)} avec le PEA, après impôts, soit ${cmp.gain >= 0 ? "+" : "−"}${pct(Math.abs(cmp.gain))}.` : "";
   L.push({ etape: 4, id: "per", nom: "PER (plan d'épargne retraite)", fiche: "per", badge: "Si tu paies assez d'impôt",
-    pourquoi: "L'État paie une partie de ton épargne : chaque versement baisse ton impôt de 30 à 45 %, et l'argent est investi en bourse jusqu'à la retraite (ou l'achat de ta résidence principale).",
-    chips: ["−30 à −45 % d'impôt", "Investi en ETF", "Bloqué jusqu'à la retraite", "Plafond sur l'avis d'impôt"],
+    pourquoi: "À partir de la tranche à 30 %, chaque versement baisse ton impôt de 30 à 45 % de son montant. En échange, l'argent est bloqué jusqu'à la retraite (ou l'achat de ta résidence principale) et les versements sont imposés à la sortie.",
+    chips: ["Versements déductibles", "Investi en ETF", "Bloqué jusqu'à la retraite", "Plafond sur l'avis d'impôt"],
     ...(p.refusPER ? { statut: "non", texte: `Tu l'as écarté${per?.economiePossible > 0.5 ? ` : environ ${eur(per.economiePossible)} d'impôt par an laissés de côté` : ""}.` }
       : tmi == null ? { statut: "verifier", texte: `Indique ta tranche d'imposition dans « Mon profil »${masque} pour savoir s'il vaut le coup.` }
       : per?.actif ? ((P.per ?? 0) > 0 ? { statut: "fait", texte: `Ouvert. Le plan y verse ${eur(per.mensuel)} par mois : environ ${eur(per.economie)} d'impôt en moins par an${per.exact ? "" : " (estimation à ta tranche)"}.` }
         : { statut: "afaire", texte: `À ouvrir : ${eur(per.mensuel)} par mois, environ ${eur(per.economie)} d'impôt en moins par an${per.exact ? "" : " (estimation à ta tranche)"}.` })
       : per?.raison === "pas-de-flux-bourse" ? { statut: "plustard", texte: `Intéressant pour toi : ${calcul} Mais pour l'instant toute ton épargne va à la sécurité ou à l'apport ; le plan commencera le PER ensuite.` }
+      : per?.raison === "retraite" ? { statut: "non", texte: (P.per ?? 0) > 0 ? "Tu es à la retraite : il est disponible, et le plan n'y verse plus rien." : "Tu es à la retraite : il sert à déduire pendant la vie active." }
       : per?.raison === "age" ? { statut: "non", texte: "Depuis 2026, les versements faits après 70 ans ne sont plus déductibles." }
       : per?.raison === "non-resident" ? { statut: "non", texte: "Réservé aux résidents fiscaux français." }
       : { statut: "non", texte: `${calcul} ${cmp && cmp.gain > 5 ? "Le gain existe, mais ton plan ne prend le PER qu'à partir d'une tranche de 30 %." : "Pas la peine de bloquer l'argent jusqu'à la retraite : le PEA fait aussi bien ou mieux."}` }) });

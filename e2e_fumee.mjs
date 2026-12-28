@@ -1573,6 +1573,30 @@ try {
     }
   }
 
+  // Synchronisation : deux appareils, un relevé noté sur chacun, puis un profil supprimé sur l'un
+  {
+    const c = "synchro à deux appareils", { genererCode } = await import(new URL("./sync.js", import.meta.url));
+    const code = genererCode(), profil = { age: 40, salaireNetMensuel: 2500, placements: { livretA: 9000 } };
+    const releve = (d, t) => ({ date: d, placements: { livretA: t }, total: t });
+    const fiche = (nom, dates) => ({ nom, profil, suivi: { reference: null, releves: dates.map((d) => releve(d, 9000)) }, majLe: "2026-10-01T00:00:00Z" });
+    const base = (dates) => ({ "local-profils": { p1: fiche("Alix", dates), p2: fiche("Charlie", []) }, "scenarios:profils:p2": [{ nom: "Essai", date: "2026-10-01T00:00:00Z" }], "profil-courant": { col: "profils", id: "p2" }, "profil-v2": profil, "profil-v2-de": "profils:p2",
+      "sync-config": { code, pin: "2468", rev: 0, modifieLe: "2026-10-01T00:00:00Z", derniere: null } });
+    const A = await nouvellePage(browser, "intermediaire", c, null, base(["2026-07", "2026-08"])), B = await nouvellePage(browser, "intermediaire", c, null, base(["2026-07", "2026-09"]));
+    const lire = (p) => p.evaluate(() => ({ profils: JSON.parse(localStorage.getItem("local-profils") ?? "{}"), scenarios: localStorage.getItem("scenarios:profils:p2") }));
+    const synchroniser = async (p) => { await p.evaluate(() => { document.querySelectorAll("#profil details").forEach((d) => { d.open = true; }); }); await p.click("#btn-sync-maintenant"); await pause(400); await attendre(p, () => !document.querySelector("#btn-sync-maintenant")?.disabled); await pause(1200); };
+    for (const x of [A, B]) { await x.page.goto(`${BASE}/#mon-profil`, { waitUntil: "load" }); await x.page.waitForSelector("#btn-sync-maintenant", { state: "attached", timeout: 15000 }); await synchroniser(x.page); }
+    await synchroniser(A.page);
+    for (const [nom, x] of [["A", A], ["B", B]]) verifier((await lire(x.page)).profils.p1?.suivi.releves.map((r) => r.date).join() === "2026-07,2026-08,2026-09", c, `appareil ${nom} : les relevés des deux appareils sont réunis`);
+    await A.page.click("#act-supprimer"); await A.page.click("#suppr-oui"); await pause(500);
+    verifier(!(await lire(A.page)).profils.p2, c, "profil supprimé sur l'appareil A");
+    await synchroniser(A.page); await synchroniser(B.page); await synchroniser(A.page);
+    for (const [nom, x] of [["A", A], ["B", B]]) { const l = await lire(x.page); verifier(!l.profils.p2 && !l.scenarios && !!l.profils.p1, c, `appareil ${nom} : le profil supprimé et ses scénarios ne reviennent pas`); }
+    B.page.once("dialog", (d) => d.accept());
+    await B.page.click("#btn-sync-effacer"); // nettoyage : rien ne reste dans .sync_local/
+    await attendre(B.page, () => /effacées/.test(document.querySelector("#msg-synchro")?.textContent || ""), undefined, { timeout: 5000 });
+    await A.ctx.close(); await B.ctx.close();
+  }
+
   // Écran de secours : app.js remplacé par un module qui lève une exception au chargement
   {
     const c = "écran de secours";
@@ -1597,6 +1621,96 @@ try {
         verifier(contenu.includes("profil-v2") && !contenu.includes("SECRET-E2E"), c, "l'export contient le brouillon mais pas la configuration de synchro");
       }
     }
+    await ctx.close();
+  }
+  // Corrections de la revue : vente de l'année, parent isolé, départ jusqu'à 70 ans, retraite du couple, relevés et scénarios annulables
+  {
+    const c = "revue (Avancé, 375 px)", mois = new Date().toISOString().slice(0, 7);
+    const profil = { age: 45, statutPro: "stable", salaireNetMensuel: 3500, depensesMensuelles: 2300, epargneMensuelle: 600, enfants: 2, retraite: { revenu: 2500 },
+      placements: { livretA: 15000, pea: 20000, plateformeCrypto: 40000 }, pea: { ouvert: true, annee: 2015 } };
+    const autre = { ...profil, age: 50, foyer: { actif: true, statut: "marie", situation: "marie" }, conjoint: { age: 48, salaireNetMensuel: 2600 } };
+    const suivi = { reference: null, releves: [{ date: "2026-01", placements: { livretA: 14000, pea: 18000 }, total: 32000 }] };
+    const { ctx, page } = await nouvellePage(browser, "avance", c, { width: 375, height: 812 }, {
+      "local-profils": { r: { nom: "Camille", profil, suivi, majLe: "2026-11-01T00:00:00Z" }, s: { nom: "Sacha", profil: autre, majLe: "2026-11-01T00:00:00Z" } }, "profil-courant": { col: "profils", id: "r" }, "profil-v2": profil, "profil-v2-de": "profils:r" });
+    const enregistre = (id = "r") => page.evaluate((i) => JSON.parse(localStorage.getItem("local-profils"))[i], id);
+    const vue = (h) => page.evaluate((x) => { location.hash = x; }, h);
+    const texte = async (sel) => (await page.innerText(sel).catch(() => "")).replace(/[\u202f\u00a0]/g, " ");
+    // Vente de l'année
+    await page.goto(`${BASE}/#reequilibrage`, { waitUntil: "load" });
+    verifier(await attendre(page, () => !!document.querySelector('[data-vente-faite="plateformeCrypto"]')), c, "« Transfert fait » ou « Vente faite » proposé pour une opération annuelle");
+    await page.click('[data-vente-faite="plateformeCrypto"]');
+    verifier(await attendre(page, () => !document.querySelector('[data-vente-faite="plateformeCrypto"]') && !!document.querySelector('[data-vente-annuler="plateformeCrypto"]')), c, "opération marquée faite : plus proposée, et annulable");
+    verifier(await page.isVisible('[data-vente-faite="transfert-plateformeCrypto"]'), c, "le transfert du même compte, pas encore fait, reste proposé");
+    await page.waitForTimeout(1500);
+    verifier((await enregistre()).profil.ventesGroupees?.plateformeCrypto === mois, c, "le mois de l'opération est enregistré dans le profil");
+    await controlerAxe(page, c);
+    verifier(/dans « Suivi »/.test(await texte("#res-ventes-faites")), c, "le rappel renvoie vers l'onglet où noter les soldes");
+    await page.click('[data-vente-annuler="plateformeCrypto"]');
+    verifier(await attendre(page, () => !!document.querySelector('[data-vente-faite="plateformeCrypto"]')), c, "« Annuler » propose à nouveau l'opération");
+    // Montant du mois saisi pour un profil : pas repris pour un autre
+    await page.evaluate(() => { const e = document.querySelector("#dca-montant"); e.closest("details") && (e.closest("details").open = true); e.value = "1234"; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); });
+    await page.evaluate(() => { const s = document.querySelector("#sel-profil"); s.value = "profils:s"; s.dispatchEvent(new Event("change", { bubbles: true })); });
+    await attendre(page, () => document.querySelector("#p-age").value === "50");
+    verifier((await page.inputValue("#dca-montant")) !== "1234", c, "le montant du mois saisi pour un profil n'est pas repris pour un autre");
+    // Couple : retraite des deux
+    await vue("#retraite");
+    await attendre(page, () => /pour ton conjoint/.test(document.querySelector("#contenu-retraite")?.innerText ?? ""));
+    verifier(/total pour vous deux/.test(await texte("#contenu-retraite")), c, "la retraite publique du couple est détaillée (toi, ton conjoint)");
+    await vue("#mon-profil");
+    verifier(await page.evaluate(() => document.querySelector("#ligne-parent-isole").hidden), c, "parent isolé : pas proposé à un couple");
+    // Parent isolé
+    await page.evaluate(() => { const s = document.querySelector("#sel-profil"); s.value = "profils:r"; s.dispatchEvent(new Event("change", { bubbles: true })); });
+    await attendre(page, () => document.querySelector("#p-age").value === "45");
+    await page.evaluate(() => document.querySelectorAll("#profil details").forEach((d) => { d.open = true; }));
+    verifier(await page.isVisible("#p-parent-isole"), c, "parent isolé : proposé à une personne seule avec enfants");
+    await page.click("#p-parent-isole");
+    await page.waitForTimeout(1500);
+    verifier((await enregistre()).profil.parentIsole === true, c, "parent isolé enregistré");
+    // Départ après 64 ans
+    await vue("#retraite");
+    await attendre(page, () => !!document.querySelector("#r-age"));
+    verifier((await page.getAttribute("#r-age", "max")) === "70", c, "âge de départ réglable jusqu'à 70 ans");
+    await page.evaluate(() => { const e = document.querySelector("#r-age"); e.value = "68"; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); });
+    await page.waitForTimeout(1500);
+    verifier((await enregistre()).profil.retraite.ageDepart === 68, c, "départ à 68 ans enregistré");
+    await vue("#trajectoire");
+    verifier(await attendre(page, () => /68 ans \(retraite\)/.test((document.querySelector("#tr-ligne-retraite")?.innerText ?? "").replace(/\s/g, " "))), c, "Trajectoire : repère à l'âge choisi (68 ans)");
+    // Scénarios : suppression annulable
+    await attendre(page, () => !!document.querySelector("#ab-figer"));
+    await page.evaluate(() => document.querySelectorAll("#vue-trajectoire details").forEach((d) => { d.open = true; }));
+    await page.fill("#ab-nom", "Essai"); await page.click("#ab-figer");
+    await attendre(page, () => !!document.querySelector("[data-suppr-sc]"));
+    await page.click("[data-suppr-sc]");
+    verifier(await attendre(page, () => !!document.querySelector("#ab-annuler") && !document.querySelector("[data-suppr-sc]")), c, "scénario supprimé, « Annuler » proposé");
+    await page.click("#ab-annuler");
+    verifier(await attendre(page, () => !!document.querySelector("[data-suppr-sc]")), c, "scénario remis");
+    // Suivi
+    await vue("#suivi");
+    await attendre(page, () => !!document.querySelector("#btn-releve"));
+    await page.evaluate(() => document.querySelectorAll("#vue-suivi details").forEach((d) => { d.open = true; }));
+    await page.fill("#releve-note", "Prime de mars");
+    await page.evaluate(() => { const m = document.querySelector("#suivi-mois"); m.value = "2099-01"; m.dispatchEvent(new Event("change", { bubbles: true })); });
+    await page.click("#btn-releve");
+    verifier(await attendre(page, () => /dans le futur/.test(document.querySelector("#suivi-message")?.textContent ?? "")), c, "un relevé daté dans le futur est refusé");
+    verifier((await enregistre()).suivi.releves.length === 1, c, "relevé futur : rien d'enregistré");
+    verifier((await page.inputValue("#releve-note")) === "Prime de mars", c, "la note saisie est gardée quand la page se redessine");
+    await page.evaluate((m) => { const e = document.querySelector("#suivi-mois"); e.value = m; e.dispatchEvent(new Event("change", { bubbles: true })); }, mois);
+    // Stockage plein : rien n'est annoncé comme noté, la saisie reste
+    await page.evaluate(() => { window.__set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === "local-profils") throw new DOMException("plein", "QuotaExceededError"); return window.__set.call(this, k, v); }; });
+    await page.click("#btn-releve");
+    verifier(await attendre(page, () => /Enregistrement impossible/.test(document.querySelector("#suivi-message")?.textContent ?? "")), c, "échec d'enregistrement annoncé");
+    verifier((await page.inputValue("#releve-note")) === "Prime de mars" && (await enregistre()).suivi.releves.length === 1, c, "après un échec : saisie gardée, aucun relevé en plus");
+    await page.evaluate(() => { Storage.prototype.setItem = window.__set; });
+    await page.click("#btn-releve");
+    verifier(await attendre(page, () => document.querySelectorAll("[data-suppr-releve]").length === 2), c, "relevé noté");
+    await page.evaluate(() => document.querySelectorAll("#vue-suivi details").forEach((d) => { d.open = true; }));
+    await page.click('[data-suppr-releve="2026-01"]');
+    verifier(await attendre(page, () => !!document.querySelector("#btn-annuler-releve")), c, "relevé supprimé, « Annuler » proposé");
+    verifier((await enregistre()).suivi.releves.length === 1, c, "suppression enregistrée");
+    await controlerAxe(page, c);
+    await page.click("#btn-annuler-releve");
+    await page.waitForTimeout(500);
+    verifier((await enregistre()).suivi.releves.map((r) => r.date).join() === `2026-01,${mois}`, c, "« Annuler » remet le relevé");
     await ctx.close();
   }
 } finally {

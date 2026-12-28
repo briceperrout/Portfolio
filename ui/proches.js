@@ -6,6 +6,7 @@ import { planifierTrajectoire } from "../vues/trajectoire.js";
 import { majCtaDecouverte } from "./decouverte.js";
 import { signalerCorrections, completerProfil, rendreResultats, majBandeauScenario, retirerParamPartage } from "../app.js";
 import { remplirProfil } from "../vues/profil.js";
+import { CLE_SUPPRESSIONS } from "../sync.js";
 // ---------------------------------------------------------------- profils des proches
 // profils/{id}      : profils créés par l'auteur du plan (lus et modifiés par lui seul)
 // situations/{id}   : la situation qu'un proche enregistre lui-même (lue par lui et par l'auteur)
@@ -29,7 +30,12 @@ export async function ecrireDoc(col, id, data) {
 }
 async function effacerDoc(col, id) {
   if (etat.db) return etat.db.doc(`${col}/${id}`).delete();
+  noterSuppression(`${col}:${id}`); // trace datée : la synchronisation supprime la fiche sur les autres appareils au lieu de la faire revenir
   modifierFiches(col, (tout) => { delete tout[id]; });
+}
+/** Trace datée d'une suppression (profil « profils:id » ou scénario), lue par la fusion de sync.js. */
+export function noterSuppression(element) {
+  if (!memo.set(CLE_SUPPRESSIONS, { ...(memo.get(CLE_SUPPRESSIONS) ?? {}), [element]: { majLe: new Date().toISOString() } })) throw { code: "stockage du navigateur plein ou bloqué" };
 }
 export function chargerLocal() {
   for (const col of ["profils", "situations"]) {
@@ -92,10 +98,11 @@ export async function sauverProfilCourant() {
   if (proches.enCours) { proches.minuteur = setTimeout(sauverProfilCourant, 600); return; }
   const d = docCourant(); if (!d || !profilModifie()) { proches.statut = ""; rendreEtatProfil(); return; }
   proches.enCours = true; proches.statut = "Enregistrement…"; rendreEtatProfil();
-  const instantane = clone(etat.profil);
+  const instantane = clone(etat.profil), courant = proches.courant;
   try {
-    await ecrireDoc(proches.courant.col, proches.courant.id, { nom: d.nom, profil: instantane, suivi: d.suivi ?? null, majLe: new Date().toISOString() });
-    proches.reference = instantane; proches.statut = "Enregistré";
+    await ecrireDoc(courant.col, courant.id, { nom: d.nom, profil: instantane, suivi: d.suivi ?? null, majLe: new Date().toISOString() });
+    // Un autre profil a pu être ouvert pendant l'écriture : sa référence n'est pas celle-ci
+    if (cle(proches.courant) === cle(courant)) { proches.reference = instantane; proches.statut = "Enregistré"; }
   } catch (err) {
     proches.statut = `Échec de l'enregistrement (${err?.code ?? "erreur"}). Les modifications sont gardées dans ce navigateur ; elles seront renvoyées à la prochaine modification.`;
   }
@@ -170,9 +177,11 @@ async function validerNom() {
       proches.courant = { col: "situations", id }; memo.set("profil-courant", proches.courant);
       proches.reference = fusion(PROFIL_VIDE, profil); proches.zone = null; proches.statut = "Enregistré"; rendreProches(); confirmer("Situation enregistrée");
     } else if (z.action === "renommer") {
-      const d = docCourant();
-      await ecrireDoc(proches.courant.col, proches.courant.id, { nom, profil: clone(etat.profil), suivi: d?.suivi ?? null, majLe: maj });
-      if (d) d.nom = nom; proches.reference = clone(etat.profil); proches.zone = null; rendreProches(); confirmer("Profil renommé");
+      const d = docCourant(), courant = proches.courant, profil = clone(etat.profil);
+      await ecrireDoc(courant.col, courant.id, { nom, profil, suivi: d?.suivi ?? null, majLe: maj });
+      if (d) d.nom = nom;
+      if (cle(proches.courant) === cle(courant)) proches.reference = profil;
+      proches.zone = null; rendreProches(); confirmer("Profil renommé");
     }
   } catch (err) {
     proches.zone = null; proches.statut = `Action impossible (${err?.code ?? "erreur"}). Réessaie dans un instant.`; rendreProches();
@@ -215,7 +224,7 @@ export function monterProches() {
     else if (id === "suppr-oui" && d) {
       try {
         await effacerDoc(proches.courant.col, proches.courant.id);
-        try { localStorage.removeItem(`chat-hist:${cle(proches.courant)}`); localStorage.removeItem(cleSauvegarde(proches.courant)); } catch { /* stockage indisponible */ } // l'historique de l'assistant suit le profil
+        try { localStorage.removeItem(`chat-hist:${cle(proches.courant)}`); localStorage.removeItem(cleSauvegarde(proches.courant)); localStorage.removeItem(`scenarios:${cle(proches.courant)}`); } catch { /* stockage indisponible */ } // l'historique de l'assistant suit le profil
         choisirProfil({ col: "exemple", id: "exemple" }); confirmer("Profil supprimé");
       }
       catch (err) { proches.statut = `Suppression impossible (${err?.code ?? "erreur"}).`; proches.zone = null; }

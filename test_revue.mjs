@@ -1,0 +1,215 @@
+// Non-régression des défauts trouvés par la revue complète de décembre 2026 : un bloc par défaut.
+// `node --test test_revue.mjs`, sans dépendance ni réseau.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { PLAN } from "./plan.js";
+import { ventesFaites, analyser, comptesBloques, eur, mouvementsDuMois, normaliserFoyer, reequilibrage } from "./moteur.js";
+import { evaluerRetraite, contexteRetraite, parametresRetraite, projeterCentral } from "./projection.js";
+import { pensionAutomatique, planifierRetraits } from "./pension.js";
+import { simulerSuccession } from "./succession.js";
+import { FISCALITE, PFU, enTaux, decomposerSalaire, foyerFiscal, impotBareme } from "./fiscal.js";
+import { CLE_SUPPRESSIONS, appliquerInstantane, daterSuivi, fusionnerInstantanes } from "./sync.js";
+import { FICHES } from "./fiches.js";
+import { PROFIL_VIDE, validerProfil } from "./ui/commun.js";
+
+const profil = (o = {}) => {
+  const p = { ...structuredClone(PROFIL_VIDE), age: 45, salaireNetMensuel: 3500, epargneMensuelle: 500, depensesMensuelles: 2000, statutPro: "stable", ...o };
+  return { ...p, placements: { ...PROFIL_VIDE.placements, ...(o.placements ?? {}) } };
+};
+const proche = (a, b, tol, message) => assert.ok(Math.abs(a - b) <= tol, `${message} : obtenu ${a}, attendu ${b} (± ${tol})`);
+
+// ---------------------------------------------------------------- impôt des projections : l'argent déjà placé reste sur son compte
+test("projection : un PEA rempli reste un PEA, quels que soient les versements", () => {
+  for (const verses of [150000, 120000, 50000]) {
+    const p = profil({ placements: { pea: 200000, livretA: 22950, ldds: 12000 }, pea: { ouvert: true, dateOuverture: "2015-01", versements: verses, etablissement: "" } });
+    proche(projeterCentral(PLAN, p).central[0].impotPlacements, (200000 - verses) * 0.186, 1, `PEA de 200 000 € dont ${verses} € versés`);
+  }
+});
+test("projection : assurance-vie en unités de compte imposée comme une assurance-vie, pas comme un PEA", () => {
+  const p = profil({ placements: { assuranceVieUC: 100000, livretA: 22950 }, verses: { assuranceVie: 60000 }, assuranceVie: { ouverte: true, dateOuverture: "2010-01", type: "" } });
+  const c0 = projeterCentral(PLAN, p).central[0];
+  proche(c0.impotPlacements, c0.gains * PLAN.fiscalite.gains.assuranceVie / 100, 1, "taux de l'assurance-vie");
+});
+test("projection : un PEA rempli sert encore de PEA une fois à la retraite", () => {
+  const p = profil({ age: 63, epargneMensuelle: 0, placements: { pea: 300000, livretA: 22950 }, pea: { ouvert: true, dateOuverture: "2000-01", versements: 150000, etablissement: "" }, retraite: { revenu: 3000, priorite: "consommer" } });
+  const r = projeterCentral(PLAN, p), pt = r.central[r.iR];
+  assert.ok(pt.retraits?.length, "des retraits ont lieu");
+  assert.ok(!pt.retraits.some((x) => JSON.stringify(x).includes("cto")), `aucun retrait d'un compte-titres qui n'existe pas : ${JSON.stringify(pt.retraits)}`);
+});
+test("projection : le capital d'un PER déjà ouvert est imposé à la sortie", () => {
+  const p = profil({ tmi: 0, epargneMensuelle: 0, placements: { per: 50000, livretA: 22950 } });
+  proche(projeterCentral(PLAN, p).central[0].impotPER, 50000 * PLAN.per.tmiRetraite / 100, 1, "versements du PER au barème");
+});
+
+test("retraite : un PER plein de gains n'est pas vidé en une fois quand on a besoin de peu", () => {
+  const reg = { livrets: { valeur: 20000 }, av: { apres70: { valeur: 0, primes: 0 }, avant70: { valeur: 0, primes: 0 }, ancien8: true }, pea: { valeur: 200000, versements: 100000, ancien5: true }, cto: { valeur: 0, base: 0 }, per: { valeur: 145000, versementsDeduits: 30000 }, autres: [] };
+  const r = planifierRetraits(reg, 30000, { parts: 1, partsBase: 1, revenuImposableAutre: 15000, anneesRestantesPER: 21, reserveLivrets: 10000 });
+  assert.ok(r.registre.per.valeur > 90000, `il reste ${eur(r.registre.per.valeur)} sur le PER`);
+  assert.ok(r.surplus < 1, `rien de sorti pour rien (${eur(r.surplus)})`);
+});
+
+// ---------------------------------------------------------------- ventes groupées : une par an, pas une par mois
+const crypto = (o = {}) => profil({ placements: { livretA: 22950, plateformeCrypto: 30000, cto: 20000 }, ...o });
+const DEC = new Date(2026, 11, 26);
+test("vente groupée déjà faite : aucune autre avant 12 mois", () => {
+  const p = normaliserFoyer(PLAN, crypto());
+  const avant = reequilibrage(PLAN, p, { aujourdhui: DEC }).mois1.retraits;
+  assert.ok(avant.plateformeCrypto > 1000, "une vente est proposée au départ");
+  const fait = { ...p, ventesGroupees: { plateformeCrypto: "2026-12", cto: "2026-12" } };
+  for (const d of [DEC, new Date(2027, 0, 10), new Date(2027, 10, 30)]) {
+    const r = reequilibrage(PLAN, fait, { aujourdhui: d });
+    assert.equal(r.mois1.retraits.plateformeCrypto ?? 0, 0, `pas de nouvelle vente au mois ${d.getMonth() + 1}/${d.getFullYear()}`);
+  }
+  assert.ok(reequilibrage(PLAN, fait, { aujourdhui: new Date(2027, 11, 1) }).mois1.retraits.plateformeCrypto > 1000, "vente à nouveau possible 12 mois après");
+  assert.match(reequilibrage(PLAN, fait, { aujourdhui: DEC }).comptes.find((c) => c.enveloppe === "plateformeCrypto").texte, /décembre 2027/, "le compte dit quand vendre de nouveau");
+});
+test("transfert et vente du même compte : marquer l'un fait ne retire pas l'autre", () => {
+  const d = new Date(2026, 11, 15), p = normaliserFoyer(PLAN, { age: 45, statutPro: "stable", salaireNetMensuel: 3500, depensesMensuelles: 2300, epargneMensuelle: 600, placements: { livretA: 15000, pea: 20000, plateformeCrypto: 40000 }, pea: { ouvert: true } });
+  const du = (v) => { const m = reequilibrage(PLAN, { ...p, ventesGroupees: v }, { aujourdhui: d }).mois1; return [m.arbitrages.some((a) => a.transfert && a.montant > 1), (m.retraits.plateformeCrypto ?? 0) > 1]; };
+  assert.deepEqual(du({}), [true, true], "les deux sont proposés au départ");
+  assert.deepEqual(du({ "transfert-plateformeCrypto": "2026-12" }), [false, true], "transfert fait : la vente reste proposée");
+  assert.deepEqual(du({ plateformeCrypto: "2026-12" }), [true, false], "vente faite : le transfert reste proposé");
+  const faites = ventesFaites(PLAN, { ...p, ventesGroupees: { plateformeCrypto: "2026-11", "transfert-plateformeCrypto": "2026-12" } }, d);
+  assert.deepEqual(faites.map((x) => [x.cle, x.enveloppe, x.transfert, x.faite, x.suivante]), [
+    ["plateformeCrypto", "plateformeCrypto", false, "novembre 2026", "novembre 2027"], ["transfert-plateformeCrypto", "plateformeCrypto", true, "décembre 2026", "décembre 2027"]]);
+});
+test("vente groupée : le mouvement est repérable pour être marqué fait, et la date est validée", () => {
+  const p = normaliserFoyer(PLAN, crypto());
+  assert.ok(mouvementsDuMois(PLAN, p, reequilibrage(PLAN, p, { aujourdhui: DEC }).mois1).some((m) => m.sens === "retrait" && m.annuel));
+  const { profil: v } = validerProfil({ ...crypto(), ventesGroupees: { cto: "2026-12", pea: "n'importe quoi" } });
+  assert.equal(v.ventesGroupees.cto, "2026-12");
+  assert.ok(!v.ventesGroupees.pea, "date illisible écartée");
+});
+test("consigne des comptes à réduire : jamais « par mois » pour une vente annuelle", () => {
+  const t = analyser(PLAN, crypto(), { aujourdhui: DEC }).consignes.map((x) => x.texte).filter((x) => /Comptes à réduire/.test(x)).join(" ");
+  assert.ok(t, "la consigne existe");
+  assert.doesNotMatch(t, /plateforme[^;]*par mois/i);
+});
+
+// ---------------------------------------------------------------- succession : l'abattement de 20 % réduit la base taxable, pas ce qui est reçu
+test("succession : net transmis avec une résidence principale", () => {
+  const e = { situation: "mariage", ageConjoint: 60, ageDefunt: 62, enfants: 2, optionConjoint: "quart_pp", annee: 2026 };
+  const actifs = (rp) => [{ libelle: "Maison", valeur: 400000, nature: "commun", rp }, { libelle: "Livrets", valeur: 100000, nature: "commun" }];
+  const avec = simulerSuccession({ ...e, actifs: actifs(true) }), sans = simulerSuccession({ ...e, actifs: actifs(false) });
+  assert.equal(avec.netTransmis, 248500);
+  assert.equal(avec.netTransmis, sans.netTransmis, "aucun droit dans les deux cas : même net");
+  assert.equal(avec.masse.masseNette, 208500, "la base taxable garde l'abattement");
+});
+test("succession : l'abattement ne change que les droits", () => {
+  const e = { situation: "mariage", ageConjoint: 60, ageDefunt: 62, enfants: 1, optionConjoint: "quart_pp", annee: 2026 };
+  const r = simulerSuccession({ ...e, actifs: [{ valeur: 1000000, nature: "propre", rp: true }] });
+  proche(r.netTransmis + r.totalDroits, 1000000 - 1500, 1, "net + droits = patrimoine moins les frais d'obsèques");
+  const enfant = r.heritiers.find((h) => h.lien === "enfant");
+  proche(enfant.baseTaxable, 0.75 * (800000 - 1500) - 100000, 1, "base taxable après abattements");
+});
+
+// ---------------------------------------------------------------- PER : jamais conseillé à une personne déjà à la retraite
+test("PER : pas de conseil de versement à un retraité", () => {
+  const r = analyser(PLAN, profil({ age: 62, statutPro: "retraite", tmi: 30, salaireNetMensuel: 4500, epargneMensuelle: 800, depensesMensuelles: 2500, placements: { livretA: 22950, ldds: 12000, pea: 60000 }, pea: { ouvert: true, dateOuverture: "2010-01", versements: 40000 } }));
+  assert.equal(r.per.actif, false);
+  assert.equal(r.per.raison, "retraite");
+  assert.equal(comptesBloques(PLAN, { age: 62, statutPro: "retraite", placements: { per: 10000 } }).per, undefined, "son PER est disponible");
+});
+
+// ---------------------------------------------------------------- parent isolé (case T)
+test("parent isolé : une part entière pour le premier enfant, seulement sans conjoint et avec un enfant", () => {
+  assert.equal(foyerFiscal({ enfants: 1 }).parts, 1.5);
+  assert.equal(foyerFiscal({ enfants: 1, parentIsole: true }).parts, 2);
+  assert.equal(foyerFiscal({ enfants: 2, parentIsole: true }).parts, 2.5);
+  assert.equal(foyerFiscal({ enfants: 0, parentIsole: true }).parts, 1);
+  assert.equal(foyerFiscal({ enfants: 1, parentIsole: true, foyer: { actif: true, statut: "marie" } }).parts, 2.5);
+});
+test("parent isolé : avantage plafonné à la valeur légale pour la première part", () => {
+  const R = 80000, sans = impotBareme(R, 1, 1).impot;
+  assert.equal(FISCALITE.ir.plafondParentIsole, 4262);
+  proche(sans - impotBareme(R, 2, 1, true).impot, 4262, 0.01, "1 enfant");
+  proche(sans - impotBareme(R, 2.5, 1, true).impot, 4262 + FISCALITE.ir.plafondDemiPart, 0.01, "2 enfants");
+  proche(sans - impotBareme(R, 2, 1).impot, 2 * FISCALITE.ir.plafondDemiPart, 0.01, "2 enfants sans case T : inchangé");
+  const p = { salaireNetMensuel: 2200, enfants: 1 };
+  assert.ok(decomposerSalaire(2200, foyerFiscal({ ...p, parentIsole: true })).impotMensuel < decomposerSalaire(2200, foyerFiscal(p)).impotMensuel);
+  assert.equal(validerProfil({ ...profil(), parentIsole: true }).profil.parentIsole, true);
+});
+
+// ---------------------------------------------------------------- retraite publique d'un couple : les deux pensions
+const couple = (o = {}) => profil({ salaireNetMensuel: 3000, foyer: { actif: true, statut: "marie" }, conjoint: { prenom: "", age: 45, salaireNetMensuel: 3000, pea: { ouvert: false } }, ...o });
+test("couple : la pension du conjoint s'ajoute à la tienne", () => {
+  const seul = pensionAutomatique(PLAN, profil({ salaireNetMensuel: 3000 })), deux = pensionAutomatique(PLAN, couple());
+  proche(deux.pension, 2 * seul.pension, 0.15 * seul.pension, "deux salaires égaux");
+  assert.ok(deux.pensionConjoint > 0 && deux.pensionConjoint < deux.pension);
+  assert.equal(pensionAutomatique(PLAN, couple({ foyer: { actif: true, statut: "concubin", vue: "moi" } })).pensionConjoint, 0, "calcul pour toi seul : pas de pension du conjoint");
+  assert.equal(pensionAutomatique(PLAN, couple({ conjoint: { age: 45, salaireNetMensuel: 0 } })).pensionConjoint, 0);
+});
+
+// ---------------------------------------------------------------- départ après l'âge légal
+test("départ après 64 ans : l'épargne continue et la pension augmente", () => {
+  const p = (a) => { const x = profil({ retraite: { ageDepart: a } }); Object.assign(x.retraite, pensionAutomatique(PLAN, x)); return x; };
+  const r67 = projeterCentral(PLAN, p(67)), r64 = projeterCentral(PLAN, p(null));
+  assert.equal(r64.retraite.age, 64);
+  assert.equal(r67.retraite.age, 67);
+  assert.ok(r67.central[r67.iR].financier > r64.central[r64.iR].financier, "trois ans d'épargne en plus");
+  assert.ok(r67.retraite.pension > r64.retraite.pension, "pension plus haute");
+  assert.equal(parametresRetraite(PLAN, normaliserFoyer(PLAN, p(90))).age, 70, "borné à 70 ans");
+  assert.ok(evaluerRetraite(contexteRetraite(PLAN, p(67)), { age: 67 }), "évaluable à 67 ans");
+});
+test("à 65 ans, encore en activité avec un départ choisi : pas encore à la retraite", () => {
+  const PR = parametresRetraite(PLAN, normaliserFoyer(PLAN, profil({ age: 65, retraite: { ageDepart: 68 } })));
+  assert.equal(PR.commencee, false);
+  assert.equal(PR.age, 68);
+  assert.equal(parametresRetraite(PLAN, normaliserFoyer(PLAN, profil({ age: 66 }))).commencee, true, "sans âge choisi : inchangé");
+});
+
+// ---------------------------------------------------------------- SCPI : frais d'entrée comptés dans la projection
+test("projection : les frais d'entrée des SCPI réduisent le capital", () => {
+  const sans = structuredClone(PLAN); sans.hypotheses.fraisEntree.scpi = 0; sans.hypotheses.scpi = { ...sans.hypotheses.scpi, delaiJouissanceMois: 0 };
+  const p = profil({ placements: { livretA: 22950, pea: 80000 }, pea: { ouvert: true, dateOuverture: "2015-01", versements: 60000 } });
+  const a = projeterCentral(PLAN, p), b = projeterCentral(sans, p);
+  const x = a.central[a.iR].financier, y = b.central[b.iR].financier;
+  assert.ok(x < y && x > 0.95 * y, `${eur(x)} avec frais, ${eur(y)} sans`);
+});
+
+// ---------------------------------------------------------------- synchronisation : suppressions propagées, relevés et scénarios réunis
+const inst = (donnees, majLe = "2026-05-01") => ({ format: 1, majLe, donnees });
+const fiche = (majLe, dates = [], o = {}) => ({ nom: "Alice", profil: {}, majLe, suivi: { reference: { date: "2026-01" }, releves: dates.map((d) => ({ date: d, total: 1 })) }, ...o });
+const fusionner = (a, b) => fusionnerInstantanes(inst(a), inst(b)).instantane.donnees;
+test("synchro : un profil supprimé ne revient pas, ses scénarios non plus", () => {
+  const A = { [CLE_SUPPRESSIONS]: { "profils:p1": { majLe: "2026-05-02" } }, "local-profils": {} };
+  const B = { "local-profils": { p1: fiche("2026-05-01"), p2: fiche("2026-05-01") }, "scenarios:profils:p1": [{ nom: "x", date: "2026-04-01" }] };
+  for (const F of [fusionner(A, B), fusionner(B, A)]) {
+    assert.deepEqual(Object.keys(F["local-profils"]), ["p2"]);
+    assert.equal(F["scenarios:profils:p1"], undefined);
+  }
+  assert.ok(fusionner(A, { "local-profils": { p1: fiche("2026-05-03") } })["local-profils"].p1, "modifié après la suppression : gardé");
+  const stock = new Map(Object.entries(B).map(([k, v]) => [k, JSON.stringify(v)]));
+  const S = { getItem: (k) => stock.get(k) ?? null, setItem: (k, v) => stock.set(k, v), removeItem: (k) => stock.delete(k) };
+  appliquerInstantane(S, inst(fusionner(A, B)));
+  assert.ok(!stock.has("scenarios:profils:p1") && !stock.get("local-profils").includes("p1"), "retiré du navigateur");
+});
+test("synchro : relevés notés sur deux appareils, aucun perdu ; un relevé supprimé ne revient pas", () => {
+  const x = fiche("2026-05-10", ["2026-03", "2026-05"]), y = fiche("2026-05-09", ["2026-03", "2026-04"]);
+  const dates = (F) => F["local-profils"].p1.suivi.releves.map((r) => r.date);
+  assert.deepEqual(dates(fusionner({ "local-profils": { p1: x } }, { "local-profils": { p1: y } })), ["2026-03", "2026-04", "2026-05"]);
+  assert.deepEqual(dates(fusionner({ "local-profils": { p1: y } }, { "local-profils": { p1: x } })), ["2026-03", "2026-04", "2026-05"]);
+  const sansMars = { ...x, suivi: daterSuivi(x.suivi, { ...x.suivi, releves: x.suivi.releves.slice(1) }, "2026-05-11T10:00:00Z"), majLe: "2026-05-11" };
+  assert.deepEqual(dates(fusionner({ "local-profils": { p1: sansMars } }, { "local-profils": { p1: y } })), ["2026-04", "2026-05"]);
+  const renote = { ...sansMars, suivi: daterSuivi(sansMars.suivi, x.suivi, "2026-05-12T10:00:00Z"), majLe: "2026-05-12" };
+  assert.deepEqual(dates(fusionner({ "local-profils": { p1: renote } }, { "local-profils": { p1: sansMars } })), ["2026-03", "2026-05"], "noté à nouveau après suppression : gardé");
+});
+test("synchro : fusion stable (aucun aller-retour sans fin)", () => {
+  const a = { "local-profils": { p1: fiche("2026-05-10", ["2026-05"]) }, "scenarios:profils:p1": [{ nom: "A", date: "2026-02-01" }] };
+  const b = { "local-profils": { p1: fiche("2026-05-09", ["2026-04"]) }, "scenarios:profils:p1": [{ nom: "B", date: "2026-01-01" }] };
+  const f = fusionnerInstantanes(inst(a), inst(b)).instantane;
+  assert.deepEqual(f.donnees["scenarios:profils:p1"].map((s) => s.nom), ["B", "A"]);
+  for (const autre of [inst(a), inst(b), f]) assert.equal(fusionnerInstantanes(autre, f).changeDistant, false);
+  const sans = fusionner({ ...a, [CLE_SUPPRESSIONS]: { "scenario:profils:p1:2026-01-01": { majLe: "2026-05-11" } } }, f.donnees);
+  assert.deepEqual(sans["scenarios:profils:p1"].map((s) => s.nom), ["A"], "scénario supprimé : ne revient pas");
+});
+
+// ---------------------------------------------------------------- textes
+test("fiches : chiffres et hébergement exacts, plus aucun compte Claude dans le mode d'emploi", () => {
+  const texte = (id) => JSON.stringify(FICHES.find((f) => f.id === id));
+  assert.ok(!/Claude|menu « Partager »/.test(texte("mode-emploi")));
+  assert.match(texte("a-propos"), /GitHub Pages/);
+  assert.match(texte("risques"), /Linxea Spirit 2 est assuré par Spirica/);
+  assert.match(texte("livret-bancaire"), new RegExp(`imposés à ${enTaux(PFU)}`));
+  for (const f of FICHES) for (const s of f.sections ?? []) for (const h of s.tableau?.entetes ?? []) assert.ok(h.trim(), `en-tête de tableau vide : ${f.id}`);
+});

@@ -136,29 +136,41 @@ export function estimerPension(plan, profilSaisi, { ageDebut, trimestresDeja = n
   };
 }
 
+// Le conjoint vu comme la personne principale : mêmes règles, son âge et son salaire (salarié, carrière complète supposée)
+const profilConjoint = (p) => ({
+  ...p, age: Number(p.conjoint?.age) || p.age, salaireNetMensuel: p.conjoint?.salaireNetMensuel, statutPro: "stable", salaireDans10Ans: null, retraite: {},
+  conjoint: { ...p.conjoint, age: p.age, salaireNetMensuel: p.salaireNetMensuel },
+});
+
 /**
- * Retraite publique comptée automatiquement (mode « auto ») : { pension, agePension, pensionParAge }, en euros nets par mois.
+ * Retraite publique comptée automatiquement (mode « auto ») : { pension, pensionConjoint, agePension, pensionParAge }, en euros nets par mois.
  * - Retraité : le revenu saisi est sa pension, déjà versée ; celle du conjoint s'ajoute s'il a l'âge légal.
- * - Sinon : estimation pour chaque âge d'arrêt possible (moins de trimestres = décote) ; au-delà de l'âge légal, pour un arrêt maintenant.
+ * - Sinon : estimation pour chaque âge d'arrêt possible (moins de trimestres = décote, plus = surcote), jusqu'au départ le plus tardif.
+ * - Couple (calcul à deux) : `pension` est le total du foyer ; chacun s'arrête à l'âge choisi. `pensionConjoint` en donne la part.
  */
 export function pensionAutomatique(plan, p) {
   const rr = p.retraite ?? {}, age = Math.ceil(Number(p.age) || 0), legal = plan.hypotheses?.ageRetraite ?? 64;
   const salaire = Math.max(0, Number(p.salaireNetMensuel) || 0);
-  const vide = { pension: 0, agePension: rr.agePension, pensionParAge: null };
+  const vide = { pension: 0, pensionConjoint: 0, agePension: rr.agePension, pensionParAge: null };
   if (!(age > 0)) return vide;
+  const seul = !p.foyer?.actif || (p.foyer.statut === "concubin" && p.foyer.vue === "moi");
+  const salaireC = seul ? 0 : Math.max(0, Number(p.conjoint?.salaireNetMensuel) || 0), ageC = Math.ceil(Number(p.conjoint?.age) || age);
   if (p.statutPro === "retraite") {
-    const seul = !p.foyer?.actif || (p.foyer.statut === "concubin" && p.foyer.vue === "moi");
-    const conjoint = !seul && Number(p.conjoint?.age) >= legal ? Math.max(0, Number(p.conjoint.salaireNetMensuel) || 0) : 0;
-    return { pension: salaire + conjoint, agePension: age, pensionParAge: null };
+    const conjoint = ageC >= legal ? salaireC : 0;
+    return { pension: salaire + conjoint, pensionConjoint: conjoint, agePension: age, pensionParAge: null };
   }
-  if (!(salaire > 0)) return vide;
-  const pensionParAge = {}, dernier = Math.max(age, legal);
+  if (!(salaire > 0) && !(salaireC > 0)) return vide;
+  const pc = salaireC > 0 ? profilConjoint(p) : null;
+  const pensionParAge = {}, depart = Math.max(age, legal), dernier = Math.max(depart, plan.retraite?.ageDepartMax ?? 70);
+  const arrondir = (x) => Math.round(x / 10) * 10;
   for (let a = age; a <= dernier; a++) {
     const est = estimerPension(plan, p, { ageDebut: rr.ageDebutCarriere, trimestresDeja: rr.trimestresDeja, ageArret: a, ageDemande: rr.ageDemande, trimestresEnfants: rr.trimestresEnfants });
-    pensionParAge[a] = { pension: Math.round(est.demande.apres / 10) * 10, agePension: Math.ceil(est.demande.age), trimestres: est.trimestres, requis: est.regles.trimestres, decote: est.demande.decote };
+    const estC = pc ? estimerPension(plan, pc, { ageArret: Math.max(a, ageC) }) : null;
+    const tienne = salaire > 0 ? arrondir(est.demande.apres) : 0, conjoint = estC ? arrondir(estC.demande.apres) : 0;
+    pensionParAge[a] = { pension: tienne + conjoint, pensionConjoint: conjoint, agePension: Math.ceil(est.demande.age), trimestres: est.trimestres, requis: est.regles.trimestres, decote: est.demande.decote };
   }
-  const x = pensionParAge[Math.min(dernier, Math.round(Number(rr.ageDepart) || dernier))] ?? pensionParAge[dernier];
-  return { pension: x.pension, agePension: x.agePension, pensionParAge };
+  const x = pensionParAge[Math.min(dernier, Math.round(Number(rr.ageDepart) || depart))] ?? pensionParAge[depart];
+  return { pension: x.pension, pensionConjoint: x.pensionConjoint, agePension: x.agePension, pensionParAge };
 }
 
 // =====================================================================
@@ -190,7 +202,7 @@ function moteurRetraits(registre, ctx) {
   const parts = ctx.parts ?? 1;
   const P = ctx.prelevements ?? PRELEVEMENTS;
   const pfu = P.IR_PFU + P.PS_CAPITAL;
-  const fisc = { parts, partsBase: ctx.partsBase ?? parts, indexation: ctx.indexation ?? 1 };
+  const fisc = { parts, partsBase: ctx.partsBase ?? parts, isole: !!ctx.isole, indexation: ctx.indexation ?? 1 };
   let revenu = nb(ctx.revenuImposableAutre);
   let abat = s.av.ancien8 ? (ctx.couple ? ABATTEMENT_AV.couple : ABATTEMENT_AV.seul) : 0;
   const retraits = [];
@@ -318,11 +330,12 @@ export function planifierRetraits(registre, besoinNet, ctx = {}, strategie = "tr
     // Étape 0 : PER lissé, indépendant du besoin
     const per = m.s.per;
     if (per.valeur > 0) {
-      const tmiCible = Math.max(impotBaremeIndexe(m.revenu(), m.fisc.parts, m.fisc.partsBase, m.fisc.indexation).tmi, 11);
+      const tmiCible = Math.max(impotBaremeIndexe(m.revenu(), m.fisc.parts, m.fisc.partsBase, m.fisc.indexation, m.fisc.isole).tmi, 11);
       const annees = Math.max(1, Number(ctx.anneesRestantesPER) || 1);
       const partV = Math.min(1, per.versementsDeduits / per.valeur);
       const marge = margeTranche(m.revenu(), { ...m.fisc, tmiCible });
-      const remplir = partV > 0 ? marge / partV : 0;
+      // Remplir la tranche, sans sortir plus que le besoin de l'année : au-delà, les gains du PER seraient imposés pour rien
+      const remplir = partV > 0 ? Math.min(marge / partV, m.montantPourNet("per", reste)) : 0;
       const P = Math.min(per.valeur, Math.max(per.valeur / annees, remplir));
       const netP = m.retirer("per", P, 0);
       reste = Math.max(0, besoin - netP); // l'excédent éventuel devient surplus, réinvesti en CTO plus bas
