@@ -34,7 +34,7 @@ export const FICHES = [
           ["1. Mon profil", "Choisir un profil et décrire sa situation : âge, profil de risque, pays, salaire, épargne, placements compte par compte, contrats, couple, projet d'achat, aide familiale. Salaire, épargne et dépenses se complètent : deux suffisent, le troisième se calcule. On peut aussi simuler un âge futur (« et si j'avais 30 ans ? »)."],
           ["2. Rééquilibrage", "Ce que le plan propose pour ce profil, rangé en trois blocs : « À étudier » (les pistes, dans l'ordre), « Attention » (les risques) et « Bon à savoir » (les informations). Puis les versements du mois, le montant cible de chaque compte (avec le rythme du rééquilibrage : automatique, ou sur 1 à 5 ans) et la répartition cible. Le récapitulatif se télécharge ici."],
           ["3. Trajectoire", "L'achat de la résidence principale : âge idéal, un âge à tester soi-même et un tableau « plus tôt ou plus tard » qui signale clairement un budget dépassé. Puis le patrimoine tous les 5 ans (âge, salaire, épargne, répartition) avec les bascules du plan (or, immobilier, prudence…), la projection, et une crise rejouée (2000, 2008, 2022 ou pire) pour voir ce qu'on risque et ce que coûte la panique. En bas : « Et si la fiscalité changeait ? », pour tester des changements de règles (flat tax, assurance-vie, PEA, livrets, PER, meublé) et voir lesquels pèseraient le plus sur ton plan."],
-          ["4. Retraite", "Le revenu mensuel que tu veux à la retraite (2 000 € d'aujourd'hui par défaut), à partir de l'âge de départ choisi (64 ans par défaut, 70 ans au plus). Ta retraite publique est estimée et comptée automatiquement, celle de ton conjoint aussi en couple ; tes placements paient le reste. Capital au départ, revenu possible sans entamer le capital ou en le consommant d'ici 94 ans (scénario central et pessimiste, 9 cas sur 10), chances que l'argent dure, montant à transmettre, et comment se verser ce revenu. Le site calcule aussi l'âge le plus tôt où l'on peut s'arrêter de travailler en transmettant intact le capital de départ, et permet de simuler ce départ. Tu peux aussi saisir toi-même le montant de ta retraite publique, ou ne pas la compter. En haut, les chances de réussite de chaque objectif."],
+          ["4. Retraite", "Le revenu mensuel que tu veux à la retraite (75 % des salaires actuels du foyer par défaut), à partir de l'âge de départ choisi (64 ans par défaut, 70 ans au plus). Ta retraite publique est estimée et comptée automatiquement, celle de ton conjoint aussi en couple ; tes placements paient le reste. Capital au départ, revenu possible sans entamer le capital ou en le consommant d'ici 94 ans (scénario central et pessimiste, 9 cas sur 10), chances que l'argent dure, montant à transmettre, et comment se verser ce revenu. Le site calcule aussi l'âge le plus tôt où l'on peut s'arrêter de travailler en transmettant intact le capital de départ, et permet de simuler ce départ. Tu peux aussi saisir toi-même le montant de ta retraite publique, ou ne pas la compter. En haut, les chances de réussite de chaque objectif."],
           ["Épargne idéale", "Les placements qu'il faut avoir et dont il faut profiter quand on y a droit (LEP, Livret A, épargne salariale avec abondement, PEA, PER, assurance-vie…), dans l'ordre où les remplir, avec pour chacun ce que tu as déjà et ce qu'il te reste à faire, et ce que tu laisses sur la table chaque année."],
           ["Suivi", "Chaque mois, on recopie le solde de chaque compte : le site compare au plan, montre l'évolution compte par compte et recalcule les versements du mois suivant. Avec le profil « Exemple », on peut tout essayer sans rien enregistrer. En bas, le calendrier des échéances."],
           ["Fiches", "Un mémo par compte (Livret A, LDDS, LEP, PEL, PEA…) et un lexique. Dans tout le site, les mots soulignés en pointillé mènent à leur fiche ; les survoler affiche leur définition."],
@@ -96,25 +96,28 @@ export const FICHES = [
       ["Ce que c'est", "Un projet personnel et open source de simulation patrimoniale, fiscale, immobilière et retraite pour les épargnants français."],
       ["Ce que ce n'est pas", "Pas un conseil en investissement personnalisé, ni un conseil juridique ou fiscal, ni une offre de produit. Les répartitions affichées sont des exemples calculés par les règles du plan ; les établissements et les produits cités sont des exemples, pas des recommandations."],
       ["Les simulations", "Les projections reposent sur des rendements moyens et sur des scénarios tirés au hasard : ce sont des ordres de grandeur, jamais des promesses. Les performances passées ne préjugent pas des performances futures, et tout placement risqué peut entraîner une perte en capital."],
-      ["Tes données", "Les calculs se font dans ton navigateur et tes données restent sur cet appareil. La synchronisation entre appareils, si tu l'actives, est chiffrée de bout en bout : le serveur ne voit rien en clair. L'assistant en ligne ne reçoit qu'une version anonymisée de ta question et de ton profil (montants remplacés par des jetons, noms et établissements masqués) ; l'anonymisation réduit le risque, elle ne le supprime pas."],
+      ["Tes données", "Les calculs se font dans ton navigateur et tes données restent sur cet appareil. La synchronisation entre appareils, si tu l'actives, est chiffrée de bout en bout : le serveur ne voit rien en clair. L'assistant en ligne ne reçoit qu'une version anonymisée de ta question et de ton profil (montants remplacés par des jetons, noms et établissements masqués) ; l'anonymisation réduit le risque, elle ne le supprime pas. OpenAI peut conserver ces échanges et s'en servir pour améliorer ses modèles ; l'assistant en ligne reste coupé tant que tu ne l'actives pas."],
+      ["Qui l'édite", "Un particulier, à titre non professionnel : le compte briceperrout sur GitHub. Pour signaler une erreur ou poser une question, ouvre un ticket sur la page du projet (lien en bas) ; il est public, n'y mets aucune donnée personnelle."],
     ],
     sections: [
       { titre: "D'où viennent les chiffres", points: [
         "Barèmes, taux et plafonds : loi de finances 2026 et LFSS 2026 (revenus 2025), réunis dans un seul fichier et revérifiés chaque année.",
         "Prix immobiliers : demandes de valeurs foncières (DVF). Pas de prix en Alsace-Moselle, à Mayotte ni dans les collectivités d'outre-mer (livre foncier).",
-        "Taux de change : taux de référence de la Banque centrale européenne.",
+        "Taux de change : taux du jour de la Banque centrale européenne, demandés seulement si tu saisis un compte en devise ; sans réseau, ceux du 17 novembre 2026.",
         "Rendements historiques 1970–2025 : séries annuelles dont les sources sont citées dans le bloc « Rejouer l'histoire réelle » de l'onglet Trajectoire.",
         "Données datées que le site ne peut pas vérifier seul (record du bitcoin, taux des livrets, tarifs des courtiers) : chacune porte sa date ; revérifie-les avant d'agir.",
       ] },
       { titre: "Hébergement", points: [
-        "La version publique est un site statique hébergé par Cloudflare Pages : l'assistant y répond en mode local et la synchronisation entre appareils n'y est pas disponible.",
+        "Adresse principale : plan-patrimoine.pages.dev, hébergée par Cloudflare, Inc., 101 Townsend Street, San Francisco, CA 94107, États-Unis, +1 650 319 8930.",
+        "Ancienne adresse : briceperrout.github.io/Portfolio, hébergée par GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis.",
+        "La version publique est un site statique : l'assistant y répond en mode local et la synchronisation entre appareils n'y est pas disponible.",
         "L'assistant en ligne et la synchronisation demandent une installation avec serveur (Cloudflare Workers, ou le petit serveur Python du projet).",
       ] },
     ],
     attention: [
       "Avant une décision importante (gros placement, achat immobilier, donation, succession), fais valider ta situation par un professionnel : conseiller en investissements financiers, notaire ou expert-comptable.",
     ],
-    sources: [],
+    sources: [["Signaler une erreur ou poser une question (GitHub)", "https://github.com/briceperrout/Portfolio/issues"], ["Code source du projet", "https://github.com/briceperrout/Portfolio"]],
   },
 
   {
@@ -131,7 +134,7 @@ export const FICHES = [
     sections: [
       { titre: "La retraite de base", points: [
         "Montant par an = salaire annuel moyen × taux × (trimestres validés ÷ trimestres requis).",
-        "Salaire annuel moyen : la moyenne des 25 meilleures années de salaire brut, chaque année plafonnée à 48 060 € (plafond de la Sécurité sociale 2026), revalorisées avec les prix.",
+        "Salaire annuel moyen : la moyenne des 25 meilleures années de salaire brut (24 avec des trimestres pour un enfant, 23 pour deux ou plus, depuis septembre 2026), chaque année plafonnée à 48 060 € (plafond de la Sécurité sociale 2026), revalorisées avec les prix.",
         "Taux : 50 % au taux plein. Chaque trimestre manquant enlève 0,625 point (20 trimestres au plus, soit 37,5 % au minimum). Le nombre de trimestres manquants retenu est le plus petit entre ce qui manque pour la durée requise et ce qui manque pour atteindre 67 ans.",
         "Travailler après l'âge légal avec tous ses trimestres donne une surcote : +1,25 % par trimestre en plus.",
       ] },
@@ -654,18 +657,18 @@ export const FICHES = [
       { titre: "Exemples pour une personne seule, salarié non cadre (barème 2026)", tableau: {
         entetes: ["Brut par mois", "Net avant impôt", "Impôt prélevé", "Taux moyen", "Net après impôt", "Tranche (TMI)"],
         lignes: [
-          ["2 000 €", "1 560 €", "0 € (décote)", "0 %", "1 560 €", "11 %"],
-          ["2 500 €", "1 950 €", "51 €", "2,6 %", "1 899 €", "11 %"],
-          ["3 000 €", "2 340 €", "107 €", "4,6 %", "2 233 €", "11 %"],
-          ["4 000 €", "3 120 €", "268 €", "8,6 %", "2 852 €", "30 %"],
-          ["5 500 €", "4 290 €", "584 €", "13,6 %", "3 706 €", "30 %"],
-          ["8 000 €", "6 240 €", "1 110 €", "17,8 %", "5 130 €", "30 %"],
+          ["2 000 €", "1 560 €", "3 € (décote)", "0,2 %", "1 557 €", "11 %"],
+          ["2 500 €", "1 950 €", "61 €", "3,2 %", "1 889 €", "11 %"],
+          ["3 000 €", "2 340 €", "120 €", "5,1 %", "2 220 €", "11 %"],
+          ["4 000 €", "3 120 €", "299 €", "9,6 %", "2 821 €", "30 %"],
+          ["5 500 €", "4 290 €", "626 €", "14,6 %", "3 664 €", "30 %"],
+          ["8 000 €", "6 240 €", "1 172 €", "18,8 %", "5 068 €", "30 %"],
         ],
       } },
       { titre: "Comment lire ce tableau", points: [
-        "Sans autre revenu, sans enfant, sans réduction d'impôt, avec l'abattement automatique de 10 % pour frais professionnels. Pour un couple marié ou pacsé, l'impôt se calcule sur les revenus des deux, divisés en 2 parts.",
-        "La décote annule ou réduit l'impôt des revenus modestes : à 2 000 € brut, on est dans la tranche à 11 % mais on ne paie rien.",
-        "Le taux moyen est toujours bien plus bas que la tranche : à 4 000 € brut, la tranche est de 30 % mais l'impôt ne prend que 8,6 % du salaire.",
+        "Sans autre revenu, sans enfant, sans réduction d'impôt, avec l'abattement automatique de 10 % pour frais professionnels. La part de CSG non déductible est comptée dans le revenu imposable. Pour un couple marié ou pacsé, l'impôt se calcule sur les revenus des deux, divisés en 2 parts.",
+        "La décote annule ou réduit l'impôt des revenus modestes : à 2 000 € brut, on est dans la tranche à 11 % mais on ne paie presque rien (3 € par mois).",
+        "Le taux moyen est toujours bien plus bas que la tranche : à 4 000 € brut, la tranche est de 30 % mais l'impôt ne prend que 9,6 % du salaire.",
       ] },
       { titre: "Tranche (TMI) et taux moyen : ne pas confondre", points: [
         "Le barème 2026 (revenus 2025), par part : 0 % jusqu'à 11 600 €, 11 % de 11 600 € à 29 579 €, 30 % jusqu'à 84 577 €, 41 % jusqu'à 181 917 €, 45 % au-delà.",

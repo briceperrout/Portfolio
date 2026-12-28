@@ -1237,7 +1237,7 @@ export function monterAssistant({ getContexte, getCleProfil = () => "exemple:exe
   function remplirApercu(a, confirmation) {
     const $a = (id) => $(`assistant-apercu-${id}`);
     $a("intro").textContent = confirmation
-      ? "Premier envoi vers OpenAI depuis cet appareil : voici exactement ce qui partira. Rien n'est envoyé tant que tu n'as pas confirmé ; cette confirmation ne sera plus demandée ensuite (le bouton « Voir ce qui sera envoyé » reste disponible)."
+      ? "Premier envoi vers OpenAI depuis cet appareil : voici exactement ce qui partira. OpenAI peut conserver ces échanges et s'en servir pour améliorer ses modèles. Rien n'est envoyé tant que tu n'as pas confirmé ; cette confirmation ne sera plus demandée ensuite (le bouton « Voir ce qui sera envoyé » reste disponible)."
       : "Voici exactement ce qui partira si tu envoies ta question maintenant. Les montants sont remplacés par des jetons ({M1}, {M2}…) dont la valeur reste dans ton navigateur.";
     $a("masques").textContent = `${a.masques} élément(s) personnel(s) masqué(s) avant l'envoi${a.jetons.length ? ` · ${a.jetons.length} montant(s) remplacé(s) par un jeton (${a.jetons.map((j) => `{${j}}`).join(", ")}), valeur gardée dans ton navigateur` : ""}.`;
     $a("profil").textContent = a.profil;
@@ -1302,12 +1302,12 @@ export function monterAssistant({ getContexte, getCleProfil = () => "exemple:exe
     if (!question || etat.occupe) return; // ignore tout envoi tant qu'une requête est en cours
     // Premier envoi vers le cloud de cet appareil : on montre la requête exacte et on attend une confirmation explicite.
     const versCloud = cloudAutorise() && !horsLigne() && !(etat.serveur.connu && etat.serveur.joignable && !etat.serveur.actif);
-    if (versCloud && !etat.reglages.apercuConfirme) {
+    if (versCloud && !etat.reglages.partageConfirme) {
       if (dictee.active) arreterDictee(false);
       el.saisie.value = question;
       const ok = await ouvrirApercu(question, { confirmation: true, estVocal });
       if (!ok) { el.saisie.focus(); return; } // annulé : rien n'est parti, la question reste dans la saisie
-      etat.reglages.apercuConfirme = true;
+      etat.reglages.partageConfirme = true;
       ecrireReglages(etat.reglages);
       if (etat.occupe) return;
     }

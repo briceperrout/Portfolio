@@ -556,6 +556,11 @@ export function entreeDepuisProfil(profil, annee = 2026) {
   const quotite = Math.min(100, Math.max(0, s.quotiteAssuranceEmprunteur == null ? 100 : Number(s.quotiteAssuranceEmprunteur) || 0));
   if (credit > 0) dettes.push({ libelle: "Crédit immobilier restant dû", montant: credit * (1 - quotite / 100), nature: natureLogement });
 
+  // Crédits en cours (auto, conso, étudiant…) : dettes du défunt, à deux s'il y a communauté. Assurance non connue : comptés en entier.
+  for (const c of Array.isArray(p.credits) ? p.credits : []) {
+    if (euros(c?.capitalRestant) > 0) dettes.push({ libelle: c.libelle || "Crédit en cours", montant: euros(c.capitalRestant), nature: naturePlacements });
+  }
+
   const valeurAV = euros(p.placements?.assuranceVie) + euros(p.placements?.assuranceVieUC);
   const apres70 = euros(p.assuranceVie?.versementsApres70);
   /** @type {NonNullable<import("./types").SuccessionProfil["donationAnterieure"]>} */

@@ -408,7 +408,8 @@ export const PLAN = {
   retraite: {
     dureeAnnees: 30,              // de 64 à 94 ans
     ageDepartMax: 70,             // départ le plus tardif que l'on peut choisir
-    revenuMensuelDefaut: 2000,    // en euros d'aujourd'hui
+    partSalaireDefaut: 75,        // revenu voulu non saisi : % des salaires actuels du foyer (repère courant : 70 à 80 %)
+    revenuMensuelDefaut: 2000,    // sans salaire connu, en euros d'aujourd'hui
     pensionDefaut: 0,             // retraite publique comptée par défaut
   },
 

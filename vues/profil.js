@@ -5,7 +5,7 @@ import { analyserTaux, NOM_DEVISE, DEVISES_COMPTES, TYPES_COMPTES_ETRANGERS, tau
 import { conseilRisque, foyerScpiDe, GROUPES_PLACEMENTS, totalGroupe, groupePersonnalise, repartirGroupe, contratsApresRepartition, eur, pct, profilRisque, facteurSalaire, normaliserFoyer, equilibreContributions } from "../moteur.js";
 import { projetLocatifDe, analyseLocatif, dureeCredit } from "../locatif.js";
 import { fiscaliteScpi, comparerNuePropriete, delaiJouissance, TMI_PAR_DEFAUT } from "../alternatifs.js";
-import { fluxLocatif } from "../projection.js";
+import { fluxLocatif, revenuRetraiteDefaut } from "../projection.js";
 import { FICHES as CONTENU_FICHES } from "../fiches.js";
 import { LEXIQUE } from "../lexique.js";
 import { DEPARTEMENTS, chargerPrix, chargerDepartement, departementCharge, departementDe, prixCharges, estimer, estimerLoyer, libelleCommune, chercherCommunes, codeCommune } from "../immobilier.js";
@@ -57,7 +57,7 @@ export function rendreChoixProfil() {
   const age = Number(etat.profil.age) || 0, choisi = elR.value;
   const conseil = conseilRisque(age);
   const el = $("#conseil-risque");
-  el.textContent = age > 0 ? `${conseil.texte}${conseil.ok.includes(choisi) ? "" : ` Le profil ${R[choisi]?.libelle ?? ""} n'est pas celui qu'on conseille à ${age} ans.`}` : "";
+  el.textContent = age > 0 ? `${conseil.texte}${conseil.ok.includes(choisi) ? "" : ` Le profil ${R[choisi]?.libelle ?? ""} l'est moins à ${age} ans.`} C'est un exemple, pas un conseil : le choix dépend de ce que tu peux supporter de perdre.` : "";
   el.classList.toggle("attention", age > 0 && !conseil.ok.includes(choisi));
   // LEP : plafonds de revenus
   const L = plan.lep;
@@ -601,12 +601,13 @@ function majEstimations() {
     if (est?.horsDvf) morceaux.push(`<span class="small">Pas de prix DVF pour ce département : l'Alsace-Moselle et Mayotte relèvent du livre foncier. Saisis le prix du bien toi-même.</span>`);
     else if (!est || est.introuvable) morceaux.push(`<span class="small">Pas de données de ventes ici : indique le prix toi-même.</span>`);
     else {
-      const ou = est.echelle === "commune" ? `à ${echapper(est.commune)}` : codeCommune(lieu) ? "dans le département (pas assez de ventes dans cette commune)" : "dans tout le département";
+      const ou = est.echelle === "commune" ? `à ${echapper(est.commune)}` : est.ecarte ? "dans le département" : codeCommune(lieu) ? "dans le département (pas assez de ventes dans cette commune)" : "dans tout le département";
       const source = `prix médian des ventes ${est.type === "maison" ? "de maisons" : "d'appartements"} ${ou}, de juillet 2024 à juin 2026`;
       morceaux.push(est.prix
         ? `<span>Prix estimé : <b>${eur(est.prix)}</b></span><span class="small muted">${eur(est.m2)} le m² × ${est.surface} m² (${source})${base === "logement" ? "." : ". Dans le neuf, compter souvent plus cher."}</span>
            <button type="button" class="lien" data-utiliser="${base}" data-montant="${est.prix}">${base === "logement" ? "Utiliser cette valeur" : "Utiliser ce prix"}</button>`
         : `<span class="small">${eur(est.m2)} le m² (${source}).${base === "projetLocatif" ? "" : " Indique la surface pour estimer le prix."}</span>`);
+      if (est.ecarte) morceaux.push(`<span class="small">Le prix relevé dans cette commune est trop inhabituel pour être fiable (quelques ventes atypiques) : c'est celui du département qui sert.</span>`);
     }
     if (loy) {
       const ouL = loy.echelle === "commune" ? `à ${echapper(loy.commune)}` : loy.echelle === "groupe" ? `autour de ${echapper(loy.commune)} (communes voisines regroupées, peu d'annonces)` : "dans le département";
@@ -617,7 +618,7 @@ function majEstimations() {
            ${base === "projetLocatif" ? `<button type="button" class="lien" data-utiliser-loyer="${loy.horsCharges}">Utiliser ce loyer</button>` : ""}`
         : `<span class="small">${m2Txt}. Indique la surface ou le prix du bien pour estimer le loyer.</span>`);
       if (est?.m2 && est.echelle === "commune") morceaux.push(`<span class="small">${zoneLocative((100 * loy.m2 * 0.9 * 12) / est.m2)} Prix ${eur(est.m2)} le m², loyer ${String(Math.round(loy.m2 * 0.9 * 10) / 10).replace(".", ",")} € le m² hors charges.</span>`);
-      else if (est?.m2) morceaux.push(`<span class="small muted">Rendement de la zone non calculé : pas assez de ventes dans cette commune pour un prix au m² fiable (le prix du département fausserait le calcul).</span>`);
+      else if (est?.m2) morceaux.push(`<span class="small muted">Rendement de la zone non calculé : pas de prix au m² fiable dans cette commune (le prix du département fausserait le calcul).</span>`);
     }
     out.innerHTML = morceaux.join("");
     if (base === "projetRP") fixerLoyerEstime(loy?.horsCharges ?? null);
@@ -975,7 +976,7 @@ export function majAideRetraite0() {
   // Retraité : plus d'âge d'arrêt à choisir, et sa pension est le revenu saisi
   const retraite = etat.profil.statutPro === "retraite", champAge = $("#r0-age")?.closest(".champ");
   if (champAge) champAge.hidden = retraite;
-  if ($("#r0-revenu")) $("#r0-revenu").placeholder = (retraite && Number(etat.profil.depensesMensuelles) > 0 ? Math.round(etat.profil.depensesMensuelles) : plan.retraite?.revenuMensuelDefaut ?? 2000).toLocaleString("fr-FR");
+  if ($("#r0-revenu")) $("#r0-revenu").placeholder = Math.round(revenuRetraiteDefaut(plan, normaliserFoyer(plan, etat.profil))).toLocaleString("fr-FR");
   if (retraite && mode === "auto") {
     el.innerHTML = pension > 0 ? `Tu es à la retraite : le revenu indiqué dans « Ton budget » (${eur(pension - (rr.pensionConjoint ?? 0))} par mois) est compté comme ta pension.${detailPensionCouple(rr)}` : "Tu es à la retraite : indique ta pension dans « Ton budget », à la place du salaire.";
     return;
@@ -1197,6 +1198,7 @@ export function monterProfil() {
     ecrire(etat.profil, el.dataset.p, v);
     // Âge saisi : il avancera d'un an tous les douze mois à partir de ce mois-ci
     if (el.dataset.p === "age" || el.dataset.p === "conjoint.age") { ecrire(etat.profil, `${el.dataset.p}SaisiLe`, moisDe(new Date())); $("#bandeau-age").hidden = true; }
+    if (el.dataset.p === "projetRP.horizonAnnees" || el.dataset.p === "projetRP.imperatif") { etat.profil.projetRP.horizonAnneesSaisiLe = moisDe(new Date()); $("#bandeau-age").hidden = true; }
     if (el.dataset.p === "foyer.situation") {
       const f = (etat.profil.foyer ??= {});
       f.actif = v !== "seul"; if (v !== "seul") f.statut = v;

@@ -4,7 +4,7 @@ import { PLAN } from "../plan.js";
 import { capitalDe, profilDepuisDecouverte } from "../moteur.js";
 import { NIVEAUX, nomsAuNiveau } from "../niveaux.js";
 import { $, clone, memo, etat, proches, echapper, PROFIL_VIDE, estExempleIntact } from "./commun.js";
-import { profilModifie, sauverProfilCourant, nouvelId, ecrireDoc, choisirProfil, chargerDansFormulaire, rendreEtatProfil } from "./proches.js";
+import { profilModifie, sauverProfilCourant, nouvelId, ecrireDoc, choisirProfil, rendreEtatProfil } from "./proches.js";
 import { niveauCourant, appliquerNiveau, rendreVue } from "../app.js";
 // ---------------------------------------------------------------- parcours « Mon plan en 5 questions »
 // 5 questions → un nouveau profil « Découverte » pré-rempli avec des hypothèses prudentes (les autres profils ne sont jamais modifiés).
@@ -96,25 +96,18 @@ async function validerDecouverte() {
   const p = profilDepuisDecouverte(PLAN, decouverte.rep, PROFIL_VIDE);
   const premierChoix = premierLancement(); // niveau jamais choisi : la Découverte vaut choix du niveau Débutant
   let message;
-  if (proches.auteur && proches.mode !== "lecture") {
-    if (profilModifie()) sauverProfilCourant(); // les modifications en cours du profil actuel sont enregistrées avant de le quitter
-    let nom = "Découverte", i = 2;
-    while (proches.liste.some((x) => x.nom === nom)) nom = `Découverte ${i++}`;
-    const id = nouvelId(), maj = new Date().toISOString();
-    try {
-      await ecrireDoc("profils", id, { nom, profil: clone(p), majLe: maj });
-      if (!proches.liste.some((x) => x.id === id)) proches.liste.push({ id, nom, profil: clone(p), majLe: maj });
-      choisirProfil({ col: "profils", id });
-      message = `Profil « ${nom} » créé : tes autres profils n'ont pas changé. Ajuste-le dans « Mon profil ».`;
-    } catch (err) {
-      $("#dec-erreur").textContent = `Création impossible (${err?.code ?? "erreur"}). Réessaie dans un instant.`;
-      return;
-    }
-  } else {
-    // Pas de sauvegarde possible (mode lecture) : on passe par le profil Exemple, qui n'est jamais enregistré
-    choisirProfil({ col: "exemple", id: "exemple" });
-    chargerDansFormulaire(p);
-    message = "Profil de découverte chargé, non enregistré : il disparaîtra si tu changes de profil.";
+  if (profilModifie()) sauverProfilCourant(); // les modifications en cours du profil actuel sont enregistrées avant de le quitter
+  let nom = "Découverte", i = 2;
+  while (proches.liste.some((x) => x.nom === nom)) nom = `Découverte ${i++}`;
+  const id = nouvelId(), maj = new Date().toISOString();
+  try {
+    await ecrireDoc("profils", id, { nom, profil: clone(p), majLe: maj });
+    if (!proches.liste.some((x) => x.id === id)) proches.liste.push({ id, nom, profil: clone(p), majLe: maj });
+    choisirProfil({ col: "profils", id });
+    message = `Profil « ${nom} » créé : tes autres profils n'ont pas changé. Ajuste-le dans « Mon profil ».`;
+  } catch (err) {
+    $("#dec-erreur").textContent = `Création impossible (${err?.code ?? "erreur"}). Réessaie dans un instant.`;
+    return;
   }
   if (premierChoix) {
     appliquerNiveau("debutant");

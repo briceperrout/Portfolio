@@ -2,14 +2,15 @@
   // Vérification de types JSDoc, sans package.json : `npx -y -p typescript@7.0.2 tsc -p jsconfig.json` (étape « Types JSDoc » de la CI).
   // Seuls les fichiers marqués `// @ts-check` sont vérifiés (checkJs: false) ; les modules qu'ils importent (moteur.js, locatif.js…)
   // sont lus pour leurs types inférés, sans que leurs erreurs soient signalées. Étendre la liste module par module.
-  // `lib` sans "dom" : un module pur qui toucherait au DOM échoue à la vérification.
+  // `lib` sans "dom" : un module pur qui toucherait à la page (document, window, localStorage) échoue à la vérification.
+  // "webworker" apporte crypto, fetch et btoa, présents aussi sous Node et dans le worker (sync.js).
   "compilerOptions": {
     "allowJs": true,
     "checkJs": false,
     "noEmit": true,
     "strict": true,
     "target": "es2024",
-    "lib": ["es2024"],
+    "lib": ["es2024", "webworker"],
     "module": "esnext",
     "moduleResolution": "bundler",
     "resolveJsonModule": true,
@@ -23,6 +24,11 @@
     "fiscal.js",
     "alternatifs.js",
     "credits.js",
-    "succession.js"
+    "succession.js",
+    "locatif.js",
+    "anonymisation.js",
+    "pension.js",
+    "sync.js",
+    "projection.js"
   ]
 }

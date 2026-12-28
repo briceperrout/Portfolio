@@ -116,7 +116,18 @@ export function departementDe(lieu) {
   return code ? repertoire[code].dep : null;
 }
 
-// Estimation : prix au m² de la commune si connu, sinon celui du département.
+/** Prix d'une commune trop loin de celui du département pour être vrai (quelques ventes atypiques).
+ *  Trop bas : sous 15 %. Trop haut : plus de 5 fois, sauf si l'autre type de logement y vaut aussi au moins
+ *  2 fois le département (Val-d'Isère, Saint-Tropez). Ces limites laissent leur prix aux villages bon marché d'un département cher.
+ *  @param {any[]} commune ligne de la commune @param {any[] | undefined} departement ligne du département @param {string} type */
+export function prixAberrant(commune, departement, type) {
+  const [i, j] = type === "maison" ? [3, 2] : [2, 3], prix = commune?.[i], ref = departement?.[i - 1];
+  if (!prix || !ref) return false;
+  const autre = commune[j] && departement[j - 1] ? commune[j] / departement[j - 1] : 0;
+  return prix < 0.15 * ref || (prix > 5 * ref && autre < 2);
+}
+
+// Estimation : prix au m² de la commune si connu et crédible, sinon celui du département (`ecarte` : prix local jugé aberrant).
 // Synchrone : renvoie null tant que chargerPrix() et chargerDepartement() n'ont pas abouti ;
 // { introuvable, horsDvf } pour l'Alsace-Moselle, Mayotte et l'outre-mer hors DVF.
 export function estimer(lieu) {
@@ -129,11 +140,12 @@ export function estimer(lieu) {
   const code = codeCommune(lieu);
   const c = code ? donnees.communes[code] : null;
   const d = donnees.departements[lieu.departement];
-  let m2 = c?.[i] ?? null, echelle = "commune";
+  const ecarte = prixAberrant(c, d, type);
+  let m2 = ecarte ? null : c?.[i] ?? null, echelle = "commune";
   if (!m2) { m2 = d?.[type === "maison" ? 2 : 1] ?? null; echelle = "departement"; }
   if (!m2) return { introuvable: true, type };
   const surface = Number(lieu.surface) || 0;
-  return { m2, echelle, type, surface, prix: surface > 0 ? Math.round((m2 * surface) / 1000) * 1000 : null, commune: c?.[0] ?? null };
+  return { m2, echelle, ecarte, type, surface, prix: surface > 0 ? Math.round((m2 * surface) / 1000) * 1000 : null, commune: c?.[0] ?? null };
 }
 
 // Loyer au m² (charges comprises, annonces) pour la commune, sinon le département.

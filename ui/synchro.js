@@ -1,7 +1,7 @@
 // Synchronisation multi-appareils (chiffrée de bout en bout, voir sync.js) : bloc « Synchronisation » du Profil et envois automatiques.
 // Aucun effet de bord au niveau du module : réglage lu, crochet d'écriture et écouteurs posés par monterSynchro(), appelée une fois par app.js.
 import { genererCode, extraireCode, formaterCode, creerLien, estCleSynchronisable, CLE_PLAN, synchroniser, effacerDistant, oublierCles, deriverCle, identifiant } from "../sync.js";
-import { $, memo, etat, crochets, proches, echapper, icone, confirmer, montrer, poserCle } from "./commun.js";
+import { $, memo, crochets, proches, echapper, icone, confirmer, montrer, poserCle } from "./commun.js";
 import { chargerLocal, profilModifie, sauverProfilCourant } from "./proches.js";
 import { rendreVue, rechargerPlan } from "../app.js";
 // ---------------------------------------------------------------- synchronisation multi-appareils (chiffrée de bout en bout, voir sync.js)
@@ -70,13 +70,13 @@ const ERREURS_SYNC = {
 };
 
 function planifierSync(delai = 4000) {
-  if (!syncActive() || etat.db) return;
+  if (!syncActive()) return;
   clearTimeout(SYNC.minuteur);
   SYNC.minuteur = setTimeout(() => lancerSync(false), delai);
 }
 // Toute écriture locale de données synchronisables date la modification (départage les scénarios) et programme un envoi
 async function lancerSync(manuel, options = {}) {
-  if (!syncActive() || SYNC.enCours || etat.db) return false;
+  if (!syncActive() || SYNC.enCours) return false;
   SYNC.derniereErreur = null;
   if (navigator.onLine === false) { if (manuel) messageSync("Hors ligne : la synchronisation reprendra avec la connexion."); return false; }
   SYNC.enCours = true;
@@ -99,7 +99,7 @@ async function lancerSync(manuel, options = {}) {
     enregistrerCfgSync({ ...cfg, rev: r.rev, modifieLe: r.majLe || cfg.modifieLe, derniere: new Date().toISOString(), connus: r.connus, ...(r.conflits.length ? { avis: [...(SYNC.cfg.avis ?? []), ...r.conflits.map((c) => c.copie)] } : {}) });
     if (r.cles.includes(CLE_PLAN)) { rechargerPlan(); confirmer("Plan mis à jour depuis un autre appareil"); }
     if (r.conflits.length) confirmer("Ce profil a été modifié sur deux appareils. Les deux versions sont gardées.");
-    if (r.changeLocal && proches.mode === "local") chargerLocal(); // fiches mises à jour depuis un autre appareil
+    if (r.changeLocal) chargerLocal(); // fiches mises à jour depuis un autre appareil
     messageSync(r.rev === 0
       ? "Synchronisation active. Aucune donnée enregistrée pour l'instant : crée un profil (« Nouveau profil ») pour qu'il soit envoyé."
       : `✓ Synchronisé à ${heureFR(SYNC.cfg.derniere)}${r.changeLocal ? " — données mises à jour depuis un autre appareil" : ""}.`);
@@ -116,7 +116,6 @@ async function lancerSync(manuel, options = {}) {
 function rendreSynchro() {
   const zone = $("#synchro-corps");
   if (!zone) return;
-  if (etat.db) { zone.innerHTML = `<p class="note">Indisponible : cet environnement a déjà son propre stockage partagé.</p>`; return; }
   const c = SYNC.cfg;
   poserCle("p-synchro", !syncActive() ? (SYNC.lienEntrant ? "Lien à confirmer" : "Désactivée") : c.avis?.length || pinAttendu() ? "⚠︎ À voir" : "Activée");
   if (!syncActive()) {
@@ -187,7 +186,7 @@ function lireLienEntrant() {
   if (!code) return;
   history.replaceState(null, "", `${location.pathname}${location.search}#mon-profil`);
   rendreVue();
-  if (syncActive() || etat.db) { rendreSynchro(); messageSync(syncActive() ? "Cet appareil est déjà synchronisé : arrête d'abord la synchronisation pour rejoindre un autre groupe." : ""); return; }
+  if (syncActive()) { rendreSynchro(); messageSync("Cet appareil est déjà synchronisé : arrête d'abord la synchronisation pour rejoindre un autre groupe."); return; }
   SYNC.lienEntrant = code;
   rendreSynchro();
   messageSync("Lien de synchronisation détecté : saisis ton PIN s'il y en a un, puis clique sur « Rejoindre ».");

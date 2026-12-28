@@ -291,7 +291,8 @@ class CompteursDeQuota(unittest.TestCase):
 def majorant_attendu(d: dict, max_completion: int) -> int:
     """Formule de config-ia.json « reservation », recalculée indépendamment (même formule que test_js.mjs)."""
     r = json.loads((Path(serveur.__file__).resolve().parent / "config-ia.json").read_text(encoding="utf-8"))["reservation"]
-    octets = len(d["systeme"].encode()) + len(d["profil"].encode()) + sum(len(m["content"].encode()) for m in d["messages"])
+    cadre = json.loads((Path(serveur.__file__).resolve().parent / "config-ia.json").read_text(encoding="utf-8"))["cadre"]
+    octets = len(cadre.encode()) + 2 + len(d["systeme"].encode()) + len(d["profil"].encode()) + sum(len(m["content"].encode()) for m in d["messages"])
     return -(-octets // r["octetsParToken"]) + r["tokensParMessage"] * (len(d["messages"]) + 2) + max_completion
 
 

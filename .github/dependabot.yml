@@ -1,0 +1,10 @@
+# Mises à jour proposées en PR, une fois par mois. L'application n'a aucune dépendance : seules les actions GitHub des tests sont suivies.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

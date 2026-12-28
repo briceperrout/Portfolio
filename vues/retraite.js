@@ -87,6 +87,7 @@ function blocDroitsSuccession(D, priorite) {
     <p class="note" style="margin:6px 0 0">Droits estimés pour ta situation familiale, sur la part transmise par les placements ; la résidence principale n'y est pas imputée. <a class="lien-fiche" href="#transmission">Voir le détail dans l'onglet Transmission</a>.</p>`;
 }
 
+const NOTE_REVENU_DEFAUT = (plan) => (dejaRetraite() ? "Non saisi : on prend tes dépenses actuelles." : Number(etat.profil.salaireNetMensuel) > 0 ? `Non saisi : on prend ${pct(plan.retraite?.partSalaireDefaut ?? 75)} ${etat.profil.foyer?.actif ? "des salaires actuels du foyer" : "de ton salaire actuel"}. Indique le tien pour un résultat plus juste.` : "Non saisi : montant moyen, à remplacer par le tien.");
 // Retraite déjà commencée (statut « Retraité », ou âge au-delà de l'âge légal)
 const dejaRetraite = () => etat.profil.statutPro === "retraite";
 // Départ le plus tardif que l'on peut choisir ; null dans le profil = l'âge légal du plan
@@ -156,6 +157,7 @@ export function rendreRetraite() {
   const saisie = `<section class="panneau" id="ret-hypotheses" data-min="intermediaire"><h2>Tes hypothèses</h2>
     <div class="champs" style="max-width:600px;margin-top:10px">
       <div class="champ"><label for="r-revenu"><b>Une retraite convenable pour toi</b>, par mois, après impôt, en euros d'aujourd'hui</label><div class="saisie"><input id="r-revenu" type="number" min="0" max="1000000" step="100" value="${p0.retraite?.revenu ?? ""}" placeholder="${R?.revenu ?? plan.retraite?.revenuMensuelDefaut ?? 2000}"><span>€/mois</span></div></div>
+      ${p0.retraite?.revenu > 0 || !R ? "" : `<p class="note" style="margin:-4px 0 0">${NOTE_REVENU_DEFAUT(plan)}</p>`}
       ${repere ? `<p class="note" style="margin:-4px 0 0">${repere}</p>` : ""}
       ${dejaRetraite() ? "" : curseurAge("Âge où tu arrêtes de travailler", ageAuj, ageMaxDepart(ageLegal), ageDepart, R)}
       <div class="champ large"><label for="r-mode">Retraite publique</label><select id="r-mode">${[["auto", "Estimée automatiquement"], ["manuel", "Montant que j'indique"], ["zero", "Ne pas la compter (prudence)"]].map(([v, l]) => `<option value="${v}" ${(etat.profil.retraite?.modePension ?? "auto") === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
@@ -348,6 +350,7 @@ function rendreRetraiteDebutant() {
     <div class="champs" style="max-width:600px;margin-top:10px">
       ${dejaRetraite() ? "" : curseurAge("Âge où tu veux arrêter de travailler", ageAuj, ageMaxDepart(ageLegal), ageDepart, R)}
       <div class="champ"><label for="r-revenu">Revenu voulu par mois, après impôt, en euros d'aujourd'hui</label><div class="saisie"><input id="r-revenu" type="number" min="0" max="1000000" step="100" value="${p0.retraite?.revenu ?? ""}" placeholder="${R?.revenu ?? plan.retraite?.revenuMensuelDefaut ?? 2000}"><span>€/mois</span></div></div>
+      ${p0.retraite?.revenu > 0 || !R ? "" : `<p class="note" style="margin:-4px 0 0">${NOTE_REVENU_DEFAUT(plan)}</p>`}
     </div>
   </section>`;
   if (!R) {
@@ -428,7 +431,7 @@ function majPension() {
   const actuel = Number(rr.pension) || 0;
   const auto = pensionAutomatique(plan, p0); // total du foyer : le tableau ci-dessous ne détaille que ta retraite
   out.innerHTML = `
-    <p class="small" style="margin:0 0 8px">Né(e) vers ${est.naissance} : âge légal <b>${ageEnTexte(est.regles.ageLegal)}</b>, <b>${est.regles.trimestres} trimestres</b> pour le taux plein. Avec un premier emploi à ${est.debut} ans et un arrêt à ${ageArret} ans : <b>${est.trimestres} trimestres</b>${manque ? `, soit ${manque} de moins que le taux plein` : ", assez pour le taux plein"}. ${est.regime === "ssi" ? "Revenu annuel moyen cotisé (25 meilleures années, plafonné au PASS)" : "Salaire annuel moyen retenu (25 meilleures années, brut, plafonné)"} : ${eur(est.sam)} ; ${est.points.toLocaleString("fr-FR")} points de complémentaire (${est.libelleComplementaire ?? "Agirc-Arrco"}).</p>
+    <p class="small" style="margin:0 0 8px">Né(e) vers ${est.naissance} : âge légal <b>${ageEnTexte(est.regles.ageLegal)}</b>, <b>${est.regles.trimestres} trimestres</b> pour le taux plein. Avec un premier emploi à ${est.debut} ans et un arrêt à ${ageArret} ans : <b>${est.trimestres} trimestres</b>${manque ? `, soit ${manque} de moins que le taux plein` : ", assez pour le taux plein"}. ${est.regime === "ssi" ? "Revenu annuel moyen cotisé (${est.meilleuresAnnees} meilleures années, plafonné au PASS)" : "Salaire annuel moyen retenu (${est.meilleuresAnnees} meilleures années, brut, plafonné)"} : ${eur(est.sam)} ; ${est.points.toLocaleString("fr-FR")} points de complémentaire (${est.libelleComplementaire ?? "Agirc-Arrco"}).</p>
     ${est.alertes?.length ? `<ul class="note attention" style="margin:0 0 8px">${est.alertes.map((a) => `<li>${echapper(a)}</li>`).join("")}</ul>` : ""}
     ${ageArret < est.regles.ageLegal ? `<p class="verdict ko" style="margin:0 0 8px"><b>Tu arrêtes à ${ageArret} ans : la retraite publique n'est versée qu'à partir de ${ageEnTexte(est.regles.ageLegal)} au plus tôt.</b> Entre les deux, tes placements doivent tout payer, et tu ne valides plus de trimestres.</p>` : ""}
     <div class="table-wrap"><table><thead><tr><th>Si tu la demandes</th><th class="m">Taux</th><th class="m">Base (net)</th><th class="m">${est.libelleComplementaire ?? "Agirc-Arrco"} (net)</th><th class="m">Total net / mois</th><th class="m">Après impôt</th></tr></thead><tbody>${tab}</tbody></table></div>

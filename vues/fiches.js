@@ -6,7 +6,7 @@ import { premierePhrase } from "../utilitaires.js";
 import { montrer, methode, ouvrirPli, suivrePlis, $, etat, echapper, GEOM, graduation, keur } from "../ui/commun.js";
 import { eur, pct, economieInteressement, capitalDe } from "../moteur.js";
 import { PFU, PRELEVEMENTS, foyerFiscal, decomposerSalaire, PLAFONDS, AV_DECES, TAUX_LIVRETS, enTaux } from "../fiscal.js";
-import { OFFRES_ACTIONS, PRIMES, ENTREPRISES } from "../entreprises.js";
+import { OFFRES_ACTIONS, PRIMES, ENTREPRISES, ENTREPRISES_VERIFIE_LE, entreprisesARelire } from "../entreprises.js";
 import { FRAIS_CHARGE, FRAIS_OPTIMISE, comparerFrais } from "../projection.js";
 import { FICHES as CONTENU_FICHES, VERIFIE_LE, PARCOURS_DEBUTANT } from "../fiches.js";
 import { echelle, texteLie, normaliserProfil, lienFiche, comparerPERPEA, profilDeCalcul, niveauCourant } from "../app.js";
@@ -321,7 +321,7 @@ function blocEntreprises() {
     </tbody></table></div>
     <p style="margin:12px 0 6px"><b>Les offres d'actions réservées aux salariés</b> : une autre forme d'argent offert, mais investie dans une seule entreprise.</p>
     <ul class="points">${OFFRES_ACTIONS.map(([n, a, t, src]) => `<li><b>${echapper(n)}</b> (${echapper(a)}) : ${echapper(t)}. ${lien(src)}</li>`).join("")}</ul>
-    <p class="note" style="margin:8px 0 0">Ces barèmes sont renégociés tous les 1 à 3 ans et peuvent varier selon la filiale ou le statut : ce sont des ordres de grandeur pour se projeter, par exemple avant de postuler. Le règlement de ton plan fait foi. Pour les barèmes par tranches, « Tester dans mon profil » utilise un taux moyen qui donne le même abondement maximum.</p>`;
+    <p class="note" style="margin:8px 0 0">${entreprisesARelire() ? "<b>⚠︎ À revérifier :</b> " : ""}Barèmes vérifiés le ${new Date(ENTREPRISES_VERIFIE_LE).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}. Ces barèmes sont renégociés tous les 1 à 3 ans et peuvent varier selon la filiale ou le statut : ce sont des ordres de grandeur pour se projeter, par exemple avant de postuler. Le règlement de ton plan fait foi. Pour les barèmes par tranches, « Tester dans mon profil » utilise un taux moyen qui donne le même abondement maximum.</p>`;
 }
 // Trois assurances-vie comparées, avec le critère qui compte le plus pour le profil (aucun contrat désigné)
 function blocTop3(f) {

@@ -9,7 +9,7 @@ import { FICHES } from "./fiches.js";
 import { LEXIQUE } from "./lexique.js";
 import { comparerTaux, planFiscal } from "./evolution-fiscale.js";
 import { readFileSync, readdirSync } from "node:fs";
-import { chargerPrix, chargerDepartement, departementCharge, departementDe, definirLecteur, reinitialiser, chercherCommunes, libelleCommune, estimer, estimerLoyer } from "./immobilier.js";
+import { chargerPrix, chargerDepartement, departementCharge, departementDe, definirLecteur, reinitialiser, chercherCommunes, libelleCommune, estimer, estimerLoyer, prixAberrant } from "./immobilier.js";
 
 const FICHES_TEXTE = readFileSync(new URL("./fiches.js", import.meta.url), "utf8");
 let ok = 0, ko = 0;
@@ -225,6 +225,19 @@ const relance = "relance python3 outils/decouper-dvf.py";
   verifier("estimer 75 après chargement", e75 && e75.m2 > 3000 && e75.prix > 0, true);
   verifier("chargerDepartement mémorisé", chargerDepartement("75") === chargerDepartement("75"), true);
 
+  // Prix aberrants d'une commune (une poignée de ventes atypiques) : remplacés par ceux du département, et signalés
+  const estimerA = async (codeInsee, typeLogement) => { const departement = source.communes[codeInsee][1]; await chargerDepartement(departement); return estimer({ departement, codeInsee, typeLogement, surface: 100 }); };
+  for (const [code, type, nom] of [["18066", "appartement", "Civray, 50 €"], ["88062", "maison", "Blevaincourt, 130 €"], ["55179", "maison", "Erneville-aux-Bois, 16 340 €"], ["60325", "appartement", "Jaux, 18 020 €"]]) {
+    const e = await estimerA(code, type), d = source.departements[source.communes[code][1]][type === "maison" ? 2 : 1];
+    verifier(`prix aberrant écarté : ${nom}`, e.m2 === d && e.echelle === "departement" && e.ecarte === true, true);
+  }
+  for (const [code, type, nom] of [["18066", "maison", "Civray"], ["83119", "maison", "Saint-Tropez"], ["06121", "maison", "Saint-Jean-Cap-Ferrat"], ["73304", "maison", "Val-d'Isère"], ["73227", "maison", "Courchevel"], ["06162", "appartement", "La Brigue"]]) {
+    const e = await estimerA(code, type);
+    verifier(`prix gardé : ${nom}`, e.m2 === source.communes[code][type === "maison" ? 3 : 2] && e.echelle === "commune" && !e.ecarte, true);
+  }
+  const ecartes = Object.values(source.communes).flatMap((c) => ["appartement", "maison"].filter((t) => prixAberrant(c, source.departements[c[1]], t)));
+  verifier("prix aberrants : une poignée, pas une règle qui efface des communes", ecartes.length, 13, 0);
+
   const c67 = Object.entries(source.communes).find(([, l]) => l[1] === "67" && l[5]);
   const lieu67 = { departement: "67", codeInsee: c67[0], typeLogement: "appartement", surface: 60 };
   verifier("estimer 67 : horsDvf", estimer(lieu67)?.horsDvf === true && estimer(lieu67).introuvable === true, true);
@@ -280,10 +293,10 @@ const relance = "relance python3 outils/decouper-dvf.py";
   //  - 22 ans : IR exonéré (96 % + 4 %), PS −28 % (26,4 % + 1,60 %) → 55 000 × 0,72 × 17,2 % = 6 811,20
   // Surtaxe des plus-values > 50 000 € (art. 1609 nonies G), sur la plus-value imposable à l'IR, comprise depuis son ajout :
   //  - 3 ans : base 85 000 → 2 % = 1 700 → 30 770 + 1 700 = 32 470
-  //  - 5 ans : base 55 000 → 2 % × 55 000 − (60 000 − 55 000) / 20 = 850 → 19 910 + 850 = 20 760
+  //  - 5 ans pile : pas encore « plus de cinq ans », donc sans le forfait travaux de 15 % → comme à 3 ans
   //  - 6 ans : base 55 000 × 0,94 = 51 700 → 1 034 − 8 300 / 20 = 619 → 19 126,91 + 619 = 19 745,91
   //  - 10 ans et plus : base ≤ 38 500, sous le seuil → inchangé
-  const PV = { 3: 32470, 5: 20760, 6: 19745.91, 10: 15994.55, 21: 7380.56, 22: 6811.2, 23: 5959.8, 29: 851.4, 30: 0 };
+  const PV = { 3: 32470, 5: 32470, 6: 19745.91, 10: 15994.55, 21: 7380.56, 22: 6811.2, 23: 5959.8, 29: 851.4, 30: 0 };
   for (const [n, attendu] of Object.entries(PV)) verifier(`PV immo ${n} ans`, impotPlusValue(200000, 300000, Number(n)), attendu, 0.01);
   // PV 105 000 (55 000 + 50 000 réintégrés), base IR 73 500 → surtaxe 2 % = 1 470 → 30 535,05 + 1 470
   verifier("PV immo amortissements LMNP réintégrés", impotPlusValue(200000, 300000, 10, 50000), 32005.05, 0.01);

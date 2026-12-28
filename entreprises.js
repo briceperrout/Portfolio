@@ -8,6 +8,11 @@
 //  versement nécessaire, pour les barèmes par tranches).
 // =====================================================================
 
+/** Dernière relecture de tous les barèmes ci-dessous : à refaire chaque année, avec les sources. */
+export const ENTREPRISES_VERIFIE_LE = "2026-11-12";
+/** @param {Date} [aujourdhui] @returns {boolean} plus d'un an depuis la dernière relecture */
+export const entreprisesARelire = (aujourdhui = new Date()) => aujourdhui.getTime() - Date.parse(ENTREPRISES_VERIFIE_LE) > 366 * 86400000;
+
 export const ENTREPRISES = [
   {
     nom: "Vinci", secteur: "Construction, autoroutes",

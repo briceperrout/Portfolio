@@ -1064,6 +1064,89 @@ try {
     await ctx.close();
   }
 
+  // Titre de la page et annonce du changement d'onglet ; Mon profil tient à 320 px, champs de mois compris
+  {
+    const c = "titres et petits écrans";
+    const { ctx, page } = await nouvellePage(browser, "avance", c, { width: 320, height: 700 });
+    await page.goto(`${BASE}/`, { waitUntil: "load" });
+    await attendre(page, () => document.documentElement.dataset.demarre === "1");
+    verifier(await page.title() === "Plan Patrimoine" && await page.textContent("#annonce-vue") === "", c, "accueil : nom de l'app, rien d'annoncé à l'ouverture");
+    for (const [ancre, nom] of [["trajectoire", "Trajectoire"], ["mon-profil", "Mon profil"]]) {
+      await page.evaluate((h) => { location.hash = h; }, ancre);
+      await attendre(page, (n) => document.title === `${n} · Plan Patrimoine`, nom);
+      verifier(await page.title() === `${nom} · Plan Patrimoine` && await page.textContent("#annonce-vue") === `Page ${nom}`, c, `${nom} : titre et annonce (${await page.title()})`);
+    }
+    await deplier(page, "#vue-profil");
+    await page.selectOption("#p-situation", "marie");
+    const large = await page.evaluate(() => ({ page: document.documentElement.scrollWidth - innerWidth,
+      mois: [...document.querySelectorAll("#vue-profil input[type=month]")].filter((e) => e.offsetWidth).map((e) => { const p = e.closest(".panneau"), s = getComputedStyle(p); return Math.round(e.getBoundingClientRect().right - p.getBoundingClientRect().right + parseFloat(s.paddingRight)); }) }));
+    verifier(large.page <= 0 && large.mois.length >= 3 && large.mois.every((x) => x <= 1), c, `Mon profil à 320 px : rien ne déborde (${JSON.stringify(large)})`);
+    await ctx.close();
+  }
+
+  // Échéances : fichier d'agenda téléchargé
+  {
+    const c = "agenda";
+    const { ctx, page } = await nouvellePage(browser, "avance", c);
+    await page.goto(`${BASE}/#suivi`, { waitUntil: "load" });
+    await deplier(page, "#vue-suivi");
+    const [fichier] = await Promise.all([page.waitForEvent("download"), page.click("#cal-ics")]);
+    const texte = readFileSync(await fichier.path(), "utf8");
+    verifier(fichier.suggestedFilename() === "echeances-plan-patrimoine.ics" && texte.startsWith("BEGIN:VCALENDAR") && texte.split("BEGIN:VEVENT").length > 3, c, "fichier .ics avec les échéances");
+    await ctx.close();
+  }
+
+  // App laissée ouverte : une nouvelle version est cherchée au retour, une fois par heure au plus
+  {
+    const c = "recherche de mise à jour";
+    const { ctx, page } = await nouvellePage(browser, "avance", c);
+    await ctx.addInitScript(() => {
+      window.recherches = 0; window.decalage = 0;
+      const vrai = Date.now; Date.now = () => vrai() + window.decalage;
+      if (window.ServiceWorkerRegistration) ServiceWorkerRegistration.prototype.update = async () => { window.recherches++; };
+    });
+    await page.goto(`${BASE}/`, { waitUntil: "load" });
+    if (await page.evaluate(() => "serviceWorker" in navigator)) {
+      await page.evaluate(() => navigator.serviceWorker.ready.then(() => new Promise((r) => setTimeout(r, 300))));
+      const revenir = () => page.evaluate(() => { document.dispatchEvent(new Event("visibilitychange")); return window.recherches; });
+      verifier(await revenir() === 0, c, "rien juste après l'ouverture");
+      await page.evaluate(() => { window.decalage = 2 * 3600 * 1000; });
+      verifier(await revenir() === 1 && await revenir() === 1, c, "une seule recherche deux heures plus tard");
+    }
+    await ctx.close();
+  }
+
+  // Passage à la nouvelle année : tout s'affiche, et les barèmes sont signalés comme ceux de l'année d'avant
+  {
+    const c = "nouvelle année", { ctx, page } = await nouvellePage(browser, "avance", c);
+    const an = Number((await (await fetch(`${BASE}/fiscal.js`)).text()).match(/fiscalite\/(\d{4})\.js/)[1]);
+    await page.clock.setFixedTime(new Date(an + 1, 0, 2, 9, 0, 0));
+    for (const h of ["accueil", "mon-profil", "reequilibrage", "trajectoire", "retraite", "transmission", "suivi", "fiches", "mon-plan"]) {
+      await page.goto(`${BASE}/#${h}`, { waitUntil: "load" });
+      const t = await page.innerText("main");
+      verifier(t.length > 200 && !/NaN|undefined|Invalid Date/.test(t), c, `${h} : affiché, sans valeur illisible`);
+    }
+    verifier(new RegExp(`loi de finances ${an + 1}`).test(await page.innerText("#alerte-millesime").catch(() => "")), c, "barèmes de l'année d'avant signalés");
+    await ctx.close();
+  }
+
+  // Ancienne adresse (GitHub Pages) : la nouvelle est proposée, avec l'export des données ; jamais ailleurs
+  {
+    const c = "ancienne adresse", ANCIENNE = "https://exemple.github.io/Portfolio/";
+    const { ctx, page } = await nouvellePage(browser, "debutant", c);
+    await ctx.addInitScript(() => { delete Navigator.prototype.serviceWorker; }); // il se téléchargerait hors de la page, donc sur le vrai github.io
+    await page.route(`${ANCIENNE}**`, async (r) => { const rep = await fetch(r.request().url().replace(ANCIENNE, `${BASE}/`)); await r.fulfill({ status: rep.status, contentType: rep.headers.get("content-type") ?? "text/plain", body: Buffer.from(await rep.arrayBuffer()) }); });
+    await page.goto(`${BASE}/`, { waitUntil: "load" });
+    await attendre(page, () => document.documentElement.dataset.demarre === "1");
+    verifier(!(await page.isVisible("#bandeau-adresse")), c, "rien sur la bonne adresse");
+    await page.goto(ANCIENNE, { waitUntil: "load" });
+    await page.waitForSelector("#bandeau-adresse", { state: "visible", timeout: 15000 }).catch(() => {});
+    verifier(await page.isVisible("#bandeau-adresse a[href='https://plan-patrimoine.pages.dev/']"), c, "lien vers la nouvelle adresse");
+    const [fichier] = await Promise.all([page.waitForEvent("download"), page.click("#btn-adresse-export")]);
+    verifier(/^plan-patrimoine-.*\.json$/.test(fichier.suggestedFilename()), c, "données téléchargées");
+    await ctx.close();
+  }
+
   // Or et bitcoin : une seule ligne facultative au niveau Débutant, sur l'accueil et dans le plan du mois ; même total partout
   {
     const c = "or et bitcoin facultatifs", totaux = [];
@@ -1205,7 +1288,7 @@ try {
       await page.evaluate(() => { location.hash = "trajectoire"; }); await page.locator(sel).first().waitFor({ timeout: 15000 }).catch(() => {}); await pause(800);
     } else {
       const g = await cadrer(); await page.mouse.move(g.x + g.l * 0.5, g.y + g.h * 0.5); await page.mouse.move(g.x + g.l * 0.52, g.y + g.h * 0.5);
-      let vue = await bulle(); for (let i = 0; i < 20 && !(vue.v && vue.trait); i++) { await pause(100); vue = await bulle(); } // machine lente : 2 s au plus
+      let vue = await bulle(); for (let i = 0; i < 20 && !(vue.v && vue.trait); i++) { await pause(100); await page.mouse.move(g.x + g.l * (0.5 + (i % 5) / 100), g.y + g.h * 0.5); vue = await bulle(); } // machine lente ou graphique redessiné sous la souris : 2 s au plus
       verifier(vue.v && vue.trait, c, "souris : la valeur s'affiche au passage");
       await page.mouse.move(5, 5);
     }

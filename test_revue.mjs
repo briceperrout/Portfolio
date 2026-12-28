@@ -2,16 +2,17 @@
 // `node --test test_revue.mjs`, sans dépendance ni réseau.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
 import { PLAN } from "./plan.js";
 import { ecartAgeFoyer, ventesFaites, analyser, comptesBloques, eur, mouvementsDuMois, normaliserFoyer, reequilibrage, achatResidence, repartirEnEnveloppes, tauxGains } from "./moteur.js";
 import { capitalNecessaire, evaluerRetraite, projeter, contexteRetraite, parametresRetraite, projeterCentral, impotsReequilibrage } from "./projection.js";
 import { pensionAutomatique, planifierRetraits, estimerPension, pensionConjointNette } from "./pension.js";
 import { entreeDepuisProfil, reserveAVTransmissible, simulerSuccession } from "./succession.js";
-import { FISCALITE, PFU, TAUX_LIVRETS, enTaux, decomposerSalaire, foyerFiscal, nombreEnfants, impotBareme, pensionsApresImpot, revenuImposablePension } from "./fiscal.js";
+import { FISCALITE, PFU, TAUX_LIVRETS, enTaux, decomposerSalaire, foyerFiscal, nombreEnfants, impotBareme, pensionsApresImpot, revenuImposablePension, salaireImposable, pensionImposable } from "./fiscal.js";
 import { CLE_SUPPRESSIONS, appliquerInstantane, daterSuivi, fusionnerInstantanes } from "./sync.js";
 import { FICHES } from "./fiches.js";
 import { PROFIL_VIDE, TYPES_EV, incoherencesProfil, lireMois, lireSuivi, validerProfil, vieillirProfil, validerPlan, mettreDeCoteIllisibles } from "./ui/commun.js";
-import { capitalRestantLogement, dureeCredit } from "./locatif.js";
+import { capitalRestantLogement, dureeCredit, plusValueImmo } from "./locatif.js";
 import { mensualitesConsoAn } from "./credits.js";
 
 const profil = (o = {}) => {
@@ -210,7 +211,7 @@ test("synchro : fusion stable (aucun aller-retour sans fin)", () => {
 test("fiches : chiffres et hébergement exacts, plus aucun compte Claude dans le mode d'emploi", () => {
   const texte = (id) => JSON.stringify(FICHES.find((f) => f.id === id));
   assert.ok(!/Claude|menu « Partager »/.test(texte("mode-emploi")));
-  assert.match(texte("a-propos"), /hébergé par Cloudflare Pages/);
+  assert.match(texte("a-propos"), /hébergée par Cloudflare, Inc\./);
   assert.match(texte("risques"), /Linxea Spirit 2 est assuré par Spirica/);
   assert.match(texte("livret-bancaire"), new RegExp(`imposés à ${enTaux(PFU)}`));
   for (const f of FICHES) for (const s of f.sections ?? []) for (const h of s.tableau?.entetes ?? []) assert.ok(h.trim(), `en-tête de tableau vide : ${f.id}`);
@@ -275,7 +276,7 @@ test("pensions : un couple imposé ensemble additionne ses pensions, avec deux p
   const [toi, conjoint] = pensionsApresImpot([3000, 0], { commun: true });
   assert.ok(toi > seule + 50, `à deux ${toi}, seul ${seule}`);
   assert.equal(conjoint, 0);
-  const impot = impotBareme(revenuImposablePension(48000, { pensionnes: 2 }), 2).impot;
+  const impot = impotBareme(revenuImposablePension(pensionImposable(48000), { pensionnes: 2 }), 2).impot;
   for (const x of pensionsApresImpot([2000, 2000], { commun: true })) proche(x, 2000 - impot / 24, 0.01, "moitié de l'impôt chacun");
   const [a, b] = pensionsApresImpot([3000, 1000], { commun: true });
   proche((3000 - a) / 3, 1000 - b, 0.01, "impôt au prorata des pensions");
@@ -469,7 +470,6 @@ test("suivi : les relevés datés « 11/2026 » redeviennent lisibles, à leur p
   const sain = { reference: null, releves: [{ date: "2026-09" }] }; assert.equal(lireSuivi(sain), sain); assert.equal(lireSuivi(null), null);
 });
 test("mois : chaque champ de mois porte la garde de saisie (data-mois) et un exemple d'écriture", async () => {
-  const { readFileSync } = await import("node:fs");
   for (const f of ["index.html", "vues/suivi.js", "vues/profil.js"]) {
     const L = readFileSync(new URL(f, import.meta.url), "utf8").match(/<input[^>]*type="month"[^>]*>|nd\("input", \{ type: "month"[^}]*\}/g) ?? [];
     assert.ok(L.length > 0, f); for (const x of L) assert.ok(/data-mois/.test(x) && /placeholder/.test(x), `${f} : ${x}`);
@@ -546,4 +546,122 @@ test("couple : écart entre ton âge et l'âge moyen utilisé par le calcul", ()
   const p = (o) => ({ age: 50, conjoint: { age: 40 }, foyer: { actif: true, statut: "marie" }, ...o });
   assert.equal(ecartAgeFoyer(PLAN, p()), 5); assert.equal(ecartAgeFoyer(PLAN, p({ foyer: { actif: false } })), 0);
   assert.equal(ecartAgeFoyer(PLAN, p({ foyer: { actif: true, statut: "concubin", vue: "moi" } })), 0, "calcul pour toi seul");
+});
+
+// ================================================================ points 8 à 15 de la revue : calculs et règles
+test("impôt des salaires : la CSG non déductible est imposable, l'abattement de 10 % est plafonné par personne", () => {
+  // 3 000 € nets par mois, une part : t = 1 977,69 + 30 % × (0,9 × 1,03653 × (36 000 + t) − 29 579) → 4 414 €
+  proche(12 * decomposerSalaire(3000).impotMensuel, 4414, 3);
+  const { taux, plafond } = FISCALITE.independants.abattement10, k = 1 + (FISCALITE.csgNonDeductible.taux / 100) * (FISCALITE.csgNonDeductible.assietteSalaire / 100) / 0.78;
+  proche(salaireImposable(30000), 30000 * k * (1 - taux / 100), 0.01);
+  proche(salaireImposable(300000), 300000 * k - plafond, 0.01, "plafond d'une personne");
+  proche(salaireImposable(300000, 0.5), 300000 * k - 2 * plafond, 0.01, "deux salaires égaux : deux plafonds");
+});
+test("impôt des pensions : la CSG non déductible est imposable aussi", () => {
+  const imposable = revenuImposablePension(36000 * (1 + FISCALITE.csgNonDeductible.taux / 90));
+  proche(pensionsApresImpot([3000], { commun: false })[0], 3000 - impotBareme(imposable, 1).impot / 12, 0.01);
+});
+test("retraite de base : 24 ou 23 meilleures années avec des trimestres pour enfant", () => {
+  const p = { ...profil({ age: 40, salaireNetMensuel: 2500 }), enfants: 0 };
+  const est = (o, trimestresEnfants) => estimerPension(PLAN, { ...p, ...o }, { ageDebut: 22, ageArret: 64, trimestresEnfants });
+  assert.equal(est({ nombreEnfants: 0 }, 0).meilleuresAnnees, 25);
+  assert.equal(est({ nombreEnfants: 2 }, 0).meilleuresAnnees, 25, "sans trimestre pour enfant : 25 ans");
+  assert.equal(est({ nombreEnfants: 1 }, 8).meilleuresAnnees, 24);
+  assert.equal(est({ nombreEnfants: 3 }, 24).meilleuresAnnees, 23);
+  assert.equal(est({ nombreEnfants: null }, 16).meilleuresAnnees, 23, "nombre d'enfants non saisi : déduit des trimestres");
+  assert.ok(est({ nombreEnfants: 2 }, 16).demande.base > est({ nombreEnfants: 2 }, 0).demande.base);
+});
+test("revenu voulu à la retraite non saisi : 75 % des salaires du foyer, pas 2 000 € pour tous", () => {
+  const revenu = (o) => projeterCentral(PLAN, validerProfil({ ...PROFIL_VIDE, age: 40, statutPro: "stable", ...o }).profil).retraite.revenu;
+  assert.equal(revenu({ salaireNetMensuel: 2400 }), 1800);
+  assert.equal(revenu({ salaireNetMensuel: 3000, foyer: { actif: true, statut: "marie" }, conjoint: { age: 40, salaireNetMensuel: 2300 } }), 4000);
+  assert.equal(revenu({ salaireNetMensuel: 0 }), PLAN.retraite.revenuMensuelDefaut, "aucun salaire : valeur du plan");
+  assert.equal(revenu({ salaireNetMensuel: 3000, retraite: { revenu: 2100 } }), 2100, "valeur saisie : intacte");
+});
+test("succession : les crédits en cours sont déduits, le crédit du logement une seule fois", () => {
+  const p = validerProfil({ ...PROFIL_VIDE, age: 60, nombreEnfants: 1, placements: { livretA: 300000 }, credits: [{ id: "a", type: "auto", libelle: "Voiture", capitalRestant: 12000, taux: 4 }, { id: "b", type: "conso", capitalRestant: 0 }] }).profil;
+  const d = entreeDepuisProfil(p).dettes;
+  assert.deepEqual(d.map((x) => [x.libelle, x.montant]), [["Voiture", 12000]]);
+  const L = validerProfil({ ...p, proprietaire: true, logement: { valeur: 200000, creditRestant: 50000 }, succession: { quotiteAssuranceEmprunteur: 0 } }).profil;
+  assert.equal(entreeDepuisProfil(L).dettes.reduce((s, x) => s + x.montant, 0), 62000);
+});
+test("plus-value immobilière : forfait travaux au-delà de cinq ans, pas à cinq ans pile", () => {
+  proche(plusValueImmo(100000, 200000, 5).pv, 92500, 0.01);
+  proche(plusValueImmo(100000, 200000, 6).pv, 77500, 0.01);
+});
+const acheteur = (o = {}) => validerProfil({ ...PROFIL_VIDE, age: 40, statutPro: "stable", salaireNetMensuel: 4000, epargneMensuelle: 0, depensesMensuelles: 2000, retraite: { revenu: 1000 },
+  projetRP: { actif: true, prix: 300000, type: "ancien", imperatif: true, horizonAnnees: 0 }, ...o }).profil;
+test("achat impossible : l'ancien logement n'est pas vendu", () => {
+  const p = acheteur({ salaireNetMensuel: 1200, placements: { livretA: 1000 }, proprietaire: true, logement: { valeur: 60000, usage: "rp", vendrePourAchat: true, creditRestant: 0 }, projetRP: { actif: true, prix: 900000, type: "ancien", imperatif: true, horizonAnnees: 1 } });
+  const c = projeterCentral(PLAN, p).central, y = c.findIndex((x) => x.evenement === "achat-impossible");
+  assert.ok(y >= 0, "achat impossible dans ce cas d'essai"); assert.ok(c[y + 1].bien > 50000, "toujours propriétaire");
+});
+test("achat : l'impôt sur les gains vendus pour l'apport est payé", () => {
+  const p = (versements) => acheteur({ placements: { pea: 150000 }, pea: { ouvert: true, dateOuverture: "2015-01", versements } });
+  const apres = (versements) => projeterCentral(PLAN, p(versements)).central.find((x) => x.evenement === "achat").financier;
+  const ecart = apres(150000) - apres(50000);
+  assert.ok(ecart > 1000, `gains de 100 000 € : impôt payé (${Math.round(ecart)} €)`); assert.ok(ecart < 100000 * 0.186 + 1);
+});
+test("achat à date fixée : l'échéance se rapproche avec le temps", () => {
+  const p = { ...profil({ age: 41 }), ageSaisiLe: "2026-12", projetRP: { ...PROFIL_VIDE.projetRP, actif: true, imperatif: true, horizonAnnees: 5, horizonAnneesSaisiLe: "2026-12" } };
+  const le = (a, m) => vieillirProfil(p, new Date(a, m - 1, 15));
+  assert.equal(le(2027, 11).profil.projetRP.horizonAnnees, 5);
+  const r = le(2028, 12); assert.equal(r.profil.projetRP.horizonAnnees, 3); assert.equal(r.profil.projetRP.horizonAnneesSaisiLe, "2028-12");
+  assert.deepEqual(r.changements.find((x) => x.qui === "achat"), { qui: "achat", avant: 5, apres: 3 });
+  assert.equal(le(2040, 1).profil.projetRP.horizonAnnees, 0, "jamais négatif");
+  assert.equal(validerProfil(r.profil).profil.projetRP.horizonAnneesSaisiLe, "2028-12", "date gardée");
+  const libre = vieillirProfil({ ...p, projetRP: { ...p.projetRP, imperatif: false } }, new Date(2028, 11, 15)); assert.equal(libre.profil.projetRP.horizonAnnees, 5, "date non fixée : rien ne bouge");
+});
+
+// ---------------------------------------------------------------- publication, vitesse, agenda (points 26 à 33 de la revue)
+const lireFichier = (f) => readFileSync(new URL(f, import.meta.url), "utf8");
+test("agenda : l'export .ics est un calendrier valide, sans doublon à la réimportation", async () => {
+  const { versICS } = await import("./calendrier.js");
+  const ev = [{ date: new Date(2027, 1, 1), titre: "PEA : 5 ans, enfin", detail: `Ligne 1\nLigne; 2 ${"é".repeat(60)}`, approx: true, qui: "Léa" }, { date: new Date(2026, 11, 29), titre: "Dernier jour", detail: "J", jourPrecis: true }];
+  const t = versICS(ev, new Date(Date.UTC(2026, 11, 28, 9, 0, 0)));
+  const plat = t.replace(/\r\n /g, "");
+  assert.ok(t.startsWith("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:") && t.endsWith("END:VCALENDAR\r\n"));
+  assert.ok(t.split("\r\n").every((l) => Buffer.byteLength(l) <= 75), "lignes de 75 octets au plus");
+  assert.ok(!/[^\r]\n/.test(t), "fins de ligne CRLF seulement");
+  assert.match(plat, /SUMMARY:PEA : 5 ans\\, enfin · Léa\r\n/);
+  assert.match(plat, /DTSTART;VALUE=DATE:20270201\r\nDTEND;VALUE=DATE:20270202\r\n/);
+  assert.match(plat, /DTSTART;VALUE=DATE:20261229\r\nDTEND;VALUE=DATE:20261230\r\n/);
+  assert.match(plat, /DESCRIPTION:Ligne 1\\nLigne\\; 2 é+ \(date approximative\)\r\n/);
+  assert.match(plat, /DTSTAMP:20261228T090000Z/);
+  const uid = (x) => x.replace(/\r\n /g, "").match(/UID:.*/g);
+  assert.equal(new Set(uid(t)).size, 2);
+  assert.deepEqual(uid(versICS(ev, new Date())), uid(t));
+});
+test("vitesse : index.html précharge tous les modules du démarrage, et eux seuls", () => {
+  const vus = new Set(), suivre = (f) => { if (vus.has(f)) return; vus.add(f);
+    for (const m of lireFichier(f).matchAll(/^(?:import|export)\s[^;]*?from\s+"(\.[^"]+)"|^import\s+"(\.[^"]+)"/gm)) suivre(new URL(m[1] ?? m[2], `http://x/${f}`).pathname.slice(1)); };
+  suivre("ui/secours.js"); suivre("app.js");
+  const html = lireFichier("index.html"), precharges = [...html.matchAll(/<link rel="modulepreload" href="([^"]+)">/g)].map((m) => m[1]);
+  assert.ok(vus.size > 40);
+  assert.deepEqual([...precharges].sort(), [...vus].filter((f) => f.endsWith(".js")).sort());
+});
+test("taux de change : le site public les demande à la même adresse que l'application", async () => {
+  const { onRequestGet } = await import("./functions/api/taux.js");
+  const vrai = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => new Response("<Cube time='2026-12-28'><Cube currency='USD' rate='1.17'/><Cube currency='GBP' rate='0.87'/></Cube>");
+    const r = await onRequestGet();
+    assert.equal(r.status, 200);
+    assert.deepEqual(await r.json(), { date: "2026-12-28", source: "BCE", base: "EUR", taux: { USD: 1.17, GBP: 0.87 } });
+    assert.match(r.headers.get("Cache-Control"), /max-age=21600/);
+    assert.equal(r.headers.get("X-Content-Type-Options"), "nosniff");
+    globalThis.fetch = async () => { throw new Error("panne"); };
+    assert.equal((await onRequestGet()).status, 502);
+  } finally { globalThis.fetch = vrai; }
+  assert.match(lireFichier(".assetsignore"), /^functions$/m);
+});
+test("ancien stockage partagé : plus aucun code qui en dépend", () => {
+  for (const f of ["app.js", "types.d.ts", ...["ui", "vues"].flatMap((d) => readdirSync(new URL(d, import.meta.url)).map((n) => `${d}/${n}`))])
+    assert.doesNotMatch(lireFichier(f), /window\.claude|etat\.db\b|etat\.auteur|etat\.downloads|peutEnregistrer|proches\.(mode|auteur|moi)\b/, f);
+});
+test("abondements des entreprises : une date de vérification, signalée après un an", async () => {
+  const { ENTREPRISES_VERIFIE_LE, entreprisesARelire } = await import("./entreprises.js");
+  assert.match(ENTREPRISES_VERIFIE_LE, /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(entreprisesARelire(new Date(`${ENTREPRISES_VERIFIE_LE}T12:00:00`)), false);
+  assert.equal(entreprisesARelire(new Date("2028-01-01T12:00:00")), true);
 });
