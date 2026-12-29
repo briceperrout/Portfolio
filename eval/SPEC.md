@@ -57,6 +57,10 @@ ou une durée. Il y a donc 10 questions masquées et 90 qui comptent pour le seu
 > L'écart entre elles ne mesure plus l'effet du masquage, et la cause « Masquage » n'est plus proposée pour elles. Une nouvelle
 > campagne compte 20 questions masquées et 80 pour le seuil (72 justes au moins). Les résultats publiés avant gardent leur règle.
 
+> **Lots ajoutés après les 100 questions**, 30 chacun, dont 27 comptent pour le seuil et 3 ont un montant masqué. Le lot 3 a servi à
+> corriger l'assistant le 28/12/2026 : son score est flatteur. Le lot 4 n'avait jamais servi quand il a été mesuré, le même jour ; il a ensuite servi à compléter les fiches. Ses
+> questions ont été écrites avant de regarder nos fiches : 15 des 24 questions de fond y ont leur réponse, 9 ne l'ont pas.
+
 **Mots qui activent `o3` [Claude]** : 10 questions au plus en contiennent. Elles sont présentées à part.
 
 Chaque question est une entrée de `eval/questions.json` :

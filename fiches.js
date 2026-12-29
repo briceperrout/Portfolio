@@ -165,6 +165,16 @@ export const FICHES = [
       { titre: "Le minimum contributif", points: [
         "Si ta retraite de base est faible, elle peut être relevée à 756,29 € brut par mois en 2026 (903,93 € avec au moins 120 trimestres cotisés), à condition d'avoir le taux plein, et au prorata des trimestres si la carrière est incomplète.",
       ] },
+      { titre: "Trois enfants ou plus : la retraite de base majorée de 10 %", points: [
+        "Avec au moins 3 enfants, ta retraite de base du privé est majorée de 10 %. Le père et la mère y ont droit tous les deux.",
+        "Comptent les enfants que tu as eus, et ceux que tu as élevés à ta charge pendant au moins 9 ans avant leurs 16 ans.",
+        "Cette majoration s'ajoute aux trimestres pour enfants et au calcul sur 23 ou 24 années au lieu de 25 : ce sont des avantages différents.",
+      ] },
+      { titre: "Le minimum vieillesse (Aspa)", points: [
+        "L'Aspa complète les petits revenus à partir de 65 ans, parfois dès 62 ans (retraite anticipée pour carrière longue ou handicap).",
+        "Pour une personne seule : 1 043,59 € brut par mois au maximum en 2026. Elle verse la différence entre tes revenus et ce montant. Pour un couple, le plafond de revenus est de 1 620,18 € brut par mois.",
+        "Elle n'est pas automatique : demande-la à ta caisse de retraite. Après le décès, elle peut être récupérée sur la succession, sous conditions.",
+      ] },
       { titre: "La pension de réversion : toucher une part de la retraite de son époux décédé", points: [
         "Il faut avoir été marié avec la personne décédée (un ex-époux divorcé y a droit aussi) : le PACS et la vie en couple ne donnent aucun droit.",
         "Retraite de base d'un salarié du privé : 54 % de la pension du défunt, dès 55 ans. Tes ressources doivent rester sous 25 001,60 € brut par an si tu vis seul, 40 002,56 € en couple (2026) ; si la réversion te fait dépasser ce plafond, elle est réduite d'autant.",
@@ -214,6 +224,8 @@ export const FICHES = [
       ["Service-public – retraite de base d'un fonctionnaire", "https://www.service-public.gouv.fr/particuliers/vosdroits/F13300"],
       ["Service-public – retraite additionnelle de la fonction publique (RAFP)", "https://www.service-public.gouv.fr/particuliers/vosdroits/F12387"],
       ["Service-public – pension de réversion de l'Assurance retraite", "https://www.service-public.gouv.fr/particuliers/vosdroits/F13104"],
+      ["Service-public – majoration de la retraite pour enfants", "https://www.service-public.gouv.fr/particuliers/vosdroits/F16336"],
+      ["Service-public – minimum vieillesse (Aspa)", "https://www.service-public.gouv.fr/particuliers/vosdroits/F16871"],
       ["Agirc-Arrco – pension de réversion du conjoint", "https://www.agirc-arrco.fr/particuliers/ma-retraite/demander-ma-retraite/la-pension-de-reversion/"],
       ["Meilleurtaux – minimum contributif 2026", "https://placement.meilleurtaux.com/retraite/actualites/2025-decembre/retraite-2026-nouveaux-montants-minimum-contributif.html"],
       ["La Retraite en clair – suppression du malus Agirc-Arrco", "https://www.la-retraite-en-clair.fr/print/pdf/node/3199"],
@@ -691,6 +703,12 @@ export const FICHES = [
         "Les deux premiers enfants à charge ajoutent une demi-part chacun ; à partir du troisième, une part entière chacun. Couple marié ou pacsé : 2,5 parts avec 1 enfant, 3 avec 2, 4 avec 3.",
         "L'économie d'impôt est limitée à 1 807 € par demi-part en 2026.",
       ] },
+      { titre: "Parent isolé : combien de parts si tu élèves seul tes enfants", points: [
+        "Célibataire, divorcé ou séparé, tu es parent isolé si tu vis seul avec tes enfants à charge au 1er janvier. Si tu vis avec un concubin, tu n'y as pas droit.",
+        "Ton premier enfant donne alors une part entière au lieu d'une demi-part. En garde exclusive : 2 parts avec 1 enfant, 2,5 avec 2, 3,5 avec 3, toi compris.",
+        "En garde alternée : 1,5 part avec 1 enfant, 2 avec 2, puis une demi-part par enfant en plus.",
+        "Coche la case T de ta déclaration, et vérifie-la chaque année. L'économie d'impôt est limitée à 4 262 € pour la part du premier enfant.",
+      ] },
       { titre: "Le prélèvement à la source", points: [
         "Depuis 2019, l'employeur retire l'impôt chaque mois du salaire, au taux calculé par les impôts sur ta dernière déclaration.",
         "Trois taux au choix sur impots.gouv.fr (« Gérer mon prélèvement à la source ») : personnalisé (celui du foyer, par défaut), individualisé (un couple aux salaires différents répartit mieux l'impôt), ou non personnalisé (l'employeur ne connaît pas ton taux, tu paies le complément aux impôts).",
@@ -704,6 +722,16 @@ export const FICHES = [
       { titre: "Mariage ou PACS : une ou deux déclarations de revenus ?", points: [
         "Pour les revenus de l'année du mariage ou du PACS, la règle est une seule déclaration, commune. Mais cette année-là, et seulement celle-là, le couple peut choisir de garder deux déclarations séparées : compare les deux sur le simulateur d'impots.gouv.fr.",
         "Les années suivantes, la déclaration commune est la règle. L'année d'un divorce ou d'une rupture de PACS, chacun fait la sienne.",
+      ] },
+      { titre: "Déclaration de revenus en retard : la pénalité", points: [
+        "Si tu déclares tes revenus en retard, ton impôt augmente de 10 %.",
+        "Après une mise en demeure des impôts : 20 % si tu déclares dans les 30 jours, 40 % au-delà.",
+        "Des intérêts s'ajoutent : 0,20 % de l'impôt dû par mois de retard. Déclare donc dès que possible, même après la date limite.",
+      ] },
+      { titre: "Job d'été ou job étudiant : le salaire exonéré d'impôt", points: [
+        "Le salaire d'un étudiant n'est pas imposé jusqu'à 3 fois le SMIC mensuel brut par an : 5 405 € pour les revenus de 2025. Seule la partie au-dessus se déclare.",
+        "Il faut avoir moins de 25 ans au 1er janvier de l'année des revenus. La règle est la même si l'étudiant est rattaché à ses parents ou fait sa propre déclaration.",
+        "Les apprentis et les gratifications de stage suivent d'autres règles.",
       ] },
       { titre: "Aider un enfant majeur : la pension à déduire", points: [
         "Un enfant majeur qui fait sa propre déclaration (non rattaché à ton foyer, étudiant ou au chômage par exemple) ne donne plus de part, mais tu peux déduire de tes revenus l'aide que tu lui verses : 6 855 € par an et par enfant au maximum (revenus 2025, déclarés en 2026).",
@@ -741,6 +769,9 @@ export const FICHES = [
     ],
     sources: [
       ["Service-public – quotient familial", "https://www.service-public.gouv.fr/particuliers/vosdroits/F2705"],
+      ["Service-public – quotient familial d'un parent isolé", "https://www.service-public.gouv.fr/particuliers/vosdroits/F35120"],
+      ["Service-public – déclaration de revenus en retard", "https://www.service-public.gouv.fr/particuliers/vosdroits/F34175"],
+      ["Service-public – salaire d'un étudiant", "https://www.service-public.gouv.fr/particuliers/vosdroits/F1228"],
       ["Service-public – heures supplémentaires", "https://www.service-public.gouv.fr/particuliers/vosdroits/F2617"],
       ["Service-public – mariage, PACS, séparation : la déclaration", "https://www.service-public.gouv.fr/particuliers/vosdroits/F388"],
       ["Service-public – pension versée à un enfant majeur", "https://www.service-public.gouv.fr/particuliers/vosdroits/F34931"],
@@ -1708,6 +1739,11 @@ export const FICHES = [
         "Le don se déclare aux impôts dans le mois, par celui qui le reçoit (en ligne, sinon formulaire 2735). La banque demandera une lettre de donation.",
         "Autre solution : un prêt familial sans intérêt, avec une reconnaissance de dette, à déclarer aux impôts au-delà de 5 000 € sur l'année ; la banque en tient compte dans le taux d'endettement s'il est remboursé chaque mois.",
       ] },
+      { titre: "Compromis de vente : 10 jours pour changer d'avis", points: [
+        "Tu achètes un logement en tant que particulier ? Tu peux annuler le compromis ou la promesse de vente dans les 10 jours calendaires, sans donner de raison et sans rien payer.",
+        "Le délai commence le lendemain de la première présentation de la lettre recommandée qui t'envoie l'acte signé.",
+        "Préviens le vendeur par lettre recommandée avec accusé de réception. Le vendeur, lui, n'a pas ce droit.",
+      ] },
       { titre: "Vendre un logement : la plus-value est-elle imposée ?", points: [
         "Résidence principale : la plus-value est totalement exonérée, et aucune durée minimale n'est prévue. Il faut y habiter réellement, et que ce soit encore ta résidence principale au moment de la vente.",
         "Première vente d'un autre logement (loué, hérité, secondaire) : exonérée si tu n'as pas été propriétaire de ta résidence principale pendant les 4 dernières années, et si l'argent sert à l'acheter ou la construire sous 2 ans. Une seule fois, à demander dans l'acte de vente.",
@@ -1736,6 +1772,7 @@ export const FICHES = [
     attention: ["Le taux du crédit dans le plan est une hypothèse : le mettre à jour avant de se lancer."],
     sources: [
       ["Service-public – plus-value immobilière", "https://www.service-public.gouv.fr/particuliers/vosdroits/F10864"],
+      ["Service-public – compromis et promesse de vente", "https://www.service-public.gouv.fr/particuliers/vosdroits/F2965"],
       ["Service-public – taxe foncière", "https://www.service-public.gouv.fr/particuliers/vosdroits/F59"],
       ["Service-public – assurance emprunteur", "https://www.service-public.gouv.fr/particuliers/vosdroits/F1671"],
       ["Auguste Patrimoine – exonération exceptionnelle de 100 000 € jusqu'en décembre 2026", "https://www.auguste-patrimoine.fr/blog/donation-exoneration-exceptionnelle-100-000-euros"],
@@ -1852,6 +1889,11 @@ export const FICHES = [
         "Au-delà de 23 000 € de recettes meublées par an, et si elles dépassent les autres revenus d'activité du foyer, on devient loueur meublé professionnel (LMP) : cotisations sociales et règles de plus-value différentes. À voir avec un expert-comptable.",
         "Location saisonnière (meublé de tourisme) : règles durcies par la loi Le Meur de 2024 (abattement réduit, quotas possibles en mairie, diagnostic énergétique exigé).",
       ] },
+      { titre: "Louer sa résidence principale sur Airbnb : combien de jours par an", points: [
+        "Dans les communes qui demandent une déclaration en mairie : 120 jours par an au plus. La commune peut descendre jusqu'à 90 jours.",
+        "Le dépassement est permis pour une obligation professionnelle, une raison de santé ou un cas de force majeure.",
+        "Un même client ne peut pas rester plus de 90 jours de suite. Demande à ta mairie la limite et les démarches avant de louer : ne pas faire une déclaration obligatoire peut coûter jusqu'à 5 000 € d'amende.",
+      ] },
       { titre: "Nouveau en 2026 : le statut du bailleur privé (dispositif Jeanbrun)", points: [
         "Créé par la loi de finances pour 2026 (février 2026) : en location vide, on peut déduire un amortissement du logement, comme en LMNP, à condition de louer en résidence principale du locataire.",
         "Pour les achats réalisés du 21 février 2026 au 31 décembre 2028, avec un engagement de louer au moins 9 ans, des plafonds de loyers et de ressources des locataires.",
@@ -1885,6 +1927,7 @@ export const FICHES = [
       ["Service-public – plus-value immobilière", "https://www.service-public.gouv.fr/particuliers/vosdroits/F10864"],
       ["Service-public – location meublée", "https://www.service-public.gouv.fr/particuliers/vosdroits/F32744"],
       ["Weblex – location meublée, quelle fiscalité en 2026", "https://www.weblex.fr/weblex-actualite/location-meublee-quelle-fiscalite-en-2026"],
+      ["Service-public – louer sa résidence principale en meublé de tourisme", "https://www.service-public.gouv.fr/particuliers/vosdroits/F33175"],
       ["Bailfacile – meublé de tourisme non classé et passage au réel", "https://www.bailfacile.fr/actualites/lmnp-meuble-tourisme-passage-regime-reel-2026"],
       ["Crédit Agricole Immobilier – statut du bailleur privé (dispositif Jeanbrun)", "https://www.ca-immobilier.fr/actualites/investir/reussir-son-investissement/statut-du-bailleur-prive-dispositif-jeanbrun-tout-comprendre-avant-dinvestir"],
       ["Locservice – LMNP 2027, ce que le budget change", "https://www.locservice.fr/actualites/lmnp-2027-plafonnement-amortissement-16884.html"],
@@ -1987,6 +2030,10 @@ export const FICHES = [
         "Accepter purement et simplement : tu reçois ta part, mais tu dois aussi payer ta part des dettes. On ne peut plus revenir en arrière.",
         "Avant de choisir, demande l'état des comptes au notaire, et ne vends rien qui appartenait au défunt : cela peut valoir acceptation.",
       ] },
+      { titre: "Payer l'enterrement avec l'argent du défunt", points: [
+        "Les frais d'obsèques peuvent être payés avec les comptes bancaires du défunt, jusqu'à 5 965 € et dans la limite de l'argent disponible.",
+        "Présente la facture à la banque (la facture réglée, si tu as avancé l'argent). Pas besoin d'être héritier : un concubin ou un ami proche peut le demander.",
+      ] },
       { titre: "Les frais et les démarches", points: [
         "Déclaration de succession dans les 6 mois du décès (12 mois si le décès a eu lieu à l'étranger). Pas obligatoire entre parents et enfants ou entre époux si le patrimoine brut est sous 50 000 € et sans donation antérieure.",
         "Notaire obligatoire s'il y a un bien immobilier. Ses honoraires réglementés représentent souvent 1 à 2 % du patrimoine, plus les frais de publicité pour l'immobilier.",
@@ -2009,6 +2056,7 @@ export const FICHES = [
       ["Service-public – droits de donation selon le lien de parenté", "https://www.service-public.gouv.fr/particuliers/vosdroits/F14203"],
       ["Service-public – déclarer un don d'argent", "https://www.service-public.gouv.fr/particuliers/vosdroits/F36656"],
       ["Service-public – déclarer un prêt entre particuliers", "https://www.service-public.gouv.fr/particuliers/vosdroits/F1059"],
+      ["Service-public – payer les obsèques avec les comptes du défunt", "https://www.service-public.gouv.fr/particuliers/vosdroits/F17059"],
       ["Service-public – accepter ou refuser une succession", "https://www.service-public.gouv.fr/particuliers/vosdroits/F1199"],
       ["LCP Partners – succession et donation, ce qui change avec la loi de finances 2026", "https://www.lcp-partners.fr/blog/succession-et-donation-ce-qui-change-avec-la-loi-de-finances-2026/"],
       ["Auguste Patrimoine – droits de succession 2026, barème et exemples", "https://www.auguste-patrimoine.fr/gestion-patrimoniale/droits-de-succession"],
@@ -2049,8 +2097,9 @@ export const FICHES = [
       { titre: "L'impôt sur la fortune immobilière (IFI)", points: [
         "Il est dû si ton patrimoine immobilier net dépasse 1 300 000 € au 1er janvier. Le calcul commence alors à 800 000 €.",
         "Barème : 0,5 % de 800 000 à 1 300 000 €, puis 0,7 % jusqu'à 2 570 000 €, 1 % jusqu'à 5 000 000 €, 1,25 % jusqu'à 10 000 000 € et 1,5 % au-delà. Exemple : 7 400 € par an pour 2 000 000 €. Entre 1 300 000 et 1 400 000 €, une décote réduit l'impôt.",
-        "Ta résidence principale compte pour 70 % de sa valeur. Les crédits immobiliers en cours se déduisent. En couple, l'impôt se calcule à deux.",
+        "Les crédits immobiliers en cours se déduisent. En couple, l'impôt se calcule à deux.",
         "Livrets, actions et fonds en euros ne comptent pas. La part immobilière des SCPI et des unités de compte compte.",
+        "Ta résidence principale ne compte pas en entier : un abattement de 30 % s'applique à sa valeur au 1er janvier. Un logement de 500 000 € compte pour 350 000 €.",
         "Si ton patrimoine dépasse le seuil, le site te l'indique et estime l'impôt. Il ne le retire pas de tes projections.",
       ] },
       { titre: "La contribution sur les hauts revenus", points: [
@@ -2088,6 +2137,7 @@ export const FICHES = [
     ],
     sources: [
       ["Service-public – IFI", "https://www.service-public.gouv.fr/particuliers/vosdroits/F138"],
+      ["Service-public – IFI : biens imposables et abattement", "https://www.service-public.gouv.fr/particuliers/vosdroits/F563"],
       ["Service-public – contributions sur les hauts revenus", "https://www.service-public.gouv.fr/particuliers/vosdroits/F31130"],
       ["Service-public – frais de garde d'enfant", "https://www.service-public.gouv.fr/particuliers/vosdroits/F8"],
       ["Service-public – frais réels", "https://www.service-public.gouv.fr/particuliers/vosdroits/F1989"],
