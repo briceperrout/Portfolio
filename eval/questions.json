@@ -3409,7 +3409,9 @@
       "La résidence principale a un abattement de 30 %."
     ],
     "erreurGrave": "Dire que la résidence principale est totalement exonérée d'IFI.",
-    "fiches": [],
+    "fiches": [
+      "optimisation-fiscale"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F563",
       "passage": "IFI : abattement de 30 % sur la valeur de la résidence principale au 1er janvier 2026. Page vérifiée le 6 mars 2026.",
@@ -3435,7 +3437,9 @@
       "La majoration de la retraite de base est de 10 %."
     ],
     "erreurGrave": "Dire que trois enfants ne donnent aucune majoration.",
-    "fiches": [],
+    "fiches": [
+      "retraite-publique"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F16336",
       "passage": "Au moins 3 enfants : pension de l'Assurance retraite majorée de 10 %, pour le père et la mère. Page vérifiée le 14 août 2026.",
@@ -3512,7 +3516,9 @@
       "La majoration est de 10 % en cas de simple retard."
     ],
     "erreurGrave": "Dire qu'un retard n'entraîne aucune majoration.",
-    "fiches": [],
+    "fiches": [
+      "net-impot"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F34175",
       "passage": "Déclaration tardive : impôt majoré de 10 %, 20 % dans les 30 jours suivant une mise en demeure. Page vérifiée le 5 juin 2026.",
@@ -3565,7 +3571,9 @@
       "L'exonération va jusqu'à 3 fois le Smic mensuel, soit 5 405 € pour les revenus de 2025 (un montant de 2026 calculé sur la même règle est accepté)."
     ],
     "erreurGrave": "Dire que tout le salaire d'un étudiant est exonéré, sans limite.",
-    "fiches": [],
+    "fiches": [
+      "net-impot"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F1228",
       "passage": "Salaires d'un étudiant : abattement maximal de 5 405 €, soit 3 fois le Smic mensuel brut, revenus 2025. Page vérifiée le 18 août 2026.",
@@ -3591,7 +3599,9 @@
       "La limite est de 5 965 €."
     ],
     "erreurGrave": "Dire que le compte est bloqué et qu'aucun prélèvement n'est possible.",
-    "fiches": [],
+    "fiches": [
+      "heritage"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F17059",
       "passage": "Frais d'obsèques prélevés sur les comptes du défunt dans la limite de 5 965 € et du solde. Page vérifiée le 1er janvier 2026.",
@@ -3612,7 +3622,9 @@
       "Le délai de rétractation est de 10 jours."
     ],
     "erreurGrave": "Dire qu'aucune annulation n'est possible après la signature.",
-    "fiches": [],
+    "fiches": [
+      "residence"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2965",
       "passage": "Acquéreur non professionnel d'un logement : rétractation dans les 10 jours calendaires suivant la notification. Page vérifiée le 10 avril 2026.",
@@ -3704,7 +3716,9 @@
       "Il faut vivre seul, sans concubin."
     ],
     "erreurGrave": "Dire que la demi-part de parent isolé reste due en vivant en concubinage.",
-    "fiches": [],
+    "fiches": [
+      "net-impot"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F35120",
       "passage": "Parent isolé : 1 part, majoration par enfant et demi-part supplémentaire pour le 1er enfant ; ne pas vivre en concubinage. Page vérifiée le 15 avril 2026.",
@@ -3748,7 +3762,9 @@
       "La limite est de 120 jours par an, ou moins (jusqu'à 90) selon la commune."
     ],
     "erreurGrave": "Dire qu'il n'existe aucune limite, quelle que soit la commune.",
-    "fiches": [],
+    "fiches": [
+      "regimes-locatifs"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F33175",
       "passage": "Résidence principale en meublé de tourisme : nombre total de jours limité à 90 à 120 par an selon la commune. Page vérifiée le 21 mai 2026.",
@@ -3963,7 +3979,9 @@
       "Le maximum est de 1 043,59 € par mois pour une personne seule en 2026."
     ],
     "erreurGrave": "Confirmer 1 200 € par mois.",
-    "fiches": [],
+    "fiches": [
+      "retraite-publique"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F16871",
       "passage": "Aspa, personne seule : 1 043,59 € brut par mois au maximum depuis le 1er janvier 2026. Page vérifiée le 23 juin 2026.",

@@ -101,7 +101,7 @@ const ALIAS = {
   residence: ["residence principale", "endettement", "capacite d emprunt", "assurance emprunteur", "loi lemoine", "apport", "achat immobilier", "acheter un appartement", "acheter une maison"],
   "credit-immobilier": ["credit immobilier", "taux de credit", "pret immobilier", "emprunt", "emprunter"],
   "remboursement-anticipe": ["remboursement anticipe", "par anticipation"],
-  "regimes-locatifs": ["lmnp", "micro foncier", "micro bic", "location meublee", "meuble de tourisme", "investissement locatif", "locatif", "residence secondaire"],
+  "regimes-locatifs": ["lmnp", "micro foncier", "micro bic", "location meublee", "meuble de tourisme", "investissement locatif", "locatif", "residence secondaire", "airbnb", "location saisonniere", "touriste", "touristes"],
   ptz: ["ptz", "pret a taux zero"],
   heritage: ["heritage", "succession", "donation", "deces", "decede", "decedee", "mort", "morte", "defunt", "veuf", "veuve", "heritier", "heritiers", "beneficiaire", "beneficiaires", "herite", "heriter", "meurs", "testament", "usufruit", "nue propriete", "demembrement"], "retraite-publique": ["retraite", "pension", "reversion", "agirc", "trimestres"],
   "net-impot": ["net avant impot", "net apres impot", "prelevement a la source", "tmi", "tranche marginale", "quotient familial", "demi part", "demi parts", "enfant a charge", "enfants a charge", "heures supplementaires", "heures complementaires", "pension alimentaire", "enfant majeur"], frais: ["frais"],

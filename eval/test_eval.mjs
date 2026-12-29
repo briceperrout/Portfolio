@@ -17,7 +17,7 @@ import { chargerSelection, chargerTemoins, codeSelection, pageNotation, selectio
 import { mesurerRecherche } from "./recherche.mjs";
 import { QUESTIONS_ESSAI, sonder } from "./sondes-recherche.mjs";
 import { construireContexte, empreinte, preparer } from "./requetes.mjs";
-import { preparerRequeteCloud, repondreLocal } from "../assistant.js";
+import { preparerRequeteCloud, repondreLocal, rechercherSections } from "../assistant.js";
 import { analyserCampagne, archiver, chargerReponses, enMarkdown, lireDecisions, marge, phraseLots, resumer } from "./rapport.mjs";
 import { contientChiffre, proposerCause, verdictFinal, verifierReponse } from "./verifier.mjs";
 
@@ -91,7 +91,7 @@ test("questions.json : la répartition de la spec sur 100 questions", () => {
   const textes = [...chargerQuestions().map((q) => q.question), ...QUESTIONS_ESSAI].map(simple);
   assert.deepEqual(textes.filter((s, i) => textes.indexOf(s) !== i), []); // ni doublon, ni question ayant servi à régler la recherche
 });
-// Le lot 3 a servi à corriger l'assistant le 28 décembre 2026 : seul le lot 4 donne encore un score honnête.
+// Les lots 3 et 4 ont servi à corriger l'assistant le 28 décembre 2026 : un score honnête demande un lot neuf.
 for (const lot of [3, 4]) test(`lot ${lot} : 30 questions, mêmes proportions`, () => {
   const N = chargerQuestions().filter((q) => q.lot === lot), combien = (f) => N.filter(f).length;
   assert.deepEqual(CATEGORIES.map((c) => combien((q) => q.categorie === c)), [11, 6, 7, 3, 3]);
@@ -126,6 +126,26 @@ test("mesurerRecherche : la question est cherchée telle quelle, dans tous les e
   const m = mesurerRecherche([Q({ question: "Mon PEA ?", reference: "Autre texte", chiffresAttendus: deux })],
     (texte) => { demandes.push(texte); return [{ fiche: "cto", titre: "A", texte: "150 000 €" }, { fiche: "pea", titre: "B", texte: "Rien" }]; });
   assert.deepEqual([demandes, m.fiche.trouves, m.chiffre.trouves], [["Mon PEA ?"], 1, 0]);
+});
+// Règles absentes des fiches lors de la mesure du lot 4 (RESULTATS-LOT4.md) : [question du lot, autre formulation, fiche, ce qui doit partir au modèle]
+const REGLES_LOT4 = [
+  ["parent-isole", "Je vis seul avec ma fille, combien de parts fiscales pour moi ?", "net-impot", [/parent isolé/i, /2 parts avec 1 enfant/, /concubin/]],
+  ["trois-enfants-retraite", "Mère de 4 enfants, est-ce que ma pension est majorée ?", "retraite-publique", [/majorée de 10 %/, /3 enfants/]],
+  ["ifi-residence", "Le logement que j'habite est-il compté en entier dans l'impôt sur la fortune immobilière ?", "optimisation-fiscale", [/abattement de 30 %/]],
+  ["retard-declaration", "Quelle pénalité si je déclare mes revenus en retard ?", "net-impot", [/10 %/, /20 %/, /mise en demeure/]],
+  ["job-etudiant", "Mon fils étudiant a eu un job d'été, son salaire est-il imposable ?", "net-impot", [/3 fois le SMIC/i, /5 405 €/]],
+  ["obseques-compte", "La banque peut-elle payer les obsèques de mon père avec son argent ?", "heritage", [/5 965 €/, /facture/]],
+  ["retraction-achat", "Quel est le délai de rétractation après un compromis de vente ?", "residence", [/10 jours calendaires/, /lettre recommandée/]],
+  ["airbnb-120-jours", "Combien de nuits par an puis-je louer mon logement principal à des touristes ?", "regimes-locatifs", [/120 jours/, /90/]],
+  ["faux-aspa", "À combien s'élève l'Aspa pour une personne seule ?", "retraite-publique", [/1 043,59 €/]],
+];
+for (const [id, autre, fiche, attendus] of REGLES_LOT4) test(`fiches complétées : ${id}`, () => {
+  const q = chargerQuestions().find((x) => x.id === id);
+  assert.ok(q.fiches.includes(fiche), "fiche attendue non déclarée dans questions.json");
+  for (const question of [q.question, autre]) {
+    const texte = rechercherSections(question).filter((e) => e.fiche === fiche).map((e) => e.texte).join("\n").replace(/[\u00a0\u202f]/g, " ");
+    for (const re of attendus) assert.match(texte, re, question);
+  }
 });
 // Lot 1 seulement : une question du lot 2 absente de nos fiches est un résultat de l'évaluation, pas une panne.
 const lot1 = () => chargerQuestions().filter((q) => q.lot === 1);

@@ -38,4 +38,7 @@ La recherche et l'IA font leur travail. Ce qui manque, ce sont des règles dans 
 
 - Les 90 réponses viennent du serveur actuel. Les 90 notes viennent du serveur de `dbb361d` : le serveur actuel ajoute à toute demande un cadre qui aurait aussi changé le juge.
 - Après la mesure, `handicap-abattement` a été rattaché à la fiche Héritage, qui donne bien la règle : 15 questions couvertes et non 14. Cela ne change aucune note.
-- Si ce lot sert à corriger l'assistant, son score deviendra flatteur à son tour.
+
+## Après la mesure
+
+Le 28 décembre 2026, les 9 règles manquantes ont été ajoutées aux fiches, avec leur source officielle. La recherche sans IA ramène maintenant le bon passage pour les 9 questions, et pour une autre formulation de chacune. Aucune réponse n'a été redemandée à l'IA : l'effet sur les réponses n'est pas mesuré. **Ce lot a donc servi à corriger : il faudra des questions neuves pour un nouveau score honnête.**
