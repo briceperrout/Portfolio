@@ -2100,18 +2100,15 @@ try {
     const t = await texte();
     verifier(/Si tu décèdes/.test(t) && /Si Sam décède/.test(t) && /ta retraite/.test(t) && /sa retraite/.test(t), c, `les deux cas sont chiffrés (« ${t.slice(0, 160)} »)`);
     const mesurer = () => page.evaluate(() => { const d = document.documentElement; return { page: d.scrollWidth, place: d.clientWidth, fenetre: innerWidth, qui: [...document.querySelectorAll("body *")].filter((e) => e.checkVisibility() && !e.closest(".table-wrap > *") && e.getBoundingClientRect().right > d.clientWidth + 0.5).slice(0, 5).map((e) => `${e.tagName}#${e.id}.${e.className?.baseVal ?? e.className}`) }; });
-    // Safari sous Linux compte un instant, au premier affichage, un tableau qui défile dans son cadre : la page a 3 s pour se poser
-    const debut = await mesurer(), t0 = Date.now();
-    await attendre(page, () => document.documentElement.scrollWidth <= document.documentElement.clientWidth, null, { timeout: 3000 });
-    const l = await mesurer();
-    if (debut.page > debut.place) console.log(`  [${c}] trop large au premier affichage (${JSON.stringify(debut)}), puis ${l.page} px après ${Date.now() - t0} ms`);
-    if (l.page > l.place) {
-      console.log(`  [${c}] responsable : ${await coupableLargeur(page)}`);
-      // DIAGNOSTIC PROVISOIRE : effet de quelques corrections possibles
-      for (const css of ["select{display:none!important}", "select{contain:paint}", "select{contain:content}", "select{contain:inline-size}", "select{overflow:clip}", "select{text-overflow:ellipsis}", "select{appearance:none}", "select{appearance:none;overflow:clip}", "select{appearance:none;contain:paint}", "select{position:relative}", "select{will-change:transform}", "select{display:block}", "select{max-width:100%}", "select{white-space:normal}", ".champ:has(> select){contain:paint}", ".champ:has(> select){overflow-x:clip}", ".champ:has(> select){overflow:hidden}", "fieldset{overflow-x:clip}"])
-        console.log(`  [${c}] avec ${css} : ${await page.evaluate((x) => { const e = document.createElement("style"); e.textContent = x; document.head.append(e); const n = document.documentElement.scrollWidth; e.remove(); return n; }, css)} px`);
-    }
-    verifier(l.page <= l.place, c, `rien ne dépasse sur téléphone (${JSON.stringify(l)})`);
+    const large = async (quoi) => { const l = await mesurer(); verifier(l.page <= l.place, c, `${quoi} : rien ne dépasse sur téléphone (${l.page <= l.place ? "" : `${JSON.stringify(l)}, responsable : ${await coupableLargeur(page)}`})`); };
+    await large("profil d'un couple");
+    // Safari sous Linux compte dans la largeur de la page le texte du choix affiché, même coupé par la liste
+    await page.evaluate(() => { const o = new Option("Un choix très long, ".repeat(6), "essai"); document.querySelector("#tm-regime").add(o); o.selected = true; });
+    await large("choix de 120 caractères dans une liste");
+    await page.evaluate(() => document.querySelector('#tm-regime option[value="essai"]').remove());
+    // Choix affiché lisible en entier : 24 px pour la flèche de la liste
+    const listes = await page.evaluate(() => [...document.querySelectorAll("#vue-transmission select")].filter((e) => e.checkVisibility()).map((e) => { const s = getComputedStyle(e), x = document.createElement("canvas").getContext("2d"); x.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`; const t = e.selectedOptions[0]?.text ?? ""; return { t, manque: Math.ceil(x.measureText(t).width - (e.clientWidth - parseFloat(s.paddingLeft) - 24)) }; }).filter((x) => x.manque > 0));
+    verifier(listes.length === 0, c, `choix des listes lisibles en entier (${listes.map((x) => `« ${x.t} » : ${x.manque} px de trop`).join(" ; ")})`);
     const coupe = () => page.evaluate(() => [...document.querySelectorAll("#tm-reversion .table-wrap")].map((x) => x.scrollWidth - x.clientWidth).filter((x) => x > 0));
     verifier((await coupe()).length === 0, c, `aucune colonne coupée en 375 px (${await coupe()} px de trop)`);
     await controlerAxe(page, c);
