@@ -1172,7 +1172,13 @@ try {
     const c = "ancienne adresse", ANCIENNE = "https://exemple.github.io/Portfolio/";
     const { ctx, page } = await nouvellePage(browser, "debutant", c);
     await ctx.addInitScript(() => { delete Navigator.prototype.serviceWorker; }); // il se téléchargerait hors de la page, donc sur le vrai github.io
-    await page.route(`${ANCIENNE}**`, async (r) => { const rep = await fetch(r.request().url().replace(ANCIENNE, `${BASE}/`)); await r.fulfill({ status: rep.status, contentType: rep.headers.get("content-type") ?? "text/plain", body: Buffer.from(await rep.arrayBuffer()) }); });
+    // Fichiers lus sur le disque : une requête relayée vers le serveur local pouvait être coupée et bloquer le chargement
+    const TYPES = { js: "text/javascript", mjs: "text/javascript", css: "text/css", json: "application/json", html: "text/html", svg: "image/svg+xml", png: "image/png", woff2: "font/woff2", webmanifest: "application/manifest+json" };
+    await page.route(`${ANCIENNE}**`, (r) => {
+      const chemin = decodeURIComponent(new URL(r.request().url()).pathname.slice("/Portfolio/".length)) || "index.html";
+      let body = null; try { body = readFileSync(new URL(chemin, import.meta.url)); } catch { /* absent : 404 */ }
+      return r.fulfill(body ? { status: 200, contentType: TYPES[chemin.split(".").pop()] ?? "text/plain", body } : { status: 404, body: "" });
+    });
     await page.goto(`${BASE}/`, { waitUntil: "load" });
     await attendre(page, () => document.documentElement.dataset.demarre === "1");
     verifier(!(await page.isVisible("#bandeau-adresse")), c, "rien sur la bonne adresse");
@@ -1524,7 +1530,7 @@ try {
     await page.evaluate(() => scrollTo(0, 1600)); await pause(200);
     const b = await bandeau.boundingBox({ timeout: 2000 }).catch(() => null);
     verifier(b && b.y >= 0 && b.y <= 12 && b.height <= 90, c, `le résultat reste visible en descendant (${b ? `${Math.round(b.y)} px, haut de ${Math.round(b.height)}` : "absent"})`);
-    verifier(await page.evaluate(() => { const B = document.querySelector("#profil-resultat"), e = [...document.querySelectorAll("#profil input")].filter((x) => x.checkVisibility() && x.getBoundingClientRect().top + scrollY < 1500).at(-1); if (!B || !e) return false; e.focus(); e.scrollIntoView({ block: "start" }); return e.getBoundingClientRect().top >= B.getBoundingClientRect().bottom - 1; }), c, "le bandeau ne recouvre pas le champ en cours de saisie");
+    verifier(await page.evaluate(() => { const B = document.querySelector("#profil-resultat"), e = [...document.querySelectorAll("#profil input")].filter((x) => x.checkVisibility() && x.getBoundingClientRect().height > 0 && x.getBoundingClientRect().top + scrollY < 1500).at(-1); if (!B || !e) return false; e.focus(); e.scrollIntoView({ block: "start" }); return e.getBoundingClientRect().top >= B.getBoundingClientRect().bottom - 1; }), c, "le bandeau ne recouvre pas le champ en cours de saisie");
     await page.evaluate(() => document.activeElement.blur());
     const faux = await ecarts();
     for (const h of ["trajectoire", "retraite", "reequilibrage", ...(niveau === "avance" ? ["suivi", "transmission", "mon-plan"] : [])]) { await page.evaluate((x) => { location.hash = x; }, h); await pause(900); faux.push(...(await ecarts()).map((x) => `${h}, ${x}`)); }
@@ -1996,7 +2002,7 @@ try {
       const { ctx, page } = await nouvellePage(browser, niveau, c, null, donnees);
       await page.goto(`${BASE}/#mon-profil`, { waitUntil: "load" });
       await page.waitForSelector("#bloc-synchro button", { state: "visible" });
-      const synchroniser = async () => { await page.click("#lien-profil"); await page.click("#btn-sync-maintenant"); await attendre(page, () => /Synchronisé|impossible|Trop|Limite|Serveur/.test(document.querySelector("#msg-synchro")?.textContent || "")); };
+      const synchroniser = async () => { await page.click("#lien-profil"); await page.evaluate(() => { document.querySelector("#msg-synchro").textContent = ""; }); await page.click("#btn-sync-maintenant"); await attendre(page, () => /Synchronisé|impossible|Trop|Limite|Serveur/.test(document.querySelector("#msg-synchro")?.textContent || "")); };
       const changerAge = async (age) => { await page.fill('[data-p="age"]', String(age)); await page.dispatchEvent('[data-p="age"]', "change"); await pause(1600); };
       return { ctx, page, synchroniser, changerAge };
     };
@@ -2015,7 +2021,7 @@ try {
     await B.page.click("#btn-sync-rejoindre");
     const rendement = () => B.page.evaluate(async () => (await import(new URL("ui/commun.js", document.baseURI).href)).etat.brouillon.hypotheses.rendements.bourse);
     await B.page.waitForSelector("#btn-sync-maintenant");
-    await pause(500);
+    for (const fin = Date.now() + 15000; Date.now() < fin && (await rendement()) !== 4.2;) await pause(100); // le plan arrive après la première synchro
     verifier((await rendement()) === 4.2, c, `le plan de l'autre appareil est repris et appliqué (${await rendement()})`);
     await B.page.selectOption("#sel-profil", "profils:e2e");
     await A.changerAge(41);
