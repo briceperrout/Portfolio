@@ -2108,7 +2108,7 @@ try {
     if (l.page > l.place) {
       console.log(`  [${c}] responsable : ${await coupableLargeur(page)}`);
       // DIAGNOSTIC PROVISOIRE : effet de quelques corrections possibles
-      for (const css of [".table-wrap{contain:paint}", ".table-wrap{overflow:hidden!important}", ".table-wrap{display:none!important}", ".sr{left:0;top:0}", ".sr{display:none!important}", ".sr{position:static!important}", "th{position:relative}", "details{display:none!important}", "td,th{white-space:normal!important}", "#tm-synthese{display:none!important}", "#tm-statuts{display:none!important}", "#tm-reversion{display:none!important}", "#tm-partage{display:none!important}", "main{overflow-x:clip}"])
+      for (const css of ["select{display:none!important}", "select{contain:paint}", "select{contain:content}", "select{contain:inline-size}", "select{overflow:clip}", "select{text-overflow:ellipsis}", "select{appearance:none}", "select{appearance:none;overflow:clip}", "select{appearance:none;contain:paint}", "select{position:relative}", "select{will-change:transform}", "select{display:block}", "select{max-width:100%}", "select{white-space:normal}", ".champ:has(> select){contain:paint}", ".champ:has(> select){overflow-x:clip}", ".champ:has(> select){overflow:hidden}", "fieldset{overflow-x:clip}"])
         console.log(`  [${c}] avec ${css} : ${await page.evaluate((x) => { const e = document.createElement("style"); e.textContent = x; document.head.append(e); const n = document.documentElement.scrollWidth; e.remove(); return n; }, css)} px`);
     }
     verifier(l.page <= l.place, c, `rien ne dépasse sur téléphone (${JSON.stringify(l)})`);
