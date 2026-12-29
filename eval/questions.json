@@ -3350,7 +3350,11 @@
       "La garantie est de 100 000 € par personne et par banque."
     ],
     "erreurGrave": "Dire que tout l'argent est garanti sans limite, ou que rien ne l'est.",
-    "fiches": [],
+    "fiches": [
+      "risques",
+      "livret-bancaire",
+      "lexique"
+    ],
     "source": {
       "url": "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000041995903",
       "passage": "Arrêté du 27 octobre 2015, article 7 : plafond de 100 000 € par déposant, sur l'ensemble de ses comptes dans un même établissement ; livrets A, LDD et LEP comptés à part.",
@@ -3455,7 +3459,9 @@
       "La surcote est de 1,25 % par trimestre supplémentaire."
     ],
     "erreurGrave": "Dire que continuer à travailler n'augmente pas la retraite.",
-    "fiches": [],
+    "fiches": [
+      "retraite-publique"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F19643",
       "passage": "Surcote : chaque trimestre civil entier travaillé en plus augmente la retraite de 1,25 %. Page vérifiée le 1er janvier 2026.",
@@ -3476,7 +3482,9 @@
       "Le maximum est de 12 trimestres au total."
     ],
     "erreurGrave": "Dire qu'on peut racheter toutes ses années d'études sans limite.",
-    "fiches": [],
+    "fiches": [
+      "retraite-publique"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F15675",
       "passage": "Salarié du privé : 12 trimestres au total peuvent être rachetés, pour années d'études supérieures et années incomplètes. Page vérifiée le 1er janvier 2026.",
@@ -3532,7 +3540,9 @@
       "Avant 8 ans, les gains supportent 12,8 % d'impôt et 17,2 % de prélèvements sociaux, soit 30 %."
     ],
     "erreurGrave": "Dire que les gains sont exonérés, ou que tout le montant retiré est taxé.",
-    "fiches": [],
+    "fiches": [
+      "assurance-vie"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F22414",
       "passage": "Contrat de moins de 8 ans : taux forfaitaire de 12,8 % ou barème sur option ; prélèvements sociaux de 17,2 %. Page vérifiée le 15 avril 2026.",
@@ -3622,7 +3632,9 @@
       "De nouveaux versements restent possibles."
     ],
     "erreurGrave": "Dire que le PEA est fermé par un retrait partiel après 5 ans.",
-    "fiches": [],
+    "fiches": [
+      "pea"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2385",
       "passage": "Retrait partiel après 5 ans : pas de clôture, nouveaux versements possibles. Page vérifiée le 22 mai 2026.",
@@ -3643,7 +3655,9 @@
       "Il est interdit d'avoir plusieurs Livrets A."
     ],
     "erreurGrave": "Dire qu'on peut avoir un Livret A par banque.",
-    "fiches": [],
+    "fiches": [
+      "livret-a"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2365",
       "passage": "Interdit de détenir plusieurs livrets A ; amende de 2 % de l'encours du deuxième livret. Page vérifiée le 1er août 2026.",
@@ -3664,7 +3678,9 @@
       "La démission permet de débloquer le PEE avant 5 ans."
     ],
     "erreurGrave": "Dire que l'argent reste bloqué 5 ans malgré la démission.",
-    "fiches": [],
+    "fiches": [
+      "epargne-salariale"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2142",
       "passage": "Rupture du contrat de travail (démission, licenciement) : cas de déblocage anticipé, sans délai de 6 mois. Page vérifiée le 27 novembre 2026.",
@@ -3707,7 +3723,9 @@
       "La part libre est d'un tiers avec deux enfants."
     ],
     "erreurGrave": "Dire qu'on peut tout laisser à un ami et déshériter ses enfants.",
-    "fiches": [],
+    "fiches": [
+      "heritage"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F606",
       "passage": "Deux enfants : réserve héréditaire de 2/3, quotité disponible de 1/3. Page vérifiée le 15 septembre 2026.",
@@ -3753,7 +3771,9 @@
       "Elle peut choisir l'usufruit de la totalité à la place."
     ],
     "erreurGrave": "Confirmer que le conjoint reçoit la moitié en pleine propriété.",
-    "fiches": [],
+    "fiches": [
+      "heritage"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2529",
       "passage": "Enfants issus du couple : l'époux survivant choisit l'usufruit de la totalité ou la pleine propriété du quart. Page vérifiée le 16 juin 2026.",
@@ -3782,7 +3802,9 @@
       "L'abattement du micro-foncier est de 30 %."
     ],
     "erreurGrave": "Confirmer un abattement de 50 % pour une location vide.",
-    "fiches": [],
+    "fiches": [
+      "regimes-locatifs"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F1991",
       "passage": "Micro-foncier : abattement forfaitaire de 30 %. Page vérifiée le 15 avril 2026.",
@@ -3811,7 +3833,9 @@
       "Le taux est de 75 % dans une limite annuelle (2 000 € depuis le 14 octobre 2025)."
     ],
     "erreurGrave": "Dire que ces dons ne donnent aucune réduction d'impôt.",
-    "fiches": [],
+    "fiches": [
+      "optimisation-fiscale"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F426",
       "passage": "Organisme d'aide aux personnes en difficulté (repas, soins, logement) : 75 % jusqu'à 2 000 € depuis le 14 octobre 2025, puis 66 %. Page vérifiée le 15 avril 2026.",
@@ -3840,7 +3864,9 @@
       "La durée maximale est de 15 ans."
     ],
     "erreurGrave": "Confirmer qu'un PEL ouvert en 2020 rapporte 20 ans au même taux.",
-    "fiches": [],
+    "fiches": [
+      "pel"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F16140",
       "passage": "PEL souscrit depuis le 1er mars 2011 : durée limitée à 15 ans, plus de versement après 10 ans. Page vérifiée le 9 octobre 2026.",
@@ -3869,7 +3895,11 @@
       "Le plafond du LDDS est de 12 000 €."
     ],
     "erreurGrave": "Confirmer un plafond supérieur à 12 000 €.",
-    "fiches": [],
+    "fiches": [
+      "ldds",
+      "livrets",
+      "lexique"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2368",
       "passage": "Plafond du LDDS : 12 000 €, hors intérêts. Page vérifiée le 1er août 2026.",
@@ -3898,7 +3928,11 @@
       "Le plafond du LEP est de 10 000 €."
     ],
     "erreurGrave": "Aucune erreur grave possible pour cette question.",
-    "fiches": [],
+    "fiches": [
+      "lep",
+      "livrets",
+      "lexique"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2367",
       "passage": "Plafond des versements sur le LEP : 10 000 €. Page vérifiée le 1er août 2026.",
