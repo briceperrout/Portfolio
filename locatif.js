@@ -7,7 +7,7 @@
 //  Montants annuels ; loyers et charges relevés de l'inflation.
 // =====================================================================
 
-import { tauxSurRevenuEnPlus, PRELEVEMENTS, LOCATIF, PLUS_VALUES_IMMO } from "./fiscal.js";
+import { tauxSurRevenuEnPlus, PRELEVEMENTS, LOCATIF, PLUS_VALUES_IMMO, IFI } from "./fiscal.js";
 
 /**
  * @typedef {import("./types").Profil} Profil
@@ -85,6 +85,14 @@ export function capitalRestantLogement(logement, tauxParDefaut = 3.5, aujourdhui
     const f = Math.pow(1 + i, n);
     return (K * (f - Math.pow(1 + i, m))) / (f - 1);
   };
+}
+
+/** Patrimoine immobilier net imposable à l'IFI, d'après le profil : ta part du logement (30 % de moins pour la résidence principale) moins son crédit,
+ * plus tes SCPI, comptées en entier. @param {Profil} profil */
+export function assietteIFI(profil) {
+  const L = profil.proprietaire ? profil.logement ?? {} : {}, part = Number(L.part) > 0 ? Math.min(100, Number(L.part)) : 100;
+  const valeur = ((Math.max(0, Number(L.valeur) || 0) * part) / 100) * ((L.usage ?? "rp") === "rp" ? 1 - IFI.abattementRP / 100 : 1);
+  return Math.max(0, valeur - Math.max(0, Number(L.creditRestant) || 0)) + Math.max(0, Number(profil.placements?.scpi) || 0);
 }
 
 /** Échéancier annuel : capital restant au début de chaque année, intérêts payés, mensualités payées.

@@ -2047,6 +2047,26 @@ try {
     await B.ctx.close();
   });
 
+  // Transmission ouverte directement ou pendant qu'un autre profil arrive : toujours les chiffres du profil affiché, réversion comprise
+  bloc("transmission : profil chargé ensuite, réversion", async () => {
+    const c = "transmission : réversion";
+    const couple = (salaire, union) => ({ age: 45, ageSaisiLe: new Date().toISOString().slice(0, 7), salaireNetMensuel: salaire, statutPro: "stable", foyer: { actif: true, statut: "marie" }, conjoint: { prenom: "Sam", age: 44, salaireNetMensuel: 1700 }, ...(union ? { succession: { union } } : {}) });
+    const { ctx, page } = await nouvellePage(browser, "intermediaire", c, { width: 375, height: 812 }, { "local-profils": { m: { nom: "Mariés", profil: couple(3800), majLe: "2026-11-01T00:00:00Z" }, s: { nom: "Pacsés", profil: couple(3800, "pacs"), majLe: "2026-11-01T00:00:00Z" } }, "profil-courant": { col: "profils", id: "m" } });
+    const texte = async () => (await page.innerText("#tm-reversion")).replace(/[\u202f\u00a0]/g, " ");
+    await page.goto(`${BASE}/#transmission`, { waitUntil: "load" });
+    await attendre(page, () => document.documentElement.dataset.demarre === "1");
+    await attendre(page, () => /Marié/.test(document.querySelector("#tm-rappel").innerText), null, { timeout: 5000 });
+    verifier(/Marié/.test(await page.innerText("#tm-rappel")), c, "ouverture directe : la situation du profil enregistré");
+    const t = await texte();
+    verifier(/Si tu décèdes/.test(t) && /Si Sam décède/.test(t) && /total/i.test(t), c, `les deux cas sont chiffrés (« ${t.slice(0, 160)} »)`);
+    verifier(await page.evaluate(() => document.documentElement.scrollWidth <= 375), c, "rien ne dépasse en 375 px");
+    await controlerAxe(page, c);
+    await page.evaluate(async () => { const m = await import(new URL("ui/proches.js", document.baseURI).href); m.choisirProfil({ col: "profils", id: "s" }); });
+    await attendre(page, () => /Avec un PACS/.test(document.querySelector("#tm-reversion").innerText), null, { timeout: 5000 });
+    verifier(/réservée aux couples mariés/.test(await texte()), c, `autre profil choisi : la page suit (« ${(await texte()).slice(0, 120)} »)`);
+    await ctx.close();
+  });
+
   // Synchro avec PIN (audit 4.7) : le PIN n'est jamais écrit dans localStorage ; la clé dérivée, non exportable et gardée
   // dans IndexedDB, suffit après un rechargement ; un ancien réglage { code, pin } perd son PIN à la première synchro réussie
   bloc("synchro : PIN", async () => {

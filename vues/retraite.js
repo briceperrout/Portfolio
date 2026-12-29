@@ -406,6 +406,7 @@ function blocPension(p0) {
   const ages = Array.from({ length: 70 - 62 + 1 }, (_, k) => 62 + k);
   return `<section class="panneau" id="bloc-pension" data-min="intermediaire">${ouvrirPli("bloc-pension", "Estimer ta retraite publique", "")}
     <p class="note" style="margin:4px 0 10px">Estimation simplifiée pour un salarié du privé, à partir de ton salaire et de ta carrière (voir la fiche <a class="lien-fiche" href="#fiche-retraite-publique">Retraite publique</a>). Ton relevé officiel est sur info-retraite.fr.</p>
+    <p class="note" style="margin:0 0 10px">Fonctionnaire ou régime spécial ? Ta retraite se calcule sur ton dernier traitement, sans les primes : cette estimation ne te correspond pas. Prends le montant du simulateur d'info-retraite.fr et choisis « Montant que j'indique » en haut de la page.</p>
     <div class="estimateur" style="max-width:640px">
       <div class="champ"><label for="pp-debut">Âge de ton premier emploi</label><div class="saisie"><input id="pp-debut" type="number" min="14" max="40" step="1" value="${rr.ageDebutCarriere ?? ""}" placeholder="${RP.ageDebutCarriere ?? 22}"><span>ans</span></div></div>
       <div class="champ"><label for="pp-trim">Trimestres déjà validés (sur ton relevé, facultatif)</label><div class="saisie"><input id="pp-trim" type="number" min="0" max="200" step="1" value="${rr.trimestresDeja ?? ""}" placeholder="estimés"><span>trim.</span></div></div>

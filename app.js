@@ -606,6 +606,7 @@ export function rendreResultats() {
   if (!$("#vue-accueil").hidden) rendreAccueil();
   planifierResultatProfil();
   if (!$("#vue-ideale").hidden) rendreEpargneIdeale();
+  if (!$("#vue-transmission").hidden) rendreTransmission(); // profil arrivé pendant que l'onglet est ouvert (synchro, autre onglet, ouverture directe)
   const etranger = sim.futur ? 0 : consoliderEtrangers(etat.profil, tauxEffectifs(etat.profil, etat.tauxDuJour).taux).totalEUR;
   $("#total-capital").textContent = eur(res.capital);
   { const n = $("#total-capital-etranger"); if (n) { n.hidden = !(etranger > 0); n.textContent = etranger > 0 ? `dont ${eur(etranger)} à l'étranger` : ""; } }

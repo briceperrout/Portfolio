@@ -66,8 +66,8 @@ export const FICHES = [
       ] },
       { titre: "Pour découvrir le site", points: [
         "Regarder le profil « Exemple » pour comprendre les écrans.",
-        "Dans « 1. Mon profil », cliquer sur « Nouveau profil », donner un nom au profil et remplir sa situation. Ensuite, chaque modification s'enregistre toute seule.",
-        "Passer à « 2. Rééquilibrage » : regarder les pistes « À étudier » dans l'ordre, lire les fiches liées, et télécharger son récapitulatif pour le garder.",
+        "Dans « Mon profil », cliquer sur « Nouveau profil », donner un nom au profil et remplir sa situation. Ensuite, chaque modification s'enregistre toute seule.",
+        "Passer à « Rééquilibrage » : regarder les pistes « À étudier » dans l'ordre, lire les fiches liées, et télécharger son récapitulatif pour le garder.",
         "Chaque mois, dans « Suivi » : recopier le solde de chaque compte pour savoir quoi verser le mois suivant.",
       ] },
     ],
@@ -124,7 +124,7 @@ export const FICHES = [
     id: "retraite-publique",
     titre: "Retraite publique : comment ça marche",
     accroche: "À quel âge, avec combien de trimestres, et combien on touche. Et si on arrête de travailler à 50 ans ?",
-    role: "Par prudence, le plan compte 0 € de retraite publique. L'onglet « 4. Retraite » permet de l'estimer et de l'ajouter.",
+    role: "Ta retraite publique est estimée d'après ton salaire et ta carrière, puis complétée par tes placements. L'onglet « Retraite » montre le détail et permet de corriger le montant.",
     essentiel: [
       ["Âge légal", "64 ans pour les personnes nées à partir de 1969. Pour les nés de 1964 à 1968, la réforme est suspendue : de 62 ans et 9 mois à 63 ans et 9 mois selon l'année"],
       ["Taux plein", "172 trimestres (43 ans) pour les nés à partir de 1966. Sinon, une décote, sauf à partir de 67 ans (taux plein automatique)"],
@@ -171,12 +171,19 @@ export const FICHES = [
         "Retraite complémentaire Agirc-Arrco : 60 % des droits du défunt, dès 55 ans (sans condition d'âge avec 2 enfants à charge ou une invalidité), sans condition de ressources. Elle est supprimée définitivement en cas de remariage.",
         "Rien n'est automatique : la demande se fait auprès des caisses de retraite, de préférence dans les 12 mois du décès pour ne pas perdre de mois. Fonctionnaires et indépendants : d'autres règles peuvent s'appliquer.",
       ] },
+      { titre: "Si tu es fonctionnaire", points: [
+        "Ta pension se calcule sur ton dernier traitement brut, touché pendant au moins 6 mois. Avec tous tes trimestres, elle vaut 75 % de ce traitement ; sinon, elle est réduite en proportion. Les primes n'entrent pas dans ce calcul.",
+        "Il te manque des trimestres ? La décote est de 1,25 % par trimestre manquant, sur 20 trimestres au plus. Elle disparaît à 67 ans, sauf métiers à départ anticipé, où l'âge est plus bas.",
+        "Tes primes alimentent la retraite additionnelle (RAFP) : 5 % de cotisation pour toi et 5 % pour ton employeur, sur des primes retenues jusqu'à 20 % de ton traitement. Avec moins de 5 125 points, elle est versée en une seule fois.",
+        "Le site n'estime pas cette pension. Relève le montant sur le simulateur d'info-retraite.fr, puis choisis « Montant que j'indique » dans l'onglet Retraite.",
+      ] },
       { titre: "La réforme et sa suspension (âge légal selon l'année de naissance)", tableau: {
         entetes: ["Né(e) en", "Âge légal", "Trimestres pour le taux plein"],
         lignes: [
           ["1963", "62 ans et 9 mois", "170"],
           ["1964", "62 ans et 9 mois", "170"],
-          ["1965", "63 ans", "171"],
+          ["1965, de janvier à mars", "62 ans et 9 mois", "170"],
+          ["1965, d'avril à décembre", "63 ans", "171"],
           ["1966", "63 ans et 3 mois", "172"],
           ["1967", "63 ans et 6 mois", "172"],
           ["1968", "63 ans et 9 mois", "172"],
@@ -184,9 +191,9 @@ export const FICHES = [
         ],
       } },
       { titre: "Dans le site", points: [
-        "L'onglet « 4. Retraite » estime ta retraite publique à partir de ton salaire, de ton profil de carrière, de l'âge de ton premier emploi et de l'âge où tu arrêtes.",
+        "L'onglet « Retraite » estime ta retraite publique à partir de ton salaire, de ton profil de carrière, de l'âge de ton premier emploi et de l'âge où tu arrêtes.",
         "Tu peux ensuite la compter dans le plan, à partir de l'âge où tu la demandes : tes placements paient tout avant, puis complètent.",
-        "Le plan la laisse à 0 € par défaut : les règles changent souvent, et personne ne sait ce qu'elles seront dans 30 ou 40 ans.",
+        "Elle est comptée par défaut, d'après cette estimation. Les règles peuvent changer d'ici 30 ou 40 ans : pour un calcul prudent, choisis « Ne pas la compter ».",
       ] },
     ],
     etapes: [
@@ -204,6 +211,8 @@ export const FICHES = [
       ["Tout sur mes finances – suspension de la réforme, générations concernées", "https://www.toutsurmesfinances.com/retraite/suspension-reforme-des-retraites.html"],
       ["Florish – calcul de la pension (SAM, trimestres, décote)", "https://www.florish.fr/retraite/articles/calcul-pension-retraite"],
       ["Calcunet – valeur du point Agirc-Arrco 2026", "https://calcunet.fr/articles/agirc-arrco-valeur-point-2026/"],
+      ["Service-public – retraite de base d'un fonctionnaire", "https://www.service-public.gouv.fr/particuliers/vosdroits/F13300"],
+      ["Service-public – retraite additionnelle de la fonction publique (RAFP)", "https://www.service-public.gouv.fr/particuliers/vosdroits/F12387"],
       ["Service-public – pension de réversion de l'Assurance retraite", "https://www.service-public.gouv.fr/particuliers/vosdroits/F13104"],
       ["Agirc-Arrco – pension de réversion du conjoint", "https://www.agirc-arrco.fr/particuliers/ma-retraite/demander-ma-retraite/la-pension-de-reversion/"],
       ["Meilleurtaux – minimum contributif 2026", "https://placement.meilleurtaux.com/retraite/actualites/2025-decembre/retraite-2026-nouveaux-montants-minimum-contributif.html"],
@@ -2039,7 +2048,14 @@ export const FICHES = [
       ] },
       { titre: "L'impôt sur la fortune immobilière (IFI)", points: [
         "Il est dû si ton patrimoine immobilier net dépasse 1 300 000 € au 1er janvier. Le calcul commence alors à 800 000 €.",
+        "Barème : 0,5 % de 800 000 à 1 300 000 €, puis 0,7 % jusqu'à 2 570 000 €, 1 % jusqu'à 5 000 000 €, 1,25 % jusqu'à 10 000 000 € et 1,5 % au-delà. Exemple : 7 400 € par an pour 2 000 000 €. Entre 1 300 000 et 1 400 000 €, une décote réduit l'impôt.",
+        "Ta résidence principale compte pour 70 % de sa valeur. Les crédits immobiliers en cours se déduisent. En couple, l'impôt se calcule à deux.",
         "Livrets, actions et fonds en euros ne comptent pas. La part immobilière des SCPI et des unités de compte compte.",
+        "Si ton patrimoine dépasse le seuil, le site te l'indique et estime l'impôt. Il ne le retire pas de tes projections.",
+      ] },
+      { titre: "La contribution sur les hauts revenus", points: [
+        "Au-dessus de 250 000 € de revenus par an (500 000 € pour un couple marié ou pacsé), 3 % s'ajoutent à l'impôt, puis 4 % au-dessus de 500 000 € (1 000 000 € pour un couple).",
+        "Une contribution différentielle s'y ajoute si ton impôt total reste sous 20 % de tes revenus. Elle s'applique aux revenus de 2025 et de 2026.",
       ] },
       { titre: "Pour un chef d'entreprise", points: [
         "Salaire ou dividendes : le salaire coûte des cotisations mais ouvre des droits à la retraite et se déduit du bénéfice ; les dividendes sont taxés à l'impôt sur les sociétés (15 % jusqu'à 42 500 € de bénéfice, 25 % au-delà) puis à 31,4 %. Le bon dosage dépend de chaque situation.",
@@ -2072,6 +2088,7 @@ export const FICHES = [
     ],
     sources: [
       ["Service-public – IFI", "https://www.service-public.gouv.fr/particuliers/vosdroits/F138"],
+      ["Service-public – contributions sur les hauts revenus", "https://www.service-public.gouv.fr/particuliers/vosdroits/F31130"],
       ["Service-public – frais de garde d'enfant", "https://www.service-public.gouv.fr/particuliers/vosdroits/F8"],
       ["Service-public – frais réels", "https://www.service-public.gouv.fr/particuliers/vosdroits/F1989"],
       ["Actu-Juridique – la nouvelle taxe sur les holdings patrimoniales", "https://www.actu-juridique.fr/fiscalite/fiscal-finances/tout-comprendre-sur-la-nouvelle-taxe-sur-les-holdings-patrimoniales/"],

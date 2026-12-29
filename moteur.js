@@ -1,5 +1,6 @@
-import { PLAFONDS, ABATTEMENT_AV, DMTG, TAUX_LIVRETS, PRELEVEMENTS, enTaux, decomposerSalaire, foyerFiscal, revenuImposableSalaires, salaireImposable, impotBareme, economieDeduction, microEntreprise, remunerationSociete, optimiserRemuneration, plafondPERIndependant } from "./fiscal.js";
+import { PLAFONDS, ABATTEMENT_AV, DMTG, TAUX_LIVRETS, PRELEVEMENTS, enTaux, decomposerSalaire, foyerFiscal, revenuImposableSalaires, salaireImposable, impotBareme, economieDeduction, impotFortuneImmobiliere, contributionHautsRevenus, IFI, HAUTS_REVENUS, microEntreprise, remunerationSociete, optimiserRemuneration, plafondPERIndependant } from "./fiscal.js";
 import { tauxFiscalScpi } from "./alternatifs.js";
+import { assietteIFI } from "./locatif.js";
 
 import { achatResidence, effortApresAchat, objectifDepuisProjet } from "./achat.js";
 export * from "./achat.js"; // achat de la résidence principale, réexporté pour les autres modules
@@ -1276,6 +1277,12 @@ export function consignes(plan, profil, { alloc, lignes, reeq, achat, per, abond
     else if (per.actif) out.push({ niveau: "action", fiche: "per", texte: `${aUnPER ? "Verser" : `Ouvrir un PER${choixPerso(reco)} et verser`} ${eur(per.mensuel)} par mois, soit ${eur(per.annuel)} par an : environ ${eur(per.economie)} d'impôt en moins chaque année. Plafond de déduction${per.plafondEstime ? " estimé" : ""}${profil.couple && profil.marie ? " du foyer" : ""} : ${eur(per.plafond)} par an. C'est comme si l'État payait ${Math.round(per.tauxEffectif ?? per.tmi)} % de chaque versement${per.exact ? "" : " (estimation à ta tranche)"}.`, pourquoi: pourquoiPER(per, plan, profil) });
     else if (per.raison === "pas-de-flux-bourse") out.push({ niveau: "info", fiche: "per", texte: "PER intéressant pour ta tranche d'imposition, mais ce mois-ci l'épargne va d'abord à la sécurité et à l'apport : on commencera ensuite." });
   }
+
+  // Impôts des gros patrimoines et des hauts revenus : chiffrés ici, pas comptés dans les projections
+  const immobilier = assietteIFI(profil), ifi = France ? impotFortuneImmobiliere(immobilier) : 0;
+  if (ifi > 0) out.push({ niveau: "alerte", fiche: "optimisation-fiscale", texte: `Impôt sur la fortune immobilière (IFI) : ton patrimoine immobilier net imposable, environ ${eur(immobilier)}, dépasse ${eur(IFI.seuil)}. L'impôt serait d'environ ${eur(ifi)} par an, à déclarer au printemps avec tes revenus. Il n'est pas dans tes projections.${profil.foyer?.actif ? " En couple, l'impôt se calcule à deux : ajoute les biens de l'autre." : ""}` });
+  const commun = foyerFiscal(profil).commun, cehr = France ? contributionHautsRevenus(revenuImposableSalaires(profil), commun) : 0;
+  if (cehr > 0) out.push({ niveau: "info", fiche: "optimisation-fiscale", texte: `Contribution sur les hauts revenus : au-dessus de ${eur((commun ? HAUTS_REVENUS.couple : HAUTS_REVENUS.seul)[0][0])} de revenus par an, elle s'ajoute à l'impôt. Sur tes seuls salaires, environ ${eur(cehr)} par an. Une contribution différentielle peut s'y ajouter pour que ton impôt atteigne au moins ${enTaux(HAUTS_REVENUS.minimum)} de tes revenus. Elles ne sont pas dans tes projections.` });
 
   for (const l of lignes) if (!l.enveloppe) out.push({ niveau: "alerte", texte: `${plan.classes[l.classe].libelle} : ${eur(l.montant)} sans compte disponible. Ajoute un compte dans le plan.` });
   return out;

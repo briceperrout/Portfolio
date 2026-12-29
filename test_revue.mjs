@@ -6,13 +6,13 @@ import { readFileSync, readdirSync } from "node:fs";
 import { PLAN } from "./plan.js";
 import { ecartAgeFoyer, ventesFaites, analyser, comptesBloques, eur, mouvementsDuMois, normaliserFoyer, reequilibrage, achatResidence, repartirEnEnveloppes, tauxGains } from "./moteur.js";
 import { capitalNecessaire, evaluerRetraite, projeter, contexteRetraite, parametresRetraite, projeterCentral, impotsReequilibrage, libertePatrimoine } from "./projection.js";
-import { pensionAutomatique, planifierRetraits, estimerPension, pensionConjointNette } from "./pension.js";
+import { pensionAutomatique, planifierRetraits, estimerPension, pensionConjointNette, partsReversion, reversionCouple } from "./pension.js";
 import { entreeDepuisProfil, reserveAVTransmissible, simulerSuccession } from "./succession.js";
-import { FISCALITE, PFU, TAUX_LIVRETS, enTaux, decomposerSalaire, foyerFiscal, nombreEnfants, impotBareme, pensionsApresImpot, revenuImposablePension, salaireImposable, pensionImposable } from "./fiscal.js";
+import { FISCALITE, PFU, TAUX_LIVRETS, enTaux, decomposerSalaire, foyerFiscal, nombreEnfants, impotBareme, pensionsApresImpot, revenuImposablePension, salaireImposable, pensionImposable, impotFortuneImmobiliere, contributionHautsRevenus } from "./fiscal.js";
 import { CLE_SUPPRESSIONS, appliquerInstantane, daterSuivi, fusionTrois, fusionnerInstantanes, genererCode, lireDistant } from "./sync.js";
 import { FICHES } from "./fiches.js";
 import { PROFIL_VIDE, TYPES_EV, decrireCorrections, nouveauProfil, incoherencesProfil, lireMois, lireSuivi, validerProfil, vieillirProfil, validerPlan, mettreDeCoteIllisibles } from "./ui/commun.js";
-import { analyseLocatif, capitalRestantLogement, dureeCredit, plusValueImmo, projetLocatifDe, triAnnuel } from "./locatif.js";
+import { analyseLocatif, assietteIFI, capitalRestantLogement, dureeCredit, plusValueImmo, projetLocatifDe, triAnnuel } from "./locatif.js";
 import { mensualitesConsoAn } from "./credits.js";
 
 const profil = (o = {}) => {
@@ -825,4 +825,68 @@ test("profil de risque : un nouveau profil est Équilibré, un ancien sans choix
   const c = analyser(PLAN, { ...p, profilRisque: undefined }).consignes.find((x) => /profil de risque/i.test(x.texte));
   assert.match(c.texte, /Dynamique/); assert.equal(c.niveau, "action", "visible aussi en Débutant"); assert.equal(c.horsNiveau.min, "intermediaire");
   assert.equal(analyser(PLAN, { ...p, profilRisque: "equilibre" }).consignes.some((x) => /profil de risque/i.test(x.texte)), false);
+});
+
+// ---------------------------------------------------------------- impôt sur la fortune immobilière, hauts revenus, réversion
+test("IFI : barème, seuil et décote (exemple de service-public.gouv.fr : 1 350 000 € → 2 225 €)", () => {
+  assert.equal(impotFortuneImmobiliere(1300000), 0, "à 1 300 000 € pile : rien");
+  assert.equal(impotFortuneImmobiliere(1350000), 2225);
+  assert.equal(impotFortuneImmobiliere(1400000), 3200, "la décote s'arrête à 1 400 000 €");
+  assert.equal(impotFortuneImmobiliere(2000000), 7400);
+  assert.equal(impotFortuneImmobiliere(12000000), 2500 + 8890 + 24300 + 62500 + 30000);
+  assert.equal(impotFortuneImmobiliere(undefined), 0);
+});
+test("IFI : ta part du logement moins son crédit, 30 % de moins pour la résidence principale, plus tes SCPI", () => {
+  const bien = (logement, placements = {}) => assietteIFI(profil({ proprietaire: true, logement: { ...PROFIL_VIDE.logement, ...logement }, placements }));
+  assert.equal(bien({ usage: "rp", valeur: 2000000, creditRestant: 200000 }), 1200000);
+  assert.equal(bien({ usage: "secondaire", valeur: 2000000, part: 50, creditRestant: 100000 }, { scpi: 40000 }), 940000);
+  assert.equal(bien({ usage: "rp", valeur: 100000, creditRestant: 90000 }, { scpi: 50000 }), 50000, "un crédit ne se déduit pas au-delà de la valeur taxable de son bien");
+  assert.equal(assietteIFI(profil({ logement: { ...PROFIL_VIDE.logement, valeur: 3000000 } })), 0, "locataire : le logement ne compte pas");
+});
+test("IFI et hauts revenus : signalés, chiffrés, et annoncés comme absents des projections", () => {
+  const textes = (o) => analyser(PLAN, profil(o)).consignes.map((c) => c.texte);
+  const ifi = textes({ proprietaire: true, logement: { ...PROFIL_VIDE.logement, usage: "secondaire", valeur: 2000000 } }).filter((t) => /fortune immobilière/.test(t));
+  assert.equal(ifi.length, 1);
+  assert.match(ifi[0].replace(/[\u202f\u00a0]/g, " "), /2 000 000 €.*environ 7 400 € par an.*pas dans tes projections/);
+  assert.equal(textes({ proprietaire: true, logement: { ...PROFIL_VIDE.logement, valeur: 1500000 } }).filter((t) => /fortune immobilière/.test(t)).length, 0, "résidence principale à 1 500 000 € : sous le seuil après l'abattement");
+  assert.equal(textes({ salaireNetMensuel: 20000 }).filter((t) => /hauts revenus/.test(t)).length, 1);
+  assert.equal(textes({ salaireNetMensuel: 6000 }).filter((t) => /hauts revenus/.test(t)).length, 0);
+});
+test("contribution sur les hauts revenus : 3 % puis 4 %, seuils doublés pour un couple", () => {
+  assert.equal(contributionHautsRevenus(250000, false), 0);
+  assert.equal(contributionHautsRevenus(300000, false), 1500);
+  assert.equal(contributionHautsRevenus(300000, true), 0);
+  assert.equal(contributionHautsRevenus(1200000, true), 23000);
+});
+test("réversion : 54 % de la base sous plafond de ressources, 60 % de la complémentaire", () => {
+  const r = (o) => partsReversion({ base: 12000, complementaire: 5000, trimestres: 170, ressources: 10000, ...o });
+  assert.deepEqual(r({}), { base: 6480, complementaire: 3000, reduite: false });
+  const reduite = r({ ressources: 20000 });
+  proche(reduite.base, 5001.6, 0.01, "réduite pour ne pas dépasser le plafond"); assert.equal(reduite.reduite, true);
+  assert.deepEqual(r({ ressources: 30000 }), { base: 0, complementaire: 3000, reduite: true });
+  proche(r({ base: 3000 }).base, 4019.13, 0.01, "montant minimum avec 60 trimestres");
+  proche(r({ base: 3000, trimestres: 30 }).base, 2009.57, 0.01, "minimum au prorata sous 60 trimestres");
+  assert.deepEqual(r({ base: 0, complementaire: 0 }), { base: 0, complementaire: 0, reduite: false });
+});
+test("réversion : réservée aux époux, dans les deux sens, plus haute pour qui a la petite retraite", () => {
+  const couple = (o = {}) => profil({ age: 45, salaireNetMensuel: 4000, foyer: { actif: true, statut: "marie" }, conjoint: { ...PROFIL_VIDE.conjoint, age: 45, salaireNetMensuel: 1500 }, ...o });
+  const R = reversionCouple(PLAN, couple());
+  assert.deepEqual(R.cas.map((c) => c.defunt), ["toi", "conjoint"]);
+  const [siToi, siConjoint] = R.cas;
+  assert.ok(siToi.min > siConjoint.min && siToi.min > 0, "réversion plus forte quand la plus grosse retraite disparaît");
+  assert.equal(siToi.min, siToi.max, "base et complémentaire connues : un seul montant");
+  proche(siToi.retraite, pensionConjointNette(PLAN, couple(), 64), 1, "retraite du survivant : la même que dans l'onglet Retraite");
+  assert.equal(reversionCouple(PLAN, couple({ succession: { ...PROFIL_VIDE.succession, union: "pacs" } })), null, "PACS : aucun droit");
+  assert.equal(reversionCouple(PLAN, couple({ foyer: { actif: true, statut: "concubin" } })), null, "concubinage : aucun droit");
+  assert.equal(reversionCouple(PLAN, profil()), null, "personne seule");
+});
+test("réversion : déjà à la retraite, base et complémentaire ne sont pas connues, donc une fourchette", () => {
+  const p = profil({ age: 68, statutPro: "retraite", salaireNetMensuel: 1800, foyer: { actif: true, statut: "marie" }, conjoint: { ...PROFIL_VIDE.conjoint, age: 67, salaireNetMensuel: 900 } });
+  const siToi = reversionCouple(PLAN, p).cas[0];
+  assert.ok(siToi.min < siToi.max && siToi.max <= 1900 * 0.6 + 50, `${siToi.min} à ${siToi.max}`);
+});
+test("fiches : onglets cités sans numéro, pour prendre leur nom au niveau de lecture, et retraite publique comptée par défaut", () => {
+  const texte = JSON.stringify(FICHES);
+  assert.deepEqual(texte.match(/« ?\d\. [^»]*»/g) ?? [], []);
+  assert.doesNotMatch(texte, /compte 0 € de retraite publique|laisse à 0 € par défaut/);
 });

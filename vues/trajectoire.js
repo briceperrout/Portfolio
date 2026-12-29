@@ -791,7 +791,7 @@ function basculesDuPlan(r) {
     if (fin < C.length) ev.push({ y: fin, court: "Fin du crédit", texte: "Fin du crédit immobilier : la mensualité redevient de l'épargne." });
   }
   const yR = (r.retraite?.age ?? H.ageRetraite ?? 64) - C[0].age;
-  if (yR > 0 && yR < C.length) ev.push({ y: yR, court: "Retraite", texte: `Retraite : l'épargne s'arrête et tu te verses ${eur(r.retraite?.revenu ?? 0)} par mois (en euros d'aujourd'hui) pris sur tes placements. ${ecartAgeFoyer(plan, profilPourMoteur()) ? ` En couple, ce départ suit ${libelleAgeFoyer(plan)} : ${C[yR].age} ans.` : ""} Détail dans l'onglet « 4. Retraite ».` });
+  if (yR > 0 && yR < C.length) ev.push({ y: yR, court: "Retraite", texte: `Retraite : l'épargne s'arrête et tu te verses ${eur(r.retraite?.revenu ?? 0)} par mois (en euros d'aujourd'hui) pris sur tes placements. ${ecartAgeFoyer(plan, profilPourMoteur()) ? ` En couple, ce départ suit ${libelleAgeFoyer(plan)} : ${C[yR].age} ans.` : ""} Détail dans l'onglet Retraite.` });
   // Investissement locatif
   const iL = C.findIndex((p) => p.locatif);
   if (iL >= 0) ev.push({ y: iL, court: "Locatif", texte: {
