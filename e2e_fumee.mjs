@@ -1597,8 +1597,9 @@ try {
       }
       if (["retraite", "epargne-ideale", "suivi"].includes(p)) await controlerAxe(page, `${c} / ${p}`);
       if (p === "trajectoire") {
-        await page.evaluate(() => dispatchEvent(new Event("beforeprint")));
-        verifier(await page.evaluate(() => { const L = [...document.querySelectorAll("#vue-trajectoire details.methode")]; return L.length >= 1 && L.every((d) => d.open); }), c, "à l'impression, « Comment c'est calculé » est déplié");
+        // Déplié et lu dans le même geste, comme le fait le navigateur : un calcul qui finit entre les deux redessine la page
+        const m = await page.evaluate(() => { dispatchEvent(new Event("beforeprint")); const L = [...document.querySelectorAll("#vue-trajectoire details.methode")]; return `${L.filter((d) => d.open).length} sur ${L.length}`; });
+        verifier(/^([1-9]\d*) sur \1$/.test(m), c, `à l'impression, « Comment c'est calculé » est déplié (${m})`);
         await page.evaluate(() => dispatchEvent(new Event("afterprint")));
       }
     }
@@ -2064,6 +2065,18 @@ try {
     await page.evaluate(async () => { const m = await import(new URL("ui/proches.js", document.baseURI).href); m.choisirProfil({ col: "profils", id: "s" }); });
     await attendre(page, () => /Avec un PACS/.test(document.querySelector("#tm-reversion").innerText), null, { timeout: 5000 });
     verifier(/réservée aux couples mariés/.test(await texte()), c, `autre profil choisi : la page suit (« ${(await texte()).slice(0, 120)} »)`);
+    await ctx.close();
+  });
+
+  // « Dans ton plan, pour ce profil » : seulement si la fiche parle d'un compte ou a quelque chose à dire du profil
+  bloc("fiches : bloc du plan", async () => {
+    const c = "fiches : bloc du plan";
+    const { ctx, page } = await nouvellePage(browser, "debutant", c, { width: 375, height: 812 });
+    const lire = async (id) => { await page.goto(`${BASE}/#fiche-${id}`, { waitUntil: "load" }); await attendre(page, () => document.documentElement.dataset.demarre === "1"); await attendre(page, (x) => location.hash === `#fiche-${x}` && !!document.querySelector("#contenu-fiches article"), id); return (await page.textContent("#contenu-fiches article")).replace(/[\u202f\u00a0]/g, " "); }; // textContent : les parties repliées comptent aussi
+    for (const id of ["retraite-publique", "optimisation-fiscale", "independants"]) verifier(!/Ce placement n'apparaît pas/.test(await lire(id)), c, `${id} : ce n'est pas un placement`);
+    verifier(/Dans ton plan, pour ce profil/.test(await lire("scpi")), c, "un compte garde son bloc");
+    verifier(/Montant que j'indique »/.test(await lire("retraite-publique")) && /Ne pas la compter »/.test(await lire("retraite-publique")), c, "la fiche cite les deux réglages");
+    verifier(!/(Montant que j'indique|Ne pas la compter) »(?! \(niveau Intermédiaire\))/.test(await lire("retraite-publique")), c, "réglage absent au niveau Débutant : la fiche dit où il se trouve");
     await ctx.close();
   });
 

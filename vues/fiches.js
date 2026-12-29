@@ -118,6 +118,7 @@ function blocDansTonPlanCommun(f, res) {
     html += `<p class="small" style="margin:0">${i ? `Âge idéal pour un bien à ${eur(res.achat.prix)} : <b>${i.age} ans</b> (apport ${eur(i.apportRequis)}, prêt ${eur(i.pret)} sur ${i.duree} ans, ${eur(i.mensualite)} par mois).` : `Bien à ${eur(res.achat.prix)} : hors de portée avant la limite du plan.`}</p>`;
   }
   if (cons.length) html += `<ul class="consignes" style="margin-top:10px">${cons.map((c) => `<li><span class="niveau ${c.niveau}">${{ action: "À étudier", info: "Bon à savoir", alerte: "Attention" }[c.niveau]}</span><span>${texteLie(texteAuNiveau(c, niveauCourant()), f.id)}</span></li>`).join("")}</ul>`;
+  if (!html && !Object.values(plan.enveloppes).some((e) => ids.includes(e.fiche))) return ""; // fiche qui ne parle pas d'un compte : rien à dire
   return html || `<p class="small muted" style="margin:0">Ce placement n'apparaît pas dans la répartition actuelle du profil.</p>`;
 }
 
@@ -457,13 +458,14 @@ export function rendreFiches() {
   }
   const res = etat.resultat;
   const L = (t) => texteLie(t, f.id);
+  const duPlan = res && !f.guide && f.id !== "lexique" ? blocDansTonPlan(f, res) : "";
   const html = `<article class="fiche-detail">
     <a class="retour" href="#fiches">← Toutes les fiches</a>
     <h2 class="titre-fiche">${f.titre}</h2>
     <p class="accroche">${L(f.accroche)}</p>
     ${bandeauFrais(f)}
     ${f.guide || f.id === "lexique" ? "" : `<p class="small muted" style="margin:0">Dans ton plan : ${L(f.role)}</p>
-    <section class="panneau encart"><h3>Dans ton plan, pour ce profil</h3>${res ? blocDansTonPlan(f, res) : ""}</section>`}
+    ${duPlan ? `<section class="panneau encart"><h3>Dans ton plan, pour ce profil</h3>${duPlan}</section>` : ""}`}
     <section><h3>L'essentiel</h3><dl class="essentiel">${f.essentiel.map(([k, v]) => `<div><dt>${k}</dt><dd>${L(v)}</dd></div>`).join("")}</dl></section>
     ${f.sections.map((sec) => `<section><h3>${sec.titre}</h3>${sec.special === "entreprises" ? blocEntreprises() : sec.special === "top3" ? blocTop3(f) : sec.special === "primes" ? blocPrimes() : sec.special === "simulateurFrais" ? blocSimulateurFrais() : ""}${sec.points ? `<${sec.ordonne ? "ol" : "ul"} class="points">${sec.points.map((p) => `<li>${L(p)}</li>`).join("")}</${sec.ordonne ? "ol" : "ul"}>` : ""}${sec.tableau ? `<div class="table-wrap"><table class="tableau-fiche"><thead><tr>${sec.tableau.entetes.map((h) => `<th>${echapper(h)}</th>`).join("")}</tr></thead><tbody>${sec.tableau.lignes.map((l) => `<tr>${l.map((c, i) => `<td${i === 0 ? ' class="fort"' : ""}>${L(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : ""}</section>`).join("")}
     ${f.etapes?.length ? `<section><h3>Étapes</h3><ol class="points">${f.etapes.map((p) => `<li>${L(p)}</li>`).join("")}</ol></section>` : ""}

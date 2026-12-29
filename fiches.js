@@ -124,7 +124,7 @@ export const FICHES = [
     id: "retraite-publique",
     titre: "Retraite publique : comment ça marche",
     accroche: "À quel âge, avec combien de trimestres, et combien on touche. Et si on arrête de travailler à 50 ans ?",
-    role: "Ta retraite publique est estimée d'après ton salaire et ta carrière, puis complétée par tes placements. L'onglet « Retraite » montre le détail et permet de corriger le montant.",
+    role: "Ta retraite publique est estimée d'après ton salaire et ta carrière, puis complétée par tes placements. L'onglet « Retraite » dit si cela suffit. Le montant se corrige à partir du niveau Intermédiaire.",
     essentiel: [
       ["Âge légal", "64 ans pour les personnes nées à partir de 1969. Pour les nés de 1964 à 1968, la réforme est suspendue : de 62 ans et 9 mois à 63 ans et 9 mois selon l'année"],
       ["Taux plein", "172 trimestres (43 ans) pour les nés à partir de 1966. Sinon, une décote, sauf à partir de 67 ans (taux plein automatique)"],
@@ -175,7 +175,7 @@ export const FICHES = [
         "Ta pension se calcule sur ton dernier traitement brut, touché pendant au moins 6 mois. Avec tous tes trimestres, elle vaut 75 % de ce traitement ; sinon, elle est réduite en proportion. Les primes n'entrent pas dans ce calcul.",
         "Il te manque des trimestres ? La décote est de 1,25 % par trimestre manquant, sur 20 trimestres au plus. Elle disparaît à 67 ans, sauf métiers à départ anticipé, où l'âge est plus bas.",
         "Tes primes alimentent la retraite additionnelle (RAFP) : 5 % de cotisation pour toi et 5 % pour ton employeur, sur des primes retenues jusqu'à 20 % de ton traitement. Avec moins de 5 125 points, elle est versée en une seule fois.",
-        "Le site n'estime pas cette pension. Relève le montant sur le simulateur d'info-retraite.fr, puis choisis « Montant que j'indique » dans l'onglet Retraite.",
+        "Le site n'estime pas cette pension. Relève le montant sur le simulateur d'info-retraite.fr, puis choisis « Montant que j'indique » (niveau Intermédiaire) dans l'onglet Retraite.",
       ] },
       { titre: "La réforme et sa suspension (âge légal selon l'année de naissance)", tableau: {
         entetes: ["Né(e) en", "Âge légal", "Trimestres pour le taux plein"],
@@ -193,7 +193,7 @@ export const FICHES = [
       { titre: "Dans le site", points: [
         "L'onglet « Retraite » estime ta retraite publique à partir de ton salaire, de ton profil de carrière, de l'âge de ton premier emploi et de l'âge où tu arrêtes.",
         "Tu peux ensuite la compter dans le plan, à partir de l'âge où tu la demandes : tes placements paient tout avant, puis complètent.",
-        "Elle est comptée par défaut, d'après cette estimation. Les règles peuvent changer d'ici 30 ou 40 ans : pour un calcul prudent, choisis « Ne pas la compter ».",
+        "Elle est comptée par défaut, d'après cette estimation. Les règles peuvent changer d'ici 30 ou 40 ans : pour un calcul prudent, choisis « Ne pas la compter » (niveau Intermédiaire).",
       ] },
     ],
     etapes: [
