@@ -68,7 +68,8 @@ export function entrerProfil(brut, { base = PROFIL_VIDE, version } = {}) {
 export function signalerCorrections(corrections) {
   const b = $("#bandeau-corrections");
   if (!b) return;
-  const lignes = decrireCorrections(corrections);
+  const libelleDe = (chemin) => document.querySelector(`[data-p="${CSS.escape(chemin)}"]`)?.closest(".champ")?.querySelector("label")?.textContent.replace(/(?<!\s)\?\s*$/, "") ?? "";
+  const lignes = decrireCorrections(corrections, libelleDe);
   b.hidden = lignes.length === 0;
   if (!lignes.length) { b.replaceChildren(); return; }
   const n = lignes.length, s = n > 1 ? "s" : "";
@@ -1326,8 +1327,8 @@ export function majBandeauScenario() {
   b.hidden = !(partage || sim);
   if (!b.hidden) {
     $("#bandeau-texte").textContent = partage
-      ? `Scénario partagé : tu peux le modifier et le simuler, rien n'est enregistré dans tes profils.${sim ? " Une simulation What-If est en cours." : ""}`
-      : "Simulation What-If en cours : rien n'est enregistré tant que tu ne gardes pas ces valeurs.";
+      ? `Scénario partagé : tu peux le modifier et le simuler, rien n'est enregistré dans tes profils.${sim ? " Une simulation est en cours." : ""}`
+      : "Simulation en cours : rien n'est enregistré tant que tu ne gardes pas ces valeurs.";
     $("#bandeau-annuler").hidden = !sim;
     $("#bandeau-garder").hidden = !(sim && !partage);
     $("#bandeau-retour").hidden = !partage;

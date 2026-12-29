@@ -11,7 +11,7 @@ import { entreeDepuisProfil, reserveAVTransmissible, simulerSuccession } from ".
 import { FISCALITE, PFU, TAUX_LIVRETS, enTaux, decomposerSalaire, foyerFiscal, nombreEnfants, impotBareme, pensionsApresImpot, revenuImposablePension, salaireImposable, pensionImposable } from "./fiscal.js";
 import { CLE_SUPPRESSIONS, appliquerInstantane, daterSuivi, fusionTrois, fusionnerInstantanes, genererCode, lireDistant } from "./sync.js";
 import { FICHES } from "./fiches.js";
-import { PROFIL_VIDE, TYPES_EV, incoherencesProfil, lireMois, lireSuivi, validerProfil, vieillirProfil, validerPlan, mettreDeCoteIllisibles } from "./ui/commun.js";
+import { PROFIL_VIDE, TYPES_EV, decrireCorrections, nouveauProfil, incoherencesProfil, lireMois, lireSuivi, validerProfil, vieillirProfil, validerPlan, mettreDeCoteIllisibles } from "./ui/commun.js";
 import { analyseLocatif, capitalRestantLogement, dureeCredit, plusValueImmo, projetLocatifDe, triAnnuel } from "./locatif.js";
 import { mensualitesConsoAn } from "./credits.js";
 
@@ -793,4 +793,36 @@ test("dates : aucune année écrite à la main là où la donnée la porte déj�
   assert.doesNotMatch(lireFichier("lexique.js"), /octobre 2026|18,6 %/);
   assert.doesNotMatch(lireFichier("evolution-fiscale.js"), /pas encore promulgué/);
   assert.doesNotMatch(lireFichier("index.html"), /min="2026"/);
+});
+
+// ---------------------------------------------------------------- textes : tutoiement, mots compréhensibles, profil de risque
+test("textes : l'appli tutoie partout, « vous » ne désigne que le couple", () => {
+  const fautes = [];
+  for (const f of ["index.html", "app.js", "alertes.js", "credits.js", "calendrier.js", "recap.js", "locatif.js", "achat.js", "moteur.js", "ui/commun.js", "vues/profil.js", "vues/suivi.js", "vues/retraite.js", "vues/trajectoire.js", "vues/accueil.js", "vues/mon-plan.js", "vues/fiches.js"])
+    for (const l of lireFichier(f).split("\n")) {
+      if (/^\s*(\/\/|\*|\/\*)/.test(l)) continue;
+      for (const m of l.matchAll(/\b(?:renseignez|vérifiez|saisissez|indiquez|choisissez|cliquez|entrez|ajoutez|si vous|votre)\b.{0,30}/gi)) if (!/^si vous (deux|êtes en couple)/i.test(m[0])) fautes.push(`${f} : ${m[0]}`);
+    }
+  assert.deepEqual(fautes, []);
+});
+test("textes : ni « What-If », ni nom de fichier, ni chemin technique à l'écran", () => {
+  for (const f of ["app.js", "ui/proches.js", "assistant.js"]) for (const l of lireFichier(f).split("\n")) if (!/^\s*(\/\/|\*|\/\*)/.test(l)) assert.doesNotMatch(l.replace(/\/\/ .*$/, "").replace(/console\.\w+\([^)]*\)/g, ""), /What-If/, f);
+  assert.doesNotMatch(lireFichier("vues/mon-plan.js"), /fichier plan\.js/);
+  const libelles = { "placements.pea": "PEA", "projetRP.prix": "Prix du bien", "logement.creditRestant": "Crédit restant à rembourser (ta part)", age: "Âge" };
+  const lignes = decrireCorrections([
+    { chemin: "placements.pea", avant: "abc", apres: 0, raison: "type" }, { chemin: "projetRP.prix", avant: -5, apres: 0, raison: "borne" },
+    { chemin: "logement.creditRestant", avant: -1, apres: 0, raison: "borne" }, { chemin: "credits[1].taux", avant: 99, apres: 30, raison: "borne" },
+    { chemin: "comptesEtrangers[0].champInconnu", avant: 1, apres: undefined, raison: "type" }, { chemin: "age", avant: 500, apres: 120, raison: "borne" }, { chemin: "retraite", avant: 42, apres: {}, raison: "structure" }, { chemin: "", avant: undefined, apres: undefined, raison: "structure" },
+  ], (c) => libelles[c]).map((l) => l.texte.replace(/\s/g, " "));
+  assert.deepEqual(lignes.map((t) => t.split(" : ")[0]), ["Placements, PEA", "Projet d'achat, prix du bien", "Logement, crédit restant à rembourser", "Crédit 2, taux", "Compte à l'étranger 1", "Âge", "Retraite", "Profil"]);
+  assert.match(lignes[6], /^Retraite : 42 → valeurs par défaut \(format invalide\)$/);
+});
+test("profil de risque : un nouveau profil est Équilibré, un ancien sans choix garde son calcul et le dit", () => {
+  assert.equal(nouveauProfil().profilRisque, "equilibre");
+  assert.equal(PROFIL_VIDE.profilRisque, undefined, "le profil vide complète les anciens profils : il ne doit rien choisir à leur place");
+  const p = profil({ epargneMensuelle: 500, placements: { livretA: 20000 } });
+  assert.equal(PLAN.profilsRisque.defaut, "dynamique", "les calculs existants ne bougent pas");
+  const c = analyser(PLAN, { ...p, profilRisque: undefined }).consignes.find((x) => /profil de risque/i.test(x.texte));
+  assert.match(c.texte, /Dynamique/); assert.equal(c.niveau, "action", "visible aussi en Débutant"); assert.equal(c.horsNiveau.min, "intermediaire");
+  assert.equal(analyser(PLAN, { ...p, profilRisque: "equilibre" }).consignes.some((x) => /profil de risque/i.test(x.texte)), false);
 });

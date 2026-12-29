@@ -311,7 +311,7 @@ export function monterMonPlan() {
 
   $("#zone-defaut").addEventListener("click", (e) => {
     if (e.target.id === "btn-defaut") {
-      $("#zone-defaut").innerHTML = `<span class="small">Remplacer tous les réglages par ceux du fichier plan.js ?</span>
+      $("#zone-defaut").innerHTML = `<span class="small">Remplacer tous les réglages par ceux d'origine ?</span>
         <button type="button" id="defaut-oui">Oui, remplacer</button> <button type="button" class="lien" id="defaut-non">Non</button>`;
     } else if (e.target.id === "defaut-oui") {
       etat.brouillon = clone(PLAN); zoneDefautInitiale(); rendreMonPlan(); apresChangementPlan();

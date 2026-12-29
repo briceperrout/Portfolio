@@ -252,7 +252,7 @@ export const DEPART_DEFAUT = { pays: "", destination: "ue", valeurTitres: null, 
 export const PTZ_DEFAUT = { actif: false, zone: "B1", tranche: 2, typeOperation: "collectifNeuf", personnes: null, travauxPctCout: 0 };
 export const SUCCESSION_DEFAUT = { union: "mariage", regime: "communaute_legale", optionConjoint: "auto", donationDernierVivant: false, enfantsNonCommuns: 0, testament: false, enfantMineurAuFoyer: false, biensPropres: 0, patrimoineConjointPropre: 0, clauseAV: "conjoint_puis_enfants", quotiteAssuranceEmprunteur: 100, donationAnterieure: { annee: null, montantParEnfant: 0 }, projetDonation: { valeur: 0, croissance: 3, annees: 15 } };
 export const PROFIL_EXEMPLE = {
-  age: 32, salaireNetMensuel: 3200, epargneMensuelle: 1000, depensesMensuelles: 2200, tmi: "30",
+  age: 32, salaireNetMensuel: 3200, epargneMensuelle: 1000, depensesMensuelles: 2200, tmi: "30", profilRisque: "dynamique",
   pays: "FR", statutPro: "stable", eligibleLEP: false, creditsMensuels: 0, credits: [],
   comptesEtrangers: [], tauxChange: {}, scpiDetail: { partEtrangere: 0, impotEtranger: 0, delaiJouissanceMois: null },
   futur: { actif: false, age: 40, capital: null, salaire: null, epargne: null },
@@ -624,14 +624,38 @@ function texteValeur(v, montant) {
   if (typeof v === "boolean") return v ? "oui" : "non";
   if (typeof v === "number") return montant ? `${v.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} €` : v.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
   if (typeof v === "string") return `« ${v.length > 40 ? `${v.slice(0, 40)}…` : v} »`;
-  return Array.isArray(v) ? "liste" : "objet";
+  return Array.isArray(v) ? "liste" : "valeurs par défaut";
 }
-/** Corrections de validerProfil → [{ chemin, texte }] en français, pour l'affichage (texte brut, à poser en textContent). */
-export function decrireCorrections(corrections) {
+// Nom d'une rubrique du profil, puis d'un champ de liste : le détail des corrections ne montre jamais un nom technique
+const RUBRIQUES = Object.freeze({
+  age: "Âge", salaireNetMensuel: "Salaire", epargneMensuelle: "Épargne", depensesMensuelles: "Dépenses", creditsMensuels: "Mensualités de crédits", loyerMensuel: "Loyer payé", salaireDans10Ans: "Salaire dans 10 ans",
+  plafondPER: "Plafond PER", impotGainsPays: "Impôt sur les gains", enfants: "Enfants à charge", nombreEnfants: "Enfants en tout", avPartEuros: "Part en fonds en euros", tmi: "Tranche d'imposition", statutPro: "Situation professionnelle",
+  pays: "Résidence fiscale", profilRisque: "Profil de risque", carriere: "Carrière", rythmeReequilibrage: "Rythme de rééquilibrage", eligibleLEP: "Droit au LEP", proprietaire: "Propriétaire", refusPER: "PER", parentIsole: "Parent isolé",
+  placements: "Placements", lignesBourse: "Lignes de bourse", prixETF: "Prix des ETF", verses: "Totaux versés", ventesGroupees: "Ventes groupées", frais: "Frais", tauxChange: "Taux de change", credits: "Crédit", evenements: "Événement",
+  comptesEtrangers: "Compte à l'étranger", scpiDetail: "SCPI", futur: "Situation future", pea: "PEA", assuranceVie: "Assurance-vie", projetRP: "Projet d'achat", projetLocatif: "Projet locatif", logement: "Logement", abondement: "Abondement",
+  independant: "Activité indépendante", foyer: "Foyer", conjoint: "Conjoint", retraite: "Retraite", succession: "Succession", simulationDepart: "Départ à l'étranger",
+});
+const CHAMPS_DE_LISTE = Object.freeze({ taux: "taux", finCredit: "date de fin", mensualite: "mensualité", assuranceMensuelle: "assurance", capitalRestant: "capital restant", libelle: "nom", type: "type", age: "âge", montant: "montant", annees: "durée", devise: "devise", solde: "solde" });
+/** « projetRP.prix » → « Projet d'achat, prix du bien ». `libelle` : intitulé du champ à l'écran, s'il est connu. */
+function nomChemin(chemin, libelle) {
+  const [tete, ...suite] = String(chemin ?? "").match(/[^.[\]]+/g) ?? [];
+  const rubrique = RUBRIQUES[tete] ?? "Profil";
+  if (!suite.length) return rubrique;
+  const rang = /^\d+$/.test(suite[0]) ? ` ${Number(suite[0]) + 1}` : "";
+  const champ = String(libelle || CHAMPS_DE_LISTE[suite[suite.length - 1]] || "").replace(/\s*\(.*$/, "").trim();
+  const nom = /^\p{Lu}\p{Lu}/u.test(champ) ? champ : champ.charAt(0).toLowerCase() + champ.slice(1);
+  return `${rubrique}${rang}${nom ? `, ${nom}` : ""}`;
+}
+/** Un profil tout neuf. Le profil de risque est écrit ici, pas dans PROFIL_VIDE : celui-ci complète aussi les anciens profils,
+ *  dont le calcul ne doit pas changer sans qu'on le dise. */
+export const nouveauProfil = () => ({ ...clone(PROFIL_VIDE), profilRisque: "equilibre" });
+/** Corrections de validerProfil → [{ chemin, texte }] en français, pour l'affichage (texte brut, à poser en textContent).
+ *  `libelleDe(chemin)` : intitulé du champ à l'écran. */
+export function decrireCorrections(corrections, libelleDe = (/** @type {string} */ _) => "") {
   return (Array.isArray(corrections) ? corrections : []).map((c) => {
     const m = estMontant(noeudDuChemin(c?.chemin ?? ""));
     const chemin = c?.chemin || "profil";
-    return { chemin, texte: `${chemin} : ${texteValeur(c?.avant, m)} → ${texteValeur(c?.apres, m)} (${RAISONS_CORRECTION[c?.raison] ?? "corrigé"})` };
+    return { chemin, texte: `${nomChemin(c?.chemin, libelleDe(chemin))} : ${texteValeur(c?.avant, m)} → ${texteValeur(c?.apres, m)} (${RAISONS_CORRECTION[c?.raison] ?? "corrigé"})` };
   });
 }
 

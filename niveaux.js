@@ -164,7 +164,7 @@ const REGLES = [
   { libelle: "Mensualités de crédits en cours", niveauRequis: I, actif: (p, d) => nombre(p.creditsMensuels) > nombre(d.creditsMensuels) },
   { libelle: "Abondement de l'employeur actif", niveauRequis: I, actif: (p, d) => !!p.abondement?.actif && !d.abondement?.actif },
   { libelle: "Événements de vie prévus", niveauRequis: I, actif: (p, d) => Array.isArray(p.evenements) && p.evenements.length > (Array.isArray(d.evenements) ? d.evenements.length : 0) },
-  { libelle: "Profil de risque choisi à la main", niveauRequis: I, actif: (p, d) => !vide(p.profilRisque) && p.profilRisque !== d.profilRisque },
+  { libelle: "Profil de risque choisi à la main", niveauRequis: I, actif: (p, d) => !vide(p.profilRisque) && p.profilRisque !== (d.profilRisque ?? "equilibre") },
   { libelle: "Tranche d'imposition saisie à la main", niveauRequis: I, actif: (p, d) => !vide(p.tmi) && !egal(String(p.tmi), String(d.tmi ?? "")) },
   { libelle: "Retraite publique saisie à la main", niveauRequis: I, actif: (p, d) => !vide(p.retraite?.modePension) && p.retraite.modePension !== "auto" && p.retraite.modePension !== d.retraite?.modePension },
   { libelle: "Comptes à l'étranger renseignés", niveauRequis: A, actif: (p, d) => Array.isArray(p.comptesEtrangers) && p.comptesEtrangers.length > (Array.isArray(d.comptesEtrangers) ? d.comptesEtrangers.length : 0) },

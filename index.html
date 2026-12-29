@@ -888,7 +888,7 @@ details.methode { margin-top: 10px; }
   header.top.ouvert .tiroir { display: flex; gap: 12px; position: fixed; inset: auto 0 calc(61px + env(safe-area-inset-bottom)) 0; z-index: 44; max-height: calc(100vh - 120px); overflow-y: auto; background: var(--surface); border-radius: 16px 16px 0 0; border-top: 1px solid var(--line); padding: 16px 20px; }
   header.top.ouvert::before { content: ""; position: fixed; inset: 0; z-index: 43; background: rgba(0, 0, 0, 0.4); }
   html.tiroir-ouvert { overflow: hidden; }
-  button.principal, a.bouton { min-height: 44px; } a.bouton { display: inline-flex; align-items: center; gap: 0.35em; box-sizing: border-box; max-width: 100%; white-space: normal; }
+  button.principal, a.bouton { min-height: 44px; } a.bouton { padding-block: 11px; box-sizing: border-box; max-width: 100%; white-space: normal; }
   .tiroir-titre { display: block; margin: 0; font: 700 var(--t-xl)/1.2 var(--font-display); }
   header.top nav.onglets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; border: 0; overflow: visible; -webkit-mask-image: none; mask-image: none; }
   nav.onglets a { min-height: 48px; display: flex; align-items: center; padding: 0 12px; margin: 0; border: 1px solid var(--line); border-radius: var(--r); color: var(--fg); white-space: normal; }
@@ -1348,7 +1348,7 @@ details.methode { margin-top: 10px; }
       </div>
       <div class="panneau suite">
         <span data-min="intermediaire">Capital total <b class="num" id="total-capital-bas">0 €</b></span>
-        <a class="bouton principal" href="#reequilibrage">Étape 2 : <span data-lib-suite="reequilibrage">voir mon rééquilibrage</span> →</a>
+        <a class="bouton principal" href="#reequilibrage">Étape 2 : <span data-lib-suite="reequilibrage">voir mon rééquilibrage</span>&nbsp;→</a>
       </div>
       <div class="panneau" id="bloc-donnees"><details class="pli pli-tel" data-pli="p-donnees" open>
         <summary><h2 id="titre-p-donnees">Tes données</h2><span class="pli-cle" id="cle-p-donnees"></span></summary>
@@ -1398,7 +1398,7 @@ details.methode { margin-top: 10px; }
         <legend>Situation familiale</legend>
         <p class="note tm-rappel" id="tm-rappel" style="margin:0"></p>
         <div class="champs">
-            <div class="champ" id="tm-ch-union" data-min="intermediaire"><label for="tm-union">Votre union</label><select id="tm-union" data-p="succession.union"><option value="mariage">Mariage</option><option value="pacs">PACS</option></select></div>
+            <div class="champ" id="tm-ch-union" data-min="intermediaire"><label for="tm-union">Type d'union</label><select id="tm-union" data-p="succession.union"><option value="mariage">Mariage</option><option value="pacs">PACS</option></select></div>
             <div class="champ" id="tm-ch-regime" data-min="intermediaire"><label for="tm-regime">Régime matrimonial</label><select id="tm-regime" data-p="succession.regime"><option value="communaute_legale">Communauté réduite aux acquêts (par défaut)</option><option value="separation">Séparation de biens</option><option value="communaute_universelle">Communauté universelle</option></select></div>
             <label class="coche" id="tm-ch-testament" data-min="intermediaire"><input type="checkbox" data-p="succession.testament"> Un testament lègue la quotité disponible à mon partenaire</label>
             <label class="coche" id="tm-ch-mineur" data-min="intermediaire"><input type="checkbox" data-p="succession.enfantMineurAuFoyer"> Un enfant mineur vit au foyer (abattement de 20 % sur la résidence principale)</label>

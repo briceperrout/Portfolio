@@ -1,0 +1,399 @@
+// Projection : scénario central, décumulation, inflation, corrélations, frais, mémoires de calcul.
+// Sans dépendance ni réseau : `node test_projection.mjs`.
+
+import { PLAN } from "./plan.js";
+import { planifierRetraits, impotsAuDeces, STRATEGIES_DECUMULATION } from "./pension.js";
+import { impotBaremeIndexe } from "./fiscal.js";
+import { HISTORIQUE } from "./historique.js";
+import { eur, capitalDe, allocationCible, analyser } from "./moteur.js";
+import { optionFiscale } from "./evolution-fiscale.js";
+import { genererRecapHTML } from "./recap.js";
+import { PROFIL_EXEMPLE } from "./ui/commun.js";
+import { BITCOIN_DEBUT, comparerFrais, FRAIS_CHARGE, FRAIS_OPTIMISE, RENDEMENT_BRUT_FRAIS, projeter, projeterCentral, libertePatrimoine, moisPrecaution, capitalNecessaire, generateur, fenetresHistoriques, backtesterHistorique, MATRICES_CORRELATION, REGIMES, cholesky, etalonnerRegimes, preparerCorrelations, rendementsCorreles, SCENARIO_INFLATION, scenarioInflation } from "./projection.js";
+import { verifier, egal, bilan, resultats } from "./outils/verifier.mjs";
+
+// ---------------------------------------------------------------- projection.js : comparerFrais (simulateur « Impact des frais »)
+{
+  const arrondi = (x) => Math.round(x);
+  // Cas de référence de la fiche « Les frais » : 100 € par mois pendant 30 ans, 6 % brut, sans capital de départ
+  const ref = comparerFrais({ capital: 0, mensuel: 100, annees: 30, fraisCharge: 2, fraisOptimise: 0 });
+  egal(arrondi(ref.capitalOptimise), 100452, "frais : 0 % de frais, 100 €/mois, 30 ans (fiche : 100 500 €)");
+  egal(arrondi(ref.capitalCharge), 69405, "frais : 2 % de frais, 100 €/mois, 30 ans (fiche : 69 400 €)");
+  egal(arrondi(ref.ecart), 31047, "frais : écart 0 % / 2 % (fiche : 31 100 €)");
+  egal(ref.verse, 36000, "frais : total versé");
+  // Valeurs par défaut du simulateur : 2,0 % contre 0,2 %
+  egal([FRAIS_CHARGE, FRAIS_OPTIMISE, RENDEMENT_BRUT_FRAIS], [2, 0.2, 6], "frais : constantes du simulateur");
+  const d = comparerFrais({ capital: 40000, mensuel: 700, annees: 30, depensesMensuelles: 2300 });
+  verifier(d.capitalOptimise > d.capitalCharge && d.ecart > 0, "frais : l'enveloppe optimisée finit au-dessus du contrat chargé");
+  verifier(Math.abs(d.ecart - (d.capitalOptimise - d.capitalCharge)) < 1e-6, "frais : écart = différence des capitaux finaux");
+  egal(arrondi(d.capitalOptimise), 903794, "frais : capital optimisé (40 000 € + 700 €/mois, 30 ans)");
+  egal(arrondi(d.capitalCharge), 618375, "frais : capital chargé (40 000 € + 700 €/mois, 30 ans)");
+  egal(Math.round(d.anneesDepenses * 10) / 10, 10.3, "frais : années de dépenses équivalentes à l'écart");
+  egal(arrondi(d.renteMensuelle4pct), 951, "frais : rente mensuelle perdue (règle des 4 %)");
+  egal([d.charge.length, d.optimise.length, d.charge[0], d.optimise[0]], [31, 31, 40000, 40000], "frais : séries annuelles de 0 à N, départ = capital");
+  // Cas limites
+  egal(comparerFrais({ capital: 5000, mensuel: 100, annees: 10, fraisCharge: 1, fraisOptimise: 1 }).ecart, 0, "frais : mêmes frais, aucun écart");
+  const zero = comparerFrais({ capital: 0, mensuel: 0, annees: 20 });
+  egal([zero.ecart, zero.ecartPct, zero.capitalOptimise], [0, 0, 0], "frais : rien placé, rien perdu");
+  egal(comparerFrais({ capital: 1000, mensuel: 0, annees: 5 }).anneesDepenses, null, "frais : sans dépenses connues, pas d'équivalent en années");
+  const borne = comparerFrais({ capital: -500, mensuel: -10, annees: 999 });
+  egal([borne.annees, borne.verse], [60, 0], "frais : entrées négatives ramenées à 0, horizon plafonné à 60 ans");
+  egal(comparerFrais({ capital: 1000, mensuel: 0, annees: 0 }).annees, 1, "frais : horizon minimal d'un an");
+}
+
+// ---------------------------------------------------------------- projection.js : scénario central seul (niveau Débutant)
+{
+  const profils = [
+    { age: 35, salaireNet: 3000, epargneMensuelle: 500, depensesMensuelles: 2000, placements: { livretA: 10000, pea: 20000 } },
+    { age: 30, salaireNet: 2500, epargneMensuelle: 300, depensesMensuelles: 1800, placements: { livretA: 5000 }, projetRP: { actif: true, prix: 250000 } },
+    { age: 55, salaireNet: 4000, epargneMensuelle: 800, depensesMensuelles: 2500, placements: { livretA: 20000, pea: 100000, assuranceVie: 80000 } },
+  ];
+  for (const p of profils) for (const inclureAchat of [true, false]) {
+    const complet = projeter(PLAN, p, { inclureAchat }), central = projeterCentral(PLAN, p, { inclureAchat });
+    const nom = `central ${p.age} ans, achat ${inclureAchat}`;
+    egal(central.central, complet.central, `${nom} : même scénario central avec ou sans tirages`);
+    egal(central.achat, complet.achat, `${nom} : même achat`);
+    egal([central.retraite?.age, central.retraite?.revenu, central.retraite?.pension, central.retraite?.agePension], [complet.retraite?.age, complet.retraite?.revenu, complet.retraite?.pension, complet.retraite?.agePension], `${nom} : mêmes hypothèses de retraite`);
+    verifier(central.eventail === null && central.simulations === 0 && central.retraite?.probaDure === null, `${nom} : aucun tirage au hasard`);
+    const L1 = libertePatrimoine(complet, PLAN.hypotheses), L2 = libertePatrimoine(central, PLAN.hypotheses);
+    egal(L2, L1, `${nom} : liberté financière identique`);
+  }
+  // Verdict Débutant : projection allégée, mêmes tirages donc même probabilité que la projection complète
+  for (const p of profils) {
+    const complet = projeter(PLAN, p, {}), legere = projeter(PLAN, p, { legere: true });
+    const nom = `légère ${p.age} ans`;
+    egal(legere.retraite?.probaDure, complet.retraite?.probaDure, `${nom} : même probabilité que la projection complète`);
+    egal(legere.central, complet.central, `${nom} : même scénario central`);
+    verifier(legere.eventail === null && legere.retraite?.revenuPreserve === null, `${nom} : ni éventail ni recherche de revenus`);
+    // Capital nécessaire : celui qu'il faut au départ pour que le scénario central dure ; plus le revenu est élevé, plus il monte
+    const cap = capitalNecessaire(PLAN, p), plus = capitalNecessaire(PLAN, { ...p, retraite: { revenu: 6000 } });
+    verifier(cap === null || (cap.capital > 0 && plus && plus.capital >= cap.capital), `${nom} : capital nécessaire croissant avec le revenu`);
+  }
+  // Liberté financière : capital de 25 fois les besoins annuels
+  const r = projeterCentral(PLAN, profils[0]), L = libertePatrimoine(r, PLAN.hypotheses);
+  egal(L.objectif, Math.max(0, r.retraite.revenu - Math.max(0, r.retraite.pension)) * 12 * 25, "liberté : objectif = 25 × besoins annuels");
+  verifier(L.fire === null || L.fire.v >= L.objectif - 1e-6, "liberté : le capital trouvé atteint l'objectif");
+  egal(libertePatrimoine({ central: [], retraite: null }, PLAN.hypotheses), null, "liberté : sans retraite, pas de calcul");
+  egal([moisPrecaution({ livretA: 6000, ldds: 3000, pea: 50000 }, 1500), moisPrecaution({ livretA: 6000 }, 0), moisPrecaution({}, 2000)], [6, null, 0], "précaution : livrets ÷ dépenses (PEA exclu)");
+}
+
+// ---------------------------------------------------------------- décumulation : ordre de retrait optimal
+{
+  const REG = () => ({ livrets: { valeur: 50000 }, av: { apres70: { valeur: 0, primes: 0 }, avant70: { valeur: 100000, primes: 60000 }, ancien8: true }, pea: { valeur: 80000, versements: 50000, ancien5: true }, cto: { valeur: 40000, base: 30000 }, per: { valeur: 60000, versementsDeduits: 50000 }, autres: [] });
+  const CTX = { parts: 1, partsBase: 1, indexation: 1, couple: false, revenuImposableAutre: 18000, anneesRestantesPER: 20, reserveLivrets: 10000, garderOr: false };
+  egal(STRATEGIES_DECUMULATION, ["transmettre", "consommer", "prorata"], "décumulation : stratégies");
+  for (const strat of STRATEGIES_DECUMULATION) {
+    const reg = REG(), avant = JSON.stringify(reg);
+    const p = planifierRetraits(reg, 30000, CTX, strat);
+    verifier(Math.abs(p.brut - p.impots - (p.net + p.surplus)) < 1e-6, `décumulation ${strat} : brut − impôts = net + surplus`);
+    verifier(!p.insuffisant && Math.abs(p.net - 30000) < 1e-6, `décumulation ${strat} : net = besoin (${p.net})`);
+    verifier(JSON.stringify(reg) === avant, `décumulation ${strat} : entrée non mutée`);
+  }
+  // Petit besoin, PER vide : seule l'AV sous abattement, impôt = prélèvements sociaux
+  const sansPER = { ...REG(), per: { valeur: 0, versementsDeduits: 0 } };
+  const petit = planifierRetraits(sansPER, 2000, CTX, "transmettre");
+  verifier(petit.retraits.length === 1 && petit.retraits[0].id === "av_avant70" && petit.retraits[0].etape === 1, "décumulation : petit besoin = AV (étape 1) seule");
+  const gPetit = petit.retraits[0].montant * 0.4;
+  verifier(Math.abs(petit.impots - gPetit * 0.172) < 1e-6 && petit.abattementUtilise > 0, "décumulation : impôt = PS seuls sous abattement");
+  // PER lissé : la TMI reste dans la cible
+  const lisse = planifierRetraits({ ...REG(), per: { valeur: 20000, versementsDeduits: 20000 } }, 30000, CTX, "transmettre");
+  const e0 = lisse.retraits.find((r) => r.etape === 0);
+  const tmi0 = impotBaremeIndexe(18000, 1, 1, 1).tmi;
+  verifier(e0 && impotBaremeIndexe(18000 + e0.montant, 1, 1, 1).tmi <= Math.max(tmi0, 11), "décumulation : PER lissé dans la tranche");
+  // 'transmettre' : AV avant 70 ans non touchée au-delà de la purge
+  // Réserve de transmission : avant70 protégée en 'transmettre' (croissance nulle, 10 ans couverts par les autres poches)
+  {
+    const reg0 = () => ({ ...REG(), av: { apres70: { valeur: 0, primes: 0 }, avant70: { valeur: 150000, primes: 90000 }, ancien8: true } });
+    const fin = (strat) => {
+      let reg = reg0();
+      for (let a = 0; a < 10; a++) reg = planifierRetraits(reg, 15000, { ...CTX, reserveTransmissionAV: 100000, anneesRestantesPER: Math.max(1, 20 - a) }, strat).registre;
+      return reg.av.avant70.valeur;
+    };
+    const fT = fin("transmettre"), fC = fin("consommer");
+    verifier(fT >= 100000 - 1e-6, `décumulation : réserve de transmission respectée en 'transmettre' (${Math.round(fT)})`);
+    verifier(fC < fT, `décumulation : 'consommer' ignore la réserve (${Math.round(fC)} < ${Math.round(fT)})`);
+  }
+  const tr = planifierRetraits(REG(), 30000, CTX, "transmettre");
+  verifier(tr.retraits.every((r) => r.id !== "av_avant70" || r.etape === 1), "décumulation : avant70 seulement purgée");
+  // 20 années, croissance nulle : 'transmettre' ≤ 'prorata' (besoins de 15 000 € et 30 000 € par an)
+  const cumul = (strat, besoin) => {
+    let reg = REG(), total = 0;
+    for (let a = 0; a < 20; a++) {
+      const p = planifierRetraits(reg, besoin, { ...CTX, anneesRestantesPER: Math.max(1, 20 - a) }, strat);
+      total += p.impots; reg = p.registre;
+    }
+    const r = reg;
+    return { impots: total, reste: r.livrets.valeur + r.av.apres70.valeur + r.av.avant70.valeur + r.pea.valeur + r.cto.valeur + r.per.valeur };
+  };
+  for (const besoin of [15000, 30000]) {
+    const cT = cumul("transmettre", besoin), cP = cumul("prorata", besoin);
+    resultats.decumulation ??= [];
+    resultats.decumulation.push({ besoin, transmettre: cT, prorata: cP });
+    // Tolérance de 2 % : l'ordre « transmettre » garde l'assurance-vie et lisse le PER, il ne minimise pas à lui seul l'impôt cumulé
+    verifier(cT.impots <= cP.impots * 1.02 + 1e-6, `décumulation ${besoin} €/an : impôts transmettre ${Math.round(cT.impots)} ≤ prorata ${Math.round(cP.impots)} + 2 % (reste ${Math.round(cT.reste)} / ${Math.round(cP.reste)})`);
+  }
+  const vide = planifierRetraits({ livrets: { valeur: 0 }, av: { apres70: { valeur: 0, primes: 0 }, avant70: { valeur: 0, primes: 0 }, ancien8: false }, pea: { valeur: 0, versements: 0, ancien5: false }, cto: { valeur: 0, base: 0 }, per: { valeur: 0, versementsDeduits: 0 }, autres: [] }, 5000, CTX);
+  verifier(vide.insuffisant === true && vide.net === 0, "décumulation : registre vide = insuffisant");
+  // Ordre de l'étape 3 : PEA d'abord (défaut) ou compte-titres d'abord
+  const REG3 = () => ({ livrets: { valeur: 0 }, av: { apres70: { valeur: 0, primes: 0 }, avant70: { valeur: 0, primes: 0 }, ancien8: false }, pea: { valeur: 80000, versements: 50000, ancien5: true }, cto: { valeur: 40000, base: 30000 }, per: { valeur: 0, versementsDeduits: 0 }, autres: [] });
+  const CTX3 = { parts: 1, partsBase: 1, indexation: 1, couple: false, revenuImposableAutre: 0, garderOr: false };
+  for (const strat of ["transmettre", "consommer"]) {
+    const cto = planifierRetraits(REG3(), 10000, { ...CTX3, ordreEtape3: "ctoDabord" }, strat);
+    const pea = planifierRetraits(REG3(), 10000, { ...CTX3, ordreEtape3: "peaDabord" }, strat);
+    const defaut = planifierRetraits(REG3(), 10000, CTX3, strat);
+    verifier(cto.retraits.length === 1 && cto.retraits[0].id === "cto" && cto.registre.pea.valeur === 80000, `décumulation ${strat} : 'ctoDabord' vide le CTO avant le PEA`);
+    verifier(pea.retraits.length === 1 && pea.retraits[0].id === "pea" && pea.registre.cto.valeur === 40000, `décumulation ${strat} : 'peaDabord' vide le PEA avant le CTO`);
+    egal(JSON.stringify(defaut), JSON.stringify(pea), `décumulation ${strat} : 'peaDabord' est le défaut`);
+    const grand = planifierRetraits(REG3(), 60000, { ...CTX3, ordreEtape3: "ctoDabord" }, strat);
+    verifier(grand.registre.cto.valeur === 0 && grand.registre.pea.valeur < 80000, `décumulation ${strat} : 'ctoDabord' prend le PEA après le CTO`);
+  }
+  const prCto = planifierRetraits(REG3(), 10000, { ...CTX3, ordreEtape3: "ctoDabord" }, "prorata");
+  egal(JSON.stringify(prCto), JSON.stringify(planifierRetraits(REG3(), 10000, CTX3, "prorata")), "décumulation : 'prorata' ignore l'ordre de l'étape 3");
+  // Impôts dus au décès sur les gains latents (hors droits de succession)
+  const regD = { livrets: { valeur: 5000 }, av: { apres70: { valeur: 100000, primes: 60000 }, avant70: { valeur: 0, primes: 0 }, ancien8: true }, pea: { valeur: 100000, versements: 60000, ancien5: true }, cto: { valeur: 50000, base: 10000 }, per: { valeur: 30000, versementsDeduits: 30000 }, autres: [{ id: "scpi", valeur: 20000, base: 5000, taux: 30 }] };
+  const attendu = (40000 * 18.6) / 100 + (40000 * 17.2) / 100;
+  verifier(Math.abs(impotsAuDeces(regD) - attendu) < 1e-6, `impotsAuDeces : PEA 40 000 × 18,6 % + AV 40 000 × 17,2 % (${impotsAuDeces(regD)})`);
+  verifier(impotsAuDeces({ ...regD, pea: { valeur: 0, versements: 0 }, av: { apres70: { valeur: 0, primes: 0 }, avant70: { valeur: 0, primes: 0 } } }) === 0, "impotsAuDeces : CTO, autres, PER et livrets = 0");
+  verifier(impotsAuDeces({ pea: { valeur: 50000, versements: 80000 } }) === 0, "impotsAuDeces : pas de gain (moins-value) = 0");
+}
+
+// ---------------------------------------------------------------- projection.js : décumulation intégrée à la projection
+{
+  const profils = [
+    { age: 35, salaireNet: 3000, epargneMensuelle: 500, depensesMensuelles: 2000, placements: { livretA: 10000, pea: 20000 } },
+    { age: 55, salaireNet: 4000, epargneMensuelle: 800, depensesMensuelles: 2500, placements: { livretA: 20000, pea: 100000, assuranceVie: 80000 } },
+    { age: 45, salaireNet: 5000, epargneMensuelle: 1500, depensesMensuelles: 3000, placements: { livretA: 20000, pea: 60000, assuranceVie: 90000, cto: 40000, per: 30000 }, verses: { cto: 25000, assuranceVie: 60000 }, assuranceVie: { dateOuverture: "2012-01" }, pea: { versements: 40000, dateOuverture: "2015-01" } },
+  ];
+  // Plan sans rendement ni inflation : pas d'effet de report d'impôt, la comparaison des impôts est directe
+  const PLAN0 = structuredClone(PLAN);
+  for (const k of Object.keys(PLAN0.hypotheses.rendements)) PLAN0.hypotheses.rendements[k] = 0;
+  PLAN0.hypotheses.inflation = 0;
+  // Choix de l'ordre PEA / compte-titres : critère = net après impôts au décès et droits de succession (à égalité d'âge d'épuisement)
+  {
+    const base = { age: 45, salaireNet: 5000, epargneMensuelle: 1500, depensesMensuelles: 3000, placements: { livretA: 20000, pea: 60000, assuranceVie: 90000, cto: 40000, per: 30000 }, verses: { cto: 20000, assuranceVie: 45000 } };
+    const sans = projeterCentral(PLAN, { ...base, enfants: 0 }).decumulation, avec = projeterCentral(PLAN, { ...base, enfants: 2 }).decumulation;
+    verifier(sans.ordreEtape3 === "peaDabord" && Math.abs(sans.gainOrdreReel - 72865) < 100, `ordre sans héritier : gain de référence (${sans.ordreEtape3}, gain ${Math.round(sans.gainOrdreReel)})`);
+    verifier(avec.ordreEtape3 === "peaDabord" && avec.gainOrdreReel >= -1 && avec.gainOrdreReel < sans.gainOrdreReel - 1000, `ordre avec enfants : écart mesuré après droits de succession (${Math.round(avec.gainOrdreReel)} < ${Math.round(sans.gainOrdreReel)})`);
+  }
+  // Registre final : même périmètre que `financier` (écart d'un an de revalorisation au plus), remis à l'échelle par droitsPlacementsFinaux
+  {
+    const c = projeterCentral(PLAN, profils.find((x) => x.age === 45)), f = c.central[c.dernier], r = f.registreFinal;
+    const somme = r ? r.livrets.valeur + r.av.apres70.valeur + r.av.avant70.valeur + r.pea.valeur + r.cto.valeur + r.per.valeur + r.autres.reduce((s, a) => s + a.valeur, 0) : 0;
+    verifier(!!r && f.financier > 0 && Math.abs(somme - f.financier) / f.financier < 0.25, `registre final : même périmètre que le patrimoine du dernier point (${Math.round(somme)} / ${Math.round(f.financier)})`);
+  }
+  for (const p of profils) {
+    const nom = `décumulation ${p.age} ans`;
+    const c = projeterCentral(PLAN, p), complet = projeter(PLAN, p, { legere: true });
+    const D = c.decumulation;
+    verifier(!!D && !!complet.decumulation, `${nom} : présente dans projeterCentral et projeter`);
+    if (!D) continue;
+    egal(complet.decumulation, D, `${nom} : identique avec ou sans tirages`);
+    verifier(Number.isFinite(D.economie) && D.anneesComparees >= 0 && D.exemples.length >= 1, `${nom} : forme de la décumulation`);
+    verifier(D.patrimoineFinalOptimise >= D.patrimoineFinalProrata - 1 || D.patrimoineFinalProrata <= 1, `${nom} : patrimoine final optimisé ≥ prorata (${Math.round(D.patrimoineFinalOptimise)} / ${Math.round(D.patrimoineFinalProrata)})`);
+    const pts = c.central.filter((x, i) => i >= c.iR && x.retraits);
+    verifier(pts.length > 0 && pts.every((x) => x.impotRetraits >= 0 && Array.isArray(x.retraits)), `${nom} : retraits et impôts sur les points de retraite`);
+    verifier(pts.every((x) => x.ecartRegistre == null || x.ecartRegistre < 1), `${nom} : registre cohérent avec les classes (< 1 €)`);
+    egal(JSON.stringify(projeterCentral(PLAN, p)), JSON.stringify(c), `${nom} : déterminisme`);
+    const cons = projeterCentral(PLAN, { ...p, retraite: { priorite: "consommer" } });
+    verifier(cons.decumulation?.strategie === "consommer" && Number.isFinite(cons.decumulation.patrimoineFinalOptimise), `${nom} : stratégie « consommer »`);
+    const plus = projeterCentral(PLAN, { ...p, retraite: { revenu: (c.retraite?.revenu ?? 2000) + 500 } });
+    verifier(plus.central[plus.dernier].financier <= c.central[c.dernier].financier + 1, `${nom} : +500 €/mois de revenu, patrimoine final plus bas ou égal`);
+    verifier(["impotsOptimiseReel", "impotsProrataReel", "economieReel", "patrimoineFinalOptimiseReel", "patrimoineFinalProrataReel", "gainPatrimoineReel", "ageFinal"].every((k) => Number.isFinite(D[k])), `${nom} : champs en euros réels présents`);
+    verifier(D.gainPatrimoineReel >= -1, `${nom} : gain de patrimoine réel ≥ 0 (${Math.round(D.gainPatrimoineReel)})`);
+    verifier(["peaDabord", "ctoDabord"].includes(D.ordreEtape3) && Number.isFinite(D.gainOrdreReel) && Number.isFinite(D.patrimoineFinalNetReel) && Number.isFinite(D.gainPatrimoineNetReel), `${nom} : ordre de l'étape 3 et patrimoine net des impôts au décès présents`);
+    verifier(D.gainOrdreReel >= -1, `${nom} : l'ordre retenu n'est pas moins bon que l'autre (${Math.round(D.gainOrdreReel)})`);
+    if (p.age === 45 || p.age === 55) for (const strat of ["transmettre", "consommer"]) {
+      const Ds = projeterCentral(PLAN, { ...p, retraite: { priorite: strat } }).decumulation;
+      verifier(["peaDabord", "ctoDabord"].includes(Ds?.ordreEtape3) && Ds.gainOrdreReel >= -1, `${nom} « ${strat} » : ordre ${Ds?.ordreEtape3}, gain ${Math.round(Ds?.gainOrdreReel)} ≥ −1`);
+      if (p.age === 45) egal(Ds.ordreEtape3, "peaDabord", `${nom} « ${strat} » : PEA d'abord (épargne jamais épuisée)`);
+      if (p.age === 55 && strat === "consommer") egal(Ds.ordreEtape3, "ctoDabord", `${nom} « consommer » : compte-titres d'abord (épargne épuisée)`);
+    }
+    // Droits de succession : champs ajoutés, jamais négatifs, et net après droits ≤ net existant (stratégie choisie et prorata)
+    verifier(D.droitsSuccessionOptimise == null || (D.droitsSuccessionOptimise >= 0 && D.patrimoineFinalNetApresDroitsReel <= D.patrimoineFinalNetReel + 1e-6 && Math.abs(D.patrimoineFinalNetReel - D.patrimoineFinalNetApresDroitsReel - D.droitsSuccessionOptimise) < 1e-6), `${nom} : droits de succession (stratégie choisie) ≥ 0 et net après droits ≤ net`);
+    verifier(D.droitsSuccessionProrata == null || (D.droitsSuccessionProrata >= 0 && D.patrimoineFinalNetApresDroitsProrataReel <= D.patrimoineFinalNetProrataReel + 1e-6), `${nom} : droits de succession (prorata) ≥ 0 et net après droits ≤ net`);
+    verifier("droitsSuccessionOptimise" in D && "patrimoineFinalNetApresDroitsReel" in D, `${nom} : champs droits de succession présents`);
+    if (p.placements.assuranceVie && D.ageEpuisementOptimise == null) verifier(D.avAvant70Final > 0, `${nom} : AV avant 70 ans transmissible conservée (${Math.round(D.avAvant70Final)})`);
+  }
+}
+
+// ---------------------------------------------------------------- projection.js : inflation année par année, backtest, corrélations, inflation persistante
+{
+  const p = { age: 35, salaireNet: 3000, epargneMensuelle: 500, depensesMensuelles: 2000, placements: { livretA: 10000, pea: 20000 } };
+  // Profil plus aisé pour le backtest : le capital ne s'épuise pas, les écarts entre scénarios sont mesurables
+  const pr = { age: 40, salaireNet: 4500, epargneMensuelle: 1500, depensesMensuelles: 2500, placements: { livretA: 20000, pea: 150000, assuranceVie: 50000 } };
+  const H = PLAN.hypotheses, classes = ["securite", "prudent", "bourse", "or", "bitcoin", "scpi"];
+  const centrale = (annee) => ({ annee, ...Object.fromEntries(classes.map((c) => [c, H.rendements[c]])), inflation: H.inflation });
+  const proche = (a, b, tol = 1e-6) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
+  // 1. Inflation : valeurs de référence du central (capturées avant la modification), puis choc d'inflation égal au central
+  // Références capturées avant que les frais d'entrée des SCPI soient comptés : comparées sans ces frais
+  const SANS_FRAIS = { ...PLAN, hypotheses: { ...H, rendements: { ...H.rendements, securite: 2, projet: 2 }, fraisEntree: { scpi: 0 }, scpi: { delaiJouissanceMois: 0 } } };
+  const c0 = projeterCentral(SANS_FRAIS, p);
+  egal([c0.central[10].financier, c0.central[25].financier], [153888.73495987811, 598616.0405694153], "inflation : central sans choc identique à l'ancien calcul (bit à bit)"); // à 25 ans, 615 209 → 598 616 : impôt des ventes de rééquilibrage déduit
+  const serieCentrale = Array.from({ length: 45 }, (_, i) => centrale(BITCOIN_DEBUT + i));
+  const bt0 = backtesterHistorique(PLAN, pr, { series: serieCentrale, longueur: 30 });
+  // 2. Série synthétique = hypothèses centrales : chaque fenêtre reproduit le central
+  egal(bt0.fenetres.length, 16, "backtest : 45 − 30 + 1 = 16 fenêtres");
+  egal([bt0.longueur, bt0.depart, bt0.ageDepart], [30, "retraite", 64], "backtest : départ à la retraite (64 ans), 30 ans");
+  verifier(bt0.fenetres.every((f) => proche(f.capitalReelFinFenetre, bt0.centralReelFinFenetre)), "backtest : chaque fenêtre reproduit le central à 1e-6 près");
+  verifier(bt0.fenetres.every((f) => proche(f.inflationMoyenne, H.inflation, 1e-9) && f.trajectoireReelle.length === 31 && !f.bitcoinSubstitue), "backtest : inflation moyenne = centrale, 31 points de trajectoire");
+  const cr = projeterCentral(PLAN, pr), succesCentral = cr.central[cr.central.length - 1].financier > 0.5;
+  verifier(proche(bt0.centralReelFinFenetre, cr.central[cr.central.length - 1].financier / Math.pow(1 + H.inflation / 100, cr.central.length - 1)) && bt0.centralReelFinFenetre > 1e5, "backtest : le central de référence est bien un capital non épuisé");
+  egal([bt0.synthese.nb, bt0.synthese.tauxSucces], [16, succesCentral ? 1 : 0], "backtest : taux de succès cohérent avec le central");
+  verifier(bt0.fenetres.every((f) => f.ageEpuisement === null) && bt0.synthese.pire.capitalReelFinFenetre <= bt0.synthese.mediane.capitalReelFinFenetre && bt0.synthese.mediane.capitalReelFinFenetre <= bt0.synthese.meilleure.capitalReelFinFenetre, "backtest : synthèse ordonnée pire ≤ médiane ≤ meilleure");
+  const btM = backtesterHistorique(PLAN, pr, { series: serieCentrale, longueur: 30, depart: "maintenant" });
+  verifier(btM.ageDepart === 40 && btM.fenetres.every((f) => proche(f.capitalReelFinFenetre, btM.centralReelFinFenetre)), "backtest : départ maintenant = central à 1e-6 près");
+  const btLong = backtesterHistorique(PLAN, pr, { series: serieCentrale, longueur: 40, depart: "maintenant" });
+  verifier(btLong.longueur === 40 && btLong.fenetres[0].trajectoireReelle.length === 41, "backtest : fenêtre de 40 ans à l'horizon");
+  const btTronque = backtesterHistorique(PLAN, pr, { series: serieCentrale, longueur: 40, depart: "retraite" });
+  verifier(btTronque.longueur === 30 && btTronque.fenetres.every((f) => f.trajectoireReelle.length === 31), "backtest : fenêtre tronquée à l'horizon de la projection");
+  let erreur = null;
+  try { backtesterHistorique(PLAN, pr, {}); } catch (e) { erreur = e.message; }
+  verifier(/series/.test(erreur ?? ""), "backtest : séries obligatoires (erreur claire)");
+  // Un choc dont l'inflation = inflation centrale (via le backtest ci-dessus) donne le même central : déjà vérifié à 1e-6 ; avec 2× l'inflation le réel baisse
+  const serieChere = serieCentrale.map((a) => ({ ...a, inflation: 4 }));
+  const btChere = backtesterHistorique(PLAN, pr, { series: serieChere, longueur: 30 });
+  verifier(btChere.fenetres[0].capitalReelFinFenetre < bt0.fenetres[0].capitalReelFinFenetre && proche(btChere.fenetres[0].inflationMoyenne, 4, 1e-9), "backtest : inflation plus forte → capital réel plus faible");
+  // 2 bis. Données historiques réelles (historique.js)
+  {
+    const A = HISTORIQUE.annees, cles = ["bourse", "or", "scpi", "prudent", "securite", "inflation"];
+    egal([A.length, HISTORIQUE.debut, HISTORIQUE.fin, A[0].annee, A[A.length - 1].annee], [56, 1970, 2025, 1970, 2025], "historique : 56 années, bornes 1970–2025");
+    verifier(A.every((a, i) => a.annee === 1970 + i), "historique : années contiguës");
+    verifier(A.every((a) => cles.every((c) => typeof a[c] === "number" && Number.isFinite(a[c]))), "historique : toutes les séries numériques");
+    verifier(A.every((a) => a.annee < 2011 ? a.bitcoin === null : typeof a.bitcoin === "number" && Number.isFinite(a.bitcoin)), "historique : bitcoin null avant 2011, numérique ensuite");
+    // SCPI : 1988–2025 mesurées (inchangées), 1970–1987 recalées sur la moyenne géométrique réelle mesurée depuis 1988
+    const anS = (y) => A.find((a) => a.annee === y);
+    egal([anS(1994).scpi, anS(2008).scpi], [-9.9, 0.5], "historique : SCPI 1994 et 2008 inchangées");
+    const gR = (a, b) => { const t = A.filter((x) => x.annee >= a && x.annee <= b); return (Math.exp(t.reduce((p, x) => p + Math.log((1 + x.scpi / 100) / (1 + x.inflation / 100)), 0) / t.length) - 1) * 100; };
+    verifier(Math.abs(gR(1970, 1987) - gR(1988, 2025)) <= 0.1, `historique : SCPI réel 1970–1987 recalé = 1988–2025 (${gR(1970, 1987).toFixed(2)} vs ${gR(1988, 2025).toFixed(2)})`);
+    egal(HISTORIQUE.estimations, { scpi: { de: 1970, a: 1987, libelle: "de SCPI reconstituées" }, prudent: { de: 1970, a: 1993, libelle: "de fonds euros estimés" } }, "historique : plages estimées");
+    egal(BITCOIN_DEBUT, 2018, "BITCOIN_DEBUT = 2018");
+    const f73 = fenetresHistoriques(A, 30, { estimations: HISTORIQUE.estimations }), f96 = f73[f73.length - 1], f1973 = f73.find((f) => f.debut === 1973);
+    egal([f1973.anneesEstimees, f96.debut, f96.anneesEstimees], [{ scpi: 15, prudent: 21, bitcoin: 30 }, 1996, { bitcoin: 22 }], "fenêtres réelles 30 ans : années estimées 1973–2002 et 1996–2025");
+    verifier(f96.annees.every((a) => a.annee < 2018 ? a.bitcoin === a.bourse : a.bitcoin === A.find((x) => x.annee === a.annee).bitcoin), "fenêtres : bitcoin = bourse avant 2018, réel ensuite");
+    const dans = (c, lo, hi) => A.every((a) => a[c] >= lo && a[c] <= hi);
+    verifier(dans("inflation", -1, 16) && dans("securite", 0, 9) && dans("prudent", 0, 15) && dans("bourse", -50, 60) && dans("or", -40, 130), "historique : bornes plausibles");
+    const cumul = A.reduce((p, a) => p * (1 + a.inflation / 100), 1);
+    verifier(cumul > 8 && cumul < 9, `historique : inflation cumulée 1970–2025 entre 8 et 9 (${cumul.toFixed(2)})`);
+    const an = (y) => A.find((a) => a.annee === y);
+    verifier(an(2008).bourse < -30 && an(1974).inflation > 14 && Math.abs(an(2023).securite - 3) < 0.11, "historique : points de repère (bourse 2008, inflation 1974, Livret A 2023)");
+    verifier(Object.values(HISTORIQUE.sources).every((v) => v && v.length <= 220) && Object.keys(HISTORIQUE.fiabilite).length === 4, "historique : sources ≤ 220 caractères, fiabilité renseignée");
+    const synth = [];
+    for (const [longueur, attendu] of [[30, 27], [20, 37]]) for (const depart of ["maintenant", "retraite"]) {
+      const t0 = performance.now();
+      const bt = backtesterHistorique(PLAN, pr, { series: HISTORIQUE.annees, longueur, depart });
+      const ms = performance.now() - t0, S = bt.synthese;
+      if (depart === "maintenant") egal(bt.fenetres.length, attendu, `historique : ${longueur} ans → ${attendu} fenêtres`);
+      verifier(bt.fenetres.every((f) => Number.isFinite(f.capitalReelFinFenetre) && f.trajectoireReelle.every((t) => Number.isFinite(t.valeur))), `historique ${longueur} ans ${depart} : aucune valeur NaN/Infinity`);
+      verifier(S.tauxSucces >= 0 && S.tauxSucces <= 1 && S.pire.capitalReelFinFenetre <= S.mediane.capitalReelFinFenetre && S.mediane.capitalReelFinFenetre <= S.meilleure.capitalReelFinFenetre, `historique ${longueur} ans ${depart} : taux de succès ∈ [0,1], pire ≤ médiane ≤ meilleure`);
+      console.log(`  [backtest réel ${longueur} ans, départ ${depart}] ${bt.fenetres.length} fenêtres en ${ms.toFixed(1)} ms${ms > 300 ? " — ATTENTION > 300 ms" : ""} ; succès ${Math.round(100 * S.tauxSucces)} % ; pire ${S.pire.debut}–${S.pire.fin} ; meilleure ${S.meilleure.debut}–${S.meilleure.fin}`);
+    }
+  }
+  // 3. fenetresHistoriques : substitution du bitcoin
+  const ser = [{ annee: 2000, bourse: 1, or: 2, bitcoin: null, scpi: 3, prudent: 4, securite: 5, inflation: 2 }, { annee: 2001, bourse: 7, or: 2, bitcoin: null, scpi: 3, prudent: 4, securite: 5, inflation: 2 },
+    { annee: 2002, bourse: -9, or: 2, bitcoin: 40, scpi: 3, prudent: 4, securite: 5, inflation: 2 }, { annee: 2003, bourse: 5, or: 2, bitcoin: 50, scpi: 3, prudent: 4, securite: 5, inflation: 2 }];
+  const fh = fenetresHistoriques(ser, 2, { bitcoinDebut: 2002 });
+  egal([fh.length, fh.map((f) => f.bitcoinSubstitue), fh.map((f) => [f.debut, f.fin])], [3, [true, true, false], [[2000, 2001], [2001, 2002], [2002, 2003]]], "fenêtres : nombre, drapeau bitcoin, bornes");
+  egal([fh[0].annees[0].bitcoin, fh[1].annees[1].bitcoin, fh[2].annees[0].bitcoin], [1, 40, 40], "fenêtres : bitcoin absent remplacé par la bourse, valeur réelle conservée");
+  const fh2 = fenetresHistoriques(ser, 2, { bitcoinDebut: 2003 });
+  egal([fh2[1].annees[1].bitcoin, fh2[1].anneesEstimees, fh2[2].anneesEstimees], [-9, { bitcoin: 2 }, { bitcoin: 1 }], "fenêtres : années < bitcoinDebut substituées même si une valeur existe");
+  egal(ser[0].bitcoin, null, "fenêtres : série d'origine non modifiée");
+  egal(fenetresHistoriques(ser, 5), [], "fenêtres : série trop courte");
+  // 4. Cholesky
+  for (const nom of ["normal", "crise"]) {
+    const M = MATRICES_CORRELATION[nom], L = cholesky(M), n = M.length;
+    let ecart = 0;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { let t = 0; for (let k = 0; k < n; k++) t += L[i][k] * L[j][k]; ecart = Math.max(ecart, Math.abs(t - M[i][j])); }
+    verifier(ecart < 1e-12 && L.every((l, i) => l.every((x, j) => j <= i || x === 0)), `cholesky ${nom} : L·Lᵀ = M (écart ${ecart}), L triangulaire inférieure`);
+  }
+  let errChol = null;
+  try { cholesky([[1, 2], [2, 1]]); } catch (e) { errChol = e.message; }
+  verifier(/définie positive/.test(errChol ?? ""), "cholesky : matrice non définie positive refusée");
+  // 5. Étalonnage des régimes : moyenne et variance du mélange préservées
+  const pi = REGIMES.entree / (REGIMES.entree + 1 - REGIMES.maintien), cal = etalonnerRegimes(H.rendements, H.volatilites);
+  for (const c of Object.keys(H.rendements)) {
+    const { normal: N, crise: K } = cal[c], m = H.rendements[c], s = H.volatilites[c];
+    const mix = (1 - pi) * N.m + pi * K.m;
+    const variance = (1 - pi) * (N.s ** 2 + (N.m - mix) ** 2) + pi * (K.s ** 2 + (K.m - mix) ** 2);
+    verifier(Math.abs(mix - m) < 1e-9 && Math.abs(variance - s * s) < 1e-9, `régimes ${c} : mélange (m, s²) = (${m}, ${s * s}) (obtenu ${mix}, ${variance})`);
+  }
+  egal(etalonnerRegimes({ x: 5 }, { x: 10 }).x, { normal: { m: 5, s: 10 }, crise: { m: 5, s: 10 } }, "régimes : classe sans régime de crise inchangée");
+  const trop = etalonnerRegimes({ bourse: 8 }, { bourse: 2 }).bourse;
+  egal(trop, { normal: { m: 8, s: 2 }, crise: { m: 8, s: 2 } }, "régimes : variance normale négative → (m, s) conservés");
+  // Empirique : une longue chaîne d'années tirées avec le générateur seedé
+  {
+    const corr = preparerCorrelations(H), g = generateur(424242), N = 200000;
+    let reg = "normal", somB = 0, somB2 = 0, nc = 0, sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0;
+    for (let i = 0; i < N; i++) {
+      const t = rendementsCorreles(corr, g, reg); reg = t.regime;
+      somB += t.r.bourse; somB2 += t.r.bourse ** 2;
+      if (reg === "crise") { const x = Math.log(1 + t.r.bourse), y = Math.log(1 + t.r.bitcoin); nc++; sx += x; sy += y; sxx += x * x; syy += y * y; sxy += x * y; }
+    }
+    const mu = somB / N, sd = Math.sqrt(somB2 / N - mu * mu);
+    verifier(Math.abs(mu / 0.08 - 1) < 0.05, `corrélations : moyenne empirique de la bourse ${mu.toFixed(4)} ≈ 8 %`);
+    verifier(Math.abs(sd / 0.16 - 1) < 0.05, `corrélations : écart-type empirique de la bourse ${sd.toFixed(4)} ≈ 16 %`);
+    const rho = (sxy / nc - (sx / nc) * (sy / nc)) / Math.sqrt((sxx / nc - (sx / nc) ** 2) * (syy / nc - (sy / nc) ** 2));
+    verifier(Math.abs(rho - 0.85) < 0.05, `corrélations : bourse–bitcoin en régime de crise ${rho.toFixed(3)} ≈ 0,85 (sur les log-rendements gaussiens)`);
+    verifier(Math.abs(nc / N - pi) < 0.01, `corrélations : part des années de crise ${(nc / N).toFixed(3)} ≈ ${pi.toFixed(3)}`);
+  }
+  // 6. Mode « independantes » : même éventail qu'avant l'introduction des corrélations (valeurs capturées avant la modification)
+  {
+    const ind = projeter({ ...SANS_FRAIS, hypotheses: { ...SANS_FRAIS.hypotheses, correlations: "independantes" } }, p, {});
+    const ev = (age) => ind.eventail.find((e) => e.age === age);
+    egal([ev(45).p10, ev(45).p50, ev(45).p90, ev(65).p10, ev(65).p50, ev(65).p90, ind.retraite.probaDure],
+      [107902.5477680226, 144820.61373759055, 200099.62588990794, 467647.06761091715, 718152.6170692518, 1113648.2582913742, 0.198], "corrélations « independantes » : éventail identique à l'ancien calcul"); // probabilité 0,262 → 0,288 : un PEA rempli reste un PEA, moins d'impôt sur les retraits ; puis 0,198 : impôt des ventes de rééquilibrage déduit
+    egal(H.correlations, "dynamiques", "corrélations : réglage « dynamiques » par défaut");
+    const dyn = projeter(PLAN, p, {});
+    verifier(dyn.eventail.find((e) => e.age === 65).p50 > 0 && JSON.stringify(dyn.eventail) !== JSON.stringify(ind.eventail), "corrélations dynamiques : tirages différents de l'indépendant, éventail valide");
+    egal(projeterCentral(SANS_FRAIS, p).central, ind.central, "corrélations : le scénario central ne dépend pas du réglage");
+  }
+  // 7. Inflation persistante
+  {
+    const sc = scenarioInflation(PLAN, pr, { taux: 5 });
+    egal([sc.taux, sc.duree, sc.hypotheses === SCENARIO_INFLATION], [5, 10, true], "inflation persistante : paramètres par défaut");
+    egal(Object.values(sc.indicesReels).map((s) => s.length), [11, 11, 11, 11, 11, 11], "inflation persistante : durée + 1 points par indice");
+    verifier(Object.values(sc.indicesReels).every((s) => s[0] === 100), "inflation persistante : base 100");
+    const fin = (c) => sc.indicesReels[c][10];
+    verifier(fin("securite") < 100 && fin("prudent") < 100, `inflation persistante : livrets (${fin("securite").toFixed(1)}) et prudent (${fin("prudent").toFixed(1)}) perdent du pouvoir d'achat`);
+    verifier(fin("or") > fin("securite"), "inflation persistante : l'or protège mieux que le livret");
+    verifier(sc.patrimoine.scenarioReel < sc.patrimoine.centralReel && sc.patrimoine.ecart < 0 && sc.patrimoine.ecartPct < 0, `inflation persistante : patrimoine réel inférieur au central (${Math.round(sc.patrimoine.scenarioReel)} < ${Math.round(sc.patrimoine.centralReel)})`);
+    egal(scenarioInflation(PLAN, pr, { taux: H.inflation, duree: 0 }).patrimoine.ecart, 0, "inflation persistante : durée nulle = central");
+  }
+}
+
+// ---------------------------------------------------------------- recap.js : mêmes euros que l'écran (inflation déduite)
+{
+  const profil = { age: 35, salaireNet: 3000, epargneMensuelle: 500, depensesMensuelles: 2000, placements: { livretA: 10000, pea: 20000 } };
+  const res = analyser(PLAN, profil), proj = projeter(PLAN, profil), C = proj.central, iF = C.length - 1;
+  const html = genererRecapHTML({ plan: PLAN, nom: "Test", profil: { ...res.profil, salaireNetMensuel: 3000 }, res, proj, echeances: [], fiches: [], planDate: null, niveauNom: "Débutant" });
+  const reel = (v, i) => eur(v / Math.pow(1 + PLAN.hypotheses.inflation / 100, i));
+  verifier(html.includes(`<div><span>Patrimoine net à ${C[iF].age} ans</span><b>${reel(C[iF].net, iF)}</b></div>`), "bilan : patrimoine net en euros d'aujourd'hui");
+  verifier(html.includes(`<td class="m">${reel(C[iF].apresImpots, iF)}</td></tr>`), "bilan : tableau en euros d'aujourd'hui");
+  verifier(/euros d'aujourd'hui/.test(html) && !/euros de l'époque/.test(html), "bilan : unité annoncée");
+  // Bilan en Débutant : ni piste ni note ne renvoie vers un réglage masqué
+  const q = { ...profil, epargneMensuelle: 1500, profilRisque: "dynamique", abondement: { acces: "?" } };
+  const resQ = analyser(PLAN, q, { aujourdhui: new Date(2028, 0, 1) });
+  const bilan = (niveau) => genererRecapHTML({ plan: PLAN, nom: "Test", profil: resQ.profil, res: resQ, proj: null, echeances: [], fiches: [], planDate: null, niveau, niveauNom: "" });
+  verifier(/dans les réglages du plan/.test(bilan("avance")), "bilan avancé : le record à revérifier renvoie aux réglages");
+  verifier(!/dans les réglages du plan/.test(bilan("debutant")) && !/puis indique-le dans/.test(bilan("debutant")), "bilan débutant : aucun renvoi vers un réglage masqué");
+}
+
+// ---------------------------------------------------------------- performance de la projection sans changement de résultat
+{
+  // allocationCible en mode rapide (tirages Monte-Carlo) : même allocation, aucune phrase construite
+  const base = { ...PROFIL_EXEMPLE, capital: capitalDe(PROFIL_EXEMPLE) };
+  const variantes = [base, { ...base, age: 58 }, { ...base, capital: 2_500_000 }, { ...base, objectifApport: { montant: 60000, horizonAnnees: 3, imperatif: true } }, { ...base, capital: 0 }];
+  for (const [i, p] of variantes.entries()) {
+    const n = allocationCible(PLAN, p), r = allocationCible(PLAN, p, { rapide: true });
+    egal(r.alloc, n.alloc, `allocationCible rapide ${i} : même allocation`);
+    egal(r.etapes, [], `allocationCible rapide ${i} : aucune phrase`);
+    verifier(n.etapes.length >= 2 && n.etapes.every((t) => typeof t === "string" && t.length > 0), `allocationCible normal ${i} : phrases toujours produites`);
+  }
+  // Taux d'impôt mémorisés par simulation : règles actuelles et réforme gardent chacune leur taux (SCPI au barème du foyer + prélèvements sociaux relevés)
+  const p = { ...PROFIL_EXEMPLE, placements: { ...PROFIL_EXEMPLE.placements, scpi: 40000 } };
+  const r = projeter(PLAN, p, { inclureAchat: true, fiscF: optionFiscale(PLAN, { dPS: 5 }, 0), tirages: 50, legere: true });
+  const pts = r.central.filter((pt) => pt.impotAvant != null && pt.impotApres != null);
+  verifier(pts.length > 0 && pts.every((pt) => pt.impotApres >= pt.impotAvant - 0.01) && pts.some((pt) => pt.impotApres > pt.impotAvant + 1), "projeter : taux mémorisés distincts entre règles actuelles et réforme fiscale");
+  egal(JSON.stringify(projeter(PLAN, p, { inclureAchat: true, tirages: 50 })), JSON.stringify(projeter(PLAN, p, { inclureAchat: true, tirages: 50 })), "projeter : déterministe d'un appel à l'autre (mémos sans état partagé)");
+}
+
+bilan();

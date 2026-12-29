@@ -1131,6 +1131,10 @@ export function consignes(plan, profil, { alloc, lignes, reeq, achat, per, abond
   if (G.assuranceParAssureur && av > G.assuranceParAssureur * n) out.push({ niveau: "alerte", fiche: "risques", texte: `Assurance-vie : ${eur(av)}. La garantie en cas de faillite de l'assureur est de ${eur(G.assuranceParAssureur)} par personne et par assureur : si tout est chez le même assureur, verser la suite sur un contrat d'un autre assureur.` });
   const depots = (pl.livretBancaire ?? 0) + (pl.pel ?? 0);
   if (G.depotsParBanque && depots > G.depotsParBanque * n) out.push({ niveau: "alerte", fiche: "risques", texte: `Livret bancaire et PEL : ${eur(depots)}. La garantie en cas de faillite est de ${eur(G.depotsParBanque)} par personne et par banque (compte courant compris) : répartir entre plusieurs banques.` });
+  // Ancien profil qui n'a jamais choisi son profil de risque : le calcul ne change pas, mais il le dit
+  const R = plan.profilsRisque ?? {}, choisi = R[profil.profilRisque], parDefaut = R[R.defaut];
+  if (!choisi && parDefaut) out.push({ niveau: "action", texte: `Profil de risque jamais choisi : ce plan suit « ${parDefaut.libelle} »${R.equilibre && R.defaut === "dynamique" ? ", le plus exposé à la bourse et au bitcoin. « Équilibré » est plus mesuré" : ""}. Choisis le tien dans « Mon profil ».`,
+    horsNiveau: { min: "intermediaire", bouton: true, texte: `Ce plan suit le profil « ${parDefaut.libelle} », car aucun profil de risque n'a été choisi. Pour le choisir, passe en Intermédiaire.` } });
   // Logement déjà détenu
   if (profil.proprietaire) {
     const L = profil.logement ?? {};

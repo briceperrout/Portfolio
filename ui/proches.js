@@ -1,6 +1,6 @@
 // Profils des proches : sélecteur, stockage dans ce navigateur, enregistrement automatique du profil courant.
 // Aucun effet de bord au niveau du module : les écouteurs sont posés par monterProches(), appelée une fois par app.js.
-import { $, confirmer, clone, memo, brouillonDe, fusion, etat, proches, cle, docCourant, horsSauvegarde, demanderStockageDurable, cleSauvegarde, echapper, PROFIL_VIDE, PROFIL_EXEMPLE, validerProfil, vieillirProfil, mettreDeCoteIllisibles } from "./commun.js";
+import { $, confirmer, clone, memo, brouillonDe, fusion, etat, proches, cle, docCourant, horsSauvegarde, demanderStockageDurable, cleSauvegarde, echapper, PROFIL_VIDE, PROFIL_EXEMPLE, nouveauProfil, validerProfil, vieillirProfil, mettreDeCoteIllisibles } from "./commun.js";
 import { rendreSuivi, reinitialiserBrouillonReleve } from "../vues/suivi.js";
 import { planifierTrajectoire } from "../vues/trajectoire.js";
 import { majCtaDecouverte } from "./decouverte.js";
@@ -167,7 +167,7 @@ export function rendreEtatProfil() {
   const d = docCourant();
   let t;
   if (etat.partage) t = "Scénario partagé : rien n'est enregistré.";
-  else if (etat.simulation) t = "Simulation What-If en cours : rien n'est enregistré.";
+  else if (etat.simulation) t = "Simulation en cours : rien n'est enregistré.";
   else if (proches.courant.col === "exemple") {
     const creer = $("#act-nouveau") || proches.zone ? " avec « Nouveau profil »" : "";
     t = exempleModifie() ? `Exemple modifié : tes chiffres restent dans ce navigateur, jamais synchronisés. Enregistre-les à ton nom${creer}.` : `Profil d'exemple : ses chiffres sont inventés. Crée le tien${creer}.`;
@@ -224,7 +224,7 @@ async function validerNom() {
   const z = proches.zone; const maj = new Date().toISOString();
   try {
     if (z.action === "nouveau") {
-      const id = nouvelId(), garder = !!z.garder && exempleModifie(), profil = clone(garder ? etat.profil : PROFIL_VIDE);
+      const id = nouvelId(), garder = !!z.garder && exempleModifie(), profil = garder ? clone(etat.profil) : nouveauProfil();
       await ecrireDoc("profils", id, { nom, profil: clone(profil), majLe: maj });
       if (!proches.liste.some((x) => x.id === id)) proches.liste.push({ id, nom, profil, majLe: maj });
       choisirProfil({ col: "profils", id }); confirmer("Profil créé");
