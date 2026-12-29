@@ -63,6 +63,9 @@ egal(choisirModele(valider("Bonjour"), ENV).effort, "low", "modèle rapide : eff
   const source = readFileSync(new URL("./worker.js", import.meta.url), "utf-8");
   verifier(source.includes('"./config-ia.json"'), "worker.js doit importer config-ia.json");
 }
+for (const [q, cle] of [["IFI", "OPENAI_QUOTA_RAISONNEMENT_MAX"]]) egal(choisirModele(valider(q), { ...ENV, [cle]: "0" }).modele, "gpt-5.4-mini", "quota à 0 : le raisonnement est coupé, comme dans serveur.py");
+{ let e = null; try { choisirModele(valider("Bonjour"), { ...ENV, OPENAI_QUOTA_RAPIDE_MAX: "0" }); } catch (x) { e = x; } egal(e?.statut, 429, "quota rapide à 0 : aucun appel"); }
+for (const v of ["", " ", "abc", undefined]) egal(choisirModele(valider("IFI"), { ...ENV, OPENAI_QUOTA_RAISONNEMENT_MAX: v }).modele, "gpt-6.1-sol", `quota illisible (${JSON.stringify(v)}) : valeur par défaut`);
 egal(choisirModele(valider("IFI"), { ...ENV, OPENAI_MODEL_REASONING: "gpt-5.6-sol" }).modele, "gpt-5.6-sol", "modèle de raisonnement configurable");
 egal(choisirModele(valider("IFI"), ENV, { raisonnement: 224999 }).modele, "gpt-6.1-sol", "pool gpt-6.1-sol juste sous le plafond");
 {

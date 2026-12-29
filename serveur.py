@@ -274,13 +274,13 @@ _NOMBRES = REGLES_ANONYMISATION["nombres"]
 
 
 def chiffrer_lettres(texte: str) -> str:
-    """« trois cent mille euros » → « 300000 euros » : portage exact de chiffrerLettres (anonymisation.js)."""
+    """« trois cent mille euros » → « 300000 euros », « trois cent mille » → « 300000 » : portage exact de chiffrerLettres (anonymisation.js)."""
     def convertir(m: re.Match) -> str:
-        if not m.group(3):
-            return m.group(0)
         mots = [x for x in re.split("[ \u00a0\u202f\u2011-]+", m.group(1).lower()) if x != "et"]
-        if (len(mots) == 1 and _NOMBRES.get(mots[0]) == 1 and not m.group(2)) or mots[0] in ("millions", "milliards"):
+        if (len(mots) == 1 and _NOMBRES.get(mots[0]) == 1 and not m.group(2)) or mots[0] in ("million", "millions", "milliard", "milliards"):
             return m.group(0)
+        if not m.group(3) and not (len(mots) > 1 and any(_NOMBRES.get(x, 0) >= 1000 for x in mots)):
+            return m.group(0)  # sans unité : seulement à partir de mille
         total, cours, rang, avant = 0, 0, 1, 0
         for mot in mots:
             v = _NOMBRES[mot] if mot in _NOMBRES else int(mot)
@@ -291,7 +291,7 @@ def chiffrer_lettres(texte: str) -> str:
             else:
                 cours += 76 if v == 20 and avant == 4 else v  # quatre-vingt
             avant, total, cours = v, min(total, _NOMBRE_MAX), min(cours, _NOMBRE_MAX)
-        return f"{min(total + cours + (rang // 2 if m.group(2) else 0), _NOMBRE_MAX)} euros"
+        return f"{min(total + cours + (rang // 2 if m.group(2) else 0), _NOMBRE_MAX)}" + (" euros" if m.group(3) else "")
     return _RE_LETTRES.sub(convertir, texte)
 
 

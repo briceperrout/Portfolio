@@ -55,13 +55,13 @@ function motifLettres(R) {
 const RE_LETTRES = new RegExp(motifLettres(REGLES), "giu");
 /** @type {Record<string, number>} */
 const NOMBRES = REGLES.nombres;
-/** « trois cent mille euros » → « 300000 euros ». Seulement devant euro(s), € ou balles ; « un euro » seul (exemple général) reste tel quel.
+/** « trois cent mille euros » → « 300000 euros », « trois cent mille » → « 300000 ». « un euro » seul (exemple général) reste tel quel.
  * @param {unknown} texte */
 export function chiffrerLettres(texte) {
   return String(texte ?? "").replace(RE_LETTRES, (m, suite, demi, unite) => {
-    if (!unite) return m;
     const mots = suite.toLowerCase().split(/[ \u00a0\u202f\u2011-]+/).filter((/** @type {string} */ x) => x !== "et");
-    if ((mots.length === 1 && NOMBRES[mots[0]] === 1 && !demi) || /^(?:millions|milliards)$/.test(mots[0])) return m; // « des millions d'euros » : aucun nombre
+    if ((mots.length === 1 && NOMBRES[mots[0]] === 1 && !demi) || /^(?:millions?|milliards?)$/.test(mots[0])) return m; // « des millions d'euros » : aucun nombre ; « 1,2 million » : le nombre est écrit en chiffres
+    if (!unite && !(mots.length > 1 && mots.some((/** @type {string} */ x) => (NOMBRES[x] ?? 0) >= 1000))) return m; // sans unité : seulement à partir de mille (« deux enfants », « trois cents mois » restent lisibles)
     let total = 0, cours = 0, rang = 1, avant = 0;
     for (const mot of mots) {
       const v = NOMBRES[mot] ?? Number(mot);
@@ -70,7 +70,7 @@ export function chiffrerLettres(texte) {
       else cours += v === 20 && avant === 4 ? 76 : v; // quatre-vingt
       avant = v; total = Math.min(total, NOMBRE_MAX); cours = Math.min(cours, NOMBRE_MAX);
     }
-    return `${Math.min(total + cours + (demi ? Math.floor(rang / 2) : 0), NOMBRE_MAX)} euros`;
+    return `${Math.min(total + cours + (demi ? Math.floor(rang / 2) : 0), NOMBRE_MAX)}${unite ? " euros" : ""}`;
   });
 }
 
