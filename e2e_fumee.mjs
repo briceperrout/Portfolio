@@ -37,6 +37,19 @@ function verifier(cond, contexte, message) {
 }
 
 // `stockage` : clés localStorage injectées avant le chargement (valeurs sérialisées en JSON, comme memo.set)
+// Page trop large : descend jusqu'au plus petit élément dont le retrait suffit à la faire rentrer (dans un tableau qui défile, une simple
+// comparaison des positions ne dit rien). Rend son chemin, ses dimensions et son début de code.
+const coupableLargeur = (page) => page.evaluate(() => {
+  const d = document.documentElement, trop = () => d.scrollWidth > d.clientWidth, chemin = [];
+  let e = document.body;
+  for (;;) {
+    const suivant = [...e.children].find((x) => { const s = x.getAttribute("style"); x.style.setProperty("display", "none", "important"); const guerit = !trop(); if (s === null) x.removeAttribute("style"); else x.setAttribute("style", s); return guerit; });
+    if (!suivant) break;
+    e = suivant; const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+    chemin.push(`${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : ""}${typeof e.className === "string" && e.className ? `.${e.className.replace(/ /g, ".")}` : ""} [${Math.round(r.left)}–${Math.round(r.right)}, contenu ${e.scrollWidth}, ${s.display} ${s.position} ${s.overflowX}]`);
+  }
+  return `${chemin.slice(-6).join(" > ")} : ${e.outerHTML.replace(/\s+/g, " ").slice(0, 300)}`;
+});
 async function nouvellePage(browser, niveau, contexte, viewport, stockage = {}, options = {}) {
   const ctx = await browser.newContext({ ...(viewport ? { viewport, ...(WEBKIT && viewport.width < 700 ? { isMobile: true, hasTouch: true } : {}) } : {}), ...options });
   await ctx.addInitScript(([n, s]) => {
@@ -2092,6 +2105,12 @@ try {
     await attendre(page, () => document.documentElement.scrollWidth <= document.documentElement.clientWidth, null, { timeout: 3000 });
     const l = await mesurer();
     if (debut.page > debut.place) console.log(`  [${c}] trop large au premier affichage (${JSON.stringify(debut)}), puis ${l.page} px après ${Date.now() - t0} ms`);
+    if (l.page > l.place) {
+      console.log(`  [${c}] responsable : ${await coupableLargeur(page)}`);
+      // DIAGNOSTIC PROVISOIRE : effet de quelques corrections possibles
+      for (const css of [".table-wrap{contain:paint}", ".table-wrap{overflow:hidden!important}", ".table-wrap{display:none!important}", ".sr{left:0;top:0}", ".sr{display:none!important}", ".sr{position:static!important}", "th{position:relative}", "details{display:none!important}", "td,th{white-space:normal!important}", "#tm-synthese{display:none!important}", "#tm-statuts{display:none!important}", "#tm-reversion{display:none!important}", "#tm-partage{display:none!important}", "main{overflow-x:clip}"])
+        console.log(`  [${c}] avec ${css} : ${await page.evaluate((x) => { const e = document.createElement("style"); e.textContent = x; document.head.append(e); const n = document.documentElement.scrollWidth; e.remove(); return n; }, css)} px`);
+    }
     verifier(l.page <= l.place, c, `rien ne dépasse sur téléphone (${JSON.stringify(l)})`);
     const coupe = () => page.evaluate(() => [...document.querySelectorAll("#tm-reversion .table-wrap")].map((x) => x.scrollWidth - x.clientWidth).filter((x) => x > 0));
     verifier((await coupe()).length === 0, c, `aucune colonne coupée en 375 px (${await coupe()} px de trop)`);
