@@ -474,29 +474,30 @@ function boutonsAge(central, pess, actuel, legal) {
   if (actuel !== legal) b.push(`<button type="button" class="lien" data-age-depart="${legal}">Revenir à ${legal} ans</button>`);
   return b.join("");
 }
-// Les trois recherches (âge, puis les deux revenus) tournent dans le Worker (canal « retraite-pessimiste », retraitePessimiste
-// de projection.js) : chaque résultat s'affiche dès qu'il est prêt, et un nouveau rendu avec d'autres données arrête la recherche.
+// Les trois recherches (l'âge et un premier revenu en même temps, puis l'autre revenu) tournent dans deux Workers (canaux
+// « retraite-pessimiste » et « retraite-pessimiste-revenu », retraitePessimiste de projection.js) : chaque résultat s'affiche dès qu'il est prêt, et un nouveau rendu avec d'autres données arrête la recherche.
 async function lancerPessimiste() {
   const cle = clePessimiste();
   if (pessimiste.cle === cle) return;
   const jeton = ++jetonPessimiste;
   const { PR } = contexteRetraite(etat.brouillon, profilPourMoteur());
   const N = 200;
-  const etape = async (nom) => {
+  const etape = async (nom, canal = "retraite-pessimiste") => {
     if (jeton !== jetonPessimiste) throw new Error("annulé");
-    const res = await calculer("retraite-pessimiste", `${cle}|${nom}`, { fn: "retraitePessimiste", args: [etat.brouillon, profilPourMoteur(), { etape: nom, scenarios: N }] });
+    const res = await calculer(canal, `${cle}|${nom}`, { fn: "retraitePessimiste", args: [etat.brouillon, profilPourMoteur(), { etape: nom, scenarios: N }] });
     if (jeton !== jetonPessimiste) throw new Error("annulé");
     return res;
   };
   try {
+    // Revenu possible sans entamer le capital, dans 9 cas sur 10 : cherché en même temps que l'âge
+    const revenu = etape("preserve", "retraite-pessimiste-revenu").then((r) => { if ($("#pess-preserve")) $("#pess-preserve").innerHTML = revenuPess(r); return r; });
+    revenu.catch(() => {}); // l'erreur est traitée plus bas, avec le reste
     // Âge le plus tôt où le capital est transmis intact dans 9 cas sur 10
     const age = await etape("age");
     $("#age-pessimiste") && ($("#age-pessimiste").innerHTML = age == null ? `pas avant ${Math.max(PR.ageLegal, PR.age)} ans` : `${age} ans`);
-    // Revenus possibles à l'âge de départ choisi, dans 9 cas sur 10
-    const revenuPreserve = await etape("preserve");
-    if ($("#pess-preserve")) $("#pess-preserve").innerHTML = revenuPess(revenuPreserve);
     const revenuConsomme = await etape("dure");
     if ($("#pess-consomme")) $("#pess-consomme").innerHTML = revenuPess(revenuConsomme);
+    const revenuPreserve = await revenu;
     pessimiste = { cle, age, revenuPreserve, revenuConsomme };
     if ($("#actions-age")) $("#actions-age").innerHTML = boutonsAge(agePossibleCentral(), age, PR.age, PR.ageLegal);
   } catch (e) { if (e.message !== "annulé") console.error(e); }

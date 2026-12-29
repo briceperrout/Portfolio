@@ -1196,9 +1196,11 @@ export function contexteRetraite(planSaisi, profilSaisi) {
   const plan64 = planDepart(planSaisi, PR.ageLegal, PR.ageFin);
   return { planSaisi, profil, PR, achat: achatPourProjection(plan64, profil), per: analyser(plan64, profil).per, infl: (planSaisi.hypotheses.inflation ?? 0) / 100, ordres: new Map() };
 }
-/** @param {any} ctx
- * @param {{ age: number, revenu?: number, scenarios?: number, seuil?: number }} options @returns {Record<string, any> | null} */
-export function evaluerRetraite(ctx, { age, revenu = ctx.PR.revenu, scenarios = 0, seuil = 0.9 }) {
+/** `critere` (« preserve » ou « dure ») : seule cette réponse est voulue. Les tirages s'arrêtent alors dès qu'elle est certaine,
+ * et le résultat ne contient qu'elle, identique à celle du calcul complet.
+ * @param {any} ctx
+ * @param {{ age: number, revenu?: number, scenarios?: number, seuil?: number, critere?: "preserve" | "dure" | null }} options @returns {Record<string, any> | null} */
+export function evaluerRetraite(ctx, { age, revenu = ctx.PR.revenu, scenarios = 0, seuil = 0.9, critere = null }) {
   const { profil, PR, achat, per, infl } = ctx;
   const plan = planDepart(ctx.planSaisi, age, PR.ageFin);
   const iA = age - profil.age, iF = PR.ageFin - profil.age;
@@ -1220,6 +1222,16 @@ export function evaluerRetraite(ctx, { age, revenu = ctx.PR.revenu, scenarios = 
   }
   const gauss = generateur(20261112);
   const correl = preparerCorrelations(plan.hypotheses);
+  if (critere) {
+    let reussis = 0;
+    for (let k = 1; k <= scenarios; k++) {
+      const j = juge(simuler(plan, profil, { achat, gauss, per, retraite, correl }));
+      if (critere === "dure" ? j.dure : j.cap > 0 && j.fin >= j.cap) reussis++;
+      if (reussis / scenarios >= seuil) return { [critere]: true };
+      if ((reussis + scenarios - k) / scenarios < seuil) break; // même si tous les tirages restants réussissaient
+    }
+    return { [critere]: false };
+  }
   /** @type {any[]} */
   const res = [];
   for (let k = 0; k < scenarios; k++) res.push(juge(simuler(plan, profil, { achat, gauss, per, retraite, correl })));
@@ -1239,7 +1251,7 @@ export function evaluerRetraite(ctx, { age, revenu = ctx.PR.revenu, scenarios = 
 export function retraitePessimiste(planSaisi, profilSaisi, { etape, scenarios = 200 } = {}) {
   const ctx = contexteRetraite(planSaisi, profilSaisi);
   const { PR, profil } = ctx;
-  const ok = (/** @type {number} */ a, /** @type {number} */ revenu, /** @type {string} */ critere) => !!evaluerRetraite(ctx, { age: a, revenu, scenarios })?.[critere];
+  const ok = (/** @type {number} */ a, /** @type {number} */ revenu, /** @type {"preserve" | "dure"} */ critere) => !!evaluerRetraite(ctx, { age: a, revenu, scenarios, critere })?.[critere];
   if (etape === "age") {
     const de = Math.ceil(profil.age), a = Math.max(PR.ageLegal, PR.commencee ? 0 : PR.age);
     if (!(a >= de && ok(a, PR.revenu, "preserve"))) return null;

@@ -21,4 +21,20 @@ import { verifier, egal, bilan } from "./outils/verifier.mjs";
   }
 }
 
+// Une seule réponse voulue (`critere`) : les tirages s'arrêtent dès qu'elle est certaine, sans jamais la changer
+{
+  const ctx = contexteRetraite(PLAN, PROFIL_EXEMPLE), A = ctx.PR.age;
+  const ecarts = [], vus = new Set();
+  for (const revenu of [0, 800, 1500, 2200, 3000, 6000]) {
+    const complet = evaluerRetraite(ctx, { age: A, revenu, scenarios: 40 });
+    for (const critere of ["preserve", "dure"]) {
+      const court = evaluerRetraite(ctx, { age: A, revenu, scenarios: 40, critere });
+      vus.add(`${critere} ${complet[critere]}`);
+      if (JSON.stringify(court) !== JSON.stringify({ [critere]: complet[critere] })) ecarts.push(`${revenu} € ${critere}`);
+    }
+  }
+  egal(ecarts, [], "critere : même réponse que le calcul complet, et elle seule");
+  verifier(vus.size === 4, `critere : oui et non essayés pour les deux questions (${[...vus].join(", ")})`);
+}
+
 bilan();
