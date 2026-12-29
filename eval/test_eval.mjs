@@ -147,6 +147,21 @@ for (const [id, autre, fiche, attendus] of REGLES_LOT4) test(`fiches complétée
     for (const re of attendus) assert.match(texte, re, question);
   }
 });
+// Six règles courantes ajoutées après le lot 4 : aucune question d'évaluation ne les couvre, d'où deux formulations libres chacune.
+const REGLES_COURANTES = [
+  ["pension d'un enfant mineur", "net-impot", ["Je suis divorcé et je verse une pension alimentaire pour mon fils de 10 ans, je peux la déduire ?", "La pension que je paie à mon ex pour notre fille mineure est-elle déductible ?"], [/enfant mineur/i, /garde alternée/i, /juge/]],
+  ["prêt refusé après le compromis", "residence", ["Si la banque refuse mon prêt, je perds l'argent versé au compromis ?", "J'ai signé un compromis mais je n'obtiens pas mon crédit immobilier, que se passe-t-il ?"], [/condition suspensive/i, /1 mois/, /récupère/]],
+  ["erreur dans la déclaration", "net-impot", ["Je me suis trompé dans ma déclaration de revenus, je peux corriger ?", "J'ai oublié un revenu dans ma déclaration d'impôt, comment la rectifier ?"], [/réclamation/, /31 décembre de la 2e année/, /10 %/]],
+  ["travailler en touchant sa retraite", "retraite-publique", ["Je peux continuer à travailler en touchant ma retraite ?", "Quelles sont les règles du cumul emploi-retraite ?"], [/7 000 €/, /67 ans/, /1er janvier 2027/, /2 916,85 €/]],
+  ["retraite progressive", "retraite-publique", ["Je peux passer à temps partiel et toucher une partie de ma retraite ?", "C'est quoi la retraite progressive ?"], [/60 ans/, /150 trimestres/, /40 % et 80 %/]],
+  ["logement du conjoint survivant", "heritage", ["Mon mari est mort, est-ce que je peux rester dans notre maison ?", "Si je décède, ma femme peut-elle garder le logement ?"], [/à vie/, /dans l'année/, /PACS/]],
+  ["testament et dernier vivant", "heritage", ["Comment faire un testament valable sans notaire ?", "À quoi sert une donation au dernier vivant ?"], [/à la main/, /daté/, /signé/, /dernier vivant/]],
+  ["plafond des avantages fiscaux", "optimisation-fiscale", ["Y a-t-il un maximum pour l'ensemble de mes réductions d'impôt ?", "Quel est le plafond des niches fiscales ?"], [/10 000 €/, /18 000 €/, /dons/i]],
+];
+for (const [nom, fiche, questions, attendus] of REGLES_COURANTES) for (const question of questions) test(`règle courante : ${nom} — ${question}`, () => {
+  const texte = rechercherSections(question).filter((e) => e.fiche === fiche).map((e) => e.texte).join("\n").replace(/[\u00a0\u202f]/g, " ");
+  for (const re of attendus) assert.match(texte, re);
+});
 // Lot 1 seulement : une question du lot 2 absente de nos fiches est un résultat de l'évaluation, pas une panne.
 const lot1 = () => chargerQuestions().filter((q) => q.lot === 1);
 test("recherche réelle : le bon chiffre part toujours, et les 92 questions d'essai ne reculent pas", () => {
