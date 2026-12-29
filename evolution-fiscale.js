@@ -41,7 +41,7 @@ export const SCENARIOS_FISCAUX = [
     texte: "Économie d'impôt réduite de moitié (déduction plafonnée) et sortie taxée à 30 % au lieu de ta tranche prévue à la retraite.",
     h: { perDed: 50, perSortie: 30 } },
   { id: "lmnp", nom: "Fin de l'amortissement en meublé (LMNP)", court: "LMNP",
-    texte: "Le budget 2027, voté en décembre 2026 mais pas encore promulgué au 26 décembre, plafonne cet amortissement. Ici, il disparaît complètement : c'est plus sévère que le texte voté.",
+    texte: "Le budget 2027 voté en décembre 2026 plafonne cet amortissement. Ici, il disparaît complètement : c'est plus sévère que le texte voté.",
     h: { lmnp: false } },
   { id: "noir", nom: "Scénario noir : tout à la fois", court: "Tout à la fois",
     texte: "Hausse des prélèvements sociaux et de la flat tax, assurance-vie, PEA, livrets et PER moins avantageux, fin de l'amortissement en meublé.",

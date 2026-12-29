@@ -753,3 +753,44 @@ test("liberté financière : un capital que l'achat va vider n'est pas « déjà
   const sans = libertePatrimoine(projeterCentral(PLAN, avecPension({ age: 40, epargneMensuelle: 1500, placements: { livretA: 20000, pea: 60000 }, retraite: { ageDepart: 64, revenu: 2700 } })), PLAN.hypotheses);
   assert.ok(sans.fire && sans.coast && sans.coast.age <= sans.fire.age, "sans achat, les deux âges restent donnés");
 });
+
+// ---------------------------------------------------------------- barèmes, agenda, dates
+test("indépendants : points de retraite complémentaire aux valeurs de l'année des barèmes", () => {
+  const I = PLAN.retraitePublique.independants;
+  assert.deepEqual([I.rciValeurPoint, I.rciValeurAchat], [1.347, 21.726]); // circulaire Cnav 2025-31 du 22 décembre 2025
+  proche(I.rciValeurPoint / I.rciValeurAchat, 0.062, 0.0001, "taux de rendement fixé par le régime : 6,2 %");
+  assert.doesNotMatch(lireFichier("pension.js"), /1\.335|21\.532/);
+});
+test("PER : le report des plafonds est de 5 ans seulement pour ceux nés depuis 2026", async () => {
+  const { echeancesProfil } = await import("./calendrier.js");
+  const p = normaliserFoyer(PLAN, profil({ salaireNetMensuel: 5000, tmi: "30", epargneMensuelle: 1500, placements: { livretA: 22950, pea: 20000, per: 5000 } }));
+  const ev = echeancesProfil(PLAN, p, { releves: [] }).find((e) => /verser avant le 31/.test(e.titre));
+  assert.ok(ev, "l'échéance existe pour ce profil");
+  assert.match(ev.detail, /5 ans pour ceux nés à partir de 2026, 3 ans pour les années d'avant/);
+});
+test("PEA : solde sans total versé, le total est demandé au lieu d'annoncer 0 €", () => {
+  const pea = (versements) => analyser(PLAN, profil({ placements: { pea: 40000, livretA: 10000 }, pea: { ouvert: true, dateOuverture: "2020-01", versements, etablissement: "" } })).consignes.map((c) => c.texte).filter((t) => /PEA/.test(t)).join("\n");
+  for (const v of [0, null]) { assert.doesNotMatch(pea(v), /0 € versés|Reste 150/); assert.match(pea(v), /Indique le total versé sur ton PEA/); }
+  assert.match(pea(30000).replace(/\s/g, " "), /30 000 € versés sur 150 000 €/);
+});
+test("agenda : réexporté plus tard, un événement est mis à jour au lieu d'être ajouté une deuxième fois", async () => {
+  const { versICS, echeancesProfil, echeancesGenerales } = await import("./calendrier.js");
+  const uids = (evts) => versICS(evts).replace(/\r\n /g, "").match(/UID:.*/g);
+  const [a] = uids([{ date: new Date(2027, 1, 1), titre: "Vers 48 ans : début du passage vers la prudence", detail: "x" }]);
+  assert.equal(uids([{ date: new Date(2027, 5, 1), titre: "Vers 49 ans : début du passage vers la prudence", detail: "x" }])[0], a, "date et âge recalculés : même événement");
+  const p = normaliserFoyer(PLAN, profil({ salaireNetMensuel: 5000, tmi: "30", epargneMensuelle: 1500, placements: { livretA: 22950, pea: 20000, cto: 5000, per: 5000 }, assuranceVie: { ouverte: true, dateOuverture: "2024-01", type: "" } }));
+  const tous = [...echeancesProfil(PLAN, p, { releves: [] }), ...echeancesGenerales(PLAN)];
+  assert.equal(new Set(uids(tous)).size, tous.length, "deux événements différents gardent deux identifiants");
+  const livrets = echeancesGenerales(PLAN).filter((e) => /taux des livrets/.test(e.titre));
+  assert.equal(new Set(uids(livrets)).size, 2, "février et août restent distincts");
+  assert.notEqual(uids([{ ...livrets[0], periode: "2027-02" }])[0], uids([{ ...livrets[0], periode: "2028-02" }])[0], "d'une année à l'autre aussi");
+});
+test("dates : aucune année écrite à la main là où la donnée la porte déjà", async () => {
+  const profilJs = lireFichier("vues/profil.js");
+  assert.doesNotMatch(profilJs, /juillet 2024 à juin 2026|Plafond légal en 2026|cotisations versées en 2026/);
+  assert.doesNotMatch(lireFichier("vues/mon-plan.js"), /déduction 2026/);
+  assert.doesNotMatch(lireFichier("vues/fiches.js"), /novembre 2026/);
+  assert.doesNotMatch(lireFichier("lexique.js"), /octobre 2026|18,6 %/);
+  assert.doesNotMatch(lireFichier("evolution-fiscale.js"), /pas encore promulgué/);
+  assert.doesNotMatch(lireFichier("index.html"), /min="2026"/);
+});

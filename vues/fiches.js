@@ -293,9 +293,10 @@ export function rendreEpargneIdeale() {
         <li>Mettre toute son épargne salariale en actions de sa propre entreprise.</li>
         <li>Laisser l'intéressement ou la participation partir par défaut sans choisir les fonds.</li>
       </ul>
-      <p class="small muted" style="margin:8px 0 0">Les taux et plafonds sont ceux de novembre 2026. Les détails, les cas particuliers et les sources sont dans chaque fiche.</p></section>`, niveauCourant());
+      <p class="small muted" style="margin:8px 0 0">Les taux et plafonds sont ceux de ${moisDe(VERIFIE_LE)}. Les détails, les cas particuliers et les sources sont dans chaque fiche.</p></section>`, niveauCourant());
 }
 
+const moisDe = (jour) => new Date(jour + "T12:00").toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
 const HAUT_FICHES = ["frais", "lexique", "risques", "net-impot"];
 // Bandeau « Attention aux frais » des fiches de placements
 function bandeauFrais(f) {
@@ -341,7 +342,7 @@ function blocTop3(f) {
       <div><b class="small">Ses points forts</b><ul class="arguments pour">${x.pour.map((t) => `<li>${texteLie(t, f.id)}</li>`).join("")}</ul></div>
       <div><b class="small">Ses limites</b><ul class="arguments contre">${x.contre.map((t) => `<li>${texteLie(t, f.id)}</li>`).join("")}</ul></div>
     </article>`).join("")}</div>
-    <p class="note" style="margin:8px 0 0">Exemples retenus selon les critères du plan (gestion libre, ETF, fonds en euros, arbitrages gratuits) à partir des comparatifs d'octobre et novembre 2026. Aucun lien commercial avec ces contrats. Les taux et bonus changent chaque année : vérifie le DIC avant d'ouvrir.</p>`;
+    <p class="note" style="margin:8px 0 0">Exemples retenus selon les critères du plan (gestion libre, ETF, fonds en euros, arbitrages gratuits) à partir des comparatifs relus en ${moisDe(VERIFIE_LE)}. Aucun lien commercial avec ces contrats. Les taux et bonus changent chaque année : vérifie le DIC avant d'ouvrir.</p>`;
 }
 // Intéressement et participation versés par de grandes entreprises
 function blocPrimes() {
@@ -350,7 +351,7 @@ function blocPrimes() {
     <div class="table-wrap"><table class="tableau-fiche"><thead><tr><th>Entreprise</th><th>Période</th><th>Ce qui a été versé</th><th>Source</th></tr></thead><tbody>
     ${PRIMES.map((x) => `<tr><td class="fort">${echapper(x.nom)}</td><td class="small">${echapper(x.annee)}</td><td>${echapper(x.texte)}</td><td class="small">${lien(x.source)}</td></tr>`).join("")}
     </tbody></table></div>
-    <p class="note" style="margin:8px 0 0">Montants moyens bruts par salarié en France, tirés de communiqués, d'articles de presse et de documents syndicaux (vérifiés le 13 novembre 2026). Le montant de chacun dépend souvent de son salaire et de son temps de présence. Pour ton plan, saisis plutôt une moyenne prudente de tes dernières années dans « Mon profil », champ « Intéressement + participation »${niveauCourant() === "debutant" ? " (niveau Intermédiaire)" : ""} : une année faible arrive toujours.</p>`;
+    <p class="note" style="margin:8px 0 0">Montants moyens bruts par salarié en France, tirés de communiqués, d'articles de presse et de documents syndicaux (relus en ${moisDe(ENTREPRISES_VERIFIE_LE)}). Le montant de chacun dépend souvent de son salaire et de son temps de présence. Pour ton plan, saisis plutôt une moyenne prudente de tes dernières années dans « Mon profil », champ « Intéressement + participation »${niveauCourant() === "debutant" ? " (niveau Intermédiaire)" : ""} : une année faible arrive toujours.</p>`;
 }
 function appliquerEntreprise(nom) {
   const e = ENTREPRISES.find((x) => x.nom === nom);

@@ -87,6 +87,12 @@ export function normaliserFoyer(plan, p) {
 }
 
 // ------------------------------------------------------------- outils
+/** Total versé sur le PEA ; `null` quand le compte a un solde mais que ce total n'est pas indiqué (0 € versés est alors impossible).
+ * @param {any} profil @returns {number | null} */
+export function versePEA(profil) {
+  const verse = Number(profil?.pea?.versements) || 0;
+  return verse > 0 || !((profil?.placements?.pea ?? 0) > 0) ? verse : null;
+}
 export function capitalDe(profil) {
   return profil.placements ? somme(profil.placements) : profil.capital ?? 0;
 }
@@ -444,7 +450,7 @@ export function repartirEnEnveloppes(plan, alloc, placements = {}, profil = {}) 
     const plafond = e.plafond == null ? null : e.plafond * titulaires;
     if (!accepteArgentNeuf(plan, profil, id)) capacite[id] = deja;
     else if (id === "pea" && plafond != null) {
-      const verse = profil.pea?.versements ?? deja;
+      const verse = profil.pea?.exact ? profil.pea.versements : versePEA(profil) ?? deja; // `exact` : versements recalculés par la projection, à prendre tels quels
       capacite[id] = deja + Math.max(0, plafond - verse);
     } else capacite[id] = Math.max(plafond ?? Infinity, deja);
   }
@@ -546,7 +552,7 @@ export function reequilibrage(plan, profil, { aujourdhui = new Date() } = {}) {
   const S = profil.epargneMensuelle ?? 0;
   const tol = R.toleranceEuros ?? 0;
   const bloque0 = comptesBloques(plan, profil);
-  let peaVerse = profil.pea?.versements ?? h.pea ?? 0;
+  let peaVerse = versePEA(profil) ?? h.pea ?? 0;
   const capital0 = somme(h);
   const cible0 = ciblesComptes(plan, { ...profil, capital: capital0 }, h).total;
   const exces0 = Object.fromEntries(envs.map((e) => [e, Math.max(0, h[e] - (cible0[e] ?? 0))]));
@@ -577,7 +583,7 @@ export function reequilibrage(plan, profil, { aujourdhui = new Date() } = {}) {
   let mois1 = null, moisEquilibre = null;
   for (let m = 0; m < 120; m++) {
     const cap = somme(h) + S;
-    const p = { ...profil, capital: cap, pea: { ...profil.pea, versements: peaVerse }, precautionDetenue: precautionDetenue(plan, h) };
+    const p = { ...profil, capital: cap, pea: { ...profil.pea, versements: peaVerse, exact: true }, precautionDetenue: precautionDetenue(plan, h) };
     const c = ciblesComptes(plan, p, h);
     const manqueP = Object.fromEntries(envs.map((e) => [e, Math.max(0, (c.prio[e] ?? 0) - h[e])]));
     let urgence = Math.max(0, somme(manqueP) - S); // la sécurité / l'apport qui manque et que l'épargne ne couvre pas
@@ -1149,9 +1155,9 @@ export function consignes(plan, profil, { alloc, lignes, reeq, achat, per, abond
         out.push({ niveau: "action", fiche: "pea", texte: `PEA ${ou} : comparer ses frais (courtage, garde, frais des fonds) à ceux d'autres établissements. S'ils sont nettement plus élevés, un transfert est possible${choixPerso(reco)} : l'ancienneté est conservée, et l'épargne prévue pour la bourse attend sur le livret pendant le transfert (souvent 1 à 4 mois).`, pourquoi: Q("Des frais bas laissent plus de rendement ; un transfert garde la date d'ouverture, donc l'avantage fiscal.", [entree("Établissement actuel", etab, "texte")], "Aucun calcul : comparaison des frais (fiche « Frais »).", { fiche: "pea", reglage: reglage("Établissements") }) });
         if (etab === "Banque traditionnelle") out.push({ niveau: "action", fiche: "pea", texte: "En cas de transfert, les fonds « maison » de la banque ne suivent pas : ils se vendent d'abord dans le PEA, sans impôt tant que l'argent y reste.", pourquoi: Q("Les fonds « maison » d'une banque ne se transfèrent pas : les vendre dans le PEA ne coûte aucun impôt tant que l'argent y reste.", [entree("Établissement actuel", etab, "texte")], "Aucun calcul.", { fiche: "pea", article: "art. 157, 5° bis du CGI" }) });
       } else out.push({ niveau: "info", fiche: "pea", texte: `PEA ${ou} : frais bas dans les réglages du plan, pas de raison d'en changer pour ses frais.` });
-      const v = peaP.versements ?? 0;
-      const taux = (100 * v) / peaPlafond;
-      out.push({ niveau: taux >= 90 ? "alerte" : "info", fiche: "pea", texte: `PEA : ${eur(v)} versés sur ${eur(peaPlafond)} (${pct(taux)}). Reste ${eur(Math.max(0, peaPlafond - v))} de versements possibles.` });
+      const v = peaP.versements ?? 0, taux = (100 * v) / peaPlafond;
+      if (versePEA(profil) == null) out.push({ niveau: "info", fiche: "pea", texte: `Indique le total versé sur ton PEA dans « Mon profil » : le plafond de ${eur(peaPlafond)} porte sur les versements, pas sur la valeur. En attendant, le calcul prend le solde (${eur(profil.placements.pea)}).` });
+      else out.push({ niveau: taux >= 90 ? "alerte" : "info", fiche: "pea", texte: `PEA : ${eur(v)} versés sur ${eur(peaPlafond)} (${pct(taux)}). Reste ${eur(Math.max(0, peaPlafond - v))} de versements possibles.` });
       const age = anneesDepuis(peaP.dateOuverture);
       if (age != null) {
         const [an, mois] = peaP.dateOuverture.split("-").map(Number);

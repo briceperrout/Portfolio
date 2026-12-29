@@ -10,7 +10,7 @@ import { fraisEntreeScpiEffectifs } from "./alternatifs.js";
 import { PRELEVEMENTS, PFU, PLAFONDS, ANNEES_ENFANT_A_CHARGE, foyerFiscalDans, pensionImposable, revenuImposablePension } from "./fiscal.js";
 import { planifierRetraits, impotsAuDeces, STRATEGIES_DECUMULATION } from "./pension.js";
 import { droitsSurRegistre, reserveAVTransmissible } from "./succession.js";
-import { totalGroupe, allocationCible, actuelParClasse, repartirEnEnveloppes, tauxGains, capitalDe, achatResidence, analyser, chargesProprietaire, normaliserFoyer, resideEnFrance, paysDe, facteurSalaire, interessementPlace, locatifFinancable } from "./moteur.js";
+import { totalGroupe, allocationCible, actuelParClasse, repartirEnEnveloppes, tauxGains, capitalDe, achatResidence, analyser, chargesProprietaire, normaliserFoyer, versePEA, resideEnFrance, paysDe, facteurSalaire, interessementPlace, locatifFinancable } from "./moteur.js";
 
 /**
  * Plan complet (plan.js) : seuls quelques champs sont décrits dans types.d.ts, les autres restent libres ici.
@@ -229,7 +229,7 @@ function suiviComptes(plan, profil, cout) {
   const total = (/** @type {Montants} */ o, /** @type {string} */ c) => ids.reduce((s, e) => s + (classeDe[e] === c ? o[e] : 0), 0);
   const vente = [...ids].sort((a, b) => rangDe[b] - rangDe[a]);
   const plafondPEA = (plan.enveloppes.pea?.plafond ?? 0) * (plan.enveloppes.pea?.parPersonne ? profil.personnes ?? 1 : 1);
-  const verses = Number(profil.pea?.versements) > 0 ? Number(profil.pea.versements) : P0.pea ?? 0;
+  const verses = versePEA(profil) ?? P0.pea ?? 0;
   const place = Math.max(0, plafondPEA - verses);
   return {
     valeurs,
@@ -252,7 +252,7 @@ function suiviComptes(plan, profil, cout) {
     profilA(/** @type {Montants} */ v, /** @type {Montants} */ base) {
       const neuf = (v.bourse ?? 0) - total(valeurs, "bourse"), verseNeuf = (base.bourse ?? 0) - total(couts, "bourse");
       const croissance = neuf > 1 && verseNeuf > 1 ? Math.max(1, neuf / verseNeuf) : 1;
-      return { ...profil, pea: { ...profil.pea, versements: plafondPEA - place * croissance } };
+      return { ...profil, pea: { ...profil.pea, versements: plafondPEA - place * croissance, exact: true } };
     },
   };
 }
@@ -318,9 +318,9 @@ export function impotsReequilibrage(plan, v, base, cible, profil, tauxDe = null,
     gains[e] = (gains[e] ?? 0) + l.montant * partGain(l.classe);
   }
   // Après : l'argent déjà placé reste sur son compte ; la place encore libre sur le PEA est celle d'avant, moins ce qui y est déjà
-  const verses = pr.pea?.versements ?? places.pea ?? 0;
+  const verses = versePEA(pr) ?? places.pea ?? 0;
   const apres = /** @type {Record<string, any>} */ ({});
-  for (const l of repartirEnEnveloppes(plan, cible, tenus, { ...pr, pea: { ...pr.pea, versements: verses + (tenus.pea ?? 0) - (places.pea ?? 0) } })) {
+  for (const l of repartirEnEnveloppes(plan, cible, tenus, { ...pr, pea: { ...pr.pea, versements: verses + (tenus.pea ?? 0) - (places.pea ?? 0), exact: true } })) {
     if (l.enveloppe && l.classe !== "or") apres[contrat(l.enveloppe)] = (apres[contrat(l.enveloppe)] ?? 0) + l.montant;
   }
   for (const e of Object.keys(avant)) {
@@ -844,7 +844,7 @@ export function situationFuture(plan, profilSaisi, f) {
     salaireDans10Ans: null, hausseSalaire10: null, jeune: [agePers, base.couple ? base.ageConjoint : 99].some((a) => a + n <= 25), nbJeunes: [agePers, base.couple ? base.ageConjoint : 99].filter((a) => a + n <= 25).length,
   };
   // Comptes : là où le plan aurait placé ce capital
-  const lignes = repartirEnEnveloppes(plan, classes, {}, { ...futur, pea: { ...base.pea, versements: 0 } });
+  const lignes = repartirEnEnveloppes(plan, classes, {}, { ...futur, pea: { ...base.pea, versements: 0, exact: true } });
   const placements = /** @type {Record<string, any>} */ ({});
   for (const l of lignes) if (l.enveloppe) placements[l.enveloppe] = (placements[l.enveloppe] ?? 0) + l.montant;
   futur.placements = placements;

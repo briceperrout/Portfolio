@@ -4,7 +4,7 @@
 //  livrets, revue annuelle, déclaration de revenus).
 //  Les âges ne sont connus qu'en années : ces dates sont approximatives.
 // =====================================================================
-import { analyser, eur, profilRisque } from "./moteur.js";
+import { analyser, eur, profilRisque, versePEA } from "./moteur.js";
 import { dernierJourCession } from "./alertes.js";
 import { ABATTEMENT_AV, AV_DECES, MARCHE } from "./fiscal.js";
 
@@ -18,8 +18,8 @@ export function echeancesProfil(plan, profil, { releves = null, aujourdhui = new
   const fin = plusMois(maintenant, 12 * (C.horizonAnnees ?? 15));
   const res = analyser(plan, profil, { aujourdhui });
   const ev = [];
-  const ajouter = (date, titre, detail, type, fiche = null, approx = false) => {
-    if (date >= maintenant && date <= fin) ev.push({ date, titre, detail, type, fiche, approx });
+  const ajouter = (date, titre, detail, type, fiche = null, approx = false, repere = {}) => {
+    if (date >= maintenant && date <= fin) ev.push({ date, titre, detail, type, fiche, approx, ...repere });
   };
   const age = profil.age ?? 0;
   const dansAns = (n) => plusMois(maintenant, 12 * n);
@@ -34,7 +34,7 @@ export function echeancesProfil(plan, profil, { releves = null, aujourdhui = new
   }
   const plafond = plan.enveloppes.pea?.plafond;
   if (plafond && bourse) {
-    const verse = profil.pea?.ouvert ? profil.pea.versements ?? 0 : 0;
+    const verse = profil.pea?.ouvert ? versePEA(profil) ?? profil.placements?.pea ?? 0 : 0;
     const parMois = (profil.epargneMensuelle ?? 0) * ((res.alloc.bourse ?? 0) / (res.capital || 1));
     if (parMois > 1 && verse < plafond) {
       ajouter(plusMois(maintenant, Math.ceil((plafond - verse) / parMois)), "PEA : plafond de versements atteint", `Estimation au rythme actuel (environ ${eur(parMois)} par mois vers la bourse). L'épargne bourse passera ensuite sur le compte-titres.`, "projet", "cto", true);
@@ -58,7 +58,7 @@ export function echeancesProfil(plan, profil, { releves = null, aujourdhui = new
     let limite = jourDe(aujourd.getFullYear());
     if (limite < aujourd) limite = jourDe(aujourd.getFullYear() + 1);
     // `ajouter` ne garde que les dates du mois courant ou après : on pousse directement (la date est toujours à venir)
-    ev.push({ date: limite, titre: "Dernier jour de cession sur le CTO pour l'année", detail: `Pour qu'une moins-value latente compte sur l'année, l'ordre de vente doit être exécuté ce jour au plus tard (règlement à J+${MARCHE.reglementJoursOuvres} ouvrés). Utile seulement si des plus-values ont été ou seront réalisées ; le PEA n'est pas concerné.`, type: "fiscal", fiche: "cto", approx: false, jourPrecis: true });
+    ev.push({ date: limite, titre: "Dernier jour de cession sur le CTO pour l'année", detail: `Pour qu'une moins-value latente compte sur l'année, l'ordre de vente doit être exécuté ce jour au plus tard (règlement à J+${MARCHE.reglementJoursOuvres} ouvrés). Utile seulement si des plus-values ont été ou seront réalisées ; le PEA n'est pas concerné.`, type: "fiscal", fiche: "cto", approx: false, jourPrecis: true, periode: `${limite.getFullYear()}` });
   }
 
   // Assurance-vie
@@ -74,7 +74,7 @@ export function echeancesProfil(plan, profil, { releves = null, aujourdhui = new
     const d = dansAns(pointAchat.annees);
     if (pointAchat.annees > 0) ajouter(plusMois(d, -9), "Préparer le dossier de prêt", "Comparer les banques ou passer par un courtier ; présenter des comptes sans découvert et une épargne régulière.", "projet", "residence", !a.imperatif);
     ajouter(d, a.imperatif ? "Achat de la résidence (date prévue)" : a.choisi && pointAchat === a.choisi ? `Achat de la résidence à l'âge choisi (${pointAchat.age} ans)` : `Âge idéal d'achat de la résidence (${pointAchat.age} ans)`,
-      `Bien à ${eur(a.prix)} : apport nécessaire ${eur(pointAchat.apportRequis)}${pointAchat.pret ? `, prêt de ${eur(pointAchat.pret)}` : ""}.`, "projet", "residence", !a.imperatif);
+      `Bien à ${eur(a.prix)} : apport nécessaire ${eur(pointAchat.apportRequis)}${pointAchat.pret ? `, prêt de ${eur(pointAchat.pret)}` : ""}.`, "projet", "residence", !a.imperatif, { cle: "achat-residence" });
   }
 
   // Âges clés (approximatifs : seul l'âge en années est connu)
@@ -89,7 +89,7 @@ export function echeancesProfil(plan, profil, { releves = null, aujourdhui = new
   if (per?.actif) {
     for (let i = 0; i < 12; i++) {
       const d = plusMois(maintenant, i);
-      if (d.getMonth() === 11) ajouter(d, "PER : verser avant le 31 décembre", `Les versements de l'année sont déductibles des revenus de l'année : ${eur(per.annuel)} conseillés, soit environ ${eur(per.economie)} d'impôt en moins. Les plafonds non utilisés se reportent sur 5 ans.`, "fiscal", "per");
+      if (d.getMonth() === 11) ajouter(d, "PER : verser avant le 31 décembre", `Les versements de l'année sont déductibles des revenus de l'année : ${eur(per.annuel)} conseillés, soit environ ${eur(per.economie)} d'impôt en moins. Un plafond non utilisé se reporte : 5 ans pour ceux nés à partir de 2026, 3 ans pour les années d'avant.`, "fiscal", "per", false, { periode: `${d.getFullYear()}` });
     }
   }
   if (((profil.placements?.per ?? 0) > 0 || per?.actif) && age < 70) ajouter(dansAns(70 - age), "Vers 70 ans : fin de la déduction des versements PER", "Depuis 2026, les versements faits à partir de 70 ans ne sont plus déductibles.", "fiscal", "per", true);
@@ -109,14 +109,15 @@ export function echeancesGenerales(plan) {
   const ev = [];
   for (let i = 0; i < 12; i++) {
     const d = plusMois(maintenant, i), m = d.getMonth() + 1;
-    if (m === 2 || m === 8) ev.push({ date: d, titre: "Nouveaux taux des livrets (le 1er)", detail: "Le taux du Livret A, du LDDS et du LEP est revu le 1er février et le 1er août : ajuster l'hypothèse du plan si besoin.", type: "marche", fiche: "livrets" });
-    if (m === (C.moisRevue ?? 1)) ev.push({ date: d, titre: "Revue annuelle du plan", detail: "Vérifier la fiscalité après la loi de finances, les plafonds, les tarifs des courtiers, et mettre à jour les fiches mémo.", type: "suivi" });
-    if (m === 4) ev.push({ date: d, titre: "Déclaration de revenus (printemps)", detail: "Déclarer les comptes ouverts à l'étranger (formulaire 3916, 3916-bis pour les plateformes crypto) et les ventes de crypto (2086). Dates exactes publiées chaque année.", type: "fiscal", fiche: "bitcoin", approx: true });
+    if (m === 2 || m === 8) ev.push({ date: d, titre: "Nouveaux taux des livrets (le 1er)", detail: "Le taux du Livret A, du LDDS et du LEP est revu le 1er février et le 1er août : ajuster l'hypothèse du plan si besoin.", type: "marche", fiche: "livrets", periode: `${d.getFullYear()}-${m}` });
+    if (m === (C.moisRevue ?? 1)) ev.push({ date: d, titre: "Revue annuelle du plan", detail: "Vérifier la fiscalité après la loi de finances, les plafonds, les tarifs des courtiers, et mettre à jour les fiches mémo.", type: "suivi", periode: `${d.getFullYear()}` });
+    if (m === 4) ev.push({ date: d, titre: "Déclaration de revenus (printemps)", detail: "Déclarer les comptes ouverts à l'étranger (formulaire 3916, 3916-bis pour les plateformes crypto) et les ventes de crypto (2086). Dates exactes publiées chaque année.", type: "fiscal", fiche: "bitcoin", approx: true, periode: `${d.getFullYear()}` });
   }
   return ev;
 }
 
-/** Export iCalendar (.ics), ouvert directement par Calendrier (iPhone, Mac), Google Agenda et Outlook. Un même événement garde son identifiant : le réimporter ne le double pas. */
+/** Export iCalendar (.ics), ouvert directement par Calendrier (iPhone, Mac), Google Agenda et Outlook. Un même événement garde son identifiant, même quand sa date ou l'âge
+ *  affiché changent : le réimporter le met à jour. Ce qui revient chaque année porte sa `periode`, pour ne pas remplacer celui d'avant. */
 export function versICS(evenements, maintenant = new Date()) {
   const deux = (n) => String(n).padStart(2, "0"), jour = (d) => `${d.getFullYear()}${deux(d.getMonth() + 1)}${deux(d.getDate())}`;
   const texte = (s) => String(s).replace(/[\\;,]/g, "\\$&").replace(/\r?\n/g, "\\n");
@@ -131,7 +132,7 @@ export function versICS(evenements, maintenant = new Date()) {
   const lignes = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Plan Patrimoine//Echeances//FR", "CALSCALE:GREGORIAN"];
   for (const e of evenements) {
     const debut = e.jourPrecis ? e.date : debutMois(e.date), titre = e.qui ? `${e.titre} · ${e.qui}` : e.titre;
-    lignes.push("BEGIN:VEVENT", `UID:${jour(debut)}-${identifiant(titre)}@plan-patrimoine`, `DTSTAMP:${horodatage}`,
+    lignes.push("BEGIN:VEVENT", `UID:${identifiant([e.cle ?? e.titre.replace(/\d+/g, "#"), e.qui ?? "", e.periode ?? ""].join("|"))}@plan-patrimoine`, `DTSTAMP:${horodatage}`,
       `DTSTART;VALUE=DATE:${jour(debut)}`, `DTEND;VALUE=DATE:${jour(new Date(debut.getFullYear(), debut.getMonth(), debut.getDate() + 1))}`,
       `SUMMARY:${texte(titre)}`, `DESCRIPTION:${texte(e.detail + (e.approx ? " (date approximative)" : ""))}`, "TRANSP:TRANSPARENT", "END:VEVENT");
   }

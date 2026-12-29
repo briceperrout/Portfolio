@@ -117,13 +117,13 @@ export function estimerPension(plan, profilSaisi, { ageDebut, trimestresDeja = n
   const pointsAnnee = (/** @type {number} */ net) => {
     if (ssi) {
       const r = revenuSsi(net);
-      return (((RI.rciTauxT1 ?? 7) * Math.min(r, PASS) + (RI.rciTauxT2 ?? 8) * Math.min(Math.max(0, r - PASS), ((RI.rciPlafondPASS ?? 4) - 1) * PASS)) / 100) / (RI.rciValeurAchat ?? 21.532);
+      return (((RI.rciTauxT1 ?? 7) * Math.min(r, PASS) + (RI.rciTauxT2 ?? 8) * Math.min(Math.max(0, r - PASS), ((RI.rciPlafondPASS ?? 4) - 1) * PASS)) / 100) / (RI.rciValeurAchat ?? 21.726);
     }
     const b = brut(net);
     return (Math.min(b, PASS) * (R.agircTauxT1 ?? 6.2) / 100 + Math.max(0, Math.min(b, 8 * PASS) - PASS) * (R.agircTauxT2 ?? 17) / 100) / (R.agircPrixAchat ?? 20.1877);
   };
   const points = annees.reduce((t, x) => t + pointsAnnee(x.net), 0);
-  const valeurPoint = ssi ? RI.rciValeurPoint ?? 1.335 : R.agircValeurPoint ?? 1.4587;
+  const valeurPoint = ssi ? RI.rciValeurPoint ?? 1.347 : R.agircValeurPoint ?? 1.4587;
   const calcul = (/** @type {number} */ A) => {
     const a = Math.max(A, regles.ageLegal);
     const manque = Math.max(0, regles.trimestres - trimestres);

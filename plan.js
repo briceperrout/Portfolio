@@ -388,8 +388,8 @@ export const PLAN = {
       smicHoraire: 12.02, heuresParTrimestre: 150, // 1 803 € de revenu par trimestre validé en 2026
       assietteMinRetraitePct: 11.5,                // % du PASS : cotisation minimale retraite de base des TNS hors micro
       rciTauxT1: 7, rciTauxT2: 8, rciPlafondPASS: 4,
-      rciValeurAchat: 21.532, rciValeurPoint: 1.335, // valeurs RCI 2025 (circulaire Cnav 2024-36), à revaloriser
-      verifieLe: "2026-11-16",
+      rciValeurAchat: 21.726, rciValeurPoint: 1.347, // valeurs RCI au 1er janvier 2026 (circulaire Cnav 2025-31 du 22 décembre 2025)
+      verifieLe: "2026-12-28",
     },
   },
 
