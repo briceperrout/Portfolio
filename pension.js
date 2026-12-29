@@ -11,7 +11,7 @@
 //  Ne remplace pas le relevé officiel (info-retraite.fr).
 // =====================================================================
 import { facteurSalaire, carriereDe, hausseReelle, normaliserFoyer, simulerIndependant } from "./moteur.js";
-import { FISCALITE, decomposerSalaire, foyerFiscal, nombreEnfants, pensionsApresImpot, ABATTEMENT_AV, PRELEVEMENTS, PLAFONDS, impotBaremeIndexe, margeTranche, impotRachatAV, impotRetraitPEA, impotRetraitCTO, impotRetraitPER } from "./fiscal.js";
+import { FISCALITE, decomposerSalaire, foyerFiscal, nombreEnfants, pensionsApresImpot, ABATTEMENT_AV, PRELEVEMENTS, PLAFONDS, impotBaremeIndexe, margeTranche, impotRachatAV, impotRetraitPEA, impotRetraitCTO, impotRetraitPER, REVERSION } from "./fiscal.js";
 
 /**
  * @typedef {import("./types").Profil} Profil
@@ -117,13 +117,13 @@ export function estimerPension(plan, profilSaisi, { ageDebut, trimestresDeja = n
   const pointsAnnee = (/** @type {number} */ net) => {
     if (ssi) {
       const r = revenuSsi(net);
-      return (((RI.rciTauxT1 ?? 7) * Math.min(r, PASS) + (RI.rciTauxT2 ?? 8) * Math.min(Math.max(0, r - PASS), ((RI.rciPlafondPASS ?? 4) - 1) * PASS)) / 100) / (RI.rciValeurAchat ?? 21.532);
+      return (((RI.rciTauxT1 ?? 7) * Math.min(r, PASS) + (RI.rciTauxT2 ?? 8) * Math.min(Math.max(0, r - PASS), ((RI.rciPlafondPASS ?? 4) - 1) * PASS)) / 100) / (RI.rciValeurAchat ?? 21.726);
     }
     const b = brut(net);
     return (Math.min(b, PASS) * (R.agircTauxT1 ?? 6.2) / 100 + Math.max(0, Math.min(b, 8 * PASS) - PASS) * (R.agircTauxT2 ?? 17) / 100) / (R.agircPrixAchat ?? 20.1877);
   };
   const points = annees.reduce((t, x) => t + pointsAnnee(x.net), 0);
-  const valeurPoint = ssi ? RI.rciValeurPoint ?? 1.335 : R.agircValeurPoint ?? 1.4587;
+  const valeurPoint = ssi ? RI.rciValeurPoint ?? 1.347 : R.agircValeurPoint ?? 1.4587;
   const calcul = (/** @type {number} */ A) => {
     const a = Math.max(A, regles.ageLegal);
     const manque = Math.max(0, regles.trimestres - trimestres);
@@ -214,6 +214,49 @@ export function pensionAutomatique(plan, p) {
   }
   const x = pensionParAge[Math.min(dernier, Math.round(Number(rr.ageDepart) || depart))] ?? pensionParAge[depart];
   return { pension: x.pension, pensionConjoint: x.pensionConjoint, agePension: x.agePension, pensionParAge };
+}
+
+// ---------------------------------------------------------------- pension de réversion (barèmes : fiscalite/<année>.js)
+/**
+ * Réversion versée au survivant, en euros bruts par an : une part de la retraite de base du défunt, réduite si les ressources du survivant
+ * dépassent le plafond d'une personne seule, et une part de sa complémentaire, sans condition de ressources.
+ * @param {{ base: number, complementaire: number, trimestres?: number | null, ressources: number }} pensions
+ */
+export function partsReversion({ base, complementaire, trimestres = null, ressources }) {
+  const mini = base > 0 && trimestres != null ? REVERSION.minimum * Math.min(1, trimestres / REVERSION.trimestresMinimum) : 0;
+  const entiere = Math.max((base * REVERSION.base) / 100, mini), place = Math.max(0, REVERSION.plafondSeul - ressources);
+  return { base: Math.min(entiere, place), complementaire: (complementaire * REVERSION.complementaire) / 100, reduite: entiere > place };
+}
+/**
+ * Réversion dans un couple marié, une fois les deux à la retraite : { cas: [{ defunt, retraite, min, max, reduite }] }, en euros nets avant impôt par mois.
+ * `retraite` : celle du survivant. Une retraite déjà versée est connue en bloc, sans la part de la complémentaire : `min` et `max` encadrent alors la réversion.
+ * null si le couple n'est pas marié (PACS, concubinage : aucun droit) ou si aucune retraite n'est connue.
+ * @param {Plan} plan @param {Profil} p
+ */
+export function reversionCouple(plan, p) {
+  const { commun } = foyerFiscal(p);
+  if (!commun || p.succession?.union === "pacs") return null;
+  const legal = plan.hypotheses?.ageRetraite ?? 64, netSurBrut = (plan.retraitePublique?.netSurBrutPension ?? 90) / 100;
+  const { salaireC, ageC } = conjointDe(p), salaire = Math.max(0, Number(p.salaireNetMensuel) || 0), rr = p.retraite ?? {};
+  /** Retraite brute annuelle déjà versée, d'après ce qui arrive sur le compte. @param {number} net */
+  const versee = (net) => ({ total: (12 * decomposerSalaire(net, { ...foyerFiscal(p), autresMensuels: 0, netSurBrut: 100 * netSurBrut }).netAvant) / netSurBrut, base: null, trimestres: null });
+  /** @param {Profil} qui @param {number} arret @param {boolean} moi */
+  const estimee = (qui, arret, moi) => {
+    const e = estimerPension(plan, qui, { ageArret: arret, ...(moi ? { ageDebut: rr.ageDebutCarriere, trimestresDeja: rr.trimestresDeja, ageDemande: rr.ageDemande, trimestresEnfants: rr.trimestresEnfants } : {}) });
+    return { total: (12 * e.demande.net) / netSurBrut, base: (12 * e.demande.base) / netSurBrut, trimestres: e.trimestres };
+  };
+  const age = Math.ceil(Number(p.age) || 0), retraite = p.statutPro === "retraite", arret = Math.max(age, Math.round(Number(rr.ageDepart) || Math.max(age, legal)));
+  const toi = !(salaire > 0) ? { total: 0, base: 0, trimestres: 0 } : retraite ? versee(salaire) : estimee(p, arret, true);
+  const autre = !(salaireC > 0) ? { total: 0, base: 0, trimestres: 0 } : retraite && ageC >= legal ? versee(salaireC) : estimee(profilConjoint(p), Math.max(retraite ? legal : arret, ageC), false);
+  if (!(toi.total + autre.total > 0)) return null;
+  /** @param {string} defunt @param {{ total: number, base: number | null, trimestres: number | null }} mort @param {{ total: number }} vivant */
+  const cas = (defunt, mort, vivant) => {
+    // Base inconnue : les deux extrêmes, tout en retraite de base ou tout en complémentaire
+    const essais = (mort.base == null ? [0, mort.total] : [mort.base]).map((base) => partsReversion({ base, complementaire: mort.total - base, trimestres: mort.trimestres, ressources: vivant.total }));
+    const montants = essais.map((r) => ((r.base + r.complementaire) * netSurBrut) / 12);
+    return { defunt, retraite: (vivant.total * netSurBrut) / 12, min: Math.min(...montants), max: Math.max(...montants), reduite: essais.some((r) => r.reduite) };
+  };
+  return { cas: [cas("toi", toi, autre), cas("conjoint", autre, toi)] };
 }
 
 // =====================================================================

@@ -51,6 +51,7 @@
 <link rel="modulepreload" href="immobilier.js">
 <link rel="modulepreload" href="ui/decouverte.js">
 <link rel="modulepreload" href="ui/import-releve.js">
+<link rel="modulepreload" href="releves.js">
 <link rel="modulepreload" href="vues/trajectoire.js">
 <link rel="modulepreload" href="historique.js">
 <link rel="modulepreload" href="evolution-fiscale.js">
@@ -264,7 +265,7 @@ legend { font-family: var(--font-display); font-weight: 700; padding: 0; margin-
 .ligne-actions input.texte { flex: 1 1 140px; }
 .champ-texte { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 input.texte { box-sizing: border-box; border: 1px solid var(--bord-champ); border-radius: 8px; background: var(--bg); color: var(--fg); padding: 7px 8px; font: inherit; width: 100%; min-width: 0; }
-select { overflow: hidden; /* Safari : un choix long élargirait la page */ border: 1px solid var(--bord-champ); border-radius: 8px; background: var(--bg); color: var(--fg); padding: 6px 8px; font: inherit; width: 100%; min-width: 0; }
+select { overflow: hidden; contain: paint; /* Safari (contain : celui de Linux) : un choix long élargirait la page */ border: 1px solid var(--bord-champ); border-radius: 8px; background: var(--bg); color: var(--fg); padding: 6px 8px; font: inherit; width: 100%; min-width: 0; }
 input[type=month] { border: 1px solid var(--bord-champ); border-radius: 8px; background: var(--bg); color: var(--fg); padding: 6px 8px; font: inherit; width: 100%; min-width: 0; }
 
 /* Allocation */
@@ -524,6 +525,7 @@ ol.mode { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; max-widt
 .depot .reglage-import, .depot .libelles-import { margin-top: 10px; }
 .depot .libelles-import { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
 .depot .champ { grid-template-columns: minmax(0, 1fr) minmax(0, 15em); }
+.champ.texte-long { grid-template-columns: minmax(0, 1fr); gap: 4px; max-width: 520px; } /* phrase à écrire : le champ passe sous son nom, sur toute la largeur */
 @media (max-width: 480px) { .depot .champ { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
 .depot .apercu-brut td, .depot .apercu-brut th { white-space: nowrap; max-width: 14em; overflow: hidden; text-overflow: ellipsis; }
 html.discret .apercu-brut td.nombre { filter: blur(6px); }
@@ -888,7 +890,7 @@ details.methode { margin-top: 10px; }
   header.top.ouvert .tiroir { display: flex; gap: 12px; position: fixed; inset: auto 0 calc(61px + env(safe-area-inset-bottom)) 0; z-index: 44; max-height: calc(100vh - 120px); overflow-y: auto; background: var(--surface); border-radius: 16px 16px 0 0; border-top: 1px solid var(--line); padding: 16px 20px; }
   header.top.ouvert::before { content: ""; position: fixed; inset: 0; z-index: 43; background: rgba(0, 0, 0, 0.4); }
   html.tiroir-ouvert { overflow: hidden; }
-  button.principal, a.bouton { min-height: 44px; } a.bouton { display: inline-flex; align-items: center; gap: 0.35em; box-sizing: border-box; max-width: 100%; white-space: normal; }
+  button.principal, a.bouton { min-height: 44px; } a.bouton { padding-block: 11px; box-sizing: border-box; max-width: 100%; white-space: normal; }
   .tiroir-titre { display: block; margin: 0; font: 700 var(--t-xl)/1.2 var(--font-display); }
   header.top nav.onglets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; border: 0; overflow: visible; -webkit-mask-image: none; mask-image: none; }
   nav.onglets a { min-height: 48px; display: flex; align-items: center; padding: 0 12px; margin: 0; border: 1px solid var(--line); border-radius: var(--r); color: var(--fg); white-space: normal; }
@@ -1111,7 +1113,7 @@ details.methode { margin-top: 10px; }
               <div class="champ" data-min="intermediaire"><label for="lg-credit">Crédit restant à rembourser (ta part)</label><div class="saisie"><input id="lg-credit" type="number" min="0" step="1000" data-p="logement.creditRestant"><span>€</span></div></div>
               <div class="champ" data-min="intermediaire"><label for="lg-taux">Taux de ce crédit (hors assurance)</label><div class="saisie"><input id="lg-taux" type="number" min="0" max="20" step="0.05" data-p="logement.tauxCredit" placeholder="non renseigné"><span>%</span></div></div>
               <div class="champ" data-min="intermediaire"><label for="lg-assurance">Assurance de ce crédit (ta part)</label><div class="saisie"><input id="lg-assurance" type="number" min="0" step="5" data-p="logement.assuranceCredit" placeholder="0"><span>€/mois</span></div></div>
-              <div class="champ" data-min="intermediaire"><label for="lg-fin">Fin de ce crédit</label><div class="saisie"><input id="lg-fin" type="number" min="2026" max="2075" step="1" data-p="logement.finCredit" placeholder="année"><span></span></div></div>
+              <div class="champ" data-min="intermediaire"><label for="lg-fin">Fin de ce crédit</label><div class="saisie"><input id="lg-fin" type="number" max="2075" step="1" data-p="logement.finCredit" placeholder="année"><span></span></div></div>
               <div class="champ" data-min="intermediaire"><label for="lg-mens">Mensualité de ce crédit (ta part)</label><div class="saisie"><input id="lg-mens" type="number" min="0" step="10" data-p="logement.mensualite" placeholder="0"><span>€/mois</span></div></div>
               <div id="bloc-locatif" class="champs">
                 <div class="champ" data-min="avance"><label for="lg-loyer">Loyer encaissé (logement entier, hors charges)</label><div class="saisie"><input id="lg-loyer" type="number" min="0" step="50" data-p="logement.loyerPercu" placeholder="0"><span>€/mois</span></div></div>
@@ -1348,7 +1350,7 @@ details.methode { margin-top: 10px; }
       </div>
       <div class="panneau suite">
         <span data-min="intermediaire">Capital total <b class="num" id="total-capital-bas">0 €</b></span>
-        <a class="bouton principal" href="#reequilibrage">Étape 2 : <span data-lib-suite="reequilibrage">voir mon rééquilibrage</span> →</a>
+        <a class="bouton principal" href="#reequilibrage">Étape 2 : <span data-lib-suite="reequilibrage">voir mon rééquilibrage</span>&nbsp;→</a>
       </div>
       <div class="panneau" id="bloc-donnees"><details class="pli pli-tel" data-pli="p-donnees" open>
         <summary><h2 id="titre-p-donnees">Tes données</h2><span class="pli-cle" id="cle-p-donnees"></span></summary>
@@ -1358,7 +1360,7 @@ details.methode { margin-top: 10px; }
         <div id="msg-donnees" class="small" style="margin-top:8px"></div>
         <div id="msg-partage" class="small" style="margin-top:8px" role="status" aria-live="polite"></div>
       </details></div>
-      <div class="panneau" id="bloc-synchro"><details class="pli pli-tel" data-pli="p-synchro" open>
+      <div class="panneau" id="bloc-synchro" hidden><details class="pli pli-tel" data-pli="p-synchro" open>
         <summary><h2 id="titre-p-synchro">Synchroniser mes appareils</h2><span class="pli-cle" id="cle-p-synchro"></span></summary>
         <p class="note" style="margin:0 0 8px">Retrouve tes profils, relevés de suivi, scénarios et réglages du plan sur ton téléphone comme sur ton ordinateur. Tes données sont <b>chiffrées dans ton navigateur</b> avant l'envoi : le serveur ne conserve qu'un fichier illisible, que seul ton lien (ou ton code) permet d'ouvrir. Facultatif : sans activation, tout reste dans ce navigateur.</p>
         <div id="synchro-corps"></div>
@@ -1398,12 +1400,12 @@ details.methode { margin-top: 10px; }
         <legend>Situation familiale</legend>
         <p class="note tm-rappel" id="tm-rappel" style="margin:0"></p>
         <div class="champs">
-            <div class="champ" id="tm-ch-union" data-min="intermediaire"><label for="tm-union">Votre union</label><select id="tm-union" data-p="succession.union"><option value="mariage">Mariage</option><option value="pacs">PACS</option></select></div>
-            <div class="champ" id="tm-ch-regime" data-min="intermediaire"><label for="tm-regime">Régime matrimonial</label><select id="tm-regime" data-p="succession.regime"><option value="communaute_legale">Communauté réduite aux acquêts (par défaut)</option><option value="separation">Séparation de biens</option><option value="communaute_universelle">Communauté universelle</option></select></div>
+            <div class="champ" id="tm-ch-union" data-min="intermediaire"><label for="tm-union">Type d'union</label><select id="tm-union" data-p="succession.union"><option value="mariage">Mariage</option><option value="pacs">PACS</option></select></div>
+            <div class="champ large" id="tm-ch-regime" data-min="intermediaire"><label for="tm-regime">Régime matrimonial (sans contrat : communauté réduite aux acquêts)</label><select id="tm-regime" data-p="succession.regime"><option value="communaute_legale">Communauté réduite aux acquêts</option><option value="separation">Séparation de biens</option><option value="communaute_universelle">Communauté universelle</option></select></div>
             <label class="coche" id="tm-ch-testament" data-min="intermediaire"><input type="checkbox" data-p="succession.testament"> Un testament lègue la quotité disponible à mon partenaire</label>
             <label class="coche" id="tm-ch-mineur" data-min="intermediaire"><input type="checkbox" data-p="succession.enfantMineurAuFoyer"> Un enfant mineur vit au foyer (abattement de 20 % sur la résidence principale)</label>
-            <div class="champ" id="tm-ch-clause" data-min="intermediaire"><label for="tm-clause">Clause bénéficiaire de l'assurance-vie</label><select id="tm-clause" data-p="succession.clauseAV"><option value="conjoint_puis_enfants">Conjoint ou partenaire, puis enfants</option><option value="enfants">Enfants à parts égales</option></select></div>
-            <div class="champ" id="tm-ch-option" data-min="avance"><label for="tm-option">Option du conjoint survivant</label><select id="tm-option" data-p="succession.optionConjoint"><option value="auto">La plus avantageuse (calcul automatique)</option><option value="quart_pp">Un quart en pleine propriété</option><option value="usufruit">Usufruit de toute la succession</option><option value="quart_pp_usufruit">Un quart en pleine propriété et usufruit du reste (donation au dernier vivant)</option><option value="quotite_disponible">Quotité disponible (donation au dernier vivant)</option></select></div>
+            <div class="champ large" id="tm-ch-clause" data-min="intermediaire"><label for="tm-clause">Clause bénéficiaire de l'assurance-vie</label><select id="tm-clause" data-p="succession.clauseAV"><option value="conjoint_puis_enfants">Conjoint ou pacsé, puis enfants</option><option value="enfants">Enfants à parts égales</option></select></div>
+            <div class="champ large" id="tm-ch-option" data-min="avance"><label for="tm-option">Option du conjoint survivant</label><select id="tm-option" data-p="succession.optionConjoint"><option value="auto">La plus avantageuse (calcul automatique)</option><option value="quart_pp">Un quart en pleine propriété</option><option value="usufruit">Usufruit de toute la succession</option><option value="quart_pp_usufruit">Un quart en pleine propriété et usufruit du reste (donation au dernier vivant)</option><option value="quotite_disponible">Quotité disponible (donation au dernier vivant)</option></select></div>
             <label class="coche" id="tm-ch-ddv" data-min="avance"><input type="checkbox" data-p="succession.donationDernierVivant"> Donation au dernier vivant signée chez le notaire</label>
             <div class="champ" id="tm-ch-noncommuns" data-min="avance"><label for="tm-noncommuns">Dont enfants non communs au couple</label><div class="saisie"><input id="tm-noncommuns" type="number" min="0" step="1" data-p="succession.enfantsNonCommuns" placeholder="0" max="15"><span>enfants</span></div></div>
             <div class="champ" id="tm-ch-propres" data-min="avance"><label for="tm-propres">Dont biens propres (héritage, donation reçue)</label><div class="saisie"><input id="tm-propres" type="number" min="0" max="100000000" step="1000" data-p="succession.biensPropres" placeholder="0"><span>€</span></div></div>
@@ -1414,6 +1416,7 @@ details.methode { margin-top: 10px; }
         </div>
       </fieldset></div>
       <div class="pile" id="tm-statuts" data-min="intermediaire"></div>
+      <div class="pile" id="tm-reversion" data-min="intermediaire"></div>
       <div class="pile" id="tm-partage" data-min="avance"></div>
       <div class="panneau" id="tm-donation" data-min="intermediaire"><fieldset>
         <legend>Donation de nue-propriété</legend>

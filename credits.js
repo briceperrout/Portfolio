@@ -282,7 +282,7 @@ export function arbitrerRemboursement(plan, profil, credit, capitalRembourse, { 
   const I = iraCredit(c, R, aujourdhui, opt);
   const base = { ira: I.ira, regle: I.regle, capitalRembourse: R, sortie: R + I.ira, interetsEconomises: 0, assuranceEconomisee: 0, gainCertain: 0, valeurPlacer: 0, valeurRembourser: 0, ecart: 0, rendementGaranti: null, rendementNetEspere: 0, prime: 0, verdict: "sans-objet", avertissements: /** @type {string[]} */ ([]), avant: null, apres: null };
   if (c.type === "ptz") { base.avertissements.push("Prêt à taux zéro : il ne coûte aucun intérêt, le rembourser par anticipation n'apporte rien."); return base; }
-  if (c.incomplet || !(R > 0)) { base.avertissements.push("Crédit incomplet : renseignez le taux, la fin et la mensualité pour comparer."); return base; }
+  if (c.incomplet || !(R > 0)) { base.avertissements.push("Crédit incomplet : renseigne le taux, la fin et la mensualité pour comparer."); return base; }
 
   const rb = rembourserAnticipe(c, R, mode, aujourdhui);
   const classe = classeEnveloppe(plan, enveloppe);
@@ -306,7 +306,7 @@ export function arbitrerRemboursement(plan, profil, credit, capitalRembourse, { 
   } catch { /* profil incomplet : pas de contrôle de précaution */ }
   av.push("Un remboursement anticipé est irréversible : l'argent ne pourra pas être repris, sauf à emprunter de nouveau, probablement plus cher.");
   if (c.tauxVariable) av.push("Taux variable : le coût futur du crédit peut évoluer, la simulation retient le taux actuel.");
-  if (rb.mensualiteInsuffisante) av.push("La mensualité ne couvre pas les intérêts : vérifiez les données du crédit, le calcul est incomplet.");
+  if (rb.mensualiteInsuffisante) av.push("La mensualité ne couvre pas les intérêts : vérifie les données du crédit, le calcul est incomplet.");
   if (prime > 0) av.push("Le placement alternatif n'est pas garanti : son rendement espéré peut ne pas être atteint, alors que l'économie d'intérêts est certaine.");
 
   return {

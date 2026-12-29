@@ -134,7 +134,8 @@ const modeleRaisonnement = (env) => (String(env.OPENAI_ENABLE_REASONING ?? "1").
 // Famille o, gpt-5… et gpt-6… : max_completion_tokens, pas de temperature, rôle « developer »
 const estRaisonnement = (m) => /^(o\d|gpt-[5-9])/.test(m);
 const cleValide = (env) => (/^sk-[A-Za-z0-9_-]{20,}$/.test((env.OPENAI_API_KEY || "").trim()) ? env.OPENAI_API_KEY.trim() : null);
-const entierEnv = (v, defaut) => parseInt(v, 10) || defaut;
+/** Entier d'une variable d'environnement ; 0 est une vraie valeur (coupe un quota), comme `_entier_env` de serveur.py. */
+const entierEnv = (v, defaut) => { const n = parseInt(v, 10); return Number.isFinite(n) ? n : defaut; };
 
 /** Minuscules, sans accents, ponctuation et tirets remplacés par des espaces (« Nue-propriété » → « nue propriete »). */
 export const normaliser = (t) => String(t).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim();

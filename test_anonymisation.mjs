@@ -58,7 +58,8 @@ const LETTRES = [["trois cent mille euros", 300000], ["cent mille balles", 10000
   ["soixante et onze euros", 71], ["deux mille cinq cents euros", 2500], ["quatre cent vingt-quatre euros", 424], ["un million et demi d’euros", 1500000], ["3 mille euros", 3000],
   ["deux millions trois cent vingt et un mille quatre-vingt-dix-neuf euros", 2321099], ["mille euros", 1000], ["cent ".repeat(400) + "euros", 1e12]];
 for (const [t, n] of LETTRES) verifier(chiffrerLettres(t) === `${n} euros`, `lettres : « ${t.slice(0, 80)} » → « ${chiffrerLettres(t)} », attendu ${n}`);
-for (const t of ["un euro", "dans dix ans", "deux enfants", "des millions d'euros", "cent pour cent", "trois cent mille", "45 000 euros"]) verifier(chiffrerLettres(t) === t, `lettres : « ${t} » inchangé`);
+for (const t of ["un euro", "dans dix ans", "deux enfants", "des millions d'euros", "cent pour cent", "trois cents mois", "mille mercis", "1,2 million d'euros", "45 000 euros"]) verifier(chiffrerLettres(t) === t, `lettres : « ${t} » inchangé`);
+for (const [t, v] of [["trois cent mille", "300000"], ["un million", "1000000"], ["en deux mille vingt-sept", "en 2027"]]) verifier(chiffrerLettres(t) === v, `lettres sans unité : « ${t} » → ${v} (${chiffrerLettres(t)})`);
 {
   const table = {};
   verifier(anonymiserPourCloud("J'ai trois cent mille euros", table).texte === "J'ai {M1}" && table.M1 === 300000, `lettres : jeton résolu en local (${JSON.stringify(table)})`);

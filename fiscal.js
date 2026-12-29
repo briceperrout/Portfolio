@@ -107,6 +107,10 @@ export const MARCHE = FISCALITE.marche;          // règlement-livraison (jours 
 export const BAREME_USUFRUIT = FISCALITE.baremeUsufruit;
 export const ABATTEMENT_AV_DECES = AV_DECES.ABATTEMENT_990I;                  // art. 990 I, par bénéficiaire
 // Revenus 2025 (IR 2026) : plancher par pensionné, plafond par foyer ; la LF 2026 a conservé l'abattement de 10 %
+export const REVERSION = FISCALITE.reversion;
+export const IFI = FISCALITE.ifi;
+export const HAUTS_REVENUS = FISCALITE.hautsRevenus;
+
 export const ABATTEMENT_PENSIONS = FISCALITE.abattementPensions;
 
 // PFU d'un jeu de prélèvements (scénarios de réforme) : part impôt + prélèvements sociaux sur le capital
@@ -243,6 +247,22 @@ export function pensionsApresImpot(pensionsNettesMensuelles, { commun }) {
   const impot = impotBareme(revenuImposablePension(pensionImposable(12 * total), { pensionnes: nettes.filter((x) => x > 0).length }), 2).impot / 12;
   return nettes.map((x) => x - (impot * x) / total);
 }
+
+/** Impôt d'un barème par tranches [plafond, taux %], sans parts. @param {number} montant @param {import("./types").Bareme} bareme */
+function parTranches(montant, bareme) {
+  let impot = 0, bas = 0;
+  for (const [haut, taux] of bareme) { if (montant > bas) impot += ((Math.min(montant, haut) - bas) * taux) / 100; bas = haut; }
+  return impot;
+}
+/** Impôt sur la fortune immobilière d'un patrimoine immobilier net (assietteIFI, locatif.js), par an. Le plafonnement selon les revenus n'est pas compté.
+ * @param {number} valeurNette */
+export function impotFortuneImmobiliere(valeurNette) {
+  const v = Number(valeurNette) || 0, D = IFI.decote;
+  if (v <= IFI.seuil) return 0;
+  return Math.round(parTranches(v, IFI.bareme) - (v < D.jusqua ? D.base - (D.taux * v) / 100 : 0));
+}
+/** Contribution exceptionnelle sur les hauts revenus, par an. @param {number} revenuFiscal @param {boolean} commun imposition commune (seuils doublés) */
+export const contributionHautsRevenus = (revenuFiscal, commun) => Math.round(parTranches(Math.max(0, Number(revenuFiscal) || 0), commun ? HAUTS_REVENUS.couple : HAUTS_REVENUS.seul));
 
 // Parts et revenus du foyer à partir du profil (marié ou pacsé = imposition commune)
 /** @param {Profil} profil @param {number | null} [conjointNetApres] */

@@ -1,15 +1,18 @@
+// @ts-check
 // Devises et comptes à l'étranger : calculs purs (aucun DOM, aucun appel réseau).
 // Convention des taux : « 1 EUR = x devise » (comme la BCE). Un montant en devise se convertit en euros par montant / taux.
 import { PLAN } from "./plan.js";
+/** @typedef {Record<string, any>} Plan */
+/** Profil passé au moteur : ramené au foyer, champs calculés compris. @typedef {Record<string, any>} ProfilMoteur */
 
 // ---------------------------------------------------------------- exposition des ETF (déplacé depuis app.js)
 export const DEVISES = ["USD", "EUR", "GBP", "CHF", "JPY", "Autres"];
 export const NOM_DEVISE = { USD: "Dollar (USD)", EUR: "Euro (EUR)", GBP: "Livre (GBP)", CHF: "Franc suisse (CHF)", JPY: "Yen (JPY)", Autres: "Autres devises" };
 // Exposition par défaut d'un ETF : celle du plan, sinon déduite du nom de l'indice
-export function devisesParDefaut(x) {
+export function devisesParDefaut(/** @type {any} */ x) {
   const ref = (x.devises ? x : PLAN.investissementBourse?.find((y) => y.nom === x.nom)) ?? {};
   if (ref.devises) {
-    const o = {}; for (const [k, v] of Object.entries(ref.devises)) { const c = DEVISES.find((d) => k.includes(`(${d})`)) ?? "Autres"; o[c] = (o[c] ?? 0) + v; } return o;
+    const o = /** @type {Record<string, number>} */ ({}); for (const [k, v] of Object.entries(ref.devises)) { const c = DEVISES.find((d) => k.includes(`(${d})`)) ?? "Autres"; o[c] = (o[c] ?? 0) + v; } return o;
   }
   const n = x.nom.toLowerCase();
   if (/s&p|nasdaq|usa|etats-unis|états-unis|\bus\b/.test(n)) return { USD: 100 };
@@ -36,15 +39,15 @@ export const TYPES_COMPTES_ETRANGERS = Object.freeze({
   epargneEtrangere: { libelle: "Épargne étrangère", exemples: ["CELI", "Compte-titres étranger", "Compte courant ou d'épargne"] },
 });
 
-const fini = (x) => typeof x === "number" && Number.isFinite(x);
+const fini = (/** @type {any} */ x) => typeof x === "number" && Number.isFinite(x);
 
 /** Valide une réponse { date, taux } : ne garde que USD/CAD/CHF/GBP plausibles. Renvoie { date, source, taux } ou null. */
-export function analyserTaux(obj) {
+export function analyserTaux(/** @type {any} */ obj) {
   if (!obj || typeof obj !== "object") return null;
   const date = obj.date;
   if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) return null;
   const brut = obj.taux && typeof obj.taux === "object" ? obj.taux : {};
-  const taux = {};
+  const taux = /** @type {Record<string, number>} */ ({});
   for (const d of DEVISES_A_TAUX) { const v = brut[d]; if (fini(v) && v > 0.05 && v < 20) taux[d] = v; }
   return Object.keys(taux).length ? { date, source: "BCE", taux } : null;
 }
@@ -53,21 +56,22 @@ export function analyserTaux(obj) {
  * Taux retenus par devise. Priorité : taux saisi (profil.tauxChange) > taux du jour > taux de référence embarqué.
  * → { taux: { EUR: 1, USD, … }, origine: { USD: "manuel" | "jour" | "reference", … }, date }
  */
+/** @param {ProfilMoteur} profil @param {{ date?: string, taux?: Record<string, number> } | null} [tauxDuJour] */
 export function tauxEffectifs(profil, tauxDuJour = null) {
-  const taux = { EUR: 1 }, origine = {};
+  const taux = /** @type {Record<string, number>} */ ({ EUR: 1 }), origine = /** @type {Record<string, string>} */ ({});
   let jourUtilise = false;
   for (const d of DEVISES_A_TAUX) {
     const manuel = Number(profil?.tauxChange?.[d]);
-    const jour = tauxDuJour?.taux?.[d];
+    const jour = tauxDuJour?.taux?.[d] ?? NaN;
     if (fini(manuel) && manuel > 0) { taux[d] = manuel; origine[d] = "manuel"; }
     else if (fini(jour) && jour > 0) { taux[d] = jour; origine[d] = "jour"; jourUtilise = true; }
-    else { taux[d] = TAUX_REFERENCE.taux[d]; origine[d] = "reference"; }
+    else { taux[d] = /** @type {Record<string, number>} */ (TAUX_REFERENCE.taux)[d]; origine[d] = "reference"; }
   }
   return { taux, origine, date: jourUtilise && tauxDuJour?.date ? tauxDuJour.date : TAUX_REFERENCE.date };
 }
 
 /** Montant en euros ; devise inconnue ou taux invalide → 0. EUR = identité. */
-export function convertir(montant, devise, taux) {
+export function convertir(/** @type {number} */ montant, /** @type {string} */ devise, /** @type {any} */ taux) {
   const m = Number(montant);
   if (!fini(m)) return 0;
   if (devise === "EUR") return m;
@@ -77,8 +81,8 @@ export function convertir(montant, devise, taux) {
 }
 
 /** Totalise les comptes étrangers du profil en euros. Les lignes invalides sont ignorées. */
-export function consoliderEtrangers(profil, taux) {
-  const lignes = [], parDevise = {};
+export function consoliderEtrangers(/** @type {ProfilMoteur} */ profil, /** @type {any} */ taux) {
+  const lignes = [], parDevise = /** @type {Record<string, number>} */ ({});
   let totalEUR = 0;
   for (const c of Array.isArray(profil?.comptesEtrangers) ? profil.comptesEtrangers : []) {
     const solde = Number(c?.solde);
@@ -93,7 +97,7 @@ export function consoliderEtrangers(profil, taux) {
 }
 
 /** Copie du profil où le total des comptes étrangers (en euros) figure dans placements.comptesEtrangers. Ne mute jamais l'entrée. */
-export function avecComptesEtrangers(profil, taux) {
+export function avecComptesEtrangers(/** @type {ProfilMoteur} */ profil, /** @type {any} */ taux) {
   const { totalEUR } = consoliderEtrangers(profil, taux);
   const placements = { ...(profil?.placements ?? {}) };
   delete placements.comptesEtrangers; // jamais stocké : toujours dérivé
@@ -111,14 +115,14 @@ const ENVELOPPES_BOURSE = ["pea", "cto", "assuranceVieUC"];
  * Les comptes étrangers sont à 100 % dans leur devise ; tout le reste (livrets, fonds euros, PER, SCPI, or, crypto…) est compté en euros.
  * → { totalEUR, parDevise (en €), pourcentages (en %) }
  */
-export function expositionChange(plan, profil, taux) {
-  const parDevise = { EUR: 0 };
-  const ajouter = (d, v) => { if (v > 0) parDevise[d] = (parDevise[d] ?? 0) + v; };
+export function expositionChange(/** @type {Plan} */ plan, /** @type {ProfilMoteur} */ profil, /** @type {any} */ taux) {
+  const parDevise = /** @type {Record<string, number>} */ ({ EUR: 0 });
+  const ajouter = (/** @type {string} */ d, /** @type {number} */ v) => { if (v > 0) parDevise[d] = (parDevise[d] ?? 0) + v; };
   const etrangers = consoliderEtrangers(profil, taux);
   for (const [d, v] of Object.entries(etrangers.parDevise)) ajouter(d, v);
 
-  const ETF = (plan?.investissementBourse ?? []).filter((x) => x.part > 0);
-  const poidsTotal = ETF.reduce((t, x) => t + x.part, 0);
+  const ETF = (plan?.investissementBourse ?? []).filter((/** @type {any} */ x) => x.part > 0);
+  const poidsTotal = ETF.reduce((/** @type {number} */ t, /** @type {any} */ x) => t + x.part, 0);
   for (const [id, brut] of Object.entries(profil?.placements ?? {})) {
     const v = Number(brut);
     if (id === "comptesEtrangers" || !fini(v) || v <= 0) continue;
@@ -134,7 +138,7 @@ export function expositionChange(plan, profil, taux) {
     }
   }
   const totalEUR = Object.values(parDevise).reduce((t, x) => t + x, 0);
-  const pourcentages = {};
+  const pourcentages = /** @type {Record<string, number>} */ ({});
   for (const [d, v] of Object.entries(parDevise)) pourcentages[d] = totalEUR > 0 ? (100 * v) / totalEUR : 0;
   return { totalEUR, parDevise, pourcentages };
 }

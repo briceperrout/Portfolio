@@ -94,6 +94,23 @@ export const FISCALITE_2026 = deepFreeze({
   // pensions prises depuis le 1er septembre 2026 — service-public.gouv.fr F21552, vérifié le 28 décembre 2026
   meilleuresAnnees: [25, 24, 23],
 
+  // Impôt sur la fortune immobilière — art. 977 CGI, service-public.gouv.fr F138 (vérifié le 6 mars 2026) et F563 (abattement résidence principale).
+  // Dû au-dessus du seuil, calculé dès 800 000 € ; décote jusqu'à 1 400 000 € : `base` − `taux` % du patrimoine
+  ifi: {
+    seuil: 1300000, bareme: [[800000, 0], [1300000, 0.5], [2570000, 0.7], [5000000, 1], [10000000, 1.25], [Infinity, 1.5]],
+    decote: { jusqua: 1400000, base: 17500, taux: 1.25 }, abattementRP: 30, plafondRevenus: 75, VERIFIE_LE: "2026-12-28",
+  },
+  // Contribution exceptionnelle sur les hauts revenus — art. 223 sexies CGI, service-public.gouv.fr F31130 (vérifié le 15 avril 2026).
+  // Sur le revenu fiscal de référence. `minimum` : la contribution différentielle (CDHR) porte l'impôt total à ce taux au moins, sur les mêmes seuils
+  hautsRevenus: {
+    seul: [[250000, 0], [500000, 3], [Infinity, 4]], couple: [[500000, 0], [1000000, 3], [Infinity, 4]], minimum: 20, VERIFIE_LE: "2026-12-28",
+  },
+  // Pension de réversion (époux ou ex-époux) — base des salariés et indépendants : service-public.gouv.fr F13104 (vérifié le 1er janvier 2026) ;
+  // complémentaire Agirc-Arrco : 60 % sans condition de ressources. Plafonds et minimum : bruts, par an
+  reversion: {
+    age: 55, base: 54, complementaire: 60, plafondSeul: 25001.6, plafondCouple: 40002.56, minimum: 4019.13, trimestresMinimum: 60, VERIFIE_LE: "2026-12-28",
+  },
+
   // INDÉPENDANTS — micro-entreprise, SASU, EURL à l'IS
   independants: {
     micro: {

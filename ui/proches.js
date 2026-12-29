@@ -1,22 +1,20 @@
 // Profils des proches : sélecteur, stockage dans ce navigateur, enregistrement automatique du profil courant.
 // Aucun effet de bord au niveau du module : les écouteurs sont posés par monterProches(), appelée une fois par app.js.
-import { $, confirmer, clone, memo, fusion, etat, proches, cle, docCourant, horsSauvegarde, demanderStockageDurable, cleSauvegarde, echapper, PROFIL_VIDE, PROFIL_EXEMPLE, validerProfil, vieillirProfil, mettreDeCoteIllisibles } from "./commun.js";
+import { $, confirmer, clone, memo, brouillonDe, fusion, etat, proches, cle, docCourant, horsSauvegarde, demanderStockageDurable, cleSauvegarde, echapper, PROFIL_VIDE, PROFIL_EXEMPLE, nouveauProfil, validerProfil, vieillirProfil, mettreDeCoteIllisibles } from "./commun.js";
 import { rendreSuivi, reinitialiserBrouillonReleve } from "../vues/suivi.js";
 import { planifierTrajectoire } from "../vues/trajectoire.js";
 import { majCtaDecouverte } from "./decouverte.js";
-import { signalerCorrections, completerProfil, rendreResultats, majBandeauScenario, retirerParamPartage, niveauCourant } from "../app.js";
+import { signalerCorrections, completerProfil, rendreResultats, rechargerPlan, majBandeauScenario, retirerParamPartage, niveauCourant } from "../app.js";
 import { remplirProfil, situationDe } from "../vues/profil.js";
 import { nomsAuNiveau } from "../niveaux.js";
-import { CLE_SUPPRESSIONS, stable } from "../sync.js";
+import { CLE_PLAN, CLE_SUPPRESSIONS, fusionTrois, rattraperEcriture, stable } from "../sync.js";
 // ---------------------------------------------------------------- profils des proches
 // profils    : un par proche
 // situations : fiches créées par d'anciennes versions, toujours lues et modifiables
 // L'affichage complète le profil (champs absents d'une fiche ancienne, situation déduite du foyer) : on compare les deux sous cette même forme,
 // sinon une fiche seulement ouverte passerait pour modifiée, et la synchronisation annulerait une suppression ou un changement fait ailleurs.
-function memeProfil(a, b) {
-  const forme = (p) => { const q = completerProfil(validerProfil(clone(p)).profil); (q.foyer ??= {}).situation = situationDe(q); return stable(q); };
-  return forme(a) === forme(b);
-}
+const complet = (p) => { const q = completerProfil(validerProfil(clone(p)).profil); (q.foyer ??= {}).situation = situationDe(q); return q; };
+function memeProfil(a, b) { return stable(complet(a)) === stable(complet(b)); }
 export function profilModifie() { return !horsSauvegarde() && proches.courant.col !== "exemple" && !!proches.reference && !memeProfil(etat.profil, proches.reference); }
 export function nouvelId() { return `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`; }
 
@@ -29,6 +27,7 @@ function modifierFiches(col, modifier) {
   if (illisible || !memo.set(`local-${col}`, tout)) throw { code: "stockage du navigateur plein ou bloqué" };
   chargerLocal();
 }
+/** Écrit une fiche. Appeler relireFiches() avant de composer `data` : un autre onglet a pu la changer entre-temps. */
 export async function ecrireDoc(col, id, data) {
   modifierFiches(col, (tout) => { tout[id] = data; });
   demanderStockageDurable();
@@ -41,13 +40,19 @@ async function effacerDoc(col, id) {
 export function noterSuppression(element) {
   if (!memo.set(CLE_SUPPRESSIONS, { ...(memo.get(CLE_SUPPRESSIONS) ?? {}), [element]: { majLe: new Date().toISOString() } })) throw { code: "stockage du navigateur plein ou bloqué" };
 }
+const COLLECTIONS = { profils: "liste", situations: "situations" };
+let empreinteLue = null; // texte brut des fiches au dernier chargement : dit si un autre onglet a écrit depuis
+const empreinteFiches = () => { try { return JSON.stringify(Object.keys(COLLECTIONS).map((col) => localStorage.getItem(`local-${col}`))); } catch { return null; } };
 export function chargerLocal() {
-  for (const col of ["profils", "situations"]) {
+  empreinteLue = empreinteFiches();
+  for (const [col, liste] of Object.entries(COLLECTIONS)) {
     const tout = memo.get(`local-${col}`) ?? {};
-    proches[col === "profils" ? "liste" : "situations"] = Object.entries(tout).map(([id, d]) => ({ id, ...d }));
+    proches[liste] = Object.entries(tout).map(([id, d]) => ({ id, ...d }));
   }
   apresChangementListes();
 }
+/** Reprend ce qu'un autre onglet a enregistré depuis le dernier chargement. Sans effet si rien n'a changé. */
+export function relireFiches() { if (proches.pret && empreinteFiches() !== empreinteLue) chargerLocal(); }
 
 // Profil d'une fiche enregistrée, âges à jour. Rien n'est réécrit à l'ouverture (une date de modification neuve ferait perdre, à la
 // synchronisation, un changement fait ailleurs) : l'âge à jour est enregistré avec la prochaine vraie modification.
@@ -65,6 +70,17 @@ export function signalerAges(changements = []) {
   $("#btn-age-masquer").onclick = () => { memo.set("bandeau-age-masque", marque); b.hidden = true; };
 }
 
+// Fiche changée ailleurs (autre onglet, autre appareil) : la saisie en cours ici n'annule que les champs qu'elle a touchés
+let ecriture = null; // dernière écriture de cet onglet : { cle, base, baseLe, ecrit, le }
+function reprendreFiche(distant, majLe) {
+  if (memeProfil(distant, proches.reference)) return;
+  const reunie = ecriture?.cle === cle(proches.courant) ? rattraperEcriture(ecriture, complet(distant), majLe) : null, lue = reunie ?? distant;
+  const fusionne = profilModifie() ? fusionTrois(complet(proches.reference), complet(etat.profil), complet(lue)) : lue;
+  proches.reference = distant;
+  if (!memeProfil(fusionne, etat.profil)) chargerDansFormulaire(fusionne);
+  if (reunie && profilModifie()) planifierSauvegardeProfil(); // notre saisie, écrasée par l'autre onglet, est remise dans la fiche
+}
+
 function apresChangementListes() {
   proches.liste.sort((a, b) => (a.nom ?? "").localeCompare(b.nom ?? "", "fr"));
   proches.situations.sort((a, b) => (a.nom ?? "").localeCompare(b.nom ?? "", "fr"));
@@ -75,10 +91,11 @@ function apresChangementListes() {
     if (!proches.reference) {
       // Brouillon repris au démarrage : même mise à jour que sa fiche
       const b = vieillirProfil(etat.profil, new Date(), d.majLe);
-      if (b.changements.length) chargerDansFormulaire(b.profil);
-      else if (memo.get("profil-v2")) { etat.profil = b.profil; memo.set("profil-v2", etat.profil); }
-      proches.reference = distant; if (!memeProfil(etat.profil, distant) && !memo.get("profil-v2")) chargerDansFormulaire(distant);
-    } else if (!profilModifie() && !memeProfil(distant, proches.reference)) { proches.reference = distant; chargerDansFormulaire(distant); }
+      if (!brouillonDe(proches.courant)) chargerDansFormulaire(distant); // aucun brouillon à ce nom (un autre onglet a pu y mettre le sien) : la fiche fait foi
+      else if (b.changements.length) chargerDansFormulaire(b.profil);
+      else { etat.profil = b.profil; memo.set("profil-v2", etat.profil); }
+      proches.reference = distant;
+    } else reprendreFiche(distant, d.majLe);
     signalerAges(changements);
   }
   rendreProches();
@@ -131,11 +148,15 @@ export function planifierSauvegardeProfil() {
 }
 export async function sauverProfilCourant() {
   if (proches.enCours) { proches.minuteur = setTimeout(sauverProfilCourant, 600); return; }
-  const d = docCourant(); if (!d || !profilModifie()) { proches.statut = ""; rendreEtatProfil(); return; }
+  relireFiches();
+  const d = docCourant();
+  if (d && proches.reference && !horsSauvegarde()) reprendreFiche(profilDeFiche(d).profil, d.majLe); // changée pendant un scénario partagé ou une simulation
+  if (!d || !profilModifie()) { proches.statut = ""; rendreEtatProfil(); return; }
   proches.enCours = true; proches.statut = "Enregistrement…"; rendreEtatProfil();
-  const instantane = clone(etat.profil), courant = proches.courant;
+  const instantane = clone(etat.profil), courant = proches.courant, majLe = new Date().toISOString();
+  ecriture = { cle: cle(courant), base: complet(proches.reference), baseLe: d.majLe, ecrit: complet(instantane), le: majLe };
   try {
-    await ecrireDoc(courant.col, courant.id, { nom: d.nom, profil: instantane, suivi: d.suivi ?? null, majLe: new Date().toISOString() });
+    await ecrireDoc(courant.col, courant.id, { nom: d.nom, profil: instantane, suivi: d.suivi ?? null, majLe });
     // Un autre profil a pu être ouvert pendant l'écriture : sa référence n'est pas celle-ci
     if (cle(proches.courant) === cle(courant)) { proches.reference = instantane; proches.statut = "Enregistré"; }
   } catch (err) {
@@ -150,7 +171,7 @@ export function rendreEtatProfil() {
   const d = docCourant();
   let t;
   if (etat.partage) t = "Scénario partagé : rien n'est enregistré.";
-  else if (etat.simulation) t = "Simulation What-If en cours : rien n'est enregistré.";
+  else if (etat.simulation) t = "Simulation en cours : rien n'est enregistré.";
   else if (proches.courant.col === "exemple") {
     const creer = $("#act-nouveau") || proches.zone ? " avec « Nouveau profil »" : "";
     t = exempleModifie() ? `Exemple modifié : tes chiffres restent dans ce navigateur, jamais synchronisés. Enregistre-les à ton nom${creer}.` : `Profil d'exemple : ses chiffres sont inventés. Crée le tien${creer}.`;
@@ -207,12 +228,14 @@ async function validerNom() {
   const z = proches.zone; const maj = new Date().toISOString();
   try {
     if (z.action === "nouveau") {
-      const id = nouvelId(), garder = !!z.garder && exempleModifie(), profil = clone(garder ? etat.profil : PROFIL_VIDE);
+      const id = nouvelId(), garder = !!z.garder && exempleModifie(), profil = garder ? clone(etat.profil) : nouveauProfil();
       await ecrireDoc("profils", id, { nom, profil: clone(profil), majLe: maj });
       if (!proches.liste.some((x) => x.id === id)) proches.liste.push({ id, nom, profil, majLe: maj });
       choisirProfil({ col: "profils", id }); confirmer("Profil créé");
       if (garder) oublierBrouillonExemple(); // les chiffres sont maintenant dans ce profil
     } else if (z.action === "renommer") {
+      relireFiches();
+      if (!docCourant()) return; // supprimé entre-temps dans un autre onglet
       const d = docCourant(), courant = proches.courant, profil = clone(etat.profil);
       await ecrireDoc(courant.col, courant.id, { nom, profil, suivi: d?.suivi ?? null, majLe: maj });
       if (d) d.nom = nom;
@@ -225,6 +248,12 @@ async function validerNom() {
 }
 
 export function monterProches() {
+  // Un autre onglet a écrit (la page qui écrit ne reçoit pas cet événement), ou la page revient de la mémoire du navigateur
+  window.addEventListener("storage", (e) => {
+    if (e.key === CLE_PLAN) { if (!etat.partage) rechargerPlan(); }
+    else if (e.key === null || Object.keys(COLLECTIONS).some((col) => e.key === `local-${col}`)) relireFiches();
+  });
+  window.addEventListener("pageshow", (e) => { if (e.persisted) relireFiches(); });
   $("#sel-profil").addEventListener("change", (e) => {
     const [col, ...reste] = e.target.value.split(":");
     if (col === "partage") return; // option d'affichage du scénario partagé : rien à charger

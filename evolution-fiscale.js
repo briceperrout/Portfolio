@@ -1,3 +1,4 @@
+// @ts-check
 // =====================================================================
 //  ÉVOLUTION DE LA FISCALITÉ — « et si les règles changeaient ? »
 //  Des scénarios de changement (pistes réellement débattues à l'automne
@@ -8,6 +9,8 @@
 
 import { PRELEVEMENTS, PFU as PFU_ACTUEL, enTaux } from "./fiscal.js";
 import { psLoyers } from "./locatif.js";
+/** @typedef {Record<string, any>} Plan */
+/** Profil passé au moteur : ramené au foyer, champs calculés compris. @typedef {Record<string, any>} ProfilMoteur */
 
 // Réglages d'un changement :
 //  dPS     : prélèvements sociaux, en points (18,6 % aujourd'hui sur la plupart des placements, 17,2 % sur l'assurance-vie et les loyers d'une location vide)
@@ -20,7 +23,7 @@ import { psLoyers } from "./locatif.js";
 //  lmnp    : l'amortissement en location meublée (LMNP au réel) reste possible
 export const NEUTRE = { dPS: 0, dIR: 0, peaIR: false, avFin: false, livrets: false, perDed: 100, perSortie: null, lmnp: true };
 
-const plus = (taux, d) => enTaux(Math.round((taux + d) * 10) / 10); // taux actuel et variation simulée, écrits « 32,8 % »
+const plus = (/** @type {number} */ taux, /** @type {number} */ d) => enTaux(Math.round((taux + d) * 10) / 10); // taux actuel et variation simulée, écrits « 32,8 % »
 export const SCENARIOS_FISCAUX = [
   { id: "ps", nom: "Prélèvements sociaux +1,4 point", court: "CSG +1,4 pt",
     texte: `Piste évoquée pour 2027, mais absente des budgets votés en décembre 2026 : flat tax à ${plus(PFU_ACTUEL, 1.4)} au lieu de ${enTaux(PFU_ACTUEL)}, sur tous les placements et les loyers.`,
@@ -41,7 +44,7 @@ export const SCENARIOS_FISCAUX = [
     texte: "Économie d'impôt réduite de moitié (déduction plafonnée) et sortie taxée à 30 % au lieu de ta tranche prévue à la retraite.",
     h: { perDed: 50, perSortie: 30 } },
   { id: "lmnp", nom: "Fin de l'amortissement en meublé (LMNP)", court: "LMNP",
-    texte: "Le budget 2027, voté en décembre 2026 mais pas encore promulgué au 26 décembre, plafonne cet amortissement. Ici, il disparaît complètement : c'est plus sévère que le texte voté.",
+    texte: "Le budget 2027 voté en décembre 2026 plafonne cet amortissement. Ici, il disparaît complètement : c'est plus sévère que le texte voté.",
     h: { lmnp: false } },
   { id: "noir", nom: "Scénario noir : tout à la fois", court: "Tout à la fois",
     texte: "Hausse des prélèvements sociaux et de la flat tax, assurance-vie, PEA, livrets et PER moins avantageux, fin de l'amortissement en meublé.",
@@ -58,7 +61,7 @@ const ECART_PS = Math.round((PRELEVEMENTS.PS_CAPITAL - PRELEVEMENTS.PS_PATRIMOIN
 export const IR_PFU = PRELEVEMENTS.IR_PFU;
 
 // Le plan avec les nouvelles règles (copie : le plan d'origine n'est pas modifié)
-export function planFiscal(plan, hSaisi) {
+export function planFiscal(/** @type {Plan} */ plan, /** @type {any} */ hSaisi) {
   const h = { ...NEUTRE, ...hSaisi };
   const F = plan.fiscalite ?? {}, G = F.gains ?? {};
   const pfu = (G.cto ?? PFU_ACTUEL) + h.dPS + h.dIR;
@@ -78,7 +81,7 @@ export function planFiscal(plan, hSaisi) {
 }
 
 // Option à passer à la projection : nouvelles règles à partir de l'année « annee » (0 = cette année)
-export function optionFiscale(plan, hSaisi, annee) {
+export function optionFiscale(/** @type {Plan} */ plan, /** @type {any} */ hSaisi, /** @type {number} */ annee) {
   const h = { ...NEUTRE, ...hSaisi };
   const p = planFiscal(plan, h);
   return { annee: Math.max(0, Math.round(annee)), plan: p, perDeduction: h.perDed / 100, tauxLivrets: h.livrets ? (p.fiscalite.gains.livretA ?? 0) / 100 : 0, h };
@@ -86,7 +89,7 @@ export function optionFiscale(plan, hSaisi, annee) {
 
 // Taux sur les gains, produit par produit : aujourd'hui et dans le scénario
 // tauxScpi : taux actuel des SCPI du foyer (moteur.js, tauxGains), utilisé quand le plan ne fixe pas de taux (gains.scpi null)
-export function comparerTaux(plan, hSaisi, tauxScpi = 0) {
+export function comparerTaux(/** @type {Plan} */ plan, /** @type {any} */ hSaisi, tauxScpi = 0) {
   const h = { ...NEUTRE, ...hSaisi };
   const a = plan.fiscalite?.gains ?? {}, b = planFiscal(plan, h).fiscalite.gains;
   const lignes = [
@@ -99,4 +102,4 @@ export function comparerTaux(plan, hSaisi, tauxScpi = 0) {
   }
   return lignes;
 }
-export const estNeutre = (h) => JSON.stringify({ ...NEUTRE, ...h }) === JSON.stringify(NEUTRE);
+export const estNeutre = (/** @type {any} */ h) => JSON.stringify({ ...NEUTRE, ...h }) === JSON.stringify(NEUTRE);

@@ -10,8 +10,9 @@ import { FICHES as CONTENU_FICHES } from "../fiches.js";
 import { LEXIQUE } from "../lexique.js";
 import { DEPARTEMENTS, chargerPrix, chargerDepartement, departementCharge, departementDe, prixCharges, estimer, estimerLoyer, libelleCommune, chercherCommunes, codeCommune } from "../immobilier.js";
 import { estimerPension, pensionAutomatique, pensionConjointNette, ageEnTexte } from "../pension.js";
-import { decomposerSalaire, foyerFiscal, nombreEnfants, impotBareme, tauxMarginalEffectif, BAREME, PLAFONDS, PLUS_VALUES_IMMO, LOCATIF, TAUX_LIVRETS, PRELEVEMENTS, enTaux } from "../fiscal.js";
-import { plafondPEREstime, revenuImposableDe, economieInteressement, lepEstime, simulerIndependant, releveDepuisImport } from "../moteur.js";
+import { decomposerSalaire, foyerFiscal, nombreEnfants, impotBareme, tauxMarginalEffectif, BAREME, PLAFONDS, PLUS_VALUES_IMMO, LOCATIF, TAUX_LIVRETS, PRELEVEMENTS, MILLESIME, enTaux } from "../fiscal.js";
+import { plafondPEREstime, revenuImposableDe, economieInteressement, lepEstime, simulerIndependant } from "../moteur.js";
+import { releveDepuisImport } from "../releves.js";
 import { TYPES_CREDIT, creditsDuProfil, mensualitesConso, prioriserCredits, arbitrerRemboursement } from "../credits.js";
 import { $, moisDe, lireMois, ouvrirPli, poserCle, suivrePlis, lire, ecrire, memo, etat, echapper, cle, verifierNombre, verifierChamp, bornesDuChemin, incoherencesProfil, marquerChamp, BORNES_PROFIL, equilibrerBudget, saisisInitiaux } from "../ui/commun.js";
 import { saisieNumerique, valeurSaisie, brutDe, uniteDe, erreurSaisie, oublierErreurSaisie } from "../ui/saisie.js";
@@ -92,7 +93,7 @@ export function rendreChoixProfil() {
       ? `Placés, ils échappent à l'impôt sur le revenu${ecoI > 0.5 ? ` (environ ${eur(ecoI)} d'économie par an${eI.exact ? ", calculée sur ton revenu" : ` avec ta tranche à ${tmiI} %`})` : ""} : seulement ${enTaux(PRELEVEMENTS.CSG_CRDS_ACTIVITE)} de CSG et CRDS. Le plan les ajoute à ta bourse chaque année. Ne les compte pas dans ton épargne mensuelle.`
       : `Reçus directement, ils sont imposés comme ton salaire${ecoI > 0.5 ? ` (environ ${eur(ecoI)} d'impôt par an${eI.exact ? "" : ` avec ta tranche à ${tmiI} %`})` : ""}. Le plan ne les compte pas.`)
     : "Primes versées par l'entreprise en plus du salaire, en général au printemps. Tu as 15 jours pour choisir de les placer.";
-  $("#aide-interessement").insertAdjacentHTML("beforeend", ` Pour te faire une idée : de 0 € (Stellantis en 2026) à environ 10 000 € (TotalEnergies). <a class="lien-fiche" href="#fiche-epargne-salariale">Exemples d'entreprises</a>`);
+  $("#aide-interessement").insertAdjacentHTML("beforeend", ` Pour te faire une idée : de 0 € (Stellantis, certaines années) à environ 10 000 € (TotalEnergies). <a class="lien-fiche" href="#fiche-epargne-salariale">Exemples d'entreprises</a>`);
   $("#ab-plafond").placeholder = `≤ ${Math.round(plafLegal).toLocaleString("fr-FR")}`;
   const tauxAb = Number(AB.taux) > 0 ? Math.min(Number(AB.taux), RA.tauxMax ?? 300) : null;
   const interAb = AB.surInteressement && AB.placer !== false && !["non", "?"].includes(AB.acces) ? Number(AB.interessement) || 0 : 0;
@@ -100,7 +101,7 @@ export function rendreChoixProfil() {
   $("#aide-abondement").innerHTML = !AB.actif
     ? "Beaucoup d'entreprises ajoutent de l'argent à ce que tu verses : c'est l'abondement (souvent 50 à 300 %). Regarde le règlement du plan dans ton espace d'épargne salariale (Amundi, Natixis, Esalia, Epsor…) ou demande aux RH."
     : tauxAb && interAb >= plafAb / (tauxAb / 100) ? `Ton intéressement placé (${eur(interAb)} par an) suffit à toucher tout l'abondement (${eur(plafAb)} par an) : pas besoin de verser en plus. <a class="lien-fiche" href="#fiche-epargne-salariale">En savoir plus</a>`
-    : tauxAb ? `Pour toucher tout l'abondement (${eur(plafAb)} par an), verse ${eur(Math.max(0, plafAb / (tauxAb / 100) - interAb))} par an, soit ${eur(Math.max(0, plafAb / (tauxAb / 100) - interAb) / 12)} par mois${interAb ? ` en plus de ton intéressement placé` : ""} : ton employeur t'offre ${eur(plafAb)}. Plafond légal en 2026 : ${eur(plafLegal)} par an. <a class="lien-fiche" href="#fiche-epargne-salariale">En savoir plus</a>`
+    : tauxAb ? `Pour toucher tout l'abondement (${eur(plafAb)} par an), verse ${eur(Math.max(0, plafAb / (tauxAb / 100) - interAb))} par an, soit ${eur(Math.max(0, plafAb / (tauxAb / 100) - interAb) / 12)} par mois${interAb ? ` en plus de ton intéressement placé` : ""} : ton employeur t'offre ${eur(plafAb)}. Plafond légal en ${MILLESIME} : ${eur(plafLegal)} par an. <a class="lien-fiche" href="#fiche-epargne-salariale">En savoir plus</a>`
     : "Indique le taux d'abondement (dans le règlement du plan ou ton espace d'épargne salariale).";
   // Impôt sur le revenu : tranche estimée et impôt de l'année, à partir du salaire saisi
   const pN = normaliserProfil(etat.profil), salN = Number(pN.salaireNetMensuel) || 0;
@@ -140,7 +141,7 @@ export function rendreChoixProfil() {
   // Plafond PER : où le trouver, et l'estimation du site
   const plafEst = salN > 0 ? plafondPEREstime(plan, pN.foyer?.actif ? etat.profil.salaireNetMensuel : salN) : null;
   $("#p-plafond-per").placeholder = plafEst ? `≈ ${(Math.round(plafEst / 10) * 10).toLocaleString("fr-FR")}` : "estimé";
-  $("#aide-plafond-per").innerHTML = `Il est écrit sur ton avis d'impôt (espace impots.gouv.fr → Documents), cadre « Plafond épargne retraite », ligne « Plafond pour les cotisations versées en 2026 » : ce total inclut les plafonds non utilisés des années précédentes.${plafEst ? ` Sans l'avis, estimation : environ <b>${eur(plafEst)}</b> par an (10 % de tes revenus d'activité, sans les reports).` : ""} <a class="lien-fiche" href="#fiche-per">Pas à pas</a>`;
+  $("#aide-plafond-per").innerHTML = `Il est écrit sur ton avis d'impôt (espace impots.gouv.fr → Documents), cadre « Plafond épargne retraite », ligne « Plafond pour les cotisations versées en » suivi de l'année : ce total inclut les plafonds non utilisés des années précédentes.${plafEst ? ` Sans l'avis, estimation : environ <b>${eur(plafEst)}</b> par an (10 % de tes revenus d'activité, sans les reports).` : ""} <a class="lien-fiche" href="#fiche-per">Pas à pas</a>`;
   // PER : ce qu'il rapporte avec la tranche saisie (ou estimée)
   const tmiP = pN.tmi !== "" && pN.tmi != null ? Number(pN.tmi) : null;
   $("#aide-per").innerHTML = tmiP == null ? "Indique ta tranche d'imposition pour voir ce qu'un PER te rapporterait."
@@ -602,7 +603,7 @@ function majEstimations() {
     else if (!est || est.introuvable) morceaux.push(`<span class="small">Pas de données de ventes ici : indique le prix toi-même.</span>`);
     else {
       const ou = est.echelle === "commune" ? `à ${echapper(est.commune)}` : est.ecarte ? "dans le département" : codeCommune(lieu) ? "dans le département (pas assez de ventes dans cette commune)" : "dans tout le département";
-      const source = `prix médian des ventes ${est.type === "maison" ? "de maisons" : "d'appartements"} ${ou}, de juillet 2024 à juin 2026`;
+      const source = `prix médian des ventes ${est.type === "maison" ? "de maisons" : "d'appartements"} ${ou}${prixCharges()?.periode ? `, de ${prixCharges().periode}` : ""}`;
       morceaux.push(est.prix
         ? `<span>Prix estimé : <b>${eur(est.prix)}</b></span><span class="small muted">${eur(est.m2)} le m² × ${est.surface} m² (${source})${base === "logement" ? "." : ". Dans le neuf, compter souvent plus cher."}</span>
            <button type="button" class="lien" data-utiliser="${base}" data-montant="${est.prix}">${base === "logement" ? "Utiliser cette valeur" : "Utiliser ce prix"}</button>`
@@ -863,9 +864,10 @@ function majVisibiliteProfil() {
   if (p.projetLocatif?.actif) {
     let pr = null, an = null;
     try { pr = projetLocatifDe(etat.brouillon, normaliserProfil(p)); an = analyseLocatif(etat.brouillon, pr, 20); } catch (e) { console.error(e); }
+    const triParlant = an?.tri != null && an.tri <= 0.3, comparable = triParlant && an.triPEA != null; // au-delà de 30 % par an, c'est la mise presque nulle qui parle
     $("#note-projet-locatif").innerHTML = pr && an
       ? `Coût total ${eur(pr.cout)} (dont ${eur(pr.frais)} de frais de notaire), prêt de ${eur(pr.pret)} sur ${pr.duree} ans à ${pct(pr.taux)} : <b>${eur(pr.mensualite)}</b> par mois, assurance comprise. 1re année : cash-flow de <b>${an.cashflow1 >= 0 ? "+" : "−"}${eur(Math.abs(an.cashflow1 / 12))}</b> par mois après impôt${an.cashflow1 < 0 ? " (c'est ton effort d'épargne)" : ""}. Les intérêts baissent chaque année : au régime réel, l'impôt monte ; à la fin du crédit, le loyer devient un revenu. ${pr.anneeImposable == null ? "Au régime choisi, ces loyers ne seraient pas imposés pendant 30 ans." : `${pr.anneeImposable > 0 ? `Pas d'impôt sur les loyers les ${pr.anneeImposable} premières années (${pr.regime === "lmnp-reel" ? "l'amortissement" : "les charges et les intérêts"} l'effacent). ` : ""}${texteTauxLoyers(pr.impot, pr.flux(0).regime)}`}${texteDeficitFoncier(pr.flux(0), "La 1re année, ")}${texteDeficitMeuble(pr.flux(0), "La 1re année, ")}${pr.anneeBasculeReel != null ? ` Attention : ${pr.anneeBasculeReel === 0 ? "dès la 1re année" : `à partir de la ${pr.anneeBasculeReel + 1}e année`}, ${texteBasculeMicro(pr.regime, pr.seuilMicro)} : le calcul passe au régime réel.` : ""}<br>
-        <b>Sur 20 ans</b> : rendement net (TRI) d'environ <b>${pct(an.tri * 100)}</b> par an, revente comprise (bien ${eur(an.vente)}, crédit restant ${eur(an.dette)}, impôt sur la plus-value ${eur(an.impotPV)}${an.surtaxePV > 0 ? `, dont ${eur(an.surtaxePV)} de taxe sur les plus-values de plus de ${eur(PLUS_VALUES_IMMO.surtaxe.seuil)}` : ""}). Le même argent (apport + efforts) placé sur un PEA : environ <b>${pct(an.triPEA * 100)}</b> par an, soit ${eur(an.peaNet)} après impôts contre ${eur(an.final)} pour le locatif. ${an.tri > an.triPEA + 0.005 ? "Le locatif fait mieux grâce à l'effet de levier du crédit." : an.tri < an.triPEA - 0.005 ? "Le PEA fait mieux, sans les soucis de gestion." : "Les deux se valent : le PEA est plus simple et disponible."} Le projet est compté dans Trajectoire et Retraite (et dans ta capacité d'emprunt pour ta résidence) ; compare avec et sans dans « Comparer deux scénarios ». <a class="lien-fiche" href="#fiche-residence">Hypothèses</a>`
+        <b>Sur 20 ans</b> : ${triParlant ? `rendement net (TRI) d'environ <b>${pct(an.tri * 100)}</b> par an, revente comprise` : `il te resterait <b>${eur(an.final)}</b> après la revente, en plus des loyers. Le rendement en % n'a pas de sens ici : ta mise de départ est trop faible, c'est le crédit et les loyers qui paient presque tout`} (bien ${eur(an.vente)}, crédit restant ${eur(an.dette)}, impôt sur la plus-value ${eur(an.impotPV)}${an.surtaxePV > 0 ? `, dont ${eur(an.surtaxePV)} de taxe sur les plus-values de plus de ${eur(PLUS_VALUES_IMMO.surtaxe.seuil)}` : ""}). ${comparable ? `Le même argent (apport + efforts) placé sur un PEA : environ <b>${pct(an.triPEA * 100)}</b> par an, soit ${eur(an.peaNet)} après impôts contre ${eur(an.final)} pour le locatif. ${an.tri > an.triPEA + 0.005 ? "Le locatif fait mieux grâce à l'effet de levier du crédit." : an.tri < an.triPEA - 0.005 ? "Le PEA fait mieux, sans les soucis de gestion." : "Les deux se valent : le PEA est plus simple et disponible."}` : "Comparer avec un PEA n'aurait pas de sens : les loyers rapportent chaque mois plus que ce que ta mise placée pourrait verser."} Le projet est compté dans Trajectoire et Retraite (et dans ta capacité d'emprunt pour ta résidence) ; compare avec et sans dans « Comparer deux scénarios ». <a class="lien-fiche" href="#fiche-residence">Hypothèses</a>`
       : "Indique au moins le prix du bien.";
   }
   if (chezSoi && p.projetRP?.actif && L.vendrePourAchat) $("#note-logement").textContent += " Au moment du nouvel achat, ce logement est revendu : sa valeur nette du crédit restant rejoint l'apport.";
@@ -941,6 +943,7 @@ export function apresSaisieProfil() {
 // Formulaire Profil : bornes max du schéma posées sur les champs data-p (index.html ne porte que les min), erreurs de saisie
 // en cours, puis règles croisées (incoherencesProfil : avertissements, la valeur reste enregistrée)
 function afficherEtatsProfil() {
+  $("#lg-fin").min = String(new Date().getFullYear());
   majCurseurEpargne();
   const incoherences = new Map();
   for (const i of incoherencesProfil(etat.profil)) incoherences.set(i.chemin, [...(incoherences.get(i.chemin) ?? []), i.message]);

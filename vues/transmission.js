@@ -5,7 +5,8 @@ import { $, methode, lire, ecrire, memo, etat, echapper, DEPART_DEFAUT } from ".
 import { eur, pct, consequencesDepart, NOTE_CONSEQUENCES_DEPART } from "../moteur.js";
 import { tauxEffectifs, consoliderEtrangers } from "../devises.js";
 import { entreeDepuisProfil, comparerStatutsConjugaux, partageDepuisProfil, simulerSuccession, comparerOptionsConjoint, simulerDonationNP, optionsPossibles } from "../succession.js";
-import { exitTax, DMTG } from "../fiscal.js";
+import { exitTax, DMTG, REVERSION, enTaux } from "../fiscal.js";
+import { reversionCouple } from "../pension.js";
 import { lienFiche, profilDeCalcul, profilPourMoteur } from "../app.js";
 import { creerChampCE } from "./profil.js";
 import { planifierSauvegardeProfil } from "../ui/proches.js";
@@ -21,6 +22,33 @@ const OPTION_TEXTE = {
   communaute_universelle: "Si changement de régime (notaire) : communauté universelle",
 };
 const heritierTexte = (h) => (h.lien === "conjoint" ? "Conjoint survivant" : h.lien === "pacs" ? "Partenaire de PACS" : h.lien === "concubin" ? "Concubin" : `Enfant ${h.id.replace("enfant", "")}`);
+// Pension de réversion (pension.js) : ce que le survivant toucherait, une fois les deux à la retraite. Réservée aux couples mariés.
+function rendreReversion(p, situation) {
+  const bloc = $("#tm-reversion"); if (!bloc) return;
+  const lien = lienFiche("retraite-publique", "Fiche Retraite publique");
+  if (situation === "seul") { bloc.innerHTML = ""; return; }
+  if (situation !== "mariage") {
+    bloc.innerHTML = `<section class="panneau"><h2>Pension de réversion</h2><p style="margin:0">Aucune : elle est réservée aux couples mariés. ${situation === "pacs" ? "Avec un PACS" : "En concubinage"}, le survivant garde seulement sa propre retraite.</p><p class="note" style="margin:8px 0 0">${lien}</p></section>`;
+    return;
+  }
+  let R = null;
+  try { R = reversionCouple(etat.brouillon, profilDeCalcul(p)); } catch (e) { console.error(e); }
+  if (!R) { bloc.innerHTML = ""; return; }
+  const prenom = echapper(p.conjoint?.prenom?.trim() || "ton conjoint"), diz = (x) => Math.round(x / 10) * 10;
+  const plage = (a, b) => (b - a < 10 ? eur(a) : `${eur(a)} à ${eur(b)}`); // dizaines d'euros : le total est la somme des montants affichés
+  const cas = R.cas.map((c) => ({ ...c, retraite: diz(c.retraite), min: diz(c.min), max: diz(c.max) }));
+  const lignes = cas.map((c) => `<tr><td>Si ${c.defunt === "toi" ? "tu décèdes" : `${prenom} décède`}<br><span class="small muted">${c.defunt === "toi" ? "sa" : "ta"} retraite ${eur(c.retraite)} + réversion ${plage(c.min, c.max)}</span></td><td class="m"><b>${plage(c.retraite + c.min, c.retraite + c.max)}</b></td></tr>`).join("");
+  const fourchette = cas.some((c) => c.max - c.min >= 10);
+  bloc.innerHTML = `<section class="panneau">
+    <h2>Pension de réversion</h2>
+    <p class="small" style="margin:0 0 8px">Une fois tous les deux à la retraite, voici ce que le survivant toucherait par mois, avant impôt, en euros d'aujourd'hui.</p>
+    <div class="table-wrap"><table><thead><tr><th>Décès</th><th class="m">Total par mois</th></tr></thead><tbody>${lignes}</tbody></table></div>
+    ${cas.some((c) => c.reduite) ? `<p class="small" style="margin:8px 0 0">La réversion de la retraite de base est réduite ou supprimée quand le survivant touche plus de ${eur(REVERSION.plafondSeul)} brut par an.</p>` : ""}
+    ${fourchette ? '<p class="small" style="margin:8px 0 0">Fourchette : ton profil ne dit pas quelle part de la retraite vient de la complémentaire. Elle figure sur ton relevé de pension.</p>' : ""}
+    <details style="margin-top:8px"><summary class="small">Hypothèses</summary><ul class="points"><li>Couple marié, survivant de ${REVERSION.age} ans ou plus, seul et sans autre revenu que sa retraite.</li><li>${enTaux(REVERSION.base)} de la retraite de base et ${enTaux(REVERSION.complementaire)} de la complémentaire. La seconde est perdue en cas de remariage.</li><li>Salariés du privé et indépendants. Pour un fonctionnaire, les règles sont différentes.</li><li>Rien n'est automatique : il faut la demander aux caisses de retraite.</li></ul></details>
+    <p class="note" style="margin:8px 0 0">${lien}</p>
+  </section>`;
+}
 // ---------------------------------------------------------------- Quitter la France : exit tax et sort des comptes (fiscal.js, moteur.js)
 // Les champs « simulationDepart.* » sont liés au profil par data-p ; le rendu est construit sans innerHTML (textContent) et les montants passent par eur() (mode discrétion).
 const ACTION_DEPART = { conserver: "Conserver", cloturer: "Clôturer", gelerVersements: "Conserver, arrêter les versements" };
@@ -164,6 +192,7 @@ export function rendreTransmission() {
       </section>`;
     }
   }
+  rendreReversion(p, sit);
   if (part) {
     if (!sep) part.innerHTML = "";
     else {

@@ -1,3 +1,4 @@
+// @ts-check
 // =====================================================================
 //  LEXIQUE — les mots du site expliqués simplement. Chaque mot repéré
 //  dans un texte devient un lien : vers la fiche du compte quand il y en
@@ -8,6 +9,7 @@
 // =====================================================================
 
 import { echapper, echapperRegex } from "./utilitaires.js";
+import { PFU, PRELEVEMENTS, MILLESIME, enTaux } from "./fiscal.js";
 
 export const LEXIQUE = [
   // Comptes et placements (lien vers leur fiche)
@@ -26,7 +28,7 @@ export const LEXIQUE = [
   { mot: "Plateforme crypto", motifs: ["plateforme crypto", "Plateforme crypto"], fiche: "bitcoin", def: "Site ou appli agréé(e) pour acheter du bitcoin. Pratique pour acheter, mais on n'y laisse qu'une petite somme." },
   { mot: "Cold wallet", motifs: ["cold wallet", "portefeuille matériel"], fiche: "bitcoin", def: "Petit appareil (type clé USB) qui garde tes bitcoins hors ligne, à l'abri d'une faillite ou d'un piratage de la plateforme." },
   { mot: "Or physique", motifs: ["or physique"], fiche: "or", def: "Pièces ou lingots d'or que l'on possède réellement." },
-  { mot: "Crédit immobilier", motifs: ["crédit immobilier", "taux de crédit"], fiche: "credit-immobilier", def: "Prêt pour acheter un logement. Taux moyen en octobre 2026 : 3,49 % (hors assurance)." },
+  { mot: "Crédit immobilier", motifs: ["crédit immobilier", "taux de crédit"], fiche: "credit-immobilier", def: "Prêt pour acheter un logement. Le taux moyen du moment est dans la fiche." },
   { mot: "Indivision", motifs: ["indivision"], def: "Situation où plusieurs personnes possèdent ensemble un même bien (souvent après un héritage), chacune pour une part." },
   { mot: "Garantie des dépôts", motifs: ["garantie des dépôts", "FGDR"], fiche: "risques", def: "Si une banque fait faillite, le FGDR rembourse jusqu'à 100 000 € par personne et par banque (Livret A, LDDS et LEP en plus)." },
   { mot: "FGAP", motifs: ["FGAP"], fiche: "risques", def: "Fonds de garantie des assurances de personnes : si un assureur fait faillite, jusqu'à 70 000 € par personne et par assureur sont garantis." },
@@ -54,8 +56,8 @@ export const LEXIQUE = [
   { mot: "Volatilité", motifs: ["volatilité", "volatile"], def: "Ampleur des hausses et des baisses d'un placement. Plus elle est forte, plus la valeur peut varier d'une année à l'autre." },
 
   // Impôts
-  { mot: "Flat tax", motifs: ["flat tax"], def: "Impôt forfaitaire de 31,4 % sur les gains des placements (12,8 % d'impôt + 18,6 % de prélèvements sociaux)." },
-  { mot: "Prélèvements sociaux", motifs: ["prélèvements sociaux"], def: "Contributions sociales prélevées sur les gains des placements (18,6 % en 2026), même quand l'impôt sur le revenu est exonéré." },
+  { mot: "Flat tax", motifs: ["flat tax"], def: `Impôt forfaitaire de ${enTaux(PFU)} sur les gains des placements (${enTaux(PRELEVEMENTS.IR_PFU)} d'impôt + ${enTaux(PRELEVEMENTS.PS_CAPITAL)} de prélèvements sociaux).` },
+  { mot: "Prélèvements sociaux", motifs: ["prélèvements sociaux"], def: `Contributions sociales prélevées sur les gains des placements (${enTaux(PRELEVEMENTS.PS_CAPITAL)} en ${MILLESIME}), même quand l'impôt sur le revenu est exonéré.` },
   { mot: "TMI", motifs: ["TMI", "tranche marginale d'imposition", "tranche d'imposition"], def: "Tranche marginale d'imposition : le taux d'impôt payé sur la dernière part de tes revenus (0, 11, 30, 41 ou 45 %). Elle figure sur l'avis d'impôt." },
   { mot: "Taux marginal effectif", motifs: ["taux marginal effectif"], def: "Ce que coûte réellement le dernier euro de revenu, décote et quotient familial compris. Il peut dépasser ta tranche (zone de décote) ou être nul alors que ta tranche est à 11 %." },
   { mot: "Revenu fiscal de référence", motifs: ["revenu fiscal de référence"], def: "Montant inscrit sur l'avis d'impôt, proche des revenus annuels moins 10 %. Il sert à savoir si l'on a droit au LEP." },
@@ -94,9 +96,10 @@ const MOTIF = new RegExp(`(?<![\\p{L}\\p{N}-])(${[...FORMES.keys()].sort((a, b) 
 // Transforme les mots du lexique d'un texte DÉJÀ ÉCHAPPÉ en liens. Un mot
 // n'est lié qu'une fois par texte ; « exclure » évite de lier une fiche vers
 // elle-même.
+/** @param {string} html @param {{ exclure?: string }} [options] */
 export function lierTermes(html, { exclure } = {}) {
   const deja = new Set();
-  return html.replace(MOTIF, (m) => {
+  return html.replace(MOTIF, (/** @type {string} */ m) => {
     const e = FORMES.get(m);
     const cible = e?.fiche ?? "lexique";
     if (!e || deja.has(e) || cible === exclure) return m;

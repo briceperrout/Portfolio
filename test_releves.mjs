@@ -5,7 +5,7 @@ import {
   COMPTES_PRU, TAILLE_MAX_FICHIER, calculerPRU, detecterColonnes, idCompteDepuisLibelle, importerReleveTableau, lireFichierReleve,
   lireNombre, lireReleveColle, lireTableauCsv, lireXlsx, releveDepuisImport, etatReleve, comparerReleve,
   lireDate, lireOfx, estOfx, lireFichierTableau, signatureFormat, nettoyerCorrespondance, avecLibelle, cleLibelle, COMPTES_IMPORT,
-} from "./moteur.js";
+} from "./releves.js";
 import { estCleSynchronisable } from "./sync.js";
 
 export const resultats = { ok: 0, echecs: [] };

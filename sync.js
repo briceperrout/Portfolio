@@ -216,6 +216,42 @@ export function assainirInstantane(inst) {
  * @param {unknown} x @returns {string} */
 export const stable = (x) => JSON.stringify(x, (_, v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : v));
 
+/**
+ * Fusion à trois voies : `moi` et `autre` sont partis de `base`. Chaque champ changé d'un seul côté garde ce changement ; changé des deux
+ * côtés, `moi` (la saisie à l'écran) l'emporte. Les listes ne se mélangent pas : elles sont prises en entier d'un côté ou de l'autre.
+ * @param {any} base @param {any} moi @param {any} autre @returns {any}
+ */
+export function fusionTrois(base, moi, autre) {
+  if (stable(moi) === stable(base)) return autre;
+  if (stable(autre) === stable(base)) return moi;
+  const objet = (/** @type {unknown} */ x) => !!x && typeof x === "object" && !Array.isArray(x);
+  if (!objet(moi) || !objet(autre)) return moi;
+  /** @type {Record<string, any>} */
+  const r = {};
+  for (const k of new Set([...Object.keys(moi), ...Object.keys(autre)])) {
+    const v = fusionTrois(base?.[k], moi[k], autre[k]);
+    if (v !== undefined) r[k] = v;
+  }
+  return r;
+}
+
+/**
+ * Deux onglets ont enregistré en même temps : le dernier a écrit sans avoir vu l'autre. Rend la fiche `lue` complétée de ce que `ecrit`
+ * venait de changer depuis `base`, ou null si `lue` tient déjà compte de cette écriture (elle a pu, elle, revenir sur un champ).
+ * Même champ changé des deux côtés : la fiche enregistrée l'emporte, sinon les deux onglets se corrigeraient sans fin.
+ * @param {{ base: any, baseLe?: string, ecrit: any, le: string } | null | undefined} ecriture dernière écriture de cet onglet
+ * @param {any} lue @param {string | undefined} lueLe @param {number} [maintenant] @returns {any}
+ */
+export function rattraperEcriture(ecriture, lue, lueLe, maintenant = Date.now()) {
+  if (!ecriture || !lueLe) return null;
+  const le = Date.parse(ecriture.le);
+  if (maintenant - le > 5000) return null;
+  // Une saisie attend 1,2 s avant d'être enregistrée : écrite à moins d'une seconde de la nôtre, elle ne pouvait pas en tenir compte.
+  // Version d'avant notre écriture : un autre profil a été enregistré par-dessus.
+  if (lueLe !== ecriture.baseLe && !(Math.abs(Date.parse(lueLe) - le) < 1000)) return null;
+  return fusionTrois(ecriture.base, lue, ecriture.ecrit);
+}
+
 const date = (/** @type {unknown} */ x) => String(x ?? "");
 /** @template {{ majLe?: string }} T @param {T} x @param {T} y @returns {T} */
 const plusRecent = (x, y) => (date(y?.majLe) > date(x?.majLe) ? y : x);
@@ -370,13 +406,15 @@ const erreurHTTP = async (/** @type {Response} */ r) => {
   return new ErreurSync(corps.erreur ?? `http_${r.status}`, r.status, { revDistante: corps.rev });
 };
 
-/** Enveloppe distante, ou null si ce code n'existe pas encore sur le serveur.
+/** Enveloppe distante, ou null si ce code n'existe pas encore sur le serveur. Une réponse qui n'est pas du JSON (page 404 ou page
+ * d'accueil d'un hébergement statique) veut dire qu'aucun serveur de synchronisation n'existe à cette adresse : « sync_absente ».
  * @param {string} code @param {OptionsReseau} [options] @returns {Promise<any>} */
 export async function lireDistant(code, { fetch: f = globalThis.fetch, base = "" } = {}) {
   const r = await appel(f, await identifiant(code), base);
-  if (r.status === 404) return null;
-  if (!r.ok) throw await erreurHTTP(r);
-  return r.json();
+  if (!r.ok && r.status !== 404) throw await erreurHTTP(r);
+  const corps = await r.json().catch(() => null);
+  if (!corps) throw new ErreurSync("sync_absente", r.status);
+  return r.status === 404 ? null : corps;
 }
 
 /** Dépose l'enveloppe (révision attendue : `rev - 1`) ; 409 « conflit » si un autre appareil a écrit entre-temps.

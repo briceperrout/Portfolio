@@ -118,6 +118,7 @@ function blocDansTonPlanCommun(f, res) {
     html += `<p class="small" style="margin:0">${i ? `Âge idéal pour un bien à ${eur(res.achat.prix)} : <b>${i.age} ans</b> (apport ${eur(i.apportRequis)}, prêt ${eur(i.pret)} sur ${i.duree} ans, ${eur(i.mensualite)} par mois).` : `Bien à ${eur(res.achat.prix)} : hors de portée avant la limite du plan.`}</p>`;
   }
   if (cons.length) html += `<ul class="consignes" style="margin-top:10px">${cons.map((c) => `<li><span class="niveau ${c.niveau}">${{ action: "À étudier", info: "Bon à savoir", alerte: "Attention" }[c.niveau]}</span><span>${texteLie(texteAuNiveau(c, niveauCourant()), f.id)}</span></li>`).join("")}</ul>`;
+  if (!html && !Object.values(plan.enveloppes).some((e) => ids.includes(e.fiche))) return ""; // fiche qui ne parle pas d'un compte : rien à dire
   return html || `<p class="small muted" style="margin:0">Ce placement n'apparaît pas dans la répartition actuelle du profil.</p>`;
 }
 
@@ -293,9 +294,10 @@ export function rendreEpargneIdeale() {
         <li>Mettre toute son épargne salariale en actions de sa propre entreprise.</li>
         <li>Laisser l'intéressement ou la participation partir par défaut sans choisir les fonds.</li>
       </ul>
-      <p class="small muted" style="margin:8px 0 0">Les taux et plafonds sont ceux de novembre 2026. Les détails, les cas particuliers et les sources sont dans chaque fiche.</p></section>`, niveauCourant());
+      <p class="small muted" style="margin:8px 0 0">Les taux et plafonds sont ceux de ${moisDe(VERIFIE_LE)}. Les détails, les cas particuliers et les sources sont dans chaque fiche.</p></section>`, niveauCourant());
 }
 
+const moisDe = (jour) => new Date(jour + "T12:00").toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
 const HAUT_FICHES = ["frais", "lexique", "risques", "net-impot"];
 // Bandeau « Attention aux frais » des fiches de placements
 function bandeauFrais(f) {
@@ -341,7 +343,7 @@ function blocTop3(f) {
       <div><b class="small">Ses points forts</b><ul class="arguments pour">${x.pour.map((t) => `<li>${texteLie(t, f.id)}</li>`).join("")}</ul></div>
       <div><b class="small">Ses limites</b><ul class="arguments contre">${x.contre.map((t) => `<li>${texteLie(t, f.id)}</li>`).join("")}</ul></div>
     </article>`).join("")}</div>
-    <p class="note" style="margin:8px 0 0">Exemples retenus selon les critères du plan (gestion libre, ETF, fonds en euros, arbitrages gratuits) à partir des comparatifs d'octobre et novembre 2026. Aucun lien commercial avec ces contrats. Les taux et bonus changent chaque année : vérifie le DIC avant d'ouvrir.</p>`;
+    <p class="note" style="margin:8px 0 0">Exemples retenus selon les critères du plan (gestion libre, ETF, fonds en euros, arbitrages gratuits) à partir des comparatifs relus en ${moisDe(VERIFIE_LE)}. Aucun lien commercial avec ces contrats. Les taux et bonus changent chaque année : vérifie le DIC avant d'ouvrir.</p>`;
 }
 // Intéressement et participation versés par de grandes entreprises
 function blocPrimes() {
@@ -350,7 +352,7 @@ function blocPrimes() {
     <div class="table-wrap"><table class="tableau-fiche"><thead><tr><th>Entreprise</th><th>Période</th><th>Ce qui a été versé</th><th>Source</th></tr></thead><tbody>
     ${PRIMES.map((x) => `<tr><td class="fort">${echapper(x.nom)}</td><td class="small">${echapper(x.annee)}</td><td>${echapper(x.texte)}</td><td class="small">${lien(x.source)}</td></tr>`).join("")}
     </tbody></table></div>
-    <p class="note" style="margin:8px 0 0">Montants moyens bruts par salarié en France, tirés de communiqués, d'articles de presse et de documents syndicaux (vérifiés le 13 novembre 2026). Le montant de chacun dépend souvent de son salaire et de son temps de présence. Pour ton plan, saisis plutôt une moyenne prudente de tes dernières années dans « Mon profil », champ « Intéressement + participation »${niveauCourant() === "debutant" ? " (niveau Intermédiaire)" : ""} : une année faible arrive toujours.</p>`;
+    <p class="note" style="margin:8px 0 0">Montants moyens bruts par salarié en France, tirés de communiqués, d'articles de presse et de documents syndicaux (relus en ${moisDe(ENTREPRISES_VERIFIE_LE)}). Le montant de chacun dépend souvent de son salaire et de son temps de présence. Pour ton plan, saisis plutôt une moyenne prudente de tes dernières années dans « Mon profil », champ « Intéressement + participation »${niveauCourant() === "debutant" ? " (niveau Intermédiaire)" : ""} : une année faible arrive toujours.</p>`;
 }
 function appliquerEntreprise(nom) {
   const e = ENTREPRISES.find((x) => x.nom === nom);
@@ -456,13 +458,14 @@ export function rendreFiches() {
   }
   const res = etat.resultat;
   const L = (t) => texteLie(t, f.id);
+  const duPlan = res && !f.guide && f.id !== "lexique" ? blocDansTonPlan(f, res) : "";
   const html = `<article class="fiche-detail">
     <a class="retour" href="#fiches">← Toutes les fiches</a>
     <h2 class="titre-fiche">${f.titre}</h2>
     <p class="accroche">${L(f.accroche)}</p>
     ${bandeauFrais(f)}
     ${f.guide || f.id === "lexique" ? "" : `<p class="small muted" style="margin:0">Dans ton plan : ${L(f.role)}</p>
-    <section class="panneau encart"><h3>Dans ton plan, pour ce profil</h3>${res ? blocDansTonPlan(f, res) : ""}</section>`}
+    ${duPlan ? `<section class="panneau encart"><h3>Dans ton plan, pour ce profil</h3>${duPlan}</section>` : ""}`}
     <section><h3>L'essentiel</h3><dl class="essentiel">${f.essentiel.map(([k, v]) => `<div><dt>${k}</dt><dd>${L(v)}</dd></div>`).join("")}</dl></section>
     ${f.sections.map((sec) => `<section><h3>${sec.titre}</h3>${sec.special === "entreprises" ? blocEntreprises() : sec.special === "top3" ? blocTop3(f) : sec.special === "primes" ? blocPrimes() : sec.special === "simulateurFrais" ? blocSimulateurFrais() : ""}${sec.points ? `<${sec.ordonne ? "ol" : "ul"} class="points">${sec.points.map((p) => `<li>${L(p)}</li>`).join("")}</${sec.ordonne ? "ol" : "ul"}>` : ""}${sec.tableau ? `<div class="table-wrap"><table class="tableau-fiche"><thead><tr>${sec.tableau.entetes.map((h) => `<th>${echapper(h)}</th>`).join("")}</tr></thead><tbody>${sec.tableau.lignes.map((l) => `<tr>${l.map((c, i) => `<td${i === 0 ? ' class="fort"' : ""}>${L(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : ""}</section>`).join("")}
     ${f.etapes?.length ? `<section><h3>Étapes</h3><ol class="points">${f.etapes.map((p) => `<li>${L(p)}</li>`).join("")}</ol></section>` : ""}

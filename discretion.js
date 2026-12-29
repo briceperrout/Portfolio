@@ -1,3 +1,4 @@
+// @ts-check
 // Détection et masquage des montants pour le mode discrétion (Alt+H). Module pur : aucun DOM.
 // Reconnaît les montants en euros (€, k€, « euros »), en devises (symboles $, $US, $CA, US$, £, £GB, CHF,
 // codes USD / CAD / GBP / EUR après le nombre, y compris la sortie de Intl.NumberFormat fr-FR) et les
@@ -23,12 +24,12 @@ export const RE_MONTANT = new RegExp(SOURCE, "gi");
 const RE_TEST = new RegExp(SOURCE, "i");
 
 /** Vrai si la chaîne contient au moins un montant monétaire (sans état : pas de piège lastIndex). */
-export function contientMontant(s) {
+export function contientMontant(/** @type {string} */ s) {
   return typeof s === "string" && RE_TEST.test(s);
 }
 
 // « k € » → « k€ », « md€ » → « Md€ », « usd » → « USD », « Millions d'euros » → « millions d'euros »
-function normaliserUnite(u) {
+function normaliserUnite(/** @type {string} */ u) {
   const v = u.replace(/[   ]+/g, " ");
   if (/^(?:millions?|milliards?|euros?)\b/i.test(v)) return v.toLowerCase();
   const m = /^(k|mds?|m) ?(?=[€$])/i.exec(v);
@@ -38,7 +39,7 @@ function normaliserUnite(u) {
 }
 
 /** Remplace chaque montant par •••• (•• pour les milliers k€/k$) suivi de l'unité d'origine normalisée. */
-export function masquerTexte(s) {
+export function masquerTexte(/** @type {string} */ s) {
   if (typeof s !== "string" || !s) return s;
   return s.replace(RE_MONTANT, (...args) => {
     const g = args[args.length - 1];

@@ -82,8 +82,8 @@ violation se voie avant la production. Une limite assumée : `style-src` autoris
 puisque le CSS est écrit dans `index.html`.
 
 L'application n'a aucune dépendance d'exécution : ni `package.json`, ni `node_modules`, ni étape de
-build. On parle d'environ 22 700 lignes de JavaScript natif (hors tests). Le shell du service worker
-(58 fichiers : modules, HTML, icônes, polices) pèse 2 Mo non compressé.
+build. On parle d'environ 23 000 lignes de JavaScript natif (hors tests). Le shell du service worker
+(59 fichiers : modules, HTML, icônes, polices) pèse 2 Mo non compressé.
 
 La synchronisation est chiffrée de bout en bout, en AES-GCM 256 bits, avec une clé dérivée dans le
 navigateur par PBKDF2-SHA-256 (600 000 itérations). Le serveur ne stocke qu'un blob opaque, et le code
@@ -91,7 +91,7 @@ de synchro voyage dans le fragment d'URL, qui n'est jamais transmis.
 
 Avant tout appel à un LLM, l'anonymisation passe deux fois. Dans le navigateur, les montants deviennent
 des jetons `{Mn}` résolus localement. Puis `worker.js` et `serveur.py` réappliquent les mêmes règles en
-mode strict. Ces règles sont écrites une seule fois, dans `anonymisation.json`, et un corpus de 103 cas
+mode strict. Ces règles sont écrites une seule fois, dans `anonymisation.json`, et un corpus de 135 cas
 (fuites et phrases neutres) les rejoue en JS comme en Python. Leurs limites connues sont documentées.
 
 Les barèmes fiscaux sont figés par année (`fiscalite/2026.js`). Un outil compare deux millésimes
@@ -110,9 +110,10 @@ Côté Worker, le quota OpenAI est strict. Le Durable Object `QuotaIA` réserve 
 chaque appel puis régularise au réel. S'y ajoutent une limite de débit par réseau et un budget journalier
 par empreinte salée du réseau.
 
-Enfin, les tests : environ 4 500 vérifications en JavaScript (14 suites) et 74 tests en Python,
+Enfin, les tests : environ 4 700 vérifications en JavaScript (18 suites, dont une sur des foyers tirés au hasard) et 74 tests en Python,
 plus un test de fumée dans un vrai navigateur (Playwright et axe-core : onglets par niveau, hors-ligne,
 import piégé, mobile en 375 px), lancé en CI dans Chromium et dans WebKit, le moteur de Safari.
+Chaque navigateur se partage la suite en trois parts (`E2E_PARTIE=1/3`), et `E2E_BLOC="synchro|budget"` ne lance que les blocs nommés.
 Mesurée en décembre 2026 par `node --test --experimental-test-coverage`, la couverture
 atteint environ 92 % des lignes (tests et outils exclus) sur les modules que les
 tests chargent. Le moins couvert est `assistant.js` (45 %), dont l'interface passe par le test de
@@ -148,12 +149,12 @@ leurs sources et leurs dates de vérification.
 | Domaine | Ce que l'application fait | Module |
 |---|---|---|
 | Allocation d'actifs | Répartition cible par paliers de patrimoine et profil de risque, rééquilibrage entre enveloppes (PEA, CTO, AV, PER, livrets) | `plan.js`, `moteur.js` |
-| Fiscalité France 2026 | Barème progressif de l'IR, décote, quotient familial, décomposition du salaire, taux marginal, plus-values immobilières | `fiscal.js` |
+| Fiscalité France 2026 | Barème progressif de l'IR, décote, quotient familial, décomposition du salaire, taux marginal, plus-values immobilières. IFI et contribution sur les hauts revenus : montant estimé, sans effet sur les projections | `fiscal.js`, `locatif.js` |
 | Évolution fiscale | Scénarios de réforme (prélèvements sociaux, PEA, assurance-vie, PER…) comparés au régime actuel | `evolution-fiscale.js` |
 | Résidence principale | Capacité d'emprunt, endettement, diagnostic d'achat, PTZ | `achat.js` |
 | Immobilier locatif | Prix et loyers au m² (DVF, ~35 000 communes), cash-flow, échéancier d'emprunt, micro-foncier ou réel, plus-value | `immobilier.js`, `locatif.js` |
 | Trajectoire Monte-Carlo | Projection long terme probabiliste, backtest sur les crises de 2000, 2008 et 2022, suivi face à la trajectoire de référence | `projection.js` |
-| Retraite publique | Estimation des droits (régime de base et complémentaire), âge de départ, trimestres, décote ou surcote | `pension.js` |
+| Retraite publique | Estimation des droits des salariés du privé et des indépendants (base et complémentaire), âge de départ, trimestres, décote ou surcote, réversion d'un couple marié. Fonctionnaires : montant à saisir | `pension.js` |
 | Épargne salariale | Barèmes d'abondement PEE et PERECO des grandes entreprises, offres d'actions, primes | `entreprises.js` |
 | Calendrier patrimonial | Échéancier des rendez-vous financiers et fiscaux, export vers un agenda (`.ics`) ou `.csv` | `calendrier.js` |
 | Bilan | Bilan patrimonial imprimable ou exportable en HTML | `recap.js` |
@@ -166,7 +167,7 @@ Trois niveaux règlent la quantité de détails affichés. Ils ne changent que l
 
 | Niveau | Ce que tu vois |
 |---|---|
-| Débutant | L'essentiel : 4 placements regroupés (livrets, assurance-vie, bourse, autres) avec une répartition prudente automatique, un plan du mois en 3 actions où l'or et le bitcoin tiennent en une ligne facultative, « Mon avenir en 3 chiffres », une retraite à 2 réglages avec un verdict, et un parcours de 6 fiches « Par où commencer ». Les onglets deviennent Ma situation, Mon plan du mois, Mon avenir et Ma retraite. |
+| Débutant | L'essentiel : 4 placements regroupés (livrets, assurance-vie, bourse, autres) avec une répartition automatique (profil de risque Équilibré tant que tu n'en choisis pas un autre), un plan du mois en 3 actions où l'or et le bitcoin tiennent en une ligne facultative, « Mon avenir en 3 chiffres », une retraite à 2 réglages avec un verdict, et un parcours de 6 fiches « Par où commencer ». Les onglets deviennent Ma situation, Mon plan du mois, Mon avenir et Ma retraite. |
 | Intermédiaire | Le détail des comptes, des impôts, de l'employeur et du foyer, plus l'onglet Suivi. Onglets : Mon profil, Rééquilibrage, Trajectoire, Retraite. |
 | Avancé | Tous les outils : indépendants, locatif, PTZ, crises historiques, scénarios fiscaux, onglet Mon plan. |
 
@@ -199,6 +200,7 @@ Portfolio_Project/
 ├── calcul-worker.js      # Web Worker module : tirages Monte-Carlo hors du fil principal
 │
 ├── moteur.js · achat.js · plan.js · projection.js · pension.js   # Calculs purs (aucun DOM)
+├── releves.js              # Relevés de compte (CSV, Excel, OFX) et prix de revient
 ├── fiscal.js · fiscalite/2026.js · evolution-fiscale.js  # Fiscalité : un millésime de barèmes par an
 ├── succession.js · locatif.js · immobilier.js · credits.js · alternatifs.js · devises.js
 ├── entreprises.js · calendrier.js · alertes.js · recap.js · historique.js · niveaux.js · discretion.js
@@ -358,8 +360,8 @@ strictement côté serveur.
 | v0.3 | Partage de scénarios par URL, sans serveur | Terminé |
 | v0.4 | Déploiement Cloudflare : Worker et assets, PWA installable, CSP stricte, bibliothèques hébergées localement | Terminé (version actuelle) |
 
-Pour la suite : comparer des scénarios et mesurer leur sensibilité, importer des relevés CSV en local,
-et expliquer chaque conseil du plan.
+Depuis : comparaison de scénarios, analyse de sensibilité, import de relevés (CSV, Excel, OFX) et explication de
+chaque conseil. Pour la suite : les barèmes 2027, dès la publication des lois au Journal officiel.
 
 ## Licence
 

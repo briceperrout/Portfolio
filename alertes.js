@@ -151,7 +151,7 @@ export function fenetreCTO(profil, aujourdhui = new Date()) {
     niveau: "action",
     min: "intermediaire",
     titre: `CTO : dernier jour pour vendre en ${an} : ${date}`,
-    texte: `Pour qu'une moins-value latente compte sur ${an}, l'ordre doit être exécuté au plus tard le ${date}, puisque le règlement intervient ${MARCHE.reglementJoursOuvres} jours ouvrés après. Elle s'impute sur les plus-values de même nature de l'année, puis se reporte ${PLUS_VALUES.reportMoinsValuesAns} ans. Ce n'est utile que si vous avez réalisé ou prévoyez des plus-values. Le PEA n'est pas concerné. Racheter aussitôt est en principe admis en France, mais une opération à but uniquement fiscal peut être contestée.`,
+    texte: `Pour qu'une moins-value latente compte sur ${an}, l'ordre doit être exécuté au plus tard le ${date}, puisque le règlement intervient ${MARCHE.reglementJoursOuvres} jours ouvrés après. Elle s'impute sur les plus-values de même nature de l'année, puis se reporte ${PLUS_VALUES.reportMoinsValuesAns} ans. Ce n'est utile que si tu as réalisé ou prévois des plus-values. Le PEA n'est pas concerné. Racheter aussitôt est en principe admis en France, mais une opération à but uniquement fiscal peut être contestée.`,
     fiche: "cto",
   }];
 }
@@ -180,7 +180,7 @@ export function bilanMensuel(releves, reference, aujourdhui = new Date()) {
     niveau: "action",
     min: null,
     titre: `Relevé de ${new Date(Date.UTC(0, Number(mois.slice(5)) - 1, 1)).toLocaleDateString("fr-FR", { month: "long", timeZone: "UTC" })} à saisir`,
-    texte: `${ecartTexte}Saisissez le relevé du mois dans le Suivi pour garder la comparaison avec le plan à jour.`,
+    texte: `${ecartTexte}Saisis le relevé du mois dans le Suivi pour garder la comparaison avec le plan à jour.`,
     vue: "suivi",
   }];
 }

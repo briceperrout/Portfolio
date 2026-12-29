@@ -99,7 +99,7 @@ let pe = pension({ forme: "eurl", resultat: 100000, remunerationNette: 30000, ca
 verifier("eurl régime", pe.regime, "ssi");
 verifier("eurl complémentaire", pe.libelleComplementaire, "RCI");
 verifier("eurl trimestres par an", pe.trimestresParAn, 4, 0);
-verifier("eurl points RCI de l'année", pe.pointsParAn, 0.07 * 30000 / 21.532, 0.1);
+verifier("eurl points RCI de l'année", pe.pointsParAn, 0.07 * 30000 / PLAN.retraitePublique.independants.rciValeurAchat, 0.1);
 verifier("eurl alerte dividendes", pe.alertes.some((a) => a.includes("dividendes")), true);
 pe = pension({ forme: "eurl", resultat: 100000, remunerationNette: 2000, capital: 1000, distribution: 0 });
 verifier("eurl 2 000 € : 3 trimestres (assiette minimale)", pe.trimestresParAn, 3, 0);

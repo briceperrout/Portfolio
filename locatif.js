@@ -7,7 +7,7 @@
 //  Montants annuels ; loyers et charges relevés de l'inflation.
 // =====================================================================
 
-import { tauxSurRevenuEnPlus, PRELEVEMENTS, LOCATIF, PLUS_VALUES_IMMO } from "./fiscal.js";
+import { tauxSurRevenuEnPlus, PRELEVEMENTS, LOCATIF, PLUS_VALUES_IMMO, IFI } from "./fiscal.js";
 
 /**
  * @typedef {import("./types").Profil} Profil
@@ -85,6 +85,14 @@ export function capitalRestantLogement(logement, tauxParDefaut = 3.5, aujourdhui
     const f = Math.pow(1 + i, n);
     return (K * (f - Math.pow(1 + i, m))) / (f - 1);
   };
+}
+
+/** Patrimoine immobilier net imposable à l'IFI, d'après le profil : ta part du logement (30 % de moins pour la résidence principale) moins son crédit,
+ * plus tes SCPI, comptées en entier. @param {Profil} profil */
+export function assietteIFI(profil) {
+  const L = profil.proprietaire ? profil.logement ?? {} : {}, part = Number(L.part) > 0 ? Math.min(100, Number(L.part)) : 100;
+  const valeur = ((Math.max(0, Number(L.valeur) || 0) * part) / 100) * ((L.usage ?? "rp") === "rp" ? 1 - IFI.abattementRP / 100 : 1);
+  return Math.max(0, valeur - Math.max(0, Number(L.creditRestant) || 0)) + Math.max(0, Number(profil.placements?.scpi) || 0);
 }
 
 /** Échéancier annuel : capital restant au début de chaque année, intérêts payés, mensualités payées.
@@ -456,10 +464,12 @@ export function impotPlusValue(prixAchat, prixVente, n, amortissementsReintegres
 }
 
 // Taux de rendement interne annuel (décimal : 0,05 = 5 %) de flux annuels : flux[0] à aujourd'hui (négatif : la mise), flux[k] à la fin de l'année k. Bissection.
-/** @param {number[]} flux */
+// null quand il n'existe pas entre −99 % et +100 % (aucune mise, par exemple) : la borne ne serait pas un résultat.
+/** @param {number[]} flux @returns {number | null} */
 export function triAnnuel(flux) {
   const van = (/** @type {number} */ r) => flux.reduce((t, c, i) => t + c / Math.pow(1 + r, i), 0);
   let bas = -0.99, haut = 1;
+  if (!(flux[0] < 0) || van(bas) < 0 || van(haut) > 0) return null;
   for (let i = 0; i < 80; i++) { const m = (bas + haut) / 2; if (van(m) > 0) bas = m; else haut = m; }
   return (bas + haut) / 2;
 }
@@ -482,15 +492,16 @@ export function analyseLocatif(plan, projet, n = 20) {
   const tri = triDe(cf);
   // Même argent sur un PEA : l'apport, puis chaque année l'effort (cash-flow négatif) ; un cash-flow positif est retiré
   const rb = (plan.hypotheses?.rendements?.bourse ?? 8) / 100;
-  let pea = projet.apport, verse = projet.apport;
+  let pea = projet.apport, verse = projet.apport, aSec = false; // aSec : le PEA ne pourrait pas verser ce que les loyers laissent
   const cfP = [-projet.apport];
   for (let k = 0; k < n; k++) {
     const c = projet.flux(k).cashflow;
+    if (c > pea * (1 + rb) + 0.5) aSec = true;
     pea = Math.max(0, pea * (1 + rb) - c);
     if (c < 0) verse += -c; else verse -= Math.min(verse, c);
     cfP.push(c);
   }
   const peaNet = pea - Math.max(0, pea - verse) * (PRELEVEMENTS.PS_CAPITAL / 100);
   cfP[cfP.length - 1] += peaNet;
-  return { n, tri, triPEA: triDe(cfP), final, vente, dette, impotPV, surtaxePV: PVd.surtaxe, amortissementsReintegres: amortReint, effortTotal, cashflow1: projet.flux(0).cashflow, peaNet };
+  return { n, tri, triPEA: aSec ? null : triDe(cfP), final, vente, dette, impotPV, surtaxePV: PVd.surtaxe, amortissementsReintegres: amortReint, effortTotal, cashflow1: projet.flux(0).cashflow, peaNet };
 }

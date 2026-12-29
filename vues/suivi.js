@@ -3,13 +3,14 @@
 // fonctions (jamais de const/let) d'app.js : import circulaire sûr car ces fonctions sont hissées.
 import { $, MESSAGE_MOIS, lireMois, lireSuivi, confirmer, montrer, ouvrirPli, suivrePlis, clone, fusion, memo, etat, echapper, keur, proches, cle, docCourant, GEOM, graduation, PROFIL_VIDE, PROFIL_EXEMPLE } from "../ui/commun.js";
 import { referenceSuivi, moisEntre, prevuA } from "../projection.js";
-import { releveDepuisImport, lireReleveColle, eur, pct, COMPTES_PRU, analyser, comparerReleve, etatReleve, calculerPRU } from "../moteur.js";
+import { eur, pct, analyser } from "../moteur.js";
+import { releveDepuisImport, lireReleveColle, COMPTES_PRU, comparerReleve, etatReleve, calculerPRU } from "../releves.js";
 import { nomVue, texteAuNiveau } from "../niveaux.js";
 import { lierTermes } from "../lexique.js";
 import { versCSV, versICS, echeancesProfil, echeancesGenerales } from "../calendrier.js";
 import { normaliserProfil, profilPourMoteur, lienFiche, rendreResultats, texteLie, niveauCourant, telechargerFichier, echelle, colonnesSurvol } from "../app.js";
 import { remplirProfil } from "./profil.js";
-import { ecrireDoc } from "../ui/proches.js";
+import { ecrireDoc, relireFiches } from "../ui/proches.js";
 import { daterSuivi } from "../sync.js";
 import { lireSaisieNumerique } from "../ui/saisie.js";
 import { planifierTrajectoire } from "./trajectoire.js";
@@ -179,6 +180,7 @@ async function actionSuivi(e) {
       : "Aucune ligne reconnue. Écris une ligne par compte : le nom du compte puis le montant (ex. « Livret A ; 12 345,67 »).";
     rendreSuivi(); return;
   }
+  relireFiches(); // un relevé noté dans un autre onglet doit être là avant d'ajouter ou de retirer celui-ci
   const { suivi: actuel, test, doc: d } = suiviCourant();
   let suivi = clone(actuel ?? { releves: [] });
   let fait = "", placementsNotes = null, noter = null, annulation = null;
@@ -398,7 +400,7 @@ export function rendreSuivi() {
     <div class="table-wrap"><table class="saisie-releve"><thead><tr><th>Compte</th><th class="m">${der ? `Relevé de ${libMois(der.date)}` : "Dernier relevé"}</th><th class="m">Solde aujourd'hui</th></tr></thead>
       <tbody>${lignesSaisie || '<tr><td colspan="3" class="muted">Aucun compte avec un montant : affiche tous les comptes.</td></tr>'}</tbody>
       <tfoot><tr><td><b>Total</b></td><td class="m muted">${der ? eur(der.total) : "—"}</td><td class="m"><b class="num" id="releve-total">${eur(totalPlacements(montants))}</b></td></tr></tfoot></table></div>
-    <div class="champ" style="margin-top:10px"><label for="releve-note">Note (facultatif) : ce qui explique un saut</label><input id="releve-note" type="text" class="texte" maxlength="140" value="${echapper(noteReleve)}" placeholder="Ex. prime d'intéressement versée, achat d'une voiture 8 000 €, baisse des marchés"></div>
+    <div class="champ texte-long" style="margin-top:10px"><label for="releve-note">Note (facultatif) : ce qui explique un saut</label><input id="releve-note" type="text" class="texte" maxlength="140" value="${echapper(noteReleve)}" placeholder="Ex. prime reçue" aria-describedby="aide-releve-note"><p class="note" id="aide-releve-note" style="margin:4px 0 0">Par exemple : prime d'intéressement versée, achat d'une voiture, baisse des marchés.</p></div>
     ${ouvrirPli("suivi-import", "Importer ou coller un relevé", "CSV, Excel ou OFX")}
     ${zoneImportReleve("suivi", { aide: "Export de BoursoBank, Trade Republic, Fortuneo, Linxea, d'une banque de réseau ou d'une néobanque… Colonnes reconnues : libellé du compte, solde (valorisation) et, si elles existent, versements cumulés (capital investi) et date. Une colonne mal reconnue se règle à la main." })}
     <details style="margin-top:10px"><summary class="small"><b>Coller un relevé</b> (texte, Excel ou export CSV : une ligne par compte)</summary>

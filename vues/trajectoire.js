@@ -81,6 +81,9 @@ function graphiqueTrajectoire(central, defl, r, iR) {
   return svg + `<div class="legende-g"><span><span class="trait" style="background:var(--s1)"></span>Patrimoine net (placements + immobilier − crédits)</span><span><span class="trait" style="background:var(--muted)"></span>Placements seuls (pointillés)</span></div>`;
 }
 
+// Locataire sans loyer saisi : la projection ne peut pas compter ce qu'il ne paiera plus après l'achat
+const sansLoyer = () => !etat.profil.proprietaire && !(Number(etat.profil.loyerMensuel) > 0);
+
 // Résumé de l'achat de la résidence, à partir du même diagnostic que le panneau « Résidence principale » (blocAchat)
 export function resumeAchat(res) {
   const a = res?.achat; if (!a) return null;
@@ -104,10 +107,11 @@ function avenirEnTroisChiffres(r, defl, iR) {
   const net = C[iR].net * defl(iR);
   const L = libertePatrimoine(r, H, etat.resultat?.alloc ?? {});
   let libre = "pas de calcul possible", libreSous = "", phraseLibre = "";
-  if (L && !(L.objectif > 0)) { libre = "déjà couverte"; libreSous = "ta retraite publique suffit"; }
+  if (L?.couverte) { libre = "déjà couverte"; libreSous = "ta retraite publique suffit"; }
+  else if (L && !(L.objectif > 0)) { libre = "pas encore"; libreSous = `ta retraite publique suffirait, mais l'argent manque à ${R.manqueA} ans`; phraseLibre = `Il faut tenir jusqu'à la retraite publique, ou jusqu'à la fin du crédit : ton capital ne suffit pas encore.`; }
   else if (L) {
     libre = L.fire ? (L.fire.age <= C[0].age ? "déjà atteinte" : `à ${L.fire.age} ans`) : `pas avant ${ageR} ans`;
-    libreSous = `capital de ${keur(L.objectif)} (25 × tes besoins annuels)`;
+    libreSous = `capital de ${keur(L.objectif)} (25 × tes besoins annuels${R.chargesLogement > 0 ? ", charges du logement comprises" : ""})`;
     phraseLibre = L.fire ? "" : `Ton capital ne suffirait pas à vivre de tes placements avant ${ageR} ans : ${R?.commencee ? "ils complètent ta retraite publique." : "il faut continuer d'épargner."}`;
   }
   let tuile3, phrase3;
@@ -115,6 +119,7 @@ function avenirEnTroisChiffres(r, defl, iR) {
     const A = resumeAchat(etat.resultat);
     if (!A) { tuile3 = ["Achat de ta résidence", "prix à renseigner", "dans Mon profil"]; phrase3 = "Renseigne le prix visé dans Mon profil pour savoir à quel âge acheter ta résidence principale."; }
     else if (A.impossible) { tuile3 = ["Achat de ta résidence", A.age ? `impossible à ${A.age} ans` : "hors de portée", "revois l'âge ou le prix dans Mon profil"]; phrase3 = "Ton projet de résidence principale n'est pas finançable en l'état."; }
+    else if (A.ok && r.achatVide) { tuile3 = ["Achat de ta résidence", `finançable à ${A.age} ans`, `mais ton épargne serait vide à ${r.achatVide} ans`]; phrase3 = `L'apport est là, mais après l'achat le crédit et les charges dépassent ce que tu peux épargner : tes placements seraient vides à ${r.achatVide} ans.${sansLoyer() ? " Si tu paies un loyer, indique-le dans ton profil : il s'arrête à l'achat, et le résultat change." : " Un prix plus bas ou un achat plus tard change ce résultat."}`; }
     else if (A.ok) { tuile3 = ["Achat de ta résidence", `finançable à ${A.age} ans`, A.aVendre > 0.5 ? `en vendant ${eurEnviron(A.aVendre)} de placements` : "apport couvert"]; phrase3 = ""; }
     else if (A.horsPortee) { tuile3 = ["Achat de ta résidence", `hors de portée avant ${A.horsPortee} ans`, `il manque au mieux ${eurEnviron(A.manque)} (à ${A.age} ans)`]; phrase3 = `Avec ces revenus, ton projet n'est pas finançable avant ${A.horsPortee} ans : il manque au mieux environ ${eurArrondi(A.manque)} d'apport (à ${A.age} ans).`; }
     else { tuile3 = ["Achat de ta résidence", `apport manquant : ${eurEnviron(A.manque)}`, `pour acheter à ${A.age} ans`]; phrase3 = `Il te manque encore environ ${eurArrondi(A.manque)} d'apport pour acheter ta résidence principale à ${A.age} ans.`; }
@@ -786,7 +791,7 @@ function basculesDuPlan(r) {
     if (fin < C.length) ev.push({ y: fin, court: "Fin du crédit", texte: "Fin du crédit immobilier : la mensualité redevient de l'épargne." });
   }
   const yR = (r.retraite?.age ?? H.ageRetraite ?? 64) - C[0].age;
-  if (yR > 0 && yR < C.length) ev.push({ y: yR, court: "Retraite", texte: `Retraite : l'épargne s'arrête et tu te verses ${eur(r.retraite?.revenu ?? 0)} par mois (en euros d'aujourd'hui) pris sur tes placements. ${ecartAgeFoyer(plan, profilPourMoteur()) ? ` En couple, ce départ suit ${libelleAgeFoyer(plan)} : ${C[yR].age} ans.` : ""} Détail dans l'onglet « 4. Retraite ».` });
+  if (yR > 0 && yR < C.length) ev.push({ y: yR, court: "Retraite", texte: `Retraite : l'épargne s'arrête et tu te verses ${eur(r.retraite?.revenu ?? 0)} par mois (en euros d'aujourd'hui) pris sur tes placements. ${ecartAgeFoyer(plan, profilPourMoteur()) ? ` En couple, ce départ suit ${libelleAgeFoyer(plan)} : ${C[yR].age} ans.` : ""} Détail dans l'onglet Retraite.` });
   // Investissement locatif
   const iL = C.findIndex((p) => p.locatif);
   if (iL >= 0) ev.push({ y: iL, court: "Locatif", texte: {

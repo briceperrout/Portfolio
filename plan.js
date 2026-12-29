@@ -1,3 +1,4 @@
+// @ts-check
 // =====================================================================
 //  MON PLAN — la seule source des recommandations
 // ---------------------------------------------------------------------
@@ -62,7 +63,8 @@ export const PLAN = {
   //    moisDepenses   : épargne de sécurité d'au moins N mois de dépenses (s'ajoute à la règle de securite)
   //    bitcoinApresPrecaution : aucun bitcoin tant que les livrets de précaution n'atteignent pas leur cible
   //    plafondBitcoinPct      : bitcoin limité à N % du capital, en fin d'allocation (le reste va en classeReste)
-  //    Prudent est le profil des proches créés par la Découverte (« Mon plan en 5 questions »).
+  //    Équilibré est donné à tout nouveau profil (« Nouveau profil » et « Mon plan en 5 questions »).
+  //    `defaut` ne sert qu'aux profils anciens qui n'ont jamais choisi : leur calcul ne change pas, l'appli le signale.
   // -------------------------------------------------------------------
   profilsRisque: {
     defaut: "dynamique",
@@ -388,8 +390,8 @@ export const PLAN = {
       smicHoraire: 12.02, heuresParTrimestre: 150, // 1 803 € de revenu par trimestre validé en 2026
       assietteMinRetraitePct: 11.5,                // % du PASS : cotisation minimale retraite de base des TNS hors micro
       rciTauxT1: 7, rciTauxT2: 8, rciPlafondPASS: 4,
-      rciValeurAchat: 21.532, rciValeurPoint: 1.335, // valeurs RCI 2025 (circulaire Cnav 2024-36), à revaloriser
-      verifieLe: "2026-11-16",
+      rciValeurAchat: 21.726, rciValeurPoint: 1.347, // valeurs RCI au 1er janvier 2026 (circulaire Cnav 2025-31 du 22 décembre 2025)
+      verifieLe: "2026-12-28",
     },
   },
 

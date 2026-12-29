@@ -44,11 +44,16 @@ jobs:
       - name: Tests de routage
         run: python3 test_routage.py
 
-  fumee:
+  # Suite navigateur coupée en trois parts lancées en même temps ; « fumee » et « fumee-webkit », plus bas, en font le bilan (noms attendus par la protection de main)
+  parts-chrome:
     needs: tests
-    # Environnement figé (ubuntu-latest change de version sans prévenir), et un blocage échoue en 30 min au lieu de 6 h (la suite dure environ 10 min).
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    # Environnement figé (ubuntu-latest change de version sans prévenir), et un blocage échoue en 20 min au lieu de 6 h (une part dure environ 5 min).
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -75,12 +80,17 @@ jobs:
         run: node e2e_fumee.mjs
         env:
           BASE_URL: http://localhost:8090
+          E2E_PARTIE: ${{ matrix.part }}/3
 
   # Moteur de Safari : prévient d'une incompatibilité sur iPhone, iPad et Mac
-  fumee-webkit:
+  parts-webkit:
     needs: tests
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -107,3 +117,20 @@ jobs:
         env:
           BASE_URL: http://localhost:8090
           E2E_MOTEUR: webkit
+          E2E_PARTIE: ${{ matrix.part }}/3
+
+  fumee:
+    needs: parts-chrome
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Les trois parts ont réussi
+        run: test "${{ needs.parts-chrome.result }}" = success
+
+  fumee-webkit:
+    needs: parts-webkit
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Les trois parts ont réussi
+        run: test "${{ needs.parts-webkit.result }}" = success

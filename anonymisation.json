@@ -115,6 +115,7 @@
       "motif": "[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)+",
       "remplacement": "[e-mail masqué]"
     },
+    {"nom": "pseudo", "strict": true, "remplacement": "[pseudo masqué]", "motif": "(?<![A-Za-z0-9._%+-])@[A-Za-z0-9_][A-Za-z0-9_.]{2,29}"},
     {
       "nom": "iban",
       "i": true,
@@ -151,6 +152,10 @@
       "remplacement": "[adresse]",
       "motif": "(?<![0-9])[0-9]{1,4}(?:[ ]?(?:bis|ter))?,?[ ]+(?:rue|avenue|av\\.|boulevard|bd|allée|allee|chemin|impasse|place|route|quai|square|résidence|residence|lotissement|hameau|lieu-dit)(?:[ ]+[A-Za-zÀ-ÖØ-öø-ÿŒœ'’-]+){1,4}(?:,?[ ]+[0-9]{5}(?:[ ]+[A-Za-zÀ-ÖØ-öø-ÿŒœ'’-]+)?)?"
     },
+    {"nom": "noms-puis-lien", "strict": true, "remplacement": "[nom]", "motif": "(?<![A-Za-zÀ-ÖØ-öø-ÿŒœ'’-])(?!(?:PEA|PER|CTO|PEL|CEL|LEP|LDDS|SCPI|ETF|IFI|PFU|CGI|LMNP|PEE|PERECO|PEI|PACS|CAC|MSCI)(?![A-Za-z]))[A-ZÀ-ÖØ-ÞŒ][A-Za-zÀ-ÖØ-öø-ÿŒœ'’-]+(?:[ ]*,[ ]*(?!(?:PEA|PER|CTO|PEL|CEL|LEP|LDDS|SCPI|ETF|IFI|PFU|CGI|LMNP|PEE|PERECO|PEI|PACS|CAC|MSCI)(?![A-Za-z]))[A-ZÀ-ÖØ-ÞŒ][A-Za-zÀ-ÖØ-öø-ÿŒœ'’-]+){0,5}[ ]+et[ ]+(?!(?:PEA|PER|CTO|PEL|CEL|LEP|LDDS|SCPI|ETF|IFI|PFU|CGI|LMNP|PEE|PERECO|PEI|PACS|CAC|MSCI)(?![A-Za-z]))[A-ZÀ-ÖØ-ÞŒ][A-Za-zÀ-ÖØ-öø-ÿŒœ'’-]+(?=[ ]*,?[ ]+(?:mes|nos|ses|leurs)[ ]+(?:(?:deux|trois|quatre|cinq|six|[2-9])[ ]+)?(?:enfants|fils|filles|garçons|jumeaux|jumelles|parents|grands-parents|beaux-parents|frères|sœurs|soeurs|petits-enfants|neveux|nièces|amis|amies|associés|associées)(?![A-Za-zÀ-ÖØ-öø-ÿŒœ]))"},
+    {"nom": "nom-sappelle", "strict": true, "remplacement": "[nom]", "motif": "(?<![A-Za-zÀ-ÖØ-öø-ÿŒœ])((?:(?:s['’]appell(?:e|ent)|se[ ]+(?:nomme|nomment|prénomme|prénomment)|(?:pré)?nommée?s?)[ ]+|(?:[Bb]onjour|[Bb]onsoir|[Ss]alut|[Cc]oucou|[Hh]ello)[ ]*[,!]?[ ]+(?:c['’]est|ici)[ ]+|(?:[Mm]es|[Nn]os|[Ss]es|[Ll]eurs)[ ]+(?:(?:deux|trois|quatre|cinq|six|[2-9])[ ]+)?(?:enfants|fils|filles|garçons|jumeaux|jumelles|parents|grands-parents|beaux-parents|frères|sœurs|soeurs|petits-enfants|neveux|nièces|amis|amies|associés|associées)[ ]*[,:(]?[ ]*))(?!(?:PEA|PER|CTO|PEL|CEL|LEP|LDDS|SCPI|ETF|IFI|PFU|CGI|LMNP|PEE|PERECO|PEI|PACS|CAC|MSCI)(?![A-Za-z]))[A-ZÀ-ÖØ-ÞŒ][A-Za-zÀ-ÖØ-öø-ÿŒœ'’-]+(?:(?:[ ]*,[ ]*|[ ]+et[ ]+|[ ]+)(?!(?:PEA|PER|CTO|PEL|CEL|LEP|LDDS|SCPI|ETF|IFI|PFU|CGI|LMNP|PEE|PERECO|PEI|PACS|CAC|MSCI)(?![A-Za-z]))[A-ZÀ-ÖØ-ÞŒ][A-Za-zÀ-ÖØ-öø-ÿŒœ'’-]+){0,6}"},
+    {"nom": "institution", "strict": true, "remplacement": "[lieu]", "motif": "(?<![A-Za-zÀ-ÖØ-öø-ÿŒœ])((?:[Mm]airie|[Hh]ôpital|[Hh]ôpitaux|CHU|CHR|CH|[Cc]linique|[Ll]ycée|[Cc]ollège|[Éé]cole|[Uu]niversité|[Pp]réfecture|[Mm]étropole|[Cc]ommune|[Vv]ille|[Tt]ribunal|[Cc]ommissariat|[Cc]aserne|[Cc]rèche|[Ee]hpad|EHPAD)[ ]+(?:(?:de[ ]+la|de[ ]+l['’]|de|du|des|d['’])[ ]*)?)(?!(?:PEA|PER|CTO|PEL|CEL|LEP|LDDS|SCPI|ETF|IFI|PFU|CGI|LMNP|PEE|PERECO|PEI|PACS|CAC|MSCI)(?![A-Za-z]))[A-ZÀ-ÖØ-ÞŒ][A-Za-zÀ-ÖØ-öø-ÿŒœ'’-]+(?:[ ]+(?!(?:PEA|PER|CTO|PEL|CEL|LEP|LDDS|SCPI|ETF|IFI|PFU|CGI|LMNP|PEE|PERECO|PEI|PACS|CAC|MSCI)(?![A-Za-z]))[A-ZÀ-ÖØ-ÞŒ][A-Za-zÀ-ÖØ-öø-ÿŒœ'’-]+){0,3}"},
+    {"nom": "ville", "strict": true, "remplacement": "[ville]", "motif": "(?<![A-Za-zÀ-ÖØ-öø-ÿŒœ])((?:[Jj]['’]habit(?:e|ais)|(?:[Oo]n|[Ii]l|[Ee]lle)[ ]+habite|[Nn]ous[ ]+habitons|[Hh]abitant|[Jj]e[ ]+(?:vis|réside|loge|loue)|(?:[Oo]n[ ]+)?(?:vit|réside)|[Nn]ous[ ]+(?:vivons|résidons)|[Dd]omiciliée?s?)[ ]+(?:(?:actuellement|toujours|maintenant|seule?|ensemble)[ ]+)?(?:avec[ ]+[^.,;:!?\\n]{1,40}[ ]+)?(?:à[ ]+côté[ ]+de|près[ ]+de|à|vers|sur|dans)[ ]+)(?!(?:Monaco|Andorre|Genève|Lausanne|Bruxelles|Londres|Dubaï|Dubai|Singapour|Hong|New|Montréal|Québec|Maurice|Mayotte|Tahiti|Berlin|Madrid|Barcelone|Lisbonne|Milan|Rome)(?![A-Za-zÀ-ÖØ-öø-ÿŒœ]))(?!(?:PEA|PER|CTO|PEL|CEL|LEP|LDDS|SCPI|ETF|IFI|PFU|CGI|LMNP|PEE|PERECO|PEI|PACS|CAC|MSCI)(?![A-Za-z]))[A-ZÀ-ÖØ-ÞŒ][A-Za-zÀ-ÖØ-öø-ÿŒœ'’-]+(?:[ ]+(?!(?:PEA|PER|CTO|PEL|CEL|LEP|LDDS|SCPI|ETF|IFI|PFU|CGI|LMNP|PEE|PERECO|PEI|PACS|CAC|MSCI)(?![A-Za-z]))[A-ZÀ-ÖØ-ÞŒ][A-Za-zÀ-ÖØ-öø-ÿŒœ'’-]+){0,3}"},
     {
       "nom": "nom",
       "strict": true,
@@ -208,6 +213,7 @@
       "strict": true,
       "remplacement": "[établissement]"
     },
+    {"nom": "montant-courant", "montant": true, "i": true, "strict": true, "remplacement": "[montant]", "motif": "(?<![0-9.,A-Za-zÀ-ÖØ-öø-ÿŒœ_])(?:(?:deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|quinze|vingt|trente|quarante|cinquante|cent|[0-9]{1,3}(?:[.,][0-9])?)[ \\u00a0\\u202f]+(?:briques|patates|plaques|bâtons)(?![A-Za-zÀ-ÖØ-öø-ÿŒœ])|(?:une?[ -]+)?demi[ -]?(?:millions?|milliards?)(?:[ \\u00a0\\u202f]+(?:d['’]|de[ \\u00a0\\u202f]+)euros?)?(?![A-Za-zÀ-ÖØ-öø-ÿŒœ0-9_])|(?:(?:une?|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|quinze|vingt|trente|quarante|cinquante|cent|[0-9]{1,3}(?:[.,][0-9])?)[ \\u00a0\\u202f]+)?quarts?[ \\u00a0\\u202f]+de[ \\u00a0\\u202f]+(?:million|milliard)(?:[ \\u00a0\\u202f]+(?:d['’]|de[ \\u00a0\\u202f]+)euros?)?(?![A-Za-zÀ-ÖØ-öø-ÿŒœ0-9_]))"},
     {
       "nom": "montant-unite",
       "montant": true,

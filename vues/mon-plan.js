@@ -131,7 +131,7 @@ const GROUPES = [
     { c: "foyer.ageReference", l: "Âge de référence du foyer", type: "choix", options: [["moyenne", "Moyenne des deux âges"], ["plus-age", "Âge du plus âgé"]] },
   ] },
   { id: "per", titre: "PER (plan d'épargne retraite)", cle: (p) => `Dès la tranche à ${nb(p.per.tmiMin)} %`,
-    aide: "Le PER prend une part de l'épargne destinée à la bourse quand la tranche d'imposition est assez élevée. Plafonds de déduction 2026 à revérifier chaque année.", champs: [
+    aide: `Le PER prend une part de l'épargne destinée à la bourse quand la tranche d'imposition est assez élevée. Plafonds de déduction ${MILLESIME} à revérifier chaque année.`, champs: [
     { c: "per.tmiMin", l: "PER conseillé à partir d'une TMI de", u: "%" },
     { c: "per.partEpargneSelonTMI.30", l: "Part de l'épargne mensuelle (TMI 30 %)", u: "%" },
     { c: "per.partEpargneSelonTMI.41", l: "Part de l'épargne mensuelle (TMI 41 %)", u: "%" },
@@ -311,7 +311,7 @@ export function monterMonPlan() {
 
   $("#zone-defaut").addEventListener("click", (e) => {
     if (e.target.id === "btn-defaut") {
-      $("#zone-defaut").innerHTML = `<span class="small">Remplacer tous les réglages par ceux du fichier plan.js ?</span>
+      $("#zone-defaut").innerHTML = `<span class="small">Remplacer tous les réglages par ceux d'origine ?</span>
         <button type="button" id="defaut-oui">Oui, remplacer</button> <button type="button" class="lien" id="defaut-non">Non</button>`;
     } else if (e.target.id === "defaut-oui") {
       etat.brouillon = clone(PLAN); zoneDefautInitiale(); rendreMonPlan(); apresChangementPlan();

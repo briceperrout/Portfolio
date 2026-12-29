@@ -23,9 +23,9 @@ function blocLiberte(r) {
   if (!L) return "";
   const R = r.retraite, C = r.central;
   const { besoinAn, objectif, rr, coast, fire, ageR, v0 } = L;
-  if (!(objectif > 0)) return `<section class="panneau" id="bloc-liberte" data-min="intermediaire"><h2>Liberté financière</h2><p class="small muted" style="margin:0">Ta retraite publique couvre l'objectif : pas besoin de capital pour le revenu visé.</p></section>`;
+  if (!(objectif > 0)) return `<section class="panneau" id="bloc-liberte" data-min="intermediaire"><h2>Liberté financière</h2><p class="small muted" style="margin:0">${L.couverte ? "Ta retraite publique couvre l'objectif : pas besoin de capital pour le revenu visé." : `Une fois commencée, ta retraite publique couvrirait le revenu visé. Mais avec des rendements moyens, l'argent manquerait à ${R.manqueA} ans : il te faut un capital pour tenir jusqu'à la retraite publique ou jusqu'à la fin de ton crédit.`}</p></section>`;
   return `<section class="panneau" id="bloc-liberte" data-min="intermediaire"><h2>Liberté financière</h2>
-    <p class="note" style="margin:4px 0 8px">Règle des 4 % : un capital de 25 fois tes besoins annuels permet en général de retirer 4 % par an pendant 30 ans sans être à court. Tes besoins : ${eur(besoinAn / 12)} par mois${R.pension > 0 ? " (après la retraite publique comptée)" : ""}, soit un objectif de <b>${eur(objectif)}</b> en euros d'aujourd'hui.</p>
+    <p class="note" style="margin:4px 0 8px">Règle des 4 % : un capital de 25 fois tes besoins annuels permet en général de retirer 4 % par an pendant 30 ans sans être à court. Tes besoins : ${eur(besoinAn / 12)} par mois${R.pension > 0 || R.chargesLogement > 0 ? ` (${[R.chargesLogement > 0 ? "charges du logement comprises" : "", R.pension > 0 ? "retraite publique déduite" : ""].filter(Boolean).join(", ")})` : ""}, soit un objectif de <b>${eur(objectif)}</b> en euros d'aujourd'hui.</p>
     <div class="tuiles">
       <div class="tuile"><span>Ton capital placé aujourd'hui</span><b class="num">${eur(v0)}</b><span class="small muted">${pct((100 * v0) / objectif)} de l'objectif</span></div>
       <div class="tuile"><span>Coast FIRE (ne plus épargner)</span><b class="num">${coast ? (coast.age <= C[0].age ? "déjà atteint" : `à ${coast.age} ans`) : "pas avant la retraite"}</b><span class="small muted">rendement réel moyen ${pct(rr * 100)} par an</span></div>
@@ -191,7 +191,7 @@ export function rendreRetraite() {
     <p class="ac-total"><b>${VERDICT_RETRAITE[verdictRetraite(R.probaDure)]}</b></p>
     <p class="verdict ${ok ? "ok" : "ko"}">Avec ${eur(R.revenu)} par mois (en euros d'aujourd'hui)${R.pension >= R.revenu ? `, couverts par ${p0.retraite?.pensionConjoint > 0 ? "vos deux retraites publiques" : "ta retraite publique"} (${eur(R.pension)})${desQuand(R)}` : R.pension > 0 ? `, dont ${eur(R.pension)} de retraite publique${desQuand(R)}` : ""}, il y a ${probaTxt} que l'argent dure jusqu'à ${C[iF].age} ans (scénarios simulés).${ok ? "" : ` ${R.commencee ? "Leviers : viser un revenu plus bas, ou garder une part de bourse plus importante." : "Leviers : épargner plus, partir plus tard, viser un revenu plus bas, ou garder une part de bourse plus importante à la retraite."}`}</p>
   </section>`;
-  const verdict = `<p class="small" style="margin:10px 0 0">${R.epuiseA ? ` Dans le scénario central, les placements sont épuisés à ${R.epuiseA} ans${R.manqueA == null ? ", mais ta retraite publique couvre ensuite le revenu voulu" : ""}.` : ` Dans le scénario central, il reste ${eur(Math.max(0, capF))} (en euros d'aujourd'hui) à ${C[iF].age} ans.`}${R.revenuPreserve != null ? ` Pour transmettre au moins le capital de départ (${eur(capR)}), le revenu possible est d'environ ${eur(R.revenuPreserve)} par mois.` : ""}</p>`;
+  const verdict = `<p class="small" style="margin:10px 0 0">${phraseLogement(R, r)}${R.epuiseA ? ` Dans le scénario central, les placements sont épuisés à ${R.epuiseA} ans${R.manqueA == null ? ", mais ta retraite publique couvre ensuite le revenu voulu" : ""}.` : ` Dans le scénario central, il reste ${eur(Math.max(0, capF))} (en euros d'aujourd'hui) à ${C[iF].age} ans.`}${R.revenuPreserve != null ? ` Pour transmettre au moins le capital de départ (${eur(capR)}), le revenu possible est d'environ ${eur(R.revenuPreserve)} par mois.` : ""}</p>`;
 
   // Évolution pendant la retraite (en euros d'aujourd'hui)
   const defl = (i) => Math.pow(1 + infl, -(i + iR));
@@ -282,6 +282,12 @@ ${economieRetraitsHtml(D)}
 // ---- Retraite, niveau Débutant : une seule question, « Est-ce que ma retraite tient ? ».
 // Mêmes tirages et mêmes seuils que « Ce que ça donne » (projeter en version allégée) : aucun écart entre les deux niveaux.
 const SEUIL_TENABLE = 0.9, SEUIL_FRAGILE = 0.7;
+/** Ce que le logement acheté coûte encore à la retraite : sans cette phrase, une pension qui couvre le revenu voulu semblerait suffire. */
+function phraseLogement(R, r) {
+  if (!(R.chargesLogement > 0)) return "";
+  const A = r.achat, fin = A ? A.age + (A.mensualites?.length ?? A.duree) : null;
+  return `En plus de ce revenu, ton logement coûtera encore environ ${eurArrondi(R.chargesLogement)} par mois (taxe foncière, charges, entretien)${fin > R.age ? `, et son crédit court jusqu'à ${fin} ans` : ""} : c'est compté dans le calcul. `;
+}
 export const VERDICT_RETRAITE = { tenable: "Elle tient", fragile: "Elle est fragile", "pas-tenable": "Elle ne tient pas" };
 export const verdictRetraite = (proba) => (proba >= SEUIL_TENABLE ? "tenable" : proba >= SEUIL_FRAGILE ? "fragile" : "pas-tenable");
 let cacheNecessaire = { cle: null, r: null };
@@ -388,7 +394,7 @@ function rendreRetraiteDebutant() {
       ${verdict}
       ${suggestion}
       <div class="tuiles" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px">${tuiles.map(([t, v, sous]) => `<div class="tuile"><span>${t}</span><b class="num">${v}</b><span class="small muted">${sous}</span></div>`).join("")}</div>
-      <p class="note" style="margin:10px 0 0">${lignePension} <a class="lien-fiche" href="#fiche-retraite-publique">Comment elle est estimée</a></p>
+      <p class="note" style="margin:10px 0 0">${phraseLogement(R, r)}${lignePension} <a class="lien-fiche" href="#fiche-retraite-publique">Comment elle est estimée</a></p>
       ${methode(`Tous les montants sont en euros d'aujourd'hui (inflation déduite). ${R.commencee ? `${phraseCommencee(R)} jusqu'à ${R.ageFin} ans.` : `Tu arrêtes de travailler et d'épargner à ${R.age} ans ; tu te verses ensuite ce revenu jusqu'à ${R.ageFin} ans, pris sur tes placements.`}`)}
     </section>` + reglages;
 }
@@ -400,6 +406,7 @@ function blocPension(p0) {
   const ages = Array.from({ length: 70 - 62 + 1 }, (_, k) => 62 + k);
   return `<section class="panneau" id="bloc-pension" data-min="intermediaire">${ouvrirPli("bloc-pension", "Estimer ta retraite publique", "")}
     <p class="note" style="margin:4px 0 10px">Estimation simplifiée pour un salarié du privé, à partir de ton salaire et de ta carrière (voir la fiche <a class="lien-fiche" href="#fiche-retraite-publique">Retraite publique</a>). Ton relevé officiel est sur info-retraite.fr.</p>
+    <p class="note" style="margin:0 0 10px">Fonctionnaire ou régime spécial ? Ta retraite se calcule sur ton dernier traitement, sans les primes : cette estimation ne te correspond pas. Prends le montant du simulateur d'info-retraite.fr et choisis « Montant que j'indique » en haut de la page.</p>
     <div class="estimateur" style="max-width:640px">
       <div class="champ"><label for="pp-debut">Âge de ton premier emploi</label><div class="saisie"><input id="pp-debut" type="number" min="14" max="40" step="1" value="${rr.ageDebutCarriere ?? ""}" placeholder="${RP.ageDebutCarriere ?? 22}"><span>ans</span></div></div>
       <div class="champ"><label for="pp-trim">Trimestres déjà validés (sur ton relevé, facultatif)</label><div class="saisie"><input id="pp-trim" type="number" min="0" max="200" step="1" value="${rr.trimestresDeja ?? ""}" placeholder="estimés"><span>trim.</span></div></div>
@@ -468,29 +475,30 @@ function boutonsAge(central, pess, actuel, legal) {
   if (actuel !== legal) b.push(`<button type="button" class="lien" data-age-depart="${legal}">Revenir à ${legal} ans</button>`);
   return b.join("");
 }
-// Les trois recherches (âge, puis les deux revenus) tournent dans le Worker (canal « retraite-pessimiste », retraitePessimiste
-// de projection.js) : chaque résultat s'affiche dès qu'il est prêt, et un nouveau rendu avec d'autres données arrête la recherche.
+// Les trois recherches (l'âge et un premier revenu en même temps, puis l'autre revenu) tournent dans deux Workers (canaux
+// « retraite-pessimiste » et « retraite-pessimiste-revenu », retraitePessimiste de projection.js) : chaque résultat s'affiche dès qu'il est prêt, et un nouveau rendu avec d'autres données arrête la recherche.
 async function lancerPessimiste() {
   const cle = clePessimiste();
   if (pessimiste.cle === cle) return;
   const jeton = ++jetonPessimiste;
   const { PR } = contexteRetraite(etat.brouillon, profilPourMoteur());
   const N = 200;
-  const etape = async (nom) => {
+  const etape = async (nom, canal = "retraite-pessimiste") => {
     if (jeton !== jetonPessimiste) throw new Error("annulé");
-    const res = await calculer("retraite-pessimiste", `${cle}|${nom}`, { fn: "retraitePessimiste", args: [etat.brouillon, profilPourMoteur(), { etape: nom, scenarios: N }] });
+    const res = await calculer(canal, `${cle}|${nom}`, { fn: "retraitePessimiste", args: [etat.brouillon, profilPourMoteur(), { etape: nom, scenarios: N }] });
     if (jeton !== jetonPessimiste) throw new Error("annulé");
     return res;
   };
   try {
+    // Revenu possible sans entamer le capital, dans 9 cas sur 10 : cherché en même temps que l'âge
+    const revenu = etape("preserve", "retraite-pessimiste-revenu").then((r) => { if ($("#pess-preserve")) $("#pess-preserve").innerHTML = revenuPess(r); return r; });
+    revenu.catch(() => {}); // l'erreur est traitée plus bas, avec le reste
     // Âge le plus tôt où le capital est transmis intact dans 9 cas sur 10
     const age = await etape("age");
     $("#age-pessimiste") && ($("#age-pessimiste").innerHTML = age == null ? `pas avant ${Math.max(PR.ageLegal, PR.age)} ans` : `${age} ans`);
-    // Revenus possibles à l'âge de départ choisi, dans 9 cas sur 10
-    const revenuPreserve = await etape("preserve");
-    if ($("#pess-preserve")) $("#pess-preserve").innerHTML = revenuPess(revenuPreserve);
     const revenuConsomme = await etape("dure");
     if ($("#pess-consomme")) $("#pess-consomme").innerHTML = revenuPess(revenuConsomme);
+    const revenuPreserve = await revenu;
     pessimiste = { cle, age, revenuPreserve, revenuConsomme };
     if ($("#actions-age")) $("#actions-age").innerHTML = boutonsAge(agePossibleCentral(), age, PR.age, PR.ageLegal);
   } catch (e) { if (e.message !== "annulé") console.error(e); }

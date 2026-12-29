@@ -4,8 +4,11 @@
 // E2E_MOTEUR=webkit (moteur de Safari, téléphone simulé sur les petits écrans ; sinon Chromium).
 // Playwright et axe-core sont installés hors du dépôt (aucun package.json ni node_modules suivi) ; à défaut d'AXE_CORE,
 // axe-core est cherché à côté du dépôt (CI : npm install --no-save) puis à côté de PLAYWRIGHT_MODULE.
+// Pour aller plus vite : E2E_PARTIE=1/3 ne lance que la 1re des 3 parts (la CI les lance en parallèle) ; E2E_BLOC="synchro|budget"
+// ne lance que les blocs dont le nom correspond. Chaque bloc fini affiche son nom et sa durée.
 // Le nom ne commence pas par « test_ » : « node --test test_*.mjs » n'en dépend pas.
 import { createRequire } from "node:module";
+import { execFileSync, spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
@@ -34,8 +37,21 @@ function verifier(cond, contexte, message) {
 }
 
 // `stockage` : clés localStorage injectées avant le chargement (valeurs sérialisées en JSON, comme memo.set)
-async function nouvellePage(browser, niveau, contexte, viewport, stockage = {}) {
-  const ctx = await browser.newContext(viewport ? { viewport, ...(WEBKIT && viewport.width < 700 ? { isMobile: true, hasTouch: true } : {}) } : {});
+// Page trop large : descend jusqu'au plus petit élément dont le retrait suffit à la faire rentrer (dans un tableau qui défile, une simple
+// comparaison des positions ne dit rien). Rend son chemin, ses dimensions et son début de code.
+const coupableLargeur = (page) => page.evaluate(() => {
+  const d = document.documentElement, trop = () => d.scrollWidth > d.clientWidth, chemin = [];
+  let e = document.body;
+  for (;;) {
+    const suivant = [...e.children].find((x) => { const s = x.getAttribute("style"); x.style.setProperty("display", "none", "important"); const guerit = !trop(); if (s === null) x.removeAttribute("style"); else x.setAttribute("style", s); return guerit; });
+    if (!suivant) break;
+    e = suivant; const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+    chemin.push(`${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : ""}${typeof e.className === "string" && e.className ? `.${e.className.replace(/ /g, ".")}` : ""} [${Math.round(r.left)}–${Math.round(r.right)}, contenu ${e.scrollWidth}, ${s.display} ${s.position} ${s.overflowX}]`);
+  }
+  return `${chemin.slice(-6).join(" > ")} : ${e.outerHTML.replace(/\s+/g, " ").slice(0, 300)}`;
+});
+async function nouvellePage(browser, niveau, contexte, viewport, stockage = {}, options = {}) {
+  const ctx = await browser.newContext({ ...(viewport ? { viewport, ...(WEBKIT && viewport.width < 700 ? { isMobile: true, hasTouch: true } : {}) } : {}), ...options });
   await ctx.addInitScript(([n, s]) => {
     try {
       localStorage.setItem("niveau", JSON.stringify(n));
@@ -243,9 +259,43 @@ async function estimerParis(page, attente = 15000) {
   return { est: (await page.innerText("#est-projetRP")).trim(), dvf75 };
 }
 
+// Blocs indépendants, lancés l'un après l'autre par lancerBlocs(). La part de chacun suit la longueur de son code, bon ordre de grandeur
+// de sa durée : les blocs les plus longs sont répartis d'abord, chacun dans la part la moins chargée.
+const blocs = [];
+function bloc(nom, corps) { blocs.push({ nom, corps, poids: corps.toString().length + 4000 }); }
+function choisirBlocs(partie = process.env.E2E_PARTIE, motif = process.env.E2E_BLOC) {
+  if (motif) return blocs.filter((b) => new RegExp(motif, "i").test(b.nom));
+  if (!partie) return blocs;
+  const [k, n] = partie.split("/").map(Number);
+  if (!(Number.isInteger(k) && Number.isInteger(n) && k >= 1 && k <= n)) throw new Error(`E2E_PARTIE attendu sous la forme 1/3 (reçu : ${partie})`);
+  const parts = Array.from({ length: n }, () => ({ poids: 0, blocs: new Set() }));
+  for (const b of [...blocs].sort((x, y) => y.poids - x.poids)) { const p = parts.reduce((m, x) => (x.poids < m.poids ? x : m)); p.poids += b.poids; p.blocs.add(b); }
+  return blocs.filter((b) => parts[k - 1].blocs.has(b));
+}
+async function lancerBlocs() {
+  const choisis = choisirBlocs();
+  if (!choisis.length) throw new Error("aucun bloc ne correspond à E2E_BLOC");
+  for (const [i, { nom, corps }] of choisis.entries()) {
+    const debut = Date.now(), avant = echecs.length;
+    // Un bloc bloqué arrête tout au bout de 5 min, avec son nom, au lieu d'attendre la limite de la CI
+    let minuteur;
+    const limite = new Promise((_, refuser) => { minuteur = setTimeout(() => refuser(new Error("bloqué depuis 5 min")), 300_000); });
+    try { await Promise.race([corps(), limite]); }
+    catch (e) { echecs.push(`[${nom}] interrompu : ${e?.message ?? e}`); }
+    clearTimeout(minuteur);
+    console.log(`[${i + 1}/${choisis.length}] ${echecs.length > avant ? "ÉCHEC" : "ok"} ${nom} (${Math.round((Date.now() - debut) / 1000)} s)`);
+  }
+}
+
 const browser = await (WEBKIT ? webkit.launch() : chromium.launch({ channel: process.env.E2E_CHANNEL || undefined }));
+// Test tué net (SIGKILL, terminal fermé) : le navigateur resterait ouvert, sans fenêtre, à occuper la mémoire. Un veilleur le ferme.
+if (process.platform !== "win32") {
+  const enfants = () => { try { return execFileSync("pgrep", ["-P", String(process.pid)], { encoding: "utf8" }).trim().split("\n").filter(Boolean); } catch { return []; } };
+  const navigateurs = enfants().filter((pid) => { try { return !/pgrep/.test(execFileSync("ps", ["-o", "command=", "-p", pid], { encoding: "utf8" })); } catch { return false; } });
+  if (navigateurs.length) spawn("sh", ["-c", `while kill -0 ${process.pid} 2>/dev/null; do sleep 2; done; kill ${navigateurs.join(" ")} 2>/dev/null`], { detached: true, stdio: "ignore" }).unref();
+}
 try {
-  for (const niveau of NIVEAUX) {
+  for (const niveau of NIVEAUX) bloc(`onglets et accessibilité ${niveau}`, async () => {
     const c = `niveau ${niveau}`;
     const { ctx, page } = await nouvellePage(browser, niveau, c);
     await page.goto(`${BASE}/`, { waitUntil: "load" });
@@ -304,10 +354,10 @@ try {
     const corr = (await page.isVisible("#bandeau-corrections")) ? await page.innerText("#bandeau-corrections") : "";
     verifier(!corr, c, `aucune correction sur le profil de l'app${brouillon ? " (brouillon relu)" : ""} (obtenu : « ${corr.slice(0, 160)} »)`);
     await ctx.close();
-  }
+  });
 
   // Mobile
-  {
+  bloc("mobile", async () => {
     const c = "mobile 375x812 (débutant)";
     const { ctx, page } = await nouvellePage(browser, "debutant", c, { width: 375, height: 812 });
     await page.goto(`${BASE}/`, { waitUntil: "load" });
@@ -345,10 +395,10 @@ try {
       verifier(!(await menuOuvert()) && (await page.isVisible("#assistant-panneau")), c, "« Poser une question » ouvre l'assistant");
     }
     await ctx.close();
-  }
+  });
 
   // Graphiques du niveau Avancé sur téléphone, puis après rotation de l'écran
-  {
+  bloc("graphiques sur téléphone", async () => {
     const c = "graphiques 375 px (avancé)";
     const { ctx, page } = await nouvellePage(browser, "avance", c, { width: 375, height: 812 });
     await page.goto(`${BASE}/#trajectoire`, { waitUntil: "load" });
@@ -372,10 +422,10 @@ try {
       verifier((await verifierGraphes(page, vue, c)) >= 1, c, `${lien} : au moins un graphique vérifié`);
     }
     await ctx.close();
-  }
+  });
 
   // renvois vers une page : le nom affiché au niveau choisi (Débutant : « Ma situation », pas « Mon profil »)
-  {
+  bloc("noms des pages", async () => {
     const c = "noms des pages (debutant, 375 px)";
     const { ctx, page } = await nouvellePage(browser, "debutant", c, { width: 375, height: 812 });
     await page.goto(`${BASE}/#epargne-ideale`, { waitUntil: "load" });
@@ -390,9 +440,9 @@ try {
     await page.evaluate(() => { location.hash = "fiche-mode-emploi"; }); await pause(400);
     verifier(/«\s?Mon profil\s?»/.test(await page.textContent("#contenu-fiches")), c, "le mode d'emploi garde les deux noms, puisqu'il les explique");
     await ctx.close();
-  }
+  });
   // tableaux des fiches sur téléphone : aucun texte long dans une colonne cachée hors de l'écran, première colonne fixe quand on glisse
-  {
+  bloc("tableaux des fiches", async () => {
     const c = "tableaux des fiches (avance, 375 px)";
     const { ctx, page } = await nouvellePage(browser, "avance", c, { width: 375, height: 812 });
     await page.goto(`${BASE}/#fiches`, { waitUntil: "load" });
@@ -412,10 +462,10 @@ try {
     verifier(ids.length > 20 && vus > 30 && caches.length === 0, c, `${vus} tableaux, texte caché hors de l'écran : ${caches.join(" | ") || "aucun"}`);
     verifier(larges.length === 0, c, `tableaux qui glissent sans première colonne fixe : ${larges.join(" | ") || "aucun"}`);
     await ctx.close();
-  }
+  });
   // Accueil : première page, mêmes chiffres à tous les niveaux et que dans les autres onglets
   // nom du profil dès le premier affichage, et personne déjà à la retraite (72 ans, pension de 2 200 €) aux trois niveaux
-  for (const niveau of NIVEAUX) {
+  for (const niveau of NIVEAUX) bloc(`accueil ${niveau}`, async () => {
     const c = `déjà à la retraite (${niveau}, 375 px)`;
     const profil = { age: 72, statutPro: "retraite", salaireNetMensuel: 2200, depensesMensuelles: 2400, epargneMensuelle: 0, placements: { livretA: 20000, assuranceVie: 60000, pea: 40000 } };
     const { ctx, page } = await nouvellePage(browser, niveau, c, { width: 375, height: 812 }, {
@@ -437,8 +487,8 @@ try {
     await ouvrirSection(page, "p-retraite");
     verifier(await page.isVisible("#r0-revenu") && !(await page.locator("#r0-age").isVisible()), c, "Mon profil : plus d'âge de départ à choisir");
     await ctx.close();
-  }
-  {
+  });
+  bloc("accueil, suite", async () => {
     const vus = [];
     for (const niveau of NIVEAUX) {
       const c = `accueil (${niveau}, 375 px)`;
@@ -482,9 +532,9 @@ try {
     // Débutant : seule la ligne « Or et bitcoin (facultatif) » peut différer
     const propre = (t) => t.replace(/\s+/g, " ").replace(/Ce mois-ci .*?(?=Voir )/, "").replace(/\d autres? mouvements? et|\d autres? mouvements?/, "");
     verifier(vus.length === 3 && vus[1] === vus[2] && propre(vus[0]) === propre(vus[1]), "accueil", "même contenu aux trois niveaux, or et bitcoin à part");
-  }
+  });
   // Accueil : profils moins simples que l'exemple (le profil est modifié en mémoire, puis recalculé)
-  {
+  bloc("accueil, profils moins simples", async () => {
     const zero = Object.fromEntries(["livretA", "ldds", "lep", "assuranceVieEuros", "assuranceVieUC", "pea", "cto", "per"].map((k) => [k, 0]));
     const CAS = {
       vide: [{ age: 30, epargneMensuelle: 0, salaireNetMensuel: 0, depensesMensuelles: 0, placements: zero }, false, /Ton profil est encore vide/, /Ce mois-ci|Et plus tard/],
@@ -508,10 +558,10 @@ try {
       }
       await ctx.close();
     }
-  }
+  });
 
   // Trajectoire : sections repliées avec leur chiffre clé, ouvertes au clavier, conservées d'un rendu à l'autre, dépliées à l'impression
-  for (const [niveau, nb, hauteur] of [["debutant", 0, 2500], ["intermediaire", 8, 7000], ["avance", 13, 7500]]) {
+  for (const [niveau, nb, hauteur] of [["debutant", 0, 2500], ["intermediaire", 8, 7000], ["avance", 13, 7500]]) bloc(`trajectoire repliée ${niveau}`, async () => {
     const c = `sections repliées (${niveau}, 375 px)`;
     const { ctx, page } = await nouvellePage(browser, niveau, c, { width: 375, height: 812 });
     await page.goto(`${BASE}/#trajectoire`, { waitUntil: "load" });
@@ -554,10 +604,10 @@ try {
       verifier(t.length > 0 && t.every((d) => d <= 0), c, `« Quitter la France » : aucune colonne cachée (${t.join(", ")})`);
     }
     await ctx.close();
-  }
+  });
 
   // Profil, Rééquilibrage, Retraite : l'essentiel ouvert, le reste replié avec un résumé (niveaux Intermédiaire et Avancé)
-  for (const [niveau, attendus] of [["debutant", { "mon-profil": [7, 3 * 812], reequilibrage: [0, 4200], retraite: [0, 1700] }], ["intermediaire", { "mon-profil": [14, 4 * 812], reequilibrage: [4, 4800], retraite: [2, 4600] }], ["avance", { "mon-profil": [20, 5 * 812], reequilibrage: [5, 4900], retraite: [4, 4900] }]]) {
+  for (const [niveau, attendus] of [["debutant", { "mon-profil": [7, 3 * 812], reequilibrage: [0, 4200], retraite: [0, 1700] }], ["intermediaire", { "mon-profil": [14, 4 * 812], reequilibrage: [4, 4800], retraite: [2, 4600] }], ["avance", { "mon-profil": [20, 5 * 812], reequilibrage: [5, 4900], retraite: [4, 4900] }]]) bloc(`pages repliées ${niveau}`, async () => {
     const c = `pages raccourcies (${niveau}, 375 px)`;
     const { ctx, page } = await nouvellePage(browser, niveau, c, { width: 375, height: 812 });
     await page.goto(`${BASE}/`, { waitUntil: "load" });
@@ -630,9 +680,9 @@ try {
       verifier((await etats("#vue-profil")).every((x) => x.ouvert === (x.id === "p-toi")), c, "retour en Avancé : seul « Toi » reste ouvert");
     }
     await ctx.close();
-  }
+  });
   // Une entreprise choisie dans la fiche « Épargne salariale » mène à la section « Ton employeur », ouverte ; « Bon à savoir » reste ouvert sur grand écran
-  {
+  bloc("sections repliées, ordinateur", async () => {
     const c = "sections repliées, ordinateur";
     { // Sur grand écran, les blocs principaux restent ouverts, sans chevron : seul le téléphone les replie
       const { ctx, page } = await nouvellePage(browser, "debutant", c);
@@ -651,10 +701,10 @@ try {
     await page.evaluate(() => { location.hash = "reequilibrage"; }); await pause(600);
     verifier(await page.isVisible("#res-infos li"), c, "« Bon à savoir » est lisible sans clic dans la colonne de droite");
     await ctx.close();
-  }
+  });
 
   // Toucher et clavier : champs lisibles, zones assez grandes, tableaux et contenu atteignables sans souris
-  for (const [niveau, vues] of [["debutant", ["mon-profil", "reequilibrage", "fiches", "fiche-pea"]], ["avance", ["mon-profil", "reequilibrage", "trajectoire", "retraite", "transmission", "suivi", "mon-plan", "fiche-pea"]]]) {
+  for (const [niveau, vues] of [["debutant", ["mon-profil", "reequilibrage", "fiches", "fiche-pea"]], ["avance", ["mon-profil", "reequilibrage", "trajectoire", "retraite", "transmission", "suivi", "mon-plan", "fiche-pea"]]]) bloc(`toucher et clavier ${niveau}`, async () => {
     const c = `toucher et clavier (${niveau}, 375 px)`;
     const { ctx, page } = await nouvellePage(browser, niveau, c, { width: 375, height: 812 });
     await page.goto(`${BASE}/`, { waitUntil: "load" });
@@ -683,9 +733,9 @@ try {
       }
     }
     await ctx.close();
-  }
+  });
   // Poche bourse : montant et prix lisibles, rien de caché à droite, à toutes les largeurs
-  for (const width of [320, 375, 820, 1000, 1280]) {
+  for (const width of [320, 375, 820, 1000, 1280]) bloc(`poche bourse ${width} px`, async () => {
     const c = `poche bourse (${width} px)`;
     const { ctx, page } = await nouvellePage(browser, "avance", c, { width, height: 812 });
     await page.goto(`${BASE}/#reequilibrage`, { waitUntil: "load" });
@@ -698,9 +748,9 @@ try {
     const reste = await page.locator("[data-ligne-bourse]").first().evaluate((x) => { const t = x.closest(".table-wrap"); return t.scrollWidth - t.clientWidth; });
     verifier(reste <= 0, c, `tableau entier visible (${reste} px cachés à droite)`);
     await ctx.close();
-  }
+  });
   // Lien d'évitement : premier arrêt au clavier, il mène au contenu sans changer de vue
-  {
+  bloc("lien d'évitement", async () => {
     const c = "lien d'évitement", tab = WEBKIT ? "Alt+Tab" : "Tab"; // Safari : Option+Tab passe aussi par les liens
     const { ctx, page } = await nouvellePage(browser, "avance", c);
     await page.goto(`${BASE}/#reequilibrage`, { waitUntil: "load" });
@@ -712,11 +762,11 @@ try {
     await page.keyboard.press(tab);
     verifier(await page.evaluate(() => !!document.activeElement.closest("#contenu section")), c, "l'arrêt suivant est dans la vue");
     await ctx.close();
-  }
+  });
 
   // Hors ligne : après un premier chargement (service worker actif, Paris consulté), l'app redémarre et calcule sans réseau
   // (pas dans WebKit : la coupure simulée par Playwright y bloque aussi le service worker)
-  if (!WEBKIT) {
+  if (!WEBKIT) bloc("hors ligne", async () => {
     const c = "hors-ligne";
     const { ctx, page } = await nouvellePage(browser, "avance", c);
     await page.goto(`${BASE}/`, { waitUntil: "load" });
@@ -742,10 +792,10 @@ try {
     }
     await ctx.setOffline(false);
     await ctx.close();
-  }
+  });
 
   // Import d'un fichier JSON piégé : message clair, aucun plantage, aucune pollution de prototype
-  {
+  bloc("import piégé", async () => {
     const c = "import piégé";
     const { ctx, page } = await nouvellePage(browser, "intermediaire", c);
     await page.goto(`${BASE}/`, { waitUntil: "load" });
@@ -806,10 +856,10 @@ try {
       if (await page.isVisible("#lien-profil")) await page.click("#lien-profil");
     }
     await ctx.close();
-  }
+  });
 
   // « Mon plan » personnalisé : dans la sauvegarde, et repris à l'import seulement si on le demande
-  {
+  bloc("plan sauvegardé", async () => {
     const c = "plan sauvegardé";
     const { ctx, page } = await nouvellePage(browser, "avance", c);
     await page.goto(`${BASE}/#mon-plan`, { waitUntil: "load" });
@@ -863,11 +913,11 @@ try {
     await pause(300);
     verifier((await lirePlan()).ecran === 4.2, c, "le plan importé est relu à l'ouverture suivante");
     await ctx.close();
-  }
+  });
 
   // Import d'un relevé (ui/import-releve.js) : Suivi (fichier OFX, libellé à rattacher, mois du relevé) puis Profil (CSV de néobanque,
   // réglage mémorisé, application puis annulation). Le fichier ne quitte pas le navigateur : aucune requête pendant l'import.
-  {
+  bloc("import de relevé", async () => {
     const c = "import de relevé";
     const { ctx, page } = await nouvellePage(browser, "intermediaire", c);
     const requetes = [];
@@ -914,7 +964,7 @@ try {
     verifier(!/Coffre/i.test(stockage.profil) && !/1600|1500/.test(stockage.reglages), c, `aucun libellé du fichier dans le profil, aucun montant dans le réglage mémorisé (${stockage.reglages.slice(0, 200)})`);
     verifier(!requetes.some((u) => /\/api\//.test(u)), c, `aucun appel à l'API pendant l'import (${requetes.filter((u) => /\/api\//.test(u)).join(", ")})`);
     await ctx.close();
-  }
+  });
 
   // Stockage piégé : un profil mal formé ne doit jamais empêcher le démarrage (validerProfil, via entrerProfil de app.js)
   const PIEGES = {
@@ -927,7 +977,7 @@ try {
       "profil-courant": { col: "profils", id: "p1" },
     },
   };
-  for (const [nom, stockage] of Object.entries(PIEGES)) {
+  for (const [nom, stockage] of Object.entries(PIEGES)) bloc(`stockage piégé : ${nom}`, async () => {
     const c = `stockage piégé : ${nom}`;
     const { ctx, page } = await nouvellePage(browser, "intermediaire", c, null, stockage);
     await page.goto(`${BASE}/`, { waitUntil: "load" });
@@ -938,10 +988,10 @@ try {
     verifier(/\d+ champs? corrigés?/.test(bandeau), c, `bandeau des corrections visible (obtenu : « ${bandeau.slice(0, 120)} »)`);
     if (bandeau) await parcourir(page, "intermediaire", c, false);
     await ctx.close();
-  }
+  });
 
   // Profils enregistrés illisibles : mis de côté, signalés, jamais écrasés
-  {
+  bloc("profils illisibles", async () => {
     const c = "profils illisibles";
     const { ctx, page } = await nouvellePage(browser, "intermediaire", c, null, {
       "profil-courant": { col: "profils", id: "a1" }, "profil-v2": { age: 61 }, "profil-v2-de": "profils:a1",
@@ -972,10 +1022,10 @@ try {
       verifier(!(await page.isVisible("#bandeau-illisible")) && (await copie())[0] === brut, c, "bandeau masqué pour de bon, copie toujours là");
     }
     await ctx.close();
-  }
+  });
 
   // Un même profil donne les mêmes montants à tous les niveaux (euros d'aujourd'hui)
-  {
+  bloc("mêmes montants à tous les niveaux", async () => {
     const lus = {};
     for (const niveau of NIVEAUX) {
       const { ctx, page } = await nouvellePage(browser, niveau, `montants ${niveau}`);
@@ -986,10 +1036,10 @@ try {
       await ctx.close();
     }
     verifier(!!lus.debutant && lus.debutant === lus.intermediaire && lus.debutant === lus.avance, "montants par niveau", `même patrimoine à la retraite (obtenu : ${JSON.stringify(lus)})`);
-  }
+  });
 
   // Budget : trois montants saisis qui ne s'équilibrent pas → écart signalé, rien n'est modifié
-  {
+  bloc("budget", async () => {
     const c = "budget";
     const { ctx, page } = await nouvellePage(browser, "intermediaire", c);
     await page.goto(`${BASE}/#mon-profil`, { waitUntil: "load" });
@@ -1013,11 +1063,11 @@ try {
       verifier((await page.inputValue("#p-epargne")) === "1700" && !(await page.isVisible("#note-budget")), c, "un clic ajoute l'écart à l'épargne");
     }
     await ctx.close();
-  }
+  });
 
   // Le résultat du profil arrive deux secondes après une saisie : s'il change de hauteur, tout le formulaire glisse sous le doigt.
   // Chrome compense ce glissement, Safari non : on mesure donc la hauteur du bandeau, pas la position des champs.
-  for (const [taille, viewport] of [["grand écran", undefined], ["375 px", { width: 375, height: 812 }]]) {
+  for (const [taille, viewport] of [["grand écran", undefined], ["375 px", { width: 375, height: 812 }]]) bloc(`hauteur du résultat ${taille}`, async () => {
     const c = `Bandeau du résultat (${taille})`;
     const { ctx, page } = await nouvellePage(browser, "intermediaire", c, viewport);
     await page.goto(`${BASE}/#mon-profil`, { waitUntil: "load" });
@@ -1037,10 +1087,10 @@ try {
     verifier(await page.locator("#profil-resultat b.num").count() === 1, c, "le résultat s'affiche");
     verifier(new Set(Object.values(hauteurs)).size === 1, c, `même hauteur dans tous les états (${JSON.stringify(hauteurs)})`);
     await ctx.close();
-  }
+  });
 
   // PEA du conjoint : tout se saisit au niveau Intermédiaire, et le solde attendu est expliqué
-  {
+  bloc("PEA du conjoint", async () => {
     const c = "PEA du conjoint";
     const { ctx, page } = await nouvellePage(browser, "intermediaire", c);
     await page.goto(`${BASE}/#mon-profil`, { waitUntil: "load" });
@@ -1062,10 +1112,10 @@ try {
     await page.selectOption("#p-situation", "seul");
     verifier(!(await page.isVisible("#note-pl-pea")), c, "seul : pas de consigne de couple");
     await ctx.close();
-  }
+  });
 
   // Titre de la page et annonce du changement d'onglet ; Mon profil tient à 320 px, champs de mois compris
-  {
+  bloc("titres et petits écrans", async () => {
     const c = "titres et petits écrans";
     const { ctx, page } = await nouvellePage(browser, "avance", c, { width: 320, height: 700 });
     await page.goto(`${BASE}/`, { waitUntil: "load" });
@@ -1082,10 +1132,10 @@ try {
       mois: [...document.querySelectorAll("#vue-profil input[type=month]")].filter((e) => e.offsetWidth).map((e) => { const p = e.closest(".panneau"), s = getComputedStyle(p); return Math.round(e.getBoundingClientRect().right - p.getBoundingClientRect().right + parseFloat(s.paddingRight)); }) }));
     verifier(large.page <= 0 && large.mois.length >= 3 && large.mois.every((x) => x <= 1), c, `Mon profil à 320 px : rien ne déborde (${JSON.stringify(large)})`);
     await ctx.close();
-  }
+  });
 
   // Échéances : fichier d'agenda téléchargé
-  {
+  bloc("agenda", async () => {
     const c = "agenda";
     const { ctx, page } = await nouvellePage(browser, "avance", c);
     await page.goto(`${BASE}/#suivi`, { waitUntil: "load" });
@@ -1094,10 +1144,10 @@ try {
     const texte = readFileSync(await fichier.path(), "utf8");
     verifier(fichier.suggestedFilename() === "echeances-plan-patrimoine.ics" && texte.startsWith("BEGIN:VCALENDAR") && texte.split("BEGIN:VEVENT").length > 3, c, "fichier .ics avec les échéances");
     await ctx.close();
-  }
+  });
 
   // App laissée ouverte : une nouvelle version est cherchée au retour, une fois par heure au plus
-  {
+  bloc("recherche de mise à jour", async () => {
     const c = "recherche de mise à jour";
     const { ctx, page } = await nouvellePage(browser, "avance", c);
     await ctx.addInitScript(() => {
@@ -1114,10 +1164,10 @@ try {
       verifier(await revenir() === 1 && await revenir() === 1, c, "une seule recherche deux heures plus tard");
     }
     await ctx.close();
-  }
+  });
 
   // Passage à la nouvelle année : tout s'affiche, et les barèmes sont signalés comme ceux de l'année d'avant
-  {
+  bloc("nouvelle année", async () => {
     const c = "nouvelle année", { ctx, page } = await nouvellePage(browser, "avance", c);
     const an = Number((await (await fetch(`${BASE}/fiscal.js`)).text()).match(/fiscalite\/(\d{4})\.js/)[1]);
     await page.clock.setFixedTime(new Date(an + 1, 0, 2, 9, 0, 0));
@@ -1128,14 +1178,20 @@ try {
     }
     verifier(new RegExp(`loi de finances ${an + 1}`).test(await page.innerText("#alerte-millesime").catch(() => "")), c, "barèmes de l'année d'avant signalés");
     await ctx.close();
-  }
+  });
 
   // Ancienne adresse (GitHub Pages) : la nouvelle est proposée, avec l'export des données ; jamais ailleurs
-  {
+  bloc("ancienne adresse", async () => {
     const c = "ancienne adresse", ANCIENNE = "https://exemple.github.io/Portfolio/";
     const { ctx, page } = await nouvellePage(browser, "debutant", c);
     await ctx.addInitScript(() => { delete Navigator.prototype.serviceWorker; }); // il se téléchargerait hors de la page, donc sur le vrai github.io
-    await page.route(`${ANCIENNE}**`, async (r) => { const rep = await fetch(r.request().url().replace(ANCIENNE, `${BASE}/`)); await r.fulfill({ status: rep.status, contentType: rep.headers.get("content-type") ?? "text/plain", body: Buffer.from(await rep.arrayBuffer()) }); });
+    // Fichiers lus sur le disque : une requête relayée vers le serveur local pouvait être coupée et bloquer le chargement
+    const TYPES = { js: "text/javascript", mjs: "text/javascript", css: "text/css", json: "application/json", html: "text/html", svg: "image/svg+xml", png: "image/png", woff2: "font/woff2", webmanifest: "application/manifest+json" };
+    await page.route(`${ANCIENNE}**`, (r) => {
+      const chemin = decodeURIComponent(new URL(r.request().url()).pathname.slice("/Portfolio/".length)) || "index.html";
+      let body = null; try { body = readFileSync(new URL(chemin, import.meta.url)); } catch { /* absent : 404 */ }
+      return r.fulfill(body ? { status: 200, contentType: TYPES[chemin.split(".").pop()] ?? "text/plain", body } : { status: 404, body: "" });
+    });
     await page.goto(`${BASE}/`, { waitUntil: "load" });
     await attendre(page, () => document.documentElement.dataset.demarre === "1");
     verifier(!(await page.isVisible("#bandeau-adresse")), c, "rien sur la bonne adresse");
@@ -1145,10 +1201,10 @@ try {
     const [fichier] = await Promise.all([page.waitForEvent("download"), page.click("#btn-adresse-export")]);
     verifier(/^plan-patrimoine-.*\.json$/.test(fichier.suggestedFilename()), c, "données téléchargées");
     await ctx.close();
-  }
+  });
 
   // Or et bitcoin : une seule ligne facultative au niveau Débutant, sur l'accueil et dans le plan du mois ; même total partout
-  {
+  bloc("or et bitcoin facultatifs", async () => {
     const c = "or et bitcoin facultatifs", totaux = [];
     for (const niveau of NIVEAUX) {
       const { ctx, page } = await nouvellePage(browser, niveau, c, { width: 375, height: 812 });
@@ -1181,10 +1237,10 @@ try {
       await ctx.close();
     }
     verifier(Math.max(...totaux) - Math.min(...totaux) <= 3, c, `même total versé aux trois niveaux, à l'arrondi près (${totaux.join(", ")})`);
-  }
+  });
 
   // Accueil et plan du mois : le résultat d'abord, la répartition en image, des pistes courtes sans rien perdre
-  for (const niveau of ["debutant", "avance"]) {
+  for (const niveau of ["debutant", "avance"]) bloc(`plan du mois ${niveau}`, async () => {
     const c = `résultat d'abord (${niveau}, 375 px)`;
     const { ctx, page } = await nouvellePage(browser, niveau, c, { width: 375, height: 812 });
     await page.goto(`${BASE}/`, { waitUntil: "load" });
@@ -1216,10 +1272,10 @@ try {
     verifier(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), c, "pas de défilement horizontal");
     await controlerAxe(page, c);
     await ctx.close();
-  }
+  });
 
   // Finitions : graphiques au doigt et au clavier, Retraite à un geste, confirmations, transitions, mode sombre, alignements
-  for (const [niveau, largeur] of [["debutant", 375], ["avance", 375], ["avance", 1280]]) {
+  for (const [niveau, largeur] of [["debutant", 375], ["avance", 375], ["avance", 1280]]) bloc(`finitions ${niveau} ${largeur} px`, async () => {
     const c = `finitions (${niveau}, ${largeur} px)`;
     const { ctx, page } = await nouvellePage(browser, niveau, c, { width: largeur, height: 812 });
     const cdp = WEBKIT ? null : await ctx.newCDPSession(page), mobile = largeur < 700;
@@ -1331,10 +1387,10 @@ try {
       await page.evaluate((x) => { location.hash = x; }, h); await pause(700); await attendre(page, () => !document.querySelector('[aria-busy="true"]'), null, { timeout: 15000 }); await controlerAxe(page, `${c}, sombre, ${h}`);
     }
     await ctx.close();
-  }
+  });
 
   // Ponctuation : aucun « » », « : » ou « % » seul en début de ligne, sur toutes les pages, sections dépliées
-  for (const niveau of ["debutant", "avance"]) {
+  for (const niveau of ["debutant", "avance"]) bloc(`ponctuation ${niveau}`, async () => {
     const c = `ponctuation (${niveau}, 375 px)`;
     const { ctx, page } = await nouvellePage(browser, niveau, c, { width: 375, height: 812 });
     await page.goto(`${BASE}/`, { waitUntil: "load" });
@@ -1372,10 +1428,10 @@ try {
     await page.evaluate(() => document.querySelector("#btn-discret").click()); await pause(900); const apres = await lire();
     verifier(cache !== avant && !/\d[\d\s\u202f]*\s€/.test(cache) && apres === avant, c, "mode discrétion : montants masqués, puis textes rendus à l'identique");
     await ctx.close();
-  }
+  });
 
   // Navigateur sans checkVisibility (Safari 16.4 à 17.3) : menu, changement de niveau et retour du focus marchent sans erreur
-  for (const ancien of [true, false]) {
+  for (const ancien of [true, false]) bloc(`sans checkVisibility ${ancien}`, async () => {
     const c = `Safari ${ancien ? "16.4 à 17.3" : "récent"} (avancé, 375 px)`;
     const { ctx, page } = await nouvellePage(browser, "avance", c, { width: 375, height: 812 });
     if (ancien) await ctx.addInitScript(() => { delete Element.prototype.checkVisibility; });
@@ -1414,10 +1470,10 @@ try {
       verifier(vus > 0 && !petits.length, c, `${h} : ${vus} champs d'au moins 16 px sur téléphone (${petits.length} trop petits : ${petits.slice(0, 4).join(", ")})`);
     }
     await ctx.close();
-  }
+  });
 
   // Mois tapés à la main : Safari sur Mac n'a pas de sélecteur de mois, le champ y est un texte libre (simulé ici par type="text")
-  {
+  bloc("mois tapés", async () => {
     const c = "mois tapés (Safari sur Mac)", ici = new Date(), mm = String(ici.getMonth() + 1).padStart(2, "0"), an = ici.getFullYear();
     const profil = { age: 42, statutPro: "stable", salaireNetMensuel: 3000, epargneMensuelle: 500, depensesMensuelles: 2500, placements: { livretA: 10000, pea: 20000 }, pea: { ouvert: true, versements: 10000 }, credits: [{ id: "k", type: "conso", capitalRestant: 5000, taux: 4, finCredit: null }] };
     const { ctx, page } = await nouvellePage(browser, "avance", c, null, {
@@ -1446,10 +1502,10 @@ try {
     const texte = await page.innerText("#contenu-suivi");
     verifier((await releves()) === `${an}-${mm}` && !/Invalid|NaN/.test(texte), c, `relevé du ${mm}/${an} noté au bon mois (${await releves()})`);
     await ctx.close();
-  }
+  });
 
   // Saisie agréable : montants lisibles hors saisie, curseurs, résultat visible pendant qu'on remplit le profil
-  for (const [niveau, largeur] of [["debutant", 375], ["avance", 375], ["avance", 1280]]) {
+  for (const [niveau, largeur] of [["debutant", 375], ["avance", 375], ["avance", 1280]]) bloc(`saisie agréable ${niveau} ${largeur} px`, async () => {
     const c = `saisie agréable (${niveau}, ${largeur} px)`;
     const { ctx, page } = await nouvellePage(browser, niveau, c, { width: largeur, height: 812 });
     await page.goto(`${BASE}/#mon-profil`, { waitUntil: "load" });
@@ -1487,7 +1543,7 @@ try {
     await page.evaluate(() => scrollTo(0, 1600)); await pause(200);
     const b = await bandeau.boundingBox({ timeout: 2000 }).catch(() => null);
     verifier(b && b.y >= 0 && b.y <= 12 && b.height <= 90, c, `le résultat reste visible en descendant (${b ? `${Math.round(b.y)} px, haut de ${Math.round(b.height)}` : "absent"})`);
-    verifier(await page.evaluate(() => { const B = document.querySelector("#profil-resultat"), e = [...document.querySelectorAll("#profil input")].filter((x) => x.checkVisibility() && x.getBoundingClientRect().top + scrollY < 1500).at(-1); if (!B || !e) return false; e.focus(); e.scrollIntoView({ block: "start" }); return e.getBoundingClientRect().top >= B.getBoundingClientRect().bottom - 1; }), c, "le bandeau ne recouvre pas le champ en cours de saisie");
+    verifier(await page.evaluate(() => { const B = document.querySelector("#profil-resultat"), e = [...document.querySelectorAll("#profil input")].filter((x) => x.checkVisibility() && x.getBoundingClientRect().height > 0 && x.getBoundingClientRect().top + scrollY < 1500).at(-1); if (!B || !e) return false; e.focus(); e.scrollIntoView({ block: "start" }); return e.getBoundingClientRect().top >= B.getBoundingClientRect().bottom - 1; }), c, "le bandeau ne recouvre pas le champ en cours de saisie");
     await page.evaluate(() => document.activeElement.blur());
     const faux = await ecarts();
     for (const h of ["trajectoire", "retraite", "reequilibrage", ...(niveau === "avance" ? ["suivi", "transmission", "mon-plan"] : [])]) { await page.evaluate((x) => { location.hash = x; }, h); await pause(900); faux.push(...(await ecarts()).map((x) => `${h}, ${x}`)); }
@@ -1519,10 +1575,10 @@ try {
     verifier(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), c, "pas de débordement");
     await controlerAxe(page, `${c}, retraite`);
     await ctx.close();
-  }
+  });
 
   // Toutes les pages : en-tête court, une ligne d'introduction, la réponse en haut, texte de 14 px au moins, méthode repliée
-  for (const [niveau, largeur] of [["debutant", 375], ["avance", 375], ["avance", 1280]]) {
+  for (const [niveau, largeur] of [["debutant", 375], ["avance", 375], ["avance", 1280]]) bloc(`toutes les pages ${niveau} ${largeur} px`, async () => {
     const c = `pages claires (${niveau}, ${largeur} px)`;
     const { ctx, page } = await nouvellePage(browser, niveau, c, { width: largeur, height: 812 });
     await page.goto(`${BASE}/`, { waitUntil: "load" });
@@ -1544,6 +1600,10 @@ try {
       verifier(m.petits === 0, c, `${p} : texte de 14 px au moins (${m.petits} plus petits, « ${m.petit} »)`);
       verifier(m.deborde <= 0, c, `${p} : pas de défilement horizontal`);
       if (p === "suivi" && largeur === 375) verifier(await page.evaluate(() => { const t = document.querySelector(".saisie-releve").closest(".table-wrap"); return t.scrollWidth <= t.clientWidth; }), c, "suivi : le tableau de saisie tient dans l'écran");
+      if (p === "suivi") {
+        const n = await page.evaluate(() => { const e = document.querySelector("#releve-note"), s = getComputedStyle(e), x = document.createElement("canvas").getContext("2d"); x.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`; return { texte: Math.ceil(x.measureText(e.placeholder).width), place: Math.floor(e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)) }; });
+        verifier(n.texte <= n.place, c, `suivi : l'exemple de la note se lit en entier (${n.texte} px pour ${n.place})`);
+      }
       if (p === "retraite") verifier(await page.evaluate(() => { const n = (t) => Number(t.replace(/\D/g, "")), m = /Avec ([\d\s]+)€ par mois.*?dont ([\d\s]+)€ de retraite publique/.exec(document.querySelector("#ret-reponse, #ret-verdict-bloc").innerText); return !m || n(m[2]) < n(m[1]); }), c, "retraite : la retraite publique n'est jamais une « part » plus grande que le revenu");
       verifier(!m.survole, c, `${p} : pas de « survole » (rien à survoler au doigt)`);
       if (p === "epargne-ideale" && largeur === 375) {
@@ -1554,16 +1614,17 @@ try {
       }
       if (["retraite", "epargne-ideale", "suivi"].includes(p)) await controlerAxe(page, `${c} / ${p}`);
       if (p === "trajectoire") {
-        await page.evaluate(() => dispatchEvent(new Event("beforeprint")));
-        verifier(await page.evaluate(() => { const L = [...document.querySelectorAll("#vue-trajectoire details.methode")]; return L.length >= 1 && L.every((d) => d.open); }), c, "à l'impression, « Comment c'est calculé » est déplié");
+        // Déplié et lu dans le même geste, comme le fait le navigateur : un calcul qui finit entre les deux redessine la page
+        const m = await page.evaluate(() => { dispatchEvent(new Event("beforeprint")); const L = [...document.querySelectorAll("#vue-trajectoire details.methode")]; return `${L.filter((d) => d.open).length} sur ${L.length}`; });
+        verifier(/^([1-9]\d*) sur \1$/.test(m), c, `à l'impression, « Comment c'est calculé » est déplié (${m})`);
         await page.evaluate(() => dispatchEvent(new Event("afterprint")));
       }
     }
     await ctx.close();
-  }
+  });
 
   // Pages longues : sections repliées, résumé dans le titre, rien de perdu au clavier ni au lecteur d'écran
-  {
+  bloc("pages longues", async () => {
     const c = "pages longues (avancé, 375 px)";
     const { ctx, page } = await nouvellePage(browser, "avance", c, { width: 375, height: 812 });
     await page.goto(`${BASE}/`, { waitUntil: "load" });
@@ -1616,9 +1677,9 @@ try {
     await page.locator("#btn-defaut").focus(); await page.keyboard.press("Enter"); await pause(300);
     verifier((await actif()) !== "BODY", c, `« Revenir au plan par défaut » : le clavier reste près de la question (${await actif()})`);
     await ctx.close();
-  }
+  });
 
-  {
+  bloc("niveau au clavier", async () => {
     const c = "changer de niveau au clavier (débutant, 375 px)";
     const { ctx, page } = await nouvellePage(browser, "debutant", c, { width: 375, height: 812 });
     await page.goto(`${BASE}/#mon-profil`, { waitUntil: "load" });
@@ -1629,10 +1690,10 @@ try {
     await bouton.focus(); await page.keyboard.press("Enter"); await pause(500);
     verifier(await page.evaluate(() => document.activeElement !== document.body && document.activeElement.checkVisibility() && !!document.activeElement.closest("#vue-profil")), c, "le clavier passe au bloc détaillé qui remplace celui du bouton");
     await ctx.close();
-  }
+  });
 
   // Première ouverture lente : un message d'attente, retiré au démarrage ; montants des textes fixes lus dans le barème
-  {
+  bloc("première ouverture lente", async () => {
     const c = "première ouverture lente (375 px)";
     const { ctx, page } = await nouvellePage(browser, "avance", c, { width: 375, height: 812 });
     let liberer; const retenu = new Promise((r) => { liberer = r; });
@@ -1647,10 +1708,10 @@ try {
     const textes = await page.$$eval("[data-bareme]", (L) => L.map((e) => e.textContent));
     verifier(textes.length >= 6 && textes.every((x) => /^\d[\d\s\u202f\u00a0]*(€)?$/.test(x)), c, `montants des textes fixes remplis (${textes.join(" ; ")})`);
     await ctx.close();
-  }
+  });
 
   // Rappel de sauvegarde : visible aux trois niveaux, il disparaît une fois le fichier téléchargé
-  for (const niveau of NIVEAUX) {
+  for (const niveau of NIVEAUX) bloc(`rappel de sauvegarde ${niveau}`, async () => {
     const c = `rappel de sauvegarde (${niveau}, 375 px)`;
     const { ctx, page } = await nouvellePage(browser, niveau, c, { width: 375, height: 812 }, {
       "profil-courant": { col: "situations", id: "moi" },
@@ -1675,10 +1736,10 @@ try {
     await attendre(page, () => document.documentElement.dataset.demarre === "1");
     verifier(!/Pense à sauvegarder/.test(await page.textContent("#bloc-alertes")), c, "pas de rappel à la visite suivante");
     await ctx.close();
-  }
+  });
 
   // Chiffres saisis dans « Exemple » : jamais perdus en créant un profil ou en changeant de profil
-  for (const garder of [true, false]) {
+  for (const garder of [true, false]) bloc(`exemple modifié, garder ${garder}`, async () => {
     const c = `saisie dans Exemple, ${garder ? "gardée" : "profil à zéro"}`;
     const { ctx, page } = await nouvellePage(browser, "intermediaire", c, { width: 375, height: 812 });
     await page.goto(`${BASE}/#mon-profil`, { waitUntil: "load" });
@@ -1702,10 +1763,10 @@ try {
       verifier((await lire()) !== "51,4321" && (await page.evaluate(() => localStorage.getItem("exemple-brouillon"))) === null, c, `l'exemple d'origine revient sur demande (${await lire()})`);
     }
     await ctx.close();
-  }
+  });
 
   // Couple d'âges différents : le tableau « Tous les 5 ans » donne ton âge, et l'écart avec l'âge du calcul est dit
-  {
+  bloc("âges du couple", async () => {
     const c = "âges du couple";
     const profil = { age: 50, statutPro: "stable", salaireNetMensuel: 3000, epargneMensuelle: 800, depensesMensuelles: 3700, placements: { livretA: 30000 }, foyer: { actif: true, statut: "marie", situation: "marie" }, conjoint: { age: 40, salaireNetMensuel: 1500 }, evenements: [{ libelle: "Don de mes parents", type: "entree", age: 55, montant: 100000, annees: 1 }] };
     const { ctx, page } = await nouvellePage(browser, "avance", c, null, { "profil-v2": profil });
@@ -1718,10 +1779,10 @@ try {
     const note = (await page.textContent("#r-age-apercu")).replace(/\s+/g, " ");
     verifier(/moyenne de vos deux âges : tu auras alors 69 ans/.test(note), c, `âge de départ : écart annoncé (« ${note} »)`);
     await ctx.close();
-  }
+  });
 
   // Premier lancement : une seule fenêtre, et aucune alerte calculée sur le profil d'exemple
-  for (const viewport of [null, { width: 375, height: 812 }]) {
+  for (const viewport of [null, { width: 375, height: 812 }]) bloc(`premier lancement ${viewport ? viewport.width : "ordinateur"}`, async () => {
     const c = `premier lancement${viewport ? " 375 px" : ""}`;
     const ctx = await browser.newContext(viewport ? { viewport } : {});
     const page = await ctx.newPage();
@@ -1772,20 +1833,20 @@ try {
       verifier(!(await page.evaluate(() => document.querySelector("#conseil-risque").classList.contains("attention"))), c, "aucun avertissement sur le profil de risque créé");
     }
     await ctx.close();
-  }
+  });
 
   // Des données déjà là mais aucun niveau choisi : on demande seulement le niveau
-  {
+  bloc("niveau à choisir", async () => {
     const c = "niveau à choisir";
     const { ctx, page } = await nouvellePage(browser, "", c, null, { "profil-v2": { ...{ age: 44, salaireNetMensuel: 2800, epargneMensuelle: 300 } } });
     await page.goto(`${BASE}/`, { waitUntil: "load" });
     await attendre(page, () => document.documentElement.dataset.demarre === "1");
     verifier((await page.$$eval("dialog[open]", (L) => L.map((d) => d.id).join(","))) === "choix-niveau", c, "données existantes : choix du niveau seul");
     await ctx.close();
-  }
+  });
 
   // Saisie hors bornes (audit 2.4) : message en ligne accessible, aucune valeur invalide enregistrée
-  {
+  bloc("saisie hors bornes", async () => {
     const c = "saisie hors bornes";
     const { ctx, page } = await nouvellePage(browser, "avance", c); // avancé : le simulateur de nue-propriété est affiché
     await page.goto(`${BASE}/#mon-profil`, { waitUntil: "load" });
@@ -1871,16 +1932,116 @@ try {
     verifier(await page.getAttribute('[data-chemin="hypotheses.simulations"]', "max") === "2000", c, "Réglages : pas plus de scénarios que le calcul n'en tire");
     verifier(horsBornes.length === 0, c, `Réglages : valeurs par défaut hors bornes : ${horsBornes.join(", ")}`);
     await ctx.close();
-  }
+  });
+
+  // Site publié sans serveur (Cloudflare Pages, GitHub Pages) : la synchronisation n'est pas proposée, et ne se dit jamais active
+  bloc("synchro sans serveur", async () => {
+    const c = "synchro sans serveur";
+    const ouvrir = async (stockage, hash = "") => {
+      // Sans service worker : dès qu'il est aux commandes, WebKit n'appelle plus page.route et le vrai serveur répond à la place
+      const { ctx, page } = await nouvellePage(browser, "debutant", c, undefined, stockage, { serviceWorkers: "block" });
+      const perdue = { status: 404, contentType: "text/html; charset=utf-8", body: "<!doctype html><title>Page introuvable</title>" };
+      await page.route("**/api/statut", (r) => r.fulfill(perdue));
+      await page.route("**/api/sync/**", (r) => r.fulfill(r.request().method() === "GET" ? perdue : { status: 405, body: "" }));
+      await page.goto(`${BASE}/${hash || "#mon-profil"}`, { waitUntil: "load" });
+      await attendre(page, () => document.documentElement.dataset.demarre === "1");
+      return { ctx, page };
+    };
+    const A = await ouvrir({});
+    await pause(800);
+    verifier(!(await A.page.isVisible("#bloc-synchro")), c, "le bloc « Synchroniser mes appareils » n'apparaît pas");
+    await A.ctx.close();
+    const B = await ouvrir({}, "#sync=ABCD-EFGH-JKMN-PQRS-TVWX-YZ23-45"); // lien reçu d'une installation avec serveur
+    const texte = () => B.page.innerText("#bloc-synchro");
+    if (await B.page.isVisible("#btn-sync-rejoindre")) await B.page.click("#btn-sync-rejoindre");
+    await attendre(B.page, () => /pas disponible/.test(document.querySelector("#msg-synchro")?.textContent || ""), null, { timeout: 4000 });
+    const t = await texte();
+    verifier(/pas disponible sur ce site/.test(t) && !/http_|KV|active sur cet appareil/.test(t), c, `un lien de synchronisation donne un message clair (« ${t.replace(/\s+/g, " ").slice(-160)} »)`);
+    verifier(await B.page.evaluate(() => JSON.parse(localStorage.getItem("sync-config"))) === null, c, "aucun réglage de synchronisation n'est gardé");
+    await B.ctx.close();
+  });
+
+  // Deux onglets du même navigateur : chacun garde son profil, et une saisie faite dans l'un n'efface jamais celle de l'autre
+  bloc("deux onglets", async () => {
+    const c = "deux onglets", mois = new Date().toISOString().slice(0, 7);
+    const fiche = (nom, age, salaire) => ({ nom, majLe: "2026-12-01T10:00:00.000Z", profil: { age, ageSaisiLe: mois, salaireNetMensuel: salaire, epargneMensuelle: 300, depensesMensuelles: salaire - 300, placements: { livretA: 1000 } } });
+    const ouvrir = async (fiches) => {
+      const { ctx, page } = await nouvellePage(browser, "avance", c, undefined, { "local-profils": fiches, "profil-courant": { col: "profils", id: "a" } });
+      const autre = await ctx.newPage(); // ouvert avant toute saisie : le jeu de données injecté n'écrase rien
+      autre.on("pageerror", (e) => verifier(false, c, `erreur dans le second onglet : ${e.message}`));
+      for (const p of [page, autre]) { await p.goto(`${BASE}/#mon-profil`, { waitUntil: "load" }); await attendre(p, () => document.documentElement.dataset.demarre === "1"); }
+      return { ctx, page, autre };
+    };
+    const fiches = (p) => p.evaluate(() => JSON.parse(localStorage.getItem("local-profils")));
+    const enregistre = (p, id, champ, valeur) => attendre(p, ([i, k, v]) => JSON.parse(localStorage.getItem("local-profils"))[i]?.profil[k] === v, [id, champ, valeur], { timeout: 6000 });
+
+    { // un profil différent dans chaque onglet
+      const { ctx, page, autre } = await ouvrir({ a: fiche("Alix", 30, 2000), b: fiche("Bo", 50, 5000) });
+      await autre.selectOption("#sel-profil", "profils:b");
+      await page.fill("#p-salaire", "2100");
+      verifier(await enregistre(page, "a", "salaireNetMensuel", 2100), c, "la saisie sur Alix est enregistrée chez Alix");
+      await autre.reload(); await attendre(autre, () => document.documentElement.dataset.demarre === "1");
+      verifier(await autre.inputValue("#sel-profil") === "profils:b" && await autre.inputValue("#p-age") === "50", c, `l'onglet de Bo, rechargé, affiche Bo (${await autre.inputValue("#p-age")} ans)`);
+      await autre.fill("#p-epargne", "350");
+      await enregistre(autre, "b", "epargneMensuelle", 350);
+      const f = await fiches(autre);
+      verifier(f.b.profil.age === 50 && f.b.profil.salaireNetMensuel === 5000 && f.b.profil.epargneMensuelle === 350, c, `Bo garde ses chiffres (${f.b.profil.age} ans, ${f.b.profil.salaireNetMensuel} €)`);
+      verifier(f.a.profil.age === 30 && f.a.profil.salaireNetMensuel === 2100, c, `Alix garde les siens (${f.a.profil.age} ans, ${f.a.profil.salaireNetMensuel} €)`);
+      await ctx.close();
+    }
+    { // le même profil dans les deux onglets
+      const { ctx, page, autre } = await ouvrir({ a: fiche("Alix", 30, 2000) });
+      await page.fill("#p-salaire", "2600");
+      await enregistre(page, "a", "salaireNetMensuel", 2600);
+      verifier(await attendre(autre, () => document.querySelector("#p-salaire").value.replace(/\D/g, "") === "2600", null, { timeout: 3000 }), c, "la saisie d'un onglet apparaît dans l'autre");
+      // deux saisies au même moment, sur des champs différents : les deux restent
+      await Promise.all([page.fill("#p-epargne", "410"), autre.fill("#p-age", "31")]);
+      await enregistre(page, "a", "epargneMensuelle", 410); await enregistre(page, "a", "age", 31); await pause(1500);
+      const p = (await fiches(page)).a.profil;
+      verifier(p.salaireNetMensuel === 2600 && p.epargneMensuelle === 410 && p.age === 31, c, `deux saisies simultanées sont gardées (${p.salaireNetMensuel} €, ${p.epargneMensuelle} €, ${p.age} ans)`);
+      // Course perdue, rejouée à coup sûr : l'autre onglet a écrit au même instant, en partant de la fiche d'avant notre saisie
+      const ecraser = (salaire, id, champ, valeur) => page.evaluate(([n, i, k, v]) => new Promise((fin) => {
+        const avant = localStorage.getItem("local-profils"), e = document.querySelector("#p-salaire");
+        e.value = n; e.dispatchEvent(new Event("input", { bubbles: true }));
+        const guet = setInterval(() => {
+          if (localStorage.getItem("local-profils") === avant) return;
+          clearInterval(guet);
+          const l = JSON.parse(avant); l[i] = { ...(l[i] ?? { nom: "Bo" }), profil: { ...l.a.profil, [k]: v }, majLe: new Date().toISOString() };
+          localStorage.setItem("local-profils", JSON.stringify(l)); dispatchEvent(new StorageEvent("storage", { key: "local-profils" })); fin();
+        }, 5);
+      }), [salaire, id, champ, valeur]);
+      await ecraser("2700", "a", "age", 32); await enregistre(page, "a", "salaireNetMensuel", 2700); await pause(300);
+      let q = (await fiches(page)).a.profil;
+      verifier(q.salaireNetMensuel === 2700 && q.age === 32, c, `écriture au même instant ailleurs : les deux saisies restent (${q.salaireNetMensuel} €, ${q.age} ans)`);
+      await ecraser("2800", "b", "age", 50); await enregistre(page, "a", "salaireNetMensuel", 2800); await pause(300);
+      const deux = await fiches(page);
+      verifier(deux.a.profil.salaireNetMensuel === 2800 && deux.b?.profil.age === 50, c, `autre profil enregistré au même instant : rien n'est perdu (${deux.a.profil.salaireNetMensuel} €, ${deux.b?.profil.age} ans)`);
+      await ecraser("2900", "a", "salaireNetMensuel", 3000); await pause(4000);
+      q = (await fiches(page)).a.profil;
+      verifier(q.salaireNetMensuel === 3000, c, `même champ changé au même instant : la version enregistrée reste, sans va-et-vient (${q.salaireNetMensuel} €)`);
+      // un relevé noté dans un onglet survit à une saisie dans l'autre
+      await page.evaluate(() => { const l = JSON.parse(localStorage.getItem("local-profils")); l.a.suivi = { reference: null, releves: [{ date: "2026-11", placements: { livretA: 900 }, total: 900 }] }; localStorage.setItem("local-profils", JSON.stringify(l)); });
+      await autre.fill("#p-epargne", "420");
+      await enregistre(autre, "a", "epargneMensuelle", 420);
+      verifier((await fiches(autre)).a.suivi?.releves?.length === 1, c, "un relevé noté dans un onglet reste après une saisie dans l'autre");
+      // profil supprimé dans un onglet : l'autre ne le fait pas revenir
+      page.on("dialog", (d) => d.accept());
+      await page.click("#act-supprimer"); await page.click("#suppr-oui");
+      verifier(await attendre(autre, () => document.querySelector("#sel-profil").value === "exemple:exemple", null, { timeout: 3000 }), c, "profil supprimé ailleurs : l'onglet revient à l'exemple");
+      await autre.fill("#p-epargne", "430"); await pause(1800);
+      verifier(!(await fiches(autre))?.a, c, "un profil supprimé ne revient pas");
+      await ctx.close();
+    }
+  });
 
   // Deux appareils : « Mon plan » suit, et un profil modifié des deux côtés garde ses deux versions
-  {
+  bloc("synchro : deux appareils", async () => {
     const c = "synchro : deux appareils";
     const ouvrir = async (niveau, donnees) => {
       const { ctx, page } = await nouvellePage(browser, niveau, c, null, donnees);
       await page.goto(`${BASE}/#mon-profil`, { waitUntil: "load" });
       await page.waitForSelector("#bloc-synchro button", { state: "visible" });
-      const synchroniser = async () => { await page.click("#lien-profil"); await page.click("#btn-sync-maintenant"); await attendre(page, () => /Synchronisé|impossible|Trop|Limite|Serveur/.test(document.querySelector("#msg-synchro")?.textContent || "")); };
+      const synchroniser = async () => { await page.click("#lien-profil"); await page.evaluate(() => { document.querySelector("#msg-synchro").textContent = ""; }); await page.click("#btn-sync-maintenant"); await attendre(page, () => /Synchronisé|impossible|Trop|Limite|Serveur/.test(document.querySelector("#msg-synchro")?.textContent || "")); };
       const changerAge = async (age) => { await page.fill('[data-p="age"]', String(age)); await page.dispatchEvent('[data-p="age"]', "change"); await pause(1600); };
       return { ctx, page, synchroniser, changerAge };
     };
@@ -1899,7 +2060,7 @@ try {
     await B.page.click("#btn-sync-rejoindre");
     const rendement = () => B.page.evaluate(async () => (await import(new URL("ui/commun.js", document.baseURI).href)).etat.brouillon.hypotheses.rendements.bourse);
     await B.page.waitForSelector("#btn-sync-maintenant");
-    await pause(500);
+    for (const fin = Date.now() + 15000; Date.now() < fin && (await rendement()) !== 4.2;) await pause(100); // le plan arrive après la première synchro
     verifier((await rendement()) === 4.2, c, `le plan de l'autre appareil est repris et appliqué (${await rendement()})`);
     await B.page.selectOption("#sel-profil", "profils:e2e");
     await A.changerAge(41);
@@ -1923,11 +2084,58 @@ try {
     await A.page.evaluate(async (k) => { const m = await import(new URL("sync.js", document.baseURI).href); await m.effacerDistant(k); }, code);
     await A.ctx.close();
     await B.ctx.close();
-  }
+  });
+
+  // Transmission ouverte directement ou pendant qu'un autre profil arrive : toujours les chiffres du profil affiché, réversion comprise
+  bloc("transmission : profil chargé ensuite, réversion", async () => {
+    const c = "transmission : réversion";
+    const couple = (salaire, union) => ({ age: 45, ageSaisiLe: new Date().toISOString().slice(0, 7), salaireNetMensuel: salaire, statutPro: "stable", foyer: { actif: true, statut: "marie" }, conjoint: { prenom: "Sam", age: 44, salaireNetMensuel: 1700 }, ...(union ? { succession: { union } } : {}) });
+    const retraites = { ...couple(2100), age: 68, statutPro: "retraite", conjoint: { prenom: "Marie-Christine", age: 67, salaireNetMensuel: 1000 } };
+    const { ctx, page } = await nouvellePage(browser, "intermediaire", c, { width: 375, height: 812 }, { "local-profils": { m: { nom: "Mariés", profil: couple(3800), majLe: "2026-11-01T00:00:00Z" }, s: { nom: "Pacsés", profil: couple(3800, "pacs"), majLe: "2026-11-01T00:00:00Z" }, r: { nom: "Retraités", profil: retraites, majLe: "2026-11-01T00:00:00Z" } }, "profil-courant": { col: "profils", id: "m" } });
+    const texte = async () => (await page.innerText("#tm-reversion")).replace(/[\u202f\u00a0]/g, " ");
+    await page.goto(`${BASE}/#transmission`, { waitUntil: "load" });
+    await attendre(page, () => document.documentElement.dataset.demarre === "1");
+    await attendre(page, () => /Marié/.test(document.querySelector("#tm-rappel").innerText), null, { timeout: 5000 });
+    verifier(/Marié/.test(await page.innerText("#tm-rappel")), c, "ouverture directe : la situation du profil enregistré");
+    const t = await texte();
+    verifier(/Si tu décèdes/.test(t) && /Si Sam décède/.test(t) && /ta retraite/.test(t) && /sa retraite/.test(t), c, `les deux cas sont chiffrés (« ${t.slice(0, 160)} »)`);
+    const mesurer = () => page.evaluate(() => { const d = document.documentElement; return { page: d.scrollWidth, place: d.clientWidth, fenetre: innerWidth, qui: [...document.querySelectorAll("body *")].filter((e) => e.checkVisibility() && !e.closest(".table-wrap > *") && e.getBoundingClientRect().right > d.clientWidth + 0.5).slice(0, 5).map((e) => `${e.tagName}#${e.id}.${e.className?.baseVal ?? e.className}`) }; });
+    const large = async (quoi) => { const l = await mesurer(); verifier(l.page <= l.place, c, `${quoi} : rien ne dépasse sur téléphone (${l.page <= l.place ? "" : `${JSON.stringify(l)}, responsable : ${await coupableLargeur(page)}`})`); };
+    await large("profil d'un couple");
+    // Safari sous Linux compte dans la largeur de la page le texte du choix affiché, même coupé par la liste
+    await page.evaluate(() => { const o = new Option("Un choix très long, ".repeat(6), "essai"); document.querySelector("#tm-regime").add(o); o.selected = true; });
+    await large("choix de 120 caractères dans une liste");
+    await page.evaluate(() => document.querySelector('#tm-regime option[value="essai"]').remove());
+    // Choix affiché lisible en entier : 24 px pour la flèche de la liste
+    const listes = await page.evaluate(() => [...document.querySelectorAll("#vue-transmission select")].filter((e) => e.checkVisibility()).map((e) => { const s = getComputedStyle(e), x = document.createElement("canvas").getContext("2d"); x.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`; const t = e.selectedOptions[0]?.text ?? ""; return { t, manque: Math.ceil(x.measureText(t).width - (e.clientWidth - parseFloat(s.paddingLeft) - 24)) }; }).filter((x) => x.manque > 0));
+    verifier(listes.length === 0, c, `choix des listes lisibles en entier (${listes.map((x) => `« ${x.t} » : ${x.manque} px de trop`).join(" ; ")})`);
+    const coupe = () => page.evaluate(() => [...document.querySelectorAll("#tm-reversion .table-wrap")].map((x) => x.scrollWidth - x.clientWidth).filter((x) => x > 0));
+    verifier((await coupe()).length === 0, c, `aucune colonne coupée en 375 px (${await coupe()} px de trop)`);
+    await controlerAxe(page, c);
+    await page.evaluate(async () => { const m = await import(new URL("ui/proches.js", document.baseURI).href); m.choisirProfil({ col: "profils", id: "r" }); });
+    await attendre(page, () => /Marie-Christine/.test(document.querySelector("#tm-reversion").innerText), null, { timeout: 5000 });
+    verifier(/ € à /.test(await texte()) && (await coupe()).length === 0, c, `retraités : une fourchette, sans colonne coupée (${await coupe()} px de trop, « ${(await texte()).slice(0, 200)} »)`);
+    await page.evaluate(async () => { const m = await import(new URL("ui/proches.js", document.baseURI).href); m.choisirProfil({ col: "profils", id: "s" }); });
+    await attendre(page, () => /Avec un PACS/.test(document.querySelector("#tm-reversion").innerText), null, { timeout: 5000 });
+    verifier(/réservée aux couples mariés/.test(await texte()), c, `autre profil choisi : la page suit (« ${(await texte()).slice(0, 120)} »)`);
+    await ctx.close();
+  });
+
+  // « Dans ton plan, pour ce profil » : seulement si la fiche parle d'un compte ou a quelque chose à dire du profil
+  bloc("fiches : bloc du plan", async () => {
+    const c = "fiches : bloc du plan";
+    const { ctx, page } = await nouvellePage(browser, "debutant", c, { width: 375, height: 812 });
+    const lire = async (id) => { await page.goto(`${BASE}/#fiche-${id}`, { waitUntil: "load" }); await attendre(page, () => document.documentElement.dataset.demarre === "1"); await attendre(page, (x) => location.hash === `#fiche-${x}` && !!document.querySelector("#contenu-fiches article"), id); return (await page.textContent("#contenu-fiches article")).replace(/[\u202f\u00a0]/g, " "); }; // textContent : les parties repliées comptent aussi
+    for (const id of ["retraite-publique", "optimisation-fiscale", "independants"]) verifier(!/Ce placement n'apparaît pas/.test(await lire(id)), c, `${id} : ce n'est pas un placement`);
+    verifier(/Dans ton plan, pour ce profil/.test(await lire("scpi")), c, "un compte garde son bloc");
+    verifier(/Montant que j'indique »/.test(await lire("retraite-publique")) && /Ne pas la compter »/.test(await lire("retraite-publique")), c, "la fiche cite les deux réglages");
+    verifier(!/(Montant que j'indique|Ne pas la compter) »(?! \(niveau Intermédiaire\))/.test(await lire("retraite-publique")), c, "réglage absent au niveau Débutant : la fiche dit où il se trouve");
+    await ctx.close();
+  });
 
   // Synchro avec PIN (audit 4.7) : le PIN n'est jamais écrit dans localStorage ; la clé dérivée, non exportable et gardée
   // dans IndexedDB, suffit après un rechargement ; un ancien réglage { code, pin } perd son PIN à la première synchro réussie
-  {
+  bloc("synchro : PIN", async () => {
     const c = "synchro : PIN jamais stocké";
     const msgSync = () => document.querySelector("#msg-synchro")?.textContent || "";
     const finie = () => /Synchronisé|impossible|incorrect|PIN|Trop|Limite|Serveur/.test(document.querySelector("#msg-synchro")?.textContent || "");
@@ -1977,10 +2185,10 @@ try {
       await attendre(p2, () => /effacées/.test(document.querySelector("#msg-synchro")?.textContent || ""), undefined, { timeout: 5000 });
       await ctx2.close();
     }
-  }
+  });
 
   // Synchronisation : deux appareils, un relevé noté sur chacun, puis un profil supprimé sur l'un
-  {
+  bloc("synchro à deux appareils", async () => {
     const c = "synchro à deux appareils", { genererCode } = await import(new URL("./sync.js", import.meta.url));
     const code = genererCode(), profil = { age: 40, salaireNetMensuel: 2500, placements: { livretA: 9000 } };
     const releve = (d, t) => ({ date: d, placements: { livretA: t }, total: t });
@@ -2006,10 +2214,10 @@ try {
     await B.page.click("#btn-sync-effacer"); // nettoyage : rien ne reste dans .sync_local/
     await attendre(B.page, () => /effacées/.test(document.querySelector("#msg-synchro")?.textContent || ""), undefined, { timeout: 5000 });
     await A.ctx.close(); await B.ctx.close();
-  }
+  });
 
   // Écran de secours : app.js remplacé par un module qui lève une exception au chargement
-  {
+  bloc("écran de secours", async () => {
     const c = "écran de secours";
     const ctx = await browser.newContext({ acceptDownloads: true });
     await ctx.addInitScript(() => {
@@ -2033,9 +2241,9 @@ try {
       }
     }
     await ctx.close();
-  }
+  });
   // Corrections de la revue : vente de l'année, parent isolé, départ jusqu'à 70 ans, retraite du couple, relevés et scénarios annulables
-  {
+  bloc("revue", async () => {
     const c = "revue (Avancé, 375 px)", mois = new Date().toISOString().slice(0, 7);
     const profil = { age: 45, statutPro: "stable", salaireNetMensuel: 3500, depensesMensuelles: 2300, epargneMensuelle: 600, enfants: 2, retraite: { revenu: 2500 },
       placements: { livretA: 15000, pea: 20000, plateformeCrypto: 40000 }, pea: { ouvert: true, annee: 2015 } };
@@ -2123,7 +2331,9 @@ try {
     await page.waitForTimeout(500);
     verifier((await enregistre()).suivi.releves.map((r) => r.date).join() === `2026-01,${mois}`, c, "« Annuler » remet le relevé");
     await ctx.close();
-  }
+  });
+
+  await lancerBlocs();
 } finally {
   await browser.close();
 }
@@ -2135,7 +2345,7 @@ const [axeGraves, axeMineures] = [[...violationsAxe.values()].filter((v) => grav
 for (const v of axeGraves) echecs.push(`[axe] ${resume(v)}`);
 if (axeMineures.length) console.log(`\nAccessibilité, avertissements (${axeMineures.length}, non bloquants) :\n${axeMineures.map((v) => `- ${resume(v)}`).join("\n")}`);
 
-console.log(`\nTest de fumée : ${verifications} vérifications, ${echecs.length} échec(s).`);
+console.log(`\nTest de fumée${process.env.E2E_PARTIE ? `, part ${process.env.E2E_PARTIE}` : ""} : ${verifications} vérifications, ${echecs.length} échec(s).`);
 if (echecs.length) {
   const uniques = [...new Set(echecs)];
   console.log(uniques.map((e) => `- ${e}`).join("\n"));

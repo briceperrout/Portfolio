@@ -17,7 +17,7 @@ import { detecterAlertes } from "./alertes.js";
 import { creditsMensuelsDe } from "./credits.js";
 import { NIVEAUX, INFOS_NIVEAUX, visible, reglagesAvancesActifs, niveauLePlusBas, nomVue, nomCourt, libelleOnglet, suiteVue, texteAuNiveau, niveauAProposer, regrouperFacultatifs, AVERTISSEMENT_FACULTATIF } from "./niveaux.js";
 
-import { $, estAffiche, confirmer, suivreSauvegarde, ouvrirPli, poserCle, suivrePlis, methode, garderFocus, surveillerTableaux, collerPonctuation, clone, lire, ecrire, fusion, memo, cleProfilCourant, horsSauvegarde, keur, etat, echapper, DEPART_DEFAUT, PTZ_DEFAUT, SUCCESSION_DEFAUT, PROFIL_EXEMPLE, PROFIL_VIDE, proches, cle, docCourant, icone, changerIcone, GEOM, majGeometrie, graduation, repereAge, ORDRE, COULEUR, COULEUR_FAMILLE, TYPES_EV, validerProfil, validerPlan, decrireCorrections, mettreDeCoteIllisibles, copiesIllisibles, BORNES_PROFIL } from "./ui/commun.js";
+import { $, estAffiche, confirmer, suivreSauvegarde, ouvrirPli, poserCle, suivrePlis, methode, garderFocus, surveillerTableaux, collerPonctuation, clone, lire, ecrire, fusion, memo, brouillonDe, cleProfilCourant, horsSauvegarde, keur, etat, echapper, DEPART_DEFAUT, PTZ_DEFAUT, SUCCESSION_DEFAUT, PROFIL_EXEMPLE, PROFIL_VIDE, proches, cle, docCourant, icone, changerIcone, GEOM, majGeometrie, graduation, repereAge, ORDRE, COULEUR, COULEUR_FAMILLE, TYPES_EV, validerProfil, validerPlan, decrireCorrections, mettreDeCoteIllisibles, copiesIllisibles, BORNES_PROFIL } from "./ui/commun.js";
 import { monterSaisie, lireSaisieNumerique } from "./ui/saisie.js";
 import { monterDonnees, exporterDonnees, rendreEtatSauvegarde } from "./ui/donnees.js";
 import { donneesBrutes } from "./ui/secours.js";
@@ -68,7 +68,8 @@ export function entrerProfil(brut, { base = PROFIL_VIDE, version } = {}) {
 export function signalerCorrections(corrections) {
   const b = $("#bandeau-corrections");
   if (!b) return;
-  const lignes = decrireCorrections(corrections);
+  const libelleDe = (chemin) => document.querySelector(`[data-p="${CSS.escape(chemin)}"]`)?.closest(".champ")?.querySelector("label")?.textContent.replace(/(?<!\s)\?\s*$/, "") ?? "";
+  const lignes = decrireCorrections(corrections, libelleDe);
   b.hidden = lignes.length === 0;
   if (!lignes.length) { b.replaceChildren(); return; }
   const n = lignes.length, s = n > 1 ? "s" : "";
@@ -122,7 +123,7 @@ function lireProfilPartage(hash = location.hash) {
 const PARTAGE_INITIAL = lireProfilPartage();
 // Brouillon repris seulement s'il appartient au profil sélectionné (anciens brouillons sans étiquette : repris comme avant)
 const PROFIL_INITIAL = PARTAGE_INITIAL ?? entrerProfil(
-  (() => { const de = memo.get("profil-v2-de"); return de == null || de === `${COURANT_INITIAL.col}:${COURANT_INITIAL.id}` ? memo.get("profil-v2") : null; })(),
+  brouillonDe(COURANT_INITIAL),
   { base: COURANT_INITIAL.col === "exemple" ? PROFIL_EXEMPLE : PROFIL_VIDE });
 
 majGeometrie(); // largeur de la page connue avant le premier tracé
@@ -605,6 +606,7 @@ export function rendreResultats() {
   if (!$("#vue-accueil").hidden) rendreAccueil();
   planifierResultatProfil();
   if (!$("#vue-ideale").hidden) rendreEpargneIdeale();
+  if (!$("#vue-transmission").hidden) rendreTransmission(); // profil arrivé pendant que l'onglet est ouvert (synchro, autre onglet, ouverture directe)
   const etranger = sim.futur ? 0 : consoliderEtrangers(etat.profil, tauxEffectifs(etat.profil, etat.tauxDuJour).taux).totalEUR;
   $("#total-capital").textContent = eur(res.capital);
   { const n = $("#total-capital-etranger"); if (n) { n.hidden = !(etranger > 0); n.textContent = etranger > 0 ? `dont ${eur(etranger)} à l'étranger` : ""; } }
@@ -1326,8 +1328,8 @@ export function majBandeauScenario() {
   b.hidden = !(partage || sim);
   if (!b.hidden) {
     $("#bandeau-texte").textContent = partage
-      ? `Scénario partagé : tu peux le modifier et le simuler, rien n'est enregistré dans tes profils.${sim ? " Une simulation What-If est en cours." : ""}`
-      : "Simulation What-If en cours : rien n'est enregistré tant que tu ne gardes pas ces valeurs.";
+      ? `Scénario partagé : tu peux le modifier et le simuler, rien n'est enregistré dans tes profils.${sim ? " Une simulation est en cours." : ""}`
+      : "Simulation en cours : rien n'est enregistré tant que tu ne gardes pas ces valeurs.";
     $("#bandeau-annuler").hidden = !sim;
     $("#bandeau-garder").hidden = !(sim && !partage);
     $("#bandeau-retour").hidden = !partage;
@@ -1358,8 +1360,7 @@ function ouvrirLienPartage() {
 export function retourMonProfil() {
   if (!etat.partage && !etat.simulation) return;
   const avait = !!etat.simulation, c = proches.courant, d = docCourant();
-  const de = memo.get("profil-v2-de");
-  const brouillon = de == null || de === `${c.col}:${c.id}` ? memo.get("profil-v2") : null;
+  const brouillon = brouillonDe(c);
   etat.partage = null; etat.simulation = null;
   retirerParamPartage();
   const base = c.col === "exemple" ? PROFIL_EXEMPLE : PROFIL_VIDE;
