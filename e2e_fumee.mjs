@@ -37,8 +37,8 @@ function verifier(cond, contexte, message) {
 }
 
 // `stockage` : clés localStorage injectées avant le chargement (valeurs sérialisées en JSON, comme memo.set)
-async function nouvellePage(browser, niveau, contexte, viewport, stockage = {}) {
-  const ctx = await browser.newContext(viewport ? { viewport, ...(WEBKIT && viewport.width < 700 ? { isMobile: true, hasTouch: true } : {}) } : {});
+async function nouvellePage(browser, niveau, contexte, viewport, stockage = {}, options = {}) {
+  const ctx = await browser.newContext({ ...(viewport ? { viewport, ...(WEBKIT && viewport.width < 700 ? { isMobile: true, hasTouch: true } : {}) } : {}), ...options });
   await ctx.addInitScript(([n, s]) => {
     try {
       localStorage.setItem("niveau", JSON.stringify(n));
@@ -1925,7 +1925,8 @@ try {
   bloc("synchro sans serveur", async () => {
     const c = "synchro sans serveur";
     const ouvrir = async (stockage, hash = "") => {
-      const { ctx, page } = await nouvellePage(browser, "debutant", c, undefined, stockage);
+      // Sans service worker : dès qu'il est aux commandes, WebKit n'appelle plus page.route et le vrai serveur répond à la place
+      const { ctx, page } = await nouvellePage(browser, "debutant", c, undefined, stockage, { serviceWorkers: "block" });
       const perdue = { status: 404, contentType: "text/html; charset=utf-8", body: "<!doctype html><title>Page introuvable</title>" };
       await page.route("**/api/statut", (r) => r.fulfill(perdue));
       await page.route("**/api/sync/**", (r) => r.fulfill(r.request().method() === "GET" ? perdue : { status: 405, body: "" }));
@@ -2085,9 +2086,12 @@ try {
     verifier(/Marié/.test(await page.innerText("#tm-rappel")), c, "ouverture directe : la situation du profil enregistré");
     const t = await texte();
     verifier(/Si tu décèdes/.test(t) && /Si Sam décède/.test(t) && /ta retraite/.test(t) && /sa retraite/.test(t), c, `les deux cas sont chiffrés (« ${t.slice(0, 160)} »)`);
-    // Comparé à la largeur disponible : elle ne vaut pas toujours 375 (Safari sous Linux)
-    const l = await page.evaluate(() => { const d = document.documentElement; return { page: d.scrollWidth, place: d.clientWidth, fenetre: innerWidth, qui: [...document.querySelectorAll("body *")].filter((e) => e.checkVisibility() && !e.closest(".table-wrap > *") && e.getBoundingClientRect().right > d.clientWidth + 0.5).slice(0, 5).map((e) => `${e.tagName}#${e.id}.${e.className?.baseVal ?? e.className}`) }; });
-    if (l.place !== 375) console.log(`  [${c}] largeur mesurée : ${JSON.stringify(l)}`);
+    const mesurer = () => page.evaluate(() => { const d = document.documentElement; return { page: d.scrollWidth, place: d.clientWidth, fenetre: innerWidth, qui: [...document.querySelectorAll("body *")].filter((e) => e.checkVisibility() && !e.closest(".table-wrap > *") && e.getBoundingClientRect().right > d.clientWidth + 0.5).slice(0, 5).map((e) => `${e.tagName}#${e.id}.${e.className?.baseVal ?? e.className}`) }; });
+    // Safari sous Linux compte un instant, au premier affichage, un tableau qui défile dans son cadre : la page a 3 s pour se poser
+    const debut = await mesurer(), t0 = Date.now();
+    await attendre(page, () => document.documentElement.scrollWidth <= document.documentElement.clientWidth, null, { timeout: 3000 });
+    const l = await mesurer();
+    if (debut.page > debut.place) console.log(`  [${c}] trop large au premier affichage (${JSON.stringify(debut)}), puis ${l.page} px après ${Date.now() - t0} ms`);
     verifier(l.page <= l.place, c, `rien ne dépasse sur téléphone (${JSON.stringify(l)})`);
     const coupe = () => page.evaluate(() => [...document.querySelectorAll("#tm-reversion .table-wrap")].map((x) => x.scrollWidth - x.clientWidth).filter((x) => x > 0));
     verifier((await coupe()).length === 0, c, `aucune colonne coupée en 375 px (${await coupe()} px de trop)`);
