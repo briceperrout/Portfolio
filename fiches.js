@@ -162,6 +162,19 @@ export const FICHES = [
         "Si tu as commencé à travailler tôt (avant 16, 18, 20 ou 21 ans, avec assez de trimestres avant ces âges) et que tu as cotisé toute la durée requise, tu peux partir avant l'âge légal : de 58 à 63 ans selon l'âge de début (règles de la réforme de 2023, à vérifier sur info-retraite.fr).",
         "D'autres départs anticipés existent pour un handicap ou une incapacité permanente.",
       ] },
+      { titre: "Travailler en touchant sa retraite : le cumul emploi-retraite", points: [
+        "Un retraité peut travailler, mais ce qu'il peut gagner sans perdre de pension dépend de la date de son départ. Ces règles concernent la retraite de base des salariés du privé.",
+        "Retraite prise avant le 1er janvier 2027 : cumul sans limite si tu as le taux plein et demandé toutes tes retraites. Sinon, retraites et salaire ne doivent pas dépasser ensemble 2 916,85 € brut par mois, ou ton dernier salaire s'il était plus élevé ; le dépassement est retiré de ta retraite de base.",
+        "Retraite prise à partir du 1er janvier 2027, entre l'âge légal et 67 ans : tu peux gagner 7 000 € par an sans perte. Au-delà, ta retraite baisse de la moitié du dépassement. Exemple : 10 000 € gagnés, 1 500 € de retraite en moins.",
+        "Toujours à partir de 2027 : avant l'âge légal, tout ce que tu gagnes est retiré de ta retraite ; à partir de 67 ans, plus aucune limite.",
+        "Quelques activités échappent à ces limites (artiste, garde d'enfants, aide à domicile…). Préviens ta caisse avant de reprendre un travail.",
+      ] },
+      { titre: "La retraite progressive : temps partiel et une partie de sa retraite", points: [
+        "À partir de 60 ans, avec au moins 150 trimestres, tu peux passer à temps partiel et prendre en même temps une retraite partielle : une partie de ta retraite de base et complémentaire.",
+        "Ton temps de travail doit être entre 40 % et 80 % d'un temps complet.",
+        "Tu continues à cotiser : ta retraite définitive est recalculée quand tu arrêtes complètement.",
+        "Demande le temps partiel à ton employeur au moins 2 mois avant, par lettre recommandée, puis fais la demande sur info-retraite.fr.",
+      ] },
       { titre: "Le minimum contributif", points: [
         "Si ta retraite de base est faible, elle peut être relevée à 756,29 € brut par mois en 2026 (903,93 € avec au moins 120 trimestres cotisés), à condition d'avoir le taux plein, et au prorata des trimestres si la carrière est incomplète.",
       ] },
@@ -226,6 +239,8 @@ export const FICHES = [
       ["Service-public – pension de réversion de l'Assurance retraite", "https://www.service-public.gouv.fr/particuliers/vosdroits/F13104"],
       ["Service-public – majoration de la retraite pour enfants", "https://www.service-public.gouv.fr/particuliers/vosdroits/F16336"],
       ["Service-public – minimum vieillesse (Aspa)", "https://www.service-public.gouv.fr/particuliers/vosdroits/F16871"],
+      ["Service-public – cumul emploi-retraite", "https://www.service-public.gouv.fr/particuliers/vosdroits/F13243"],
+      ["Service-public – retraite progressive", "https://www.service-public.gouv.fr/particuliers/vosdroits/F12842"],
       ["Agirc-Arrco – pension de réversion du conjoint", "https://www.agirc-arrco.fr/particuliers/ma-retraite/demander-ma-retraite/la-pension-de-reversion/"],
       ["Meilleurtaux – minimum contributif 2026", "https://placement.meilleurtaux.com/retraite/actualites/2025-decembre/retraite-2026-nouveaux-montants-minimum-contributif.html"],
       ["La Retraite en clair – suppression du malus Agirc-Arrco", "https://www.la-retraite-en-clair.fr/print/pdf/node/3199"],
@@ -728,10 +743,22 @@ export const FICHES = [
         "Après une mise en demeure des impôts : 20 % si tu déclares dans les 30 jours, 40 % au-delà.",
         "Des intérêts s'ajoutent : 0,20 % de l'impôt dû par mois de retard. Déclare donc dès que possible, même après la date limite.",
       ] },
+      { titre: "Erreur dans la déclaration de revenus : comment corriger", points: [
+        "Tu t'es trompé ou tu as fait un oubli ? Si tu as déclaré en ligne, corrige sur impots.gouv.fr, dans ton espace personnel. Le service est ouvert chaque année de l'été à la fin de l'automne (du 29 juillet au 30 novembre en 2026).",
+        "Service fermé ? Il n'est pas trop tard : envoie une réclamation depuis la messagerie du même espace, avec les justificatifs. Tu as jusqu'au 31 décembre de la 2e année qui suit celle de l'impôt : fin 2028 pour l'impôt de 2026.",
+        "Un revenu oublié ? Si tu corriges de toi-même, tu évites la majoration de 10 %. Il reste l'impôt dû et des intérêts de 0,20 % par mois de retard.",
+        "Mariage, divorce, décès ou changement d'adresse : la correction en ligne ne marche pas, écris par la messagerie sécurisée.",
+      ] },
       { titre: "Job d'été ou job étudiant : le salaire exonéré d'impôt", points: [
         "Le salaire d'un étudiant n'est pas imposé jusqu'à 3 fois le SMIC mensuel brut par an : 5 405 € pour les revenus de 2025. Seule la partie au-dessus se déclare.",
         "Il faut avoir moins de 25 ans au 1er janvier de l'année des revenus. La règle est la même si l'étudiant est rattaché à ses parents ou fait sa propre déclaration.",
         "Les apprentis et les gratifications de stage suivent d'autres règles.",
+      ] },
+      { titre: "Pension alimentaire pour un enfant mineur : est-elle déductible ?", points: [
+        "Oui, si ton enfant mineur vit surtout chez l'autre parent (ton ex) et que tu ne le comptes pas dans tes parts. Tu déduis la pension de tes revenus, dans les charges déductibles de ta déclaration.",
+        "Pension fixée par un juge : tu déduis ce montant, revalorisé s'il y a lieu, et en plus la cantine, l'école ou la santé si tu les paies directement. Sans jugement : la somme doit correspondre aux besoins de l'enfant et à tes moyens. Garde les justificatifs.",
+        "Garde alternée : pas de déduction, car l'enfant augmente déjà ton nombre de parts. Les frais de voyage pour aller voir l'enfant ne se déduisent pas non plus.",
+        "Le plafond de 6 855 € par an ne concerne que les enfants majeurs. Le parent qui reçoit la pension la déclare comme un revenu.",
       ] },
       { titre: "Aider un enfant majeur : la pension à déduire", points: [
         "Un enfant majeur qui fait sa propre déclaration (non rattaché à ton foyer, étudiant ou au chômage par exemple) ne donne plus de part, mais tu peux déduire de tes revenus l'aide que tu lui verses : 6 855 € par an et par enfant au maximum (revenus 2025, déclarés en 2026).",
@@ -774,7 +801,10 @@ export const FICHES = [
       ["Service-public – salaire d'un étudiant", "https://www.service-public.gouv.fr/particuliers/vosdroits/F1228"],
       ["Service-public – heures supplémentaires", "https://www.service-public.gouv.fr/particuliers/vosdroits/F2617"],
       ["Service-public – mariage, PACS, séparation : la déclaration", "https://www.service-public.gouv.fr/particuliers/vosdroits/F388"],
-      ["Service-public – pension versée à un enfant majeur", "https://www.service-public.gouv.fr/particuliers/vosdroits/F34931"],
+      ["Service-public – pension versée à un enfant mineur ou majeur", "https://www.service-public.gouv.fr/particuliers/vosdroits/F2"],
+      ["Service-public – corriger sa déclaration de revenus", "https://www.service-public.gouv.fr/particuliers/vosdroits/F33885"],
+      ["Service-public – délais pour une réclamation", "https://www.service-public.gouv.fr/particuliers/vosdroits/F110"],
+      ["Service-public – erreur dans la déclaration : les sanctions", "https://www.service-public.gouv.fr/particuliers/vosdroits/F34176"],
       ["Service-public – barème de l'impôt 2026", "https://www.service-public.gouv.fr/particuliers/actualites/A18045?lang=fr"],
       ["Que Choisir – barème revalorisé de 0,9 % en 2026", "https://www.quechoisir.org/actualite-impots-le-bareme-de-l-impot-sur-le-revenu-est-revalorise-de-0-9-en-2026-n174202/"],
       ["Service-public – le bulletin de paie", "https://www.service-public.gouv.fr/particuliers/vosdroits/F559"],
@@ -1744,6 +1774,12 @@ export const FICHES = [
         "Le délai commence le lendemain de la première présentation de la lettre recommandée qui t'envoie l'acte signé.",
         "Préviens le vendeur par lettre recommandée avec accusé de réception. Le vendeur, lui, n'a pas ce droit.",
       ] },
+      { titre: "Prêt refusé après le compromis : récupérer l'argent versé", points: [
+        "Si tu achètes à crédit, le compromis ou la promesse de vente contient une condition suspensive d'obtention du prêt : pas de prêt, pas de vente.",
+        "Prêt refusé : préviens le vendeur et le notaire dans le délai prévu, avec les refus écrits des banques. La vente est annulée et tu récupères la somme versée, sans pénalité.",
+        "Le délai pour obtenir le prêt est écrit dans l'acte : souvent 45 à 60 jours, jamais moins de 1 mois.",
+        "Demande bien le prêt décrit dans l'acte (montant, durée, taux maximal, nombre de banques) : si tu ne respectes pas ces conditions, tu risques de perdre la somme versée.",
+      ] },
       { titre: "Vendre un logement : la plus-value est-elle imposée ?", points: [
         "Résidence principale : la plus-value est totalement exonérée, et aucune durée minimale n'est prévue. Il faut y habiter réellement, et que ce soit encore ta résidence principale au moment de la vente.",
         "Première vente d'un autre logement (loué, hérité, secondaire) : exonérée si tu n'as pas été propriétaire de ta résidence principale pendant les 4 dernières années, et si l'argent sert à l'acheter ou la construire sous 2 ans. Une seule fois, à demander dans l'acte de vente.",
@@ -1773,6 +1809,7 @@ export const FICHES = [
     sources: [
       ["Service-public – plus-value immobilière", "https://www.service-public.gouv.fr/particuliers/vosdroits/F10864"],
       ["Service-public – compromis et promesse de vente", "https://www.service-public.gouv.fr/particuliers/vosdroits/F2965"],
+      ["Service-public – condition suspensive de prêt", "https://www.service-public.gouv.fr/particuliers/vosdroits/F188"],
       ["Service-public – taxe foncière", "https://www.service-public.gouv.fr/particuliers/vosdroits/F59"],
       ["Service-public – assurance emprunteur", "https://www.service-public.gouv.fr/particuliers/vosdroits/F1671"],
       ["Auguste Patrimoine – exonération exceptionnelle de 100 000 € jusqu'en décembre 2026", "https://www.auguste-patrimoine.fr/blog/donation-exoneration-exceptionnelle-100-000-euros"],
@@ -1955,6 +1992,20 @@ export const FICHES = [
         "Partenaire de PACS et concubin : rien sans testament. Un testament chez le notaire coûte une centaine d'euros.",
         "Réserve héréditaire : on ne peut pas déshériter ses enfants. Ils ont droit au moins à la moitié du patrimoine avec 1 enfant, deux tiers avec 2, trois quarts avec 3 ou plus. Le reste (la quotité disponible) se donne librement par testament.",
       ] },
+      { titre: "Rester dans le logement après le décès de son conjoint", points: [
+        "Ces droits valent pour la résidence principale du couple.",
+        "Marié, logement à vous deux ou au défunt seul : tu peux y habiter à vie. Demande-le aux autres héritiers dans l'année du décès, c'est obligatoire.",
+        "Marié, mais une partie du logement appartenait à d'autres personnes (frères, enfants…) : tu peux y rester 1 an.",
+        "PACS : 1 an, sauf si un testament dit le contraire. Concubin : aucun droit si le logement appartenait au défunt, sauf testament.",
+        "En location : l'époux garde le bail, même s'il n'était qu'au nom du défunt. Le partenaire de PACS et le concubin peuvent demander son transfert, sous conditions.",
+      ] },
+      { titre: "Testament et donation au dernier vivant : protéger son conjoint", points: [
+        "Tu peux écrire ton testament seul, sans notaire. Pour être valable, il doit être entièrement écrit à la main, daté (jour, mois, année) et signé. Rien à l'ordinateur, et un testament par personne, jamais un pour deux.",
+        "Dis à un proche où il se trouve, ou confie-le à un notaire : un testament introuvable ne sert à rien.",
+        "La donation au dernier vivant augmente la part de ton époux. Elle est réservée aux couples mariés et se fait chez un notaire.",
+        "Avec des enfants, elle permet de lui laisser l'usufruit de tout, ou un quart en pleine propriété et le reste en usufruit, ou toute la part que la loi ne réserve pas aux enfants. Très utile s'il y a des enfants d'une autre union : sans elle, l'époux n'a qu'un quart.",
+        "Sans enfant, elle permet de lui laisser toute la succession.",
+      ] },
       { titre: "Abattements : ce que chacun reçoit sans impôt", tableau: {
         entetes: ["Qui reçoit", "Succession", "Donation de ton vivant"],
         lignes: [
@@ -2058,6 +2109,9 @@ export const FICHES = [
       ["Service-public – déclarer un prêt entre particuliers", "https://www.service-public.gouv.fr/particuliers/vosdroits/F1059"],
       ["Service-public – payer les obsèques avec les comptes du défunt", "https://www.service-public.gouv.fr/particuliers/vosdroits/F17059"],
       ["Service-public – accepter ou refuser une succession", "https://www.service-public.gouv.fr/particuliers/vosdroits/F1199"],
+      ["Service-public – rester dans le logement du défunt", "https://www.service-public.gouv.fr/particuliers/vosdroits/F1725"],
+      ["Service-public – faire un testament", "https://www.service-public.gouv.fr/particuliers/vosdroits/F770"],
+      ["Service-public – donation au dernier vivant", "https://www.service-public.gouv.fr/particuliers/vosdroits/F2767"],
       ["LCP Partners – succession et donation, ce qui change avec la loi de finances 2026", "https://www.lcp-partners.fr/blog/succession-et-donation-ce-qui-change-avec-la-loi-de-finances-2026/"],
       ["Auguste Patrimoine – droits de succession 2026, barème et exemples", "https://www.auguste-patrimoine.fr/gestion-patrimoniale/droits-de-succession"],
       ["Hagnéré Patrimoine – abattements de donation 2026", "https://www.hagnere-patrimoine.fr/guides-patrimoine/donation/abattements-donation"],
@@ -2093,6 +2147,12 @@ export const FICHES = [
         "Par défaut, intérêts, dividendes et plus-values sont taxés à 31,4 % en 2026 (12,8 % d'impôt + 18,6 % de prélèvements sociaux).",
         "Avec une tranche à 0 ou 11 %, l'option pour le barème (case 2OP, pour tous tes revenus de placement de l'année) est souvent moins chère, d'autant que les dividendes n'y sont imposés qu'à 60 %.",
         "Vendre en moins-value un placement perdant sur un compte-titres permet de compenser des plus-values de la même année ou des 10 années suivantes. Une perte ne se déduit jamais de ton salaire.",
+      ] },
+      { titre: "Le plafond des niches fiscales : un maximum pour l'ensemble des réductions d'impôt", points: [
+        "Le total de tes réductions et crédits d'impôt est limité à 10 000 € par an et par foyer, que tu sois seul ou en couple. Avec des investissements outre-mer ou en SOFICA, la limite est de 18 000 €.",
+        "Comptent dans ce plafond : emploi à domicile, garde des jeunes enfants, investissement locatif, investissement dans une PME.",
+        "N'y comptent pas : les dons aux associations, les frais de scolarité, l'hébergement d'une personne dépendante et les parts de tes enfants.",
+        "Exemple : 6 000 € pour un emploi à domicile et 5 000 € pour un investissement locatif font 11 000 €. Tu n'en gardes que 10 000 €.",
       ] },
       { titre: "L'impôt sur la fortune immobilière (IFI)", points: [
         "Il est dû si ton patrimoine immobilier net dépasse 1 300 000 € au 1er janvier. Le calcul commence alors à 800 000 €.",
@@ -2136,6 +2196,7 @@ export const FICHES = [
       "Les montants sont ceux de 2026. La loi de finances 2027, votée mais pas encore promulguée au 26 décembre 2026, en modifie certains, dont le don familial d'argent.",
     ],
     sources: [
+      ["Service-public – plafond des avantages fiscaux", "https://www.service-public.gouv.fr/particuliers/vosdroits/F31179"],
       ["Service-public – IFI", "https://www.service-public.gouv.fr/particuliers/vosdroits/F138"],
       ["Service-public – IFI : biens imposables et abattement", "https://www.service-public.gouv.fr/particuliers/vosdroits/F563"],
       ["Service-public – contributions sur les hauts revenus", "https://www.service-public.gouv.fr/particuliers/vosdroits/F31130"],

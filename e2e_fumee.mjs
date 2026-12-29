@@ -30,6 +30,9 @@ const AXE_SOURCE = CHEMIN_AXE ? readFileSync(CHEMIN_AXE, "utf8") : null;
 
 const estApi = (url) => { try { return new URL(url).pathname.startsWith("/api/"); } catch { return false; } };
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+// Écran redessiné : le navigateur ne signale un défilement ou un changement de largeur qu'à l'image suivante, parfois bien
+// après une pause fixe sur la CI (Safari surtout). Sans cette attente, le signal arrive au milieu de l'action suivante du test.
+const redessine = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true)))));
 
 function verifier(cond, contexte, message) {
   verifications++;
@@ -406,10 +409,10 @@ try {
     await calcule();
     await deplier(page, "#vue-trajectoire");
     verifier((await verifierGraphes(page, "#vue-trajectoire", c)) >= 6, c, "au moins 6 graphiques vérifiés");
-    await page.setViewportSize({ width: 812, height: 375 });
+    await page.setViewportSize({ width: 812, height: 375 }); await redessine(page);
     await pause(600); await calcule();
     verifier((await verifierGraphes(page, "#vue-trajectoire", `${c}, écran tourné`)) >= 6, c, "écran tourné : les sections ouvertes le restent");
-    await page.setViewportSize({ width: 375, height: 812 });
+    await page.setViewportSize({ width: 375, height: 812 }); await redessine(page);
     for (const { id } of await onglets(page)) {
       await page.evaluate((i) => document.getElementById(i).click(), id);
       await pause(300);
@@ -643,8 +646,9 @@ try {
       const versInter = page.locator('#bloc-placements-debutant [data-aller-niveau="intermediaire"]:visible').first();
       if (await versInter.count()) { await versInter.click(); await pause(400); verifier(await page.isVisible("#placements input"), c, "« Passer en Intermédiaire » depuis les placements ouvre le détail des comptes"); }
       // Téléphone tourné ou fenêtre élargie : tout redevient ouvert
-      await page.setViewportSize({ width: 1024, height: 800 }); await pause(300);
-      verifier(await page.isVisible("#p-epargne") && await page.isVisible("#btn-export-json"), c, "écran élargi : les sections principales sont ouvertes");
+      await page.setViewportSize({ width: 1024, height: 800 }); await redessine(page);
+      const ouvertes = await Promise.all(["#p-epargne", "#btn-export-json"].map((s) => page.waitForSelector(s, { state: "visible", timeout: 5000 }).then(() => true, () => false)));
+      verifier(ouvertes.every(Boolean), c, "écran élargi : les sections principales sont ouvertes");
     }
     if (niveau === "avance") {
       // Une section ouverte le reste quand la page se recalcule, et son résumé suit la saisie
@@ -1292,7 +1296,7 @@ try {
     await attendre(page, () => document.documentElement.dataset.demarre === "1"); await pause(500);
     if (mobile) {
       for (const l of [320, 375]) {
-        await page.setViewportSize({ width: l, height: 812 }); await pause(150);
+        await page.setViewportSize({ width: l, height: 812 }); await redessine(page); await pause(150);
         const B = await page.$$eval(".barre-bas a, .barre-bas button", (L) => L.map((e) => ({ t: e.textContent.trim(), l: e.offsetWidth, h: e.offsetHeight, ok: e.scrollWidth <= e.clientWidth && e.getBoundingClientRect().right <= innerWidth && e.querySelector("span").getClientRects().length === 1 })));
         verifier(B.some((x) => x.t === "Retraite") && B.every((x) => x.ok && x.l >= 44 && x.h >= 44), c, `barre du bas à ${l} px, avec Retraite (${B.map((x) => `${x.t} ${x.l}${x.ok ? "" : " COUPÉ"}`).join(", ")})`);
       }
@@ -1304,7 +1308,10 @@ try {
     await page.evaluate(() => { location.hash = "trajectoire"; });
     const sel = 'svg.graphe:has([data-curseur="curseur-traj"])';
     await page.locator(sel).first().waitFor({ timeout: 15000 }).catch(() => {}); await pause(1200);
-    const cadrer = () => page.evaluate((s) => { const e = document.querySelector(s); document.documentElement.style.scrollBehavior = "auto"; e.scrollIntoView({ block: "center" }); const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, l: r.width, h: r.height }; }, sel);
+    const cadrer = async () => {
+      await page.evaluate((s) => { document.documentElement.style.scrollBehavior = "auto"; document.querySelector(s).scrollIntoView({ block: "center" }); }, sel); await redessine(page);
+      return page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.left, y: r.top, l: r.width, h: r.height }; }, sel);
+    };
     const bulle = () => page.evaluate(() => { const b = document.querySelector("#bulle"), r = b.getBoundingClientRect(), l = document.querySelector("#curseur-traj"); return { v: !b.hidden, t: b.textContent, age: Number(/(\d+) ans/.exec(b.textContent)?.[1]), haut: r.top, bas: r.bottom, dedans: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, trait: l?.getAttribute("visibility") === "visible" }; });
     if (mobile) {
       const g = await cadrer(), y = g.y + g.h * 0.6; await pause(200);
@@ -1333,14 +1340,15 @@ try {
         };
         const g2 = await cadrer(); await pause(200);
         const px = await glisserHaut(g2.x + g2.l / 2, g2.y + g2.h / 2), sansBulle = !(await bulle()).v;
-        const temoin = px > 100 ? "" : `, ${await (async () => { await page.evaluate(() => scrollTo(0, 0)); return glisserHaut(20, 420); })()} px hors du graphique`;
+        const temoin = px > 100 ? "" : `, ${await (async () => { await page.evaluate(() => scrollTo(0, 0)); await redessine(page); return glisserHaut(20, 420); })()} px hors du graphique`;
         verifier(px > 100 && sansBulle, c, `glisser vers le haut sur le graphique fait défiler la page (${px} px${temoin})`);
       }
       // Page tout en haut quand le graphique y est visible : aucun défilement n'aide à effacer la bulle
-      let g3 = await cadrer(); if (niveau === "debutant") g3 = await page.evaluate((s) => { scrollTo(0, 0); const r = document.querySelector(s).getBoundingClientRect(); return { x: r.left, y: r.top - r.height / 2 + 60, l: r.width, h: r.height }; }, sel);
+      let g3 = await cadrer(); if (niveau === "debutant") await page.evaluate(() => scrollTo(0, 0)), await redessine(page), g3 = await page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.left, y: r.top - r.height / 2 + 60, l: r.width, h: r.height }; }, sel);
       await pause(200); await doigt("touchStart", g3.x + g3.l / 2, g3.y + g3.h / 2); await doigt("touchEnd"); await pause(100);
-      const posee = (await bulle()).v; await page.evaluate(() => { location.hash = "retraite"; }); await pause(500);
-      verifier(posee && !(await bulle()).v, c, "changer de page efface la valeur");
+      verifier((await bulle()).v, c, "toucher le graphique, haut de page : la valeur s'affiche");
+      await page.evaluate(() => { location.hash = "retraite"; }); await pause(500);
+      verifier(!(await bulle()).v, c, "changer de page efface la valeur");
       await page.evaluate(() => { location.hash = "trajectoire"; }); await page.locator(sel).first().waitFor({ timeout: 15000 }).catch(() => {}); await pause(800);
     } else {
       const g = await cadrer(); await page.mouse.move(g.x + g.l * 0.5, g.y + g.h * 0.5); await page.mouse.move(g.x + g.l * 0.52, g.y + g.h * 0.5);
@@ -1540,7 +1548,7 @@ try {
       await page.fill("#p-epargne", "500"); await pause(200);
       verifier((await curseur.inputValue()) === "500", c, "le champ déplace le curseur");
     } else verifier(false, c, "curseur d'épargne");
-    await page.evaluate(() => scrollTo(0, 1600)); await pause(200);
+    await page.evaluate(() => scrollTo(0, 1600)); await redessine(page); await pause(200);
     const b = await bandeau.boundingBox({ timeout: 2000 }).catch(() => null);
     verifier(b && b.y >= 0 && b.y <= 12 && b.height <= 90, c, `le résultat reste visible en descendant (${b ? `${Math.round(b.y)} px, haut de ${Math.round(b.height)}` : "absent"})`);
     verifier(await page.evaluate(() => { const B = document.querySelector("#profil-resultat"), e = [...document.querySelectorAll("#profil input")].filter((x) => x.checkVisibility() && x.getBoundingClientRect().height > 0 && x.getBoundingClientRect().top + scrollY < 1500).at(-1); if (!B || !e) return false; e.focus(); e.scrollIntoView({ block: "start" }); return e.getBoundingClientRect().top >= B.getBoundingClientRect().bottom - 1; }), c, "le bandeau ne recouvre pas le champ en cours de saisie");
