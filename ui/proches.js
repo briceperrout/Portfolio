@@ -7,7 +7,7 @@ import { majCtaDecouverte } from "./decouverte.js";
 import { signalerCorrections, completerProfil, rendreResultats, rechargerPlan, majBandeauScenario, retirerParamPartage, niveauCourant } from "../app.js";
 import { remplirProfil, situationDe } from "../vues/profil.js";
 import { nomsAuNiveau } from "../niveaux.js";
-import { CLE_PLAN, CLE_SUPPRESSIONS, fusionTrois, stable } from "../sync.js";
+import { CLE_PLAN, CLE_SUPPRESSIONS, fusionTrois, rattraperEcriture, stable } from "../sync.js";
 // ---------------------------------------------------------------- profils des proches
 // profils    : un par proche
 // situations : fiches créées par d'anciennes versions, toujours lues et modifiables
@@ -71,11 +71,14 @@ export function signalerAges(changements = []) {
 }
 
 // Fiche changée ailleurs (autre onglet, autre appareil) : la saisie en cours ici n'annule que les champs qu'elle a touchés
-function reprendreFiche(distant) {
+let ecriture = null; // dernière écriture de cet onglet : { cle, base, baseLe, ecrit, le }
+function reprendreFiche(distant, majLe) {
   if (memeProfil(distant, proches.reference)) return;
-  const fusionne = profilModifie() ? fusionTrois(complet(proches.reference), complet(etat.profil), complet(distant)) : distant;
+  const reunie = ecriture?.cle === cle(proches.courant) ? rattraperEcriture(ecriture, complet(distant), majLe) : null, lue = reunie ?? distant;
+  const fusionne = profilModifie() ? fusionTrois(complet(proches.reference), complet(etat.profil), complet(lue)) : lue;
   proches.reference = distant;
   if (!memeProfil(fusionne, etat.profil)) chargerDansFormulaire(fusionne);
+  if (reunie && profilModifie()) planifierSauvegardeProfil(); // notre saisie, écrasée par l'autre onglet, est remise dans la fiche
 }
 
 function apresChangementListes() {
@@ -92,7 +95,7 @@ function apresChangementListes() {
       else if (b.changements.length) chargerDansFormulaire(b.profil);
       else { etat.profil = b.profil; memo.set("profil-v2", etat.profil); }
       proches.reference = distant;
-    } else reprendreFiche(distant);
+    } else reprendreFiche(distant, d.majLe);
     signalerAges(changements);
   }
   rendreProches();
@@ -147,12 +150,13 @@ export async function sauverProfilCourant() {
   if (proches.enCours) { proches.minuteur = setTimeout(sauverProfilCourant, 600); return; }
   relireFiches();
   const d = docCourant();
-  if (d && proches.reference && !horsSauvegarde()) reprendreFiche(profilDeFiche(d).profil); // changée pendant un scénario partagé ou une simulation
+  if (d && proches.reference && !horsSauvegarde()) reprendreFiche(profilDeFiche(d).profil, d.majLe); // changée pendant un scénario partagé ou une simulation
   if (!d || !profilModifie()) { proches.statut = ""; rendreEtatProfil(); return; }
   proches.enCours = true; proches.statut = "Enregistrement…"; rendreEtatProfil();
-  const instantane = clone(etat.profil), courant = proches.courant;
+  const instantane = clone(etat.profil), courant = proches.courant, majLe = new Date().toISOString();
+  ecriture = { cle: cle(courant), base: complet(proches.reference), baseLe: d.majLe, ecrit: complet(instantane), le: majLe };
   try {
-    await ecrireDoc(courant.col, courant.id, { nom: d.nom, profil: instantane, suivi: d.suivi ?? null, majLe: new Date().toISOString() });
+    await ecrireDoc(courant.col, courant.id, { nom: d.nom, profil: instantane, suivi: d.suivi ?? null, majLe });
     // Un autre profil a pu être ouvert pendant l'écriture : sa référence n'est pas celle-ci
     if (cle(proches.courant) === cle(courant)) { proches.reference = instantane; proches.statut = "Enregistré"; }
   } catch (err) {

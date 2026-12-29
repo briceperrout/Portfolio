@@ -1985,6 +1985,26 @@ try {
       await enregistre(page, "a", "epargneMensuelle", 410); await enregistre(page, "a", "age", 31); await pause(1500);
       const p = (await fiches(page)).a.profil;
       verifier(p.salaireNetMensuel === 2600 && p.epargneMensuelle === 410 && p.age === 31, c, `deux saisies simultanées sont gardées (${p.salaireNetMensuel} €, ${p.epargneMensuelle} €, ${p.age} ans)`);
+      // Course perdue, rejouée à coup sûr : l'autre onglet a écrit au même instant, en partant de la fiche d'avant notre saisie
+      const ecraser = (salaire, id, champ, valeur) => page.evaluate(([n, i, k, v]) => new Promise((fin) => {
+        const avant = localStorage.getItem("local-profils"), e = document.querySelector("#p-salaire");
+        e.value = n; e.dispatchEvent(new Event("input", { bubbles: true }));
+        const guet = setInterval(() => {
+          if (localStorage.getItem("local-profils") === avant) return;
+          clearInterval(guet);
+          const l = JSON.parse(avant); l[i] = { ...(l[i] ?? { nom: "Bo" }), profil: { ...l.a.profil, [k]: v }, majLe: new Date().toISOString() };
+          localStorage.setItem("local-profils", JSON.stringify(l)); dispatchEvent(new StorageEvent("storage", { key: "local-profils" })); fin();
+        }, 5);
+      }), [salaire, id, champ, valeur]);
+      await ecraser("2700", "a", "age", 32); await enregistre(page, "a", "salaireNetMensuel", 2700); await pause(300);
+      let q = (await fiches(page)).a.profil;
+      verifier(q.salaireNetMensuel === 2700 && q.age === 32, c, `écriture au même instant ailleurs : les deux saisies restent (${q.salaireNetMensuel} €, ${q.age} ans)`);
+      await ecraser("2800", "b", "age", 50); await enregistre(page, "a", "salaireNetMensuel", 2800); await pause(300);
+      const deux = await fiches(page);
+      verifier(deux.a.profil.salaireNetMensuel === 2800 && deux.b?.profil.age === 50, c, `autre profil enregistré au même instant : rien n'est perdu (${deux.a.profil.salaireNetMensuel} €, ${deux.b?.profil.age} ans)`);
+      await ecraser("2900", "a", "salaireNetMensuel", 3000); await pause(4000);
+      q = (await fiches(page)).a.profil;
+      verifier(q.salaireNetMensuel === 3000, c, `même champ changé au même instant : la version enregistrée reste, sans va-et-vient (${q.salaireNetMensuel} €)`);
       // un relevé noté dans un onglet survit à une saisie dans l'autre
       await page.evaluate(() => { const l = JSON.parse(localStorage.getItem("local-profils")); l.a.suivi = { reference: null, releves: [{ date: "2026-11", placements: { livretA: 900 }, total: 900 }] }; localStorage.setItem("local-profils", JSON.stringify(l)); });
       await autre.fill("#p-epargne", "420");
@@ -2065,7 +2085,10 @@ try {
     verifier(/Marié/.test(await page.innerText("#tm-rappel")), c, "ouverture directe : la situation du profil enregistré");
     const t = await texte();
     verifier(/Si tu décèdes/.test(t) && /Si Sam décède/.test(t) && /ta retraite/.test(t) && /sa retraite/.test(t), c, `les deux cas sont chiffrés (« ${t.slice(0, 160)} »)`);
-    verifier(await page.evaluate(() => document.documentElement.scrollWidth <= 375), c, "rien ne dépasse en 375 px");
+    // Comparé à la largeur disponible : elle ne vaut pas toujours 375 (Safari sous Linux)
+    const l = await page.evaluate(() => { const d = document.documentElement; return { page: d.scrollWidth, place: d.clientWidth, fenetre: innerWidth, qui: [...document.querySelectorAll("body *")].filter((e) => e.checkVisibility() && !e.closest(".table-wrap > *") && e.getBoundingClientRect().right > d.clientWidth + 0.5).slice(0, 5).map((e) => `${e.tagName}#${e.id}.${e.className?.baseVal ?? e.className}`) }; });
+    if (l.place !== 375) console.log(`  [${c}] largeur mesurée : ${JSON.stringify(l)}`);
+    verifier(l.page <= l.place, c, `rien ne dépasse sur téléphone (${JSON.stringify(l)})`);
     const coupe = () => page.evaluate(() => [...document.querySelectorAll("#tm-reversion .table-wrap")].map((x) => x.scrollWidth - x.clientWidth).filter((x) => x > 0));
     verifier((await coupe()).length === 0, c, `aucune colonne coupée en 375 px (${await coupe()} px de trop)`);
     await controlerAxe(page, c);

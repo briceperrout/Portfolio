@@ -9,7 +9,7 @@ import { capitalNecessaire, evaluerRetraite, projeter, contexteRetraite, paramet
 import { pensionAutomatique, planifierRetraits, estimerPension, pensionConjointNette, partsReversion, reversionCouple } from "./pension.js";
 import { entreeDepuisProfil, reserveAVTransmissible, simulerSuccession } from "./succession.js";
 import { FISCALITE, PFU, TAUX_LIVRETS, enTaux, decomposerSalaire, foyerFiscal, nombreEnfants, impotBareme, pensionsApresImpot, revenuImposablePension, salaireImposable, pensionImposable, impotFortuneImmobiliere, contributionHautsRevenus } from "./fiscal.js";
-import { CLE_SUPPRESSIONS, appliquerInstantane, daterSuivi, fusionTrois, fusionnerInstantanes, genererCode, lireDistant } from "./sync.js";
+import { CLE_SUPPRESSIONS, appliquerInstantane, daterSuivi, fusionTrois, fusionnerInstantanes, genererCode, lireDistant, rattraperEcriture } from "./sync.js";
 import { FICHES } from "./fiches.js";
 import { PROFIL_VIDE, TYPES_EV, decrireCorrections, nouveauProfil, incoherencesProfil, lireMois, lireSuivi, validerProfil, vieillirProfil, validerPlan, mettreDeCoteIllisibles } from "./ui/commun.js";
 import { analyseLocatif, assietteIFI, capitalRestantLogement, dureeCredit, plusValueImmo, projetLocatifDe, triAnnuel } from "./locatif.js";
@@ -674,6 +674,19 @@ test("deux onglets : la fusion garde ce que chacun a changé, et la saisie en co
   assert.deepEqual(fusionTrois(base, base, autre), autre);
   assert.deepEqual(fusionTrois(base, moi, base), moi);
   assert.deepEqual(fusionTrois({ a: 1, b: 2 }, { a: 1 }, { a: 1, b: 2, c: 3 }), { a: 1, c: 3 }); // retiré ici, ajouté là-bas
+});
+
+test("deux onglets enregistrent au même instant : la saisie écrasée est reprise, une vraie marche arrière est respectée", () => {
+  const T = Date.parse("2026-12-28T20:00:00.000Z"), iso = (ms) => new Date(T + ms).toISOString();
+  const e = { base: { age: 30, epargne: 300 }, baseLe: iso(-60000), ecrit: { age: 30, epargne: 410 }, le: iso(0) };
+  const lire = (lue, le, quand = 50) => rattraperEcriture(e, lue, le, T + quand);
+  assert.deepEqual(lire({ age: 31, epargne: 300 }, iso(4)), { age: 31, epargne: 410 }, "écrite 4 ms après : elle ignorait notre saisie");
+  assert.deepEqual(lire({ age: 31, epargne: 300 }, iso(-4)), { age: 31, epargne: 410 }, "écrite 4 ms avant, arrivée après");
+  assert.deepEqual(lire({ age: 30, epargne: 300 }, iso(-60000)), { age: 30, epargne: 410 }, "l'ancienne version revient avec un autre profil");
+  assert.deepEqual(lire({ age: 30, epargne: 420 }, iso(4)), { age: 30, epargne: 420 }, "même champ : la fiche enregistrée l'emporte");
+  assert.equal(lire({ age: 30, epargne: 300 }, iso(1500), 1600), null, "remise à 300 € plus tard, dans l'autre onglet : respectée");
+  assert.equal(lire({ age: 30, epargne: 300 }, iso(-60000), 6000), null, "ancienne sauvegarde importée ensuite : respectée");
+  assert.equal(rattraperEcriture(null, {}, iso(0), T), null);
 });
 test("synchro : un site sans serveur (404 en HTML) n'est pas pris pour un groupe vide, une panne passagère non plus", async () => {
   const rep = (corps, status, type) => async () => new Response(corps, { status, headers: { "Content-Type": type } });

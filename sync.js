@@ -235,6 +235,23 @@ export function fusionTrois(base, moi, autre) {
   return r;
 }
 
+/**
+ * Deux onglets ont enregistré en même temps : le dernier a écrit sans avoir vu l'autre. Rend la fiche `lue` complétée de ce que `ecrit`
+ * venait de changer depuis `base`, ou null si `lue` tient déjà compte de cette écriture (elle a pu, elle, revenir sur un champ).
+ * Même champ changé des deux côtés : la fiche enregistrée l'emporte, sinon les deux onglets se corrigeraient sans fin.
+ * @param {{ base: any, baseLe?: string, ecrit: any, le: string } | null | undefined} ecriture dernière écriture de cet onglet
+ * @param {any} lue @param {string | undefined} lueLe @param {number} [maintenant] @returns {any}
+ */
+export function rattraperEcriture(ecriture, lue, lueLe, maintenant = Date.now()) {
+  if (!ecriture || !lueLe) return null;
+  const le = Date.parse(ecriture.le);
+  if (maintenant - le > 5000) return null;
+  // Une saisie attend 1,2 s avant d'être enregistrée : écrite à moins d'une seconde de la nôtre, elle ne pouvait pas en tenir compte.
+  // Version d'avant notre écriture : un autre profil a été enregistré par-dessus.
+  if (lueLe !== ecriture.baseLe && !(Math.abs(Date.parse(lueLe) - le) < 1000)) return null;
+  return fusionTrois(ecriture.base, lue, ecriture.ecrit);
+}
+
 const date = (/** @type {unknown} */ x) => String(x ?? "");
 /** @template {{ majLe?: string }} T @param {T} x @param {T} y @returns {T} */
 const plusRecent = (x, y) => (date(y?.majLe) > date(x?.majLe) ? y : x);
