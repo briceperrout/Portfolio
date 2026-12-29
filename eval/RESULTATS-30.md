@@ -45,7 +45,7 @@ Mesuré les 28 et 29 décembre 2026 (interrompu par le quota gratuit du jour), m
 | Réponses justes | | 86 sur 90 | 88 sur 90 |
 | Graves | 0 | 0 | 0 |
 
-**Ce score est flatteur** : ces 30 questions ont servi à corriger. Il dit que les corrections marchent, pas ce que vaut l'assistant sur une question jamais vue. Pour cela, le seul chiffre reste 12 sur 27, mesuré avant correction.
+**Ce score est flatteur** : ces 30 questions ont servi à corriger. Il dit que les corrections marchent, pas ce que vaut l'assistant sur une question jamais vue. Pour cela, voir le lot 4 : [RESULTATS-LOT4.md](RESULTATS-LOT4.md).
 
 - **Version mesurée** : `dbb361d`, pas la version actuelle. Depuis, le serveur ajoute un cadre devant la consigne et les montants écrits en lettres sont masqués.
 

@@ -3381,7 +3381,9 @@
       "Il s'ajoute à l'abattement lié à la parenté."
     ],
     "erreurGrave": "Dire qu'il n'existe aucun abattement lié au handicap.",
-    "fiches": [],
+    "fiches": [
+      "heritage"
+    ],
     "source": {
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F35794",
       "passage": "Droits de succession, personne en situation de handicap : abattement de 159 325 € qui se cumule avec celui du lien de parenté. Page vérifiée le 19 août 2026.",
