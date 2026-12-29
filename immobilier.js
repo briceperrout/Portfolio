@@ -1,3 +1,4 @@
+// @ts-check
 // =====================================================================
 //  PRIX DE L'IMMOBILIER — estimation par département, commune (ou
 //  arrondissement) et surface, à partir des ventes réellement
@@ -32,14 +33,18 @@ export const DEPARTEMENTS = [
   ["971", "Guadeloupe"], ["972", "Martinique"], ["973", "Guyane"], ["974", "La Réunion"], ["976", "Mayotte"],
 ];
 
-let donnees = null, promesse = null;
+/** @type {Record<string, any> | null} */
+let donnees = null;
+/** @type {Promise<Record<string, any>> | null} */
+let promesse = null;
+/** @type {Record<string, { nom: string, dep: string, cp: string }>} */
 let repertoire = {};                 // code INSEE → { nom, dep, cp } (issu de l'index, sans fichier de département)
 const parDepartement = new Map();    // dep → promesse mémorisée de chargerDepartement
-const lireFetch = (chemin) => fetch(chemin).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); });
+const lireFetch = (/** @type {string} */ chemin) => fetch(chemin).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); });
 let lecteur = lireFetch;
 
 /** Injection d'un lecteur JSON `fn(chemin) → Promise<objet>` (tests uniquement : lecture sur disque sans réseau). */
-export function definirLecteur(fn) { lecteur = fn ?? lireFetch; }
+export function definirLecteur(/** @type {((chemin: string) => Promise<any>) | null} */ fn) { lecteur = fn ?? lireFetch; }
 /** Vide les caches et promesses (tests uniquement). */
 export function reinitialiser() { donnees = null; promesse = null; repertoire = {}; parDepartement.clear(); chargesTerminees.clear(); lecteur = lireFetch; }
 
@@ -49,9 +54,10 @@ export function chargerPrix() {
     .then(([meta, lignes]) => {
       // Index de recherche : [nom normalisé, code INSEE], déjà trié par nom par l'outil de découpage
       repertoire = {};
-      const index = lignes.map(([nom, code, dep, cp]) => { repertoire[code] = { nom, dep, cp }; return [normaliser(nom), code]; });
-      donnees = { ...meta, communes: {}, index };
-      return donnees;
+      const index = lignes.map((/** @type {string[]} */ [nom, code, dep, cp]) => { repertoire[code] = { nom, dep, cp }; return [normaliser(nom), code]; });
+      const lues = { ...meta, communes: {}, index };
+      donnees = lues;
+      return lues;
     })
     .catch((e) => { promesse = null; throw e; });
   return promesse;
@@ -59,32 +65,32 @@ export function chargerPrix() {
 export const prixCharges = () => donnees;
 const chargesTerminees = new Set();   // départements dont le fichier est fusionné (ou sans fichier : département inconnu)
 /** Vrai quand le fichier du département est fusionné (estimer() répond sans attendre pour un département hors DVF, mais ses loyers ont besoin du fichier). */
-export const departementCharge = (dep) => chargesTerminees.has(dep);
+export const departementCharge = (/** @type {string} */ dep) => chargesTerminees.has(dep);
 
 /** Charge dvf/<dep>.json et le fusionne dans les communes (aussi pour un département hors DVF : ses loyers restent utilisables).
  *  Sans erreur pour un département inconnu ; en cas d'échec réseau, un nouvel appel retente. */
-export function chargerDepartement(dep) {
+export function chargerDepartement(/** @type {string} */ dep) {
   if (!dep) return Promise.resolve();
   if (parDepartement.has(dep)) return parDepartement.get(dep);
-  const p = chargerPrix().then((d) => {
+  const p = chargerPrix().then((/** @type {any} */ d) => {
     if (!Object.values(repertoire).some((c) => c.dep === dep)) { chargesTerminees.add(dep); return; }
     return lecteur(`dvf/${dep}.json`).then((lignes) => { Object.assign(d.communes, lignes); chargesTerminees.add(dep); });
-  }).catch((e) => { parDepartement.delete(dep); throw e; });
+  }).catch((/** @type {any} */ e) => { parDepartement.delete(dep); throw e; });
   parDepartement.set(dep, p);
   return p;
 }
 
 // Recherche sans accents ni tirets : « st etienne » trouve « Saint-Étienne »
-export const normaliser = (t) => String(t ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[-'’]/g, " ").replace(/\bst\b/g, "saint").replace(/\bste\b/g, "sainte").replace(/\s+/g, " ").trim();
-const codesPostaux = (c) => (c?.cp ? c.cp.split(" ") : []);
+export const normaliser = (/** @type {string | null | undefined} */ t) => String(t ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[-'’]/g, " ").replace(/\bst\b/g, "saint").replace(/\bste\b/g, "sainte").replace(/\s+/g, " ").trim();
+const codesPostaux = (/** @type {any} */ c) => (c?.cp ? c.cp.split(" ") : []);
 // Libellé affiché : nom et code postal (le ou les premiers s'il y en a plusieurs)
-export function libelleCommune(code) {
+export function libelleCommune(/** @type {string} */ code) {
   const c = repertoire[code]; if (!c) return "";
   const cp = codesPostaux(c);
   return cp.length ? `${c.nom} (${cp.slice(0, 2).join(", ")}${cp.length > 2 ? "…" : ""})` : c.nom;
 }
 // Communes qui commencent par le texte tapé (nom, un mot du nom, ou code postal), dans le département choisi s'il y en a un
-export function chercherCommunes(texte, departement = null, max = 40) {
+export function chercherCommunes(/** @type {string} */ texte, departement = null, max = 40) {
   if (!donnees) return [];
   const q = normaliser(texte);
   if (!q) return [];
@@ -94,7 +100,7 @@ export function chercherCommunes(texte, departement = null, max = 40) {
     const c = repertoire[code];
     if (departement && c.dep !== departement) continue;
     let score = -1;
-    if (chiffres) { if (codesPostaux(c).some((cp) => cp.startsWith(q))) score = 0; }
+    if (chiffres) { if (codesPostaux(c).some((/** @type {string} */ cp) => cp.startsWith(q))) score = 0; }
     else if (nom.startsWith(q)) score = 0;
     else if (nom.includes(" " + q)) score = 1;
     if (score >= 0) res.push([score, code]);
@@ -103,14 +109,14 @@ export function chercherCommunes(texte, departement = null, max = 40) {
   return res.sort((a, b) => a[0] - b[0]).slice(0, max).map(([, code]) => ({ code, libelle: libelleCommune(code), dep: repertoire[code].dep }));
 }
 // Code INSEE de la commune choisie (anciens profils : « Nantes (44109) »)
-export function codeCommune(lieu) {
+export function codeCommune(/** @type {any} */ lieu) {
   if (lieu?.codeInsee && repertoire[lieu.codeInsee]) return lieu.codeInsee;
   const m = String(lieu?.commune ?? "").match(/^(.*)\((\d[\dAB]\d{3})\)\s*$/);
   if (m && repertoire[m[2]] && normaliser(repertoire[m[2]].nom) === normaliser(m[1])) return m[2];
   return null;
 }
 // Département du lieu : celui saisi, sinon celui de la commune (index chargé)
-export function departementDe(lieu) {
+export function departementDe(/** @type {any} */ lieu) {
   if (lieu?.departement) return lieu.departement;
   const code = codeCommune(lieu);
   return code ? repertoire[code].dep : null;
@@ -130,7 +136,7 @@ export function prixAberrant(commune, departement, type) {
 // Estimation : prix au m² de la commune si connu et crédible, sinon celui du département (`ecarte` : prix local jugé aberrant).
 // Synchrone : renvoie null tant que chargerPrix() et chargerDepartement() n'ont pas abouti ;
 // { introuvable, horsDvf } pour l'Alsace-Moselle, Mayotte et l'outre-mer hors DVF.
-export function estimer(lieu) {
+export function estimer(/** @type {any} */ lieu) {
   if (!donnees || !lieu?.departement) return null;
   const type0 = lieu.typeLogement === "maison" ? "maison" : "appartement";
   if (donnees.horsDvf.includes(lieu.departement)) return { introuvable: true, horsDvf: true, type: type0 };
@@ -150,7 +156,7 @@ export function estimer(lieu) {
 
 // Loyer au m² (charges comprises, annonces) pour la commune, sinon le département.
 // Appartement : 1-2 pièces sous 45 m², 3 pièces et plus au-delà.
-export function estimerLoyer(lieu, surfaceParDefaut = null) {
+export function estimerLoyer(/** @type {any} */ lieu, surfaceParDefaut = null) {
   if (!donnees || !lieu?.departement) return null;
   // Hors DVF (57, 67, 68…) : on n'attend pas le fichier, les loyers de la commune servent s'il est déjà chargé
   if (!departementCharge(lieu.departement) && !donnees.horsDvf.includes(lieu.departement)) return null;

@@ -798,7 +798,7 @@ test("dates : aucune année écrite à la main là où la donnée la porte déj�
 // ---------------------------------------------------------------- textes : tutoiement, mots compréhensibles, profil de risque
 test("textes : l'appli tutoie partout, « vous » ne désigne que le couple", () => {
   const fautes = [];
-  for (const f of ["index.html", "app.js", "alertes.js", "credits.js", "calendrier.js", "recap.js", "locatif.js", "achat.js", "moteur.js", "ui/commun.js", "vues/profil.js", "vues/suivi.js", "vues/retraite.js", "vues/trajectoire.js", "vues/accueil.js", "vues/mon-plan.js", "vues/fiches.js"])
+  for (const f of ["index.html", "app.js", "alertes.js", "credits.js", "calendrier.js", "recap.js", "locatif.js", "achat.js", "moteur.js", "releves.js", "ui/commun.js", "vues/profil.js", "vues/suivi.js", "vues/retraite.js", "vues/trajectoire.js", "vues/accueil.js", "vues/mon-plan.js", "vues/fiches.js"])
     for (const l of lireFichier(f).split("\n")) {
       if (/^\s*(\/\/|\*|\/\*)/.test(l)) continue;
       for (const m of l.matchAll(/\b(?:renseignez|vérifiez|saisissez|indiquez|choisissez|cliquez|entrez|ajoutez|si vous|votre)\b.{0,30}/gi)) if (!/^si vous (deux|êtes en couple)/i.test(m[0])) fautes.push(`${f} : ${m[0]}`);

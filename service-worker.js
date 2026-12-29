@@ -13,7 +13,7 @@
  * Sans elle, les appareils déjà équipés gardent l'ancienne version, et une première installation est refusée (pas de hors-ligne).
  * L'ancien cache est purgé à l'activation. Les données DVF ont leur propre empreinte : elles ne sont pas re-téléchargées à chaque déploiement de code.
  */
-const CACHE_VERSION = "plan-patrimoine-1d46fbcec0dd";
+const CACHE_VERSION = "plan-patrimoine-800e2b74c446";
 const CACHE_SHELL = CACHE_VERSION;
 const CACHE_DONNEES = "plan-patrimoine-dvf-6c843166468a";
 const PREFIXE = "plan-patrimoine-";
@@ -23,7 +23,7 @@ const SHELL = [
   "./",
   "index.html",
   "app.js", "utilitaires.js", "ui/commun.js", "ui/secours.js", "ui/calcul.js", "ui/saisie.js", "ui/donnees.js", "ui/proches.js", "ui/decouverte.js", "ui/synchro.js", "ui/import-releve.js", "calcul-worker.js", "vues/accueil.js", "vues/transmission.js", "vues/suivi.js", "vues/fiches.js", "vues/trajectoire.js", "vues/retraite.js", "vues/profil.js", "vues/mon-plan.js", "vues/projection-commune.js", "assistant.js", "anonymisation.js", "anonymisation.json", "sync.js", "niveaux.js", "discretion.js",
-  "plan.js", "devises.js", "moteur.js", "achat.js", "fiscal.js", "fiscalite/2026.js", "succession.js", "pension.js", "projection.js", "historique.js", "evolution-fiscale.js",
+  "plan.js", "devises.js", "moteur.js", "achat.js", "releves.js", "fiscal.js", "fiscalite/2026.js", "succession.js", "pension.js", "projection.js", "historique.js", "evolution-fiscale.js",
   "immobilier.js", "locatif.js", "credits.js", "alternatifs.js", "entreprises.js", "calendrier.js", "recap.js", "alertes.js",
   "fiches.js", "lexique.js",
   "manifest.json", "favicon.svg",

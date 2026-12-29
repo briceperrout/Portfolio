@@ -3,7 +3,8 @@
 // fonctions (jamais de const/let) d'app.js : import circulaire sûr car ces fonctions sont hissées.
 import { $, MESSAGE_MOIS, lireMois, lireSuivi, confirmer, montrer, ouvrirPli, suivrePlis, clone, fusion, memo, etat, echapper, keur, proches, cle, docCourant, GEOM, graduation, PROFIL_VIDE, PROFIL_EXEMPLE } from "../ui/commun.js";
 import { referenceSuivi, moisEntre, prevuA } from "../projection.js";
-import { releveDepuisImport, lireReleveColle, eur, pct, COMPTES_PRU, analyser, comparerReleve, etatReleve, calculerPRU } from "../moteur.js";
+import { eur, pct, analyser } from "../moteur.js";
+import { releveDepuisImport, lireReleveColle, COMPTES_PRU, comparerReleve, etatReleve, calculerPRU } from "../releves.js";
 import { nomVue, texteAuNiveau } from "../niveaux.js";
 import { lierTermes } from "../lexique.js";
 import { versCSV, versICS, echeancesProfil, echeancesGenerales } from "../calendrier.js";

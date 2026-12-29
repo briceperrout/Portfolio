@@ -7,8 +7,9 @@
 import { $, memo, etat } from "./commun.js";
 import {
   lireFichierTableau, importerReleveTableau, signatureFormat, nettoyerCorrespondance, avecLibelle, lireNombre,
-  COMPTES_IMPORT, TAILLE_MAX_FICHIER, eur,
-} from "../moteur.js";
+  COMPTES_IMPORT, TAILLE_MAX_FICHIER,
+} from "../releves.js";
+import { eur } from "../moteur.js";
 
 export const CLE_FORMATS = "import-formats";
 const FORMATS_MAX = 20;

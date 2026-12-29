@@ -1,3 +1,4 @@
+// @ts-check
 // =====================================================================
 //  LEXIQUE — les mots du site expliqués simplement. Chaque mot repéré
 //  dans un texte devient un lien : vers la fiche du compte quand il y en
@@ -95,9 +96,10 @@ const MOTIF = new RegExp(`(?<![\\p{L}\\p{N}-])(${[...FORMES.keys()].sort((a, b) 
 // Transforme les mots du lexique d'un texte DÉJÀ ÉCHAPPÉ en liens. Un mot
 // n'est lié qu'une fois par texte ; « exclure » évite de lier une fiche vers
 // elle-même.
+/** @param {string} html @param {{ exclure?: string }} [options] */
 export function lierTermes(html, { exclure } = {}) {
   const deja = new Set();
-  return html.replace(MOTIF, (m) => {
+  return html.replace(MOTIF, (/** @type {string} */ m) => {
     const e = FORMES.get(m);
     const cible = e?.fiche ?? "lexique";
     if (!e || deja.has(e) || cible === exclure) return m;

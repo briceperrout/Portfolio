@@ -1,3 +1,4 @@
+// @ts-check
 // =====================================================================
 //  ACHAT IMMOBILIER — résidence principale : charges du propriétaire, prêt
 //  à taux zéro, financement, règles bancaires d'endettement, âge d'achat
@@ -8,15 +9,18 @@ import { decomposerSalaire, foyerFiscal } from "./fiscal.js";
 import { projetLocatifDe, dureeCredit, capitalRestantLogement } from "./locatif.js";
 import { mensualitesConsoAn } from "./credits.js";
 import { capitalDe, comptesBloques, facteurSalaire, montantSecurite } from "./moteur.js";
+/** @typedef {Record<string, any>} Plan */
+/** Profil passé au moteur : ramené au foyer, champs calculés compris. @typedef {Record<string, any>} ProfilMoteur */
 
 // ------------------------------------------------------------- achat de la résidence principale
-function mensualiteParEuro(tauxAnnuel, assuranceAnnuelle, annees) {
+function mensualiteParEuro(/** @type {number} */ tauxAnnuel, /** @type {number} */ assuranceAnnuelle, /** @type {number} */ annees) {
   const i = tauxAnnuel / 100 / 12, n = annees * 12;
   const credit = i === 0 ? 1 / n : i / (1 - Math.pow(1 + i, -n));
   return credit + assuranceAnnuelle / 100 / 12;
 }
 
 // Charges du propriétaire occupant, en euros annuels de l'année d'achat (taxe foncière, copropriété non récupérable, entretien)
+/** @param {Plan} plan @param {{ prix: number, typeLogement?: string, surface?: number | null, loyerMarcheMensuel?: number | null, chargesCoproMensuelles?: number | null }} bien */
 export function chargesProprietaire(plan, { prix, typeLogement = "appartement", surface = null, loyerMarcheMensuel = null, chargesCoproMensuelles = null }) {
   const c = plan.achatRP.chargesProprietaire;
   const type = typeLogement === "maison" ? "maison" : "appartement";
@@ -33,13 +37,14 @@ export function chargesProprietaire(plan, { prix, typeLogement = "appartement", 
 }
 
 // Prêt à taux zéro : montant, durées et mensualité de remboursement (barèmes dans plan.achatRP.ptz)
+/** @param {Plan} plan @param {{ coutOperation: number, pretTotal: number, zone?: string | null, tranche?: any, typeOperation?: string | null, personnes?: number, travauxPctCout?: number }} operation */
 export function pretTauxZero(plan, { coutOperation, pretTotal, zone, tranche, typeOperation, personnes = 1, travauxPctCout = 0 }) {
   const P = plan.achatRP.ptz;
   const raisons = [];
   const z = String(zone ?? "").toUpperCase().replace(/\s/g, "");
   const zoneN = z === "ABIS" ? "A" : z;
   const t = Math.round(Number(tranche));
-  const quotites = P.quotites[typeOperation];
+  const quotites = P.quotites[typeOperation ?? ""];
   if (!quotites) raisons.push("Type d'opération non reconnu.");
   if (!(P.plafondOperationUnePersonne[zoneN] > 0)) raisons.push("Zone non reconnue (A, B1, B2 ou C).");
   if (!(t >= 1 && t <= P.tranches.length)) raisons.push("Tranche de revenus hors barème (1 à 4).");
@@ -60,10 +65,11 @@ export function pretTauxZero(plan, { coutOperation, pretTotal, zone, tranche, ty
 }
 
 // Lissage : la banque ajuste sa mensualité pour que le total (banque + PTZ) reste constant pendant le prêt
+/** @param {{ pretBancaire: number, tauxAnnuel: number, dureeMois: number, ptz: number, differeMois: number, remboursementMois: number, assuranceAnnuelle?: number }} pret */
 export function lisserPTZ({ pretBancaire, tauxAnnuel, dureeMois, ptz, differeMois, remboursementMois, assuranceAnnuelle = 0 }) {
   const B = Math.max(0, Number(pretBancaire) || 0), n = Math.max(0, Math.round(dureeMois));
   const i = tauxAnnuel / 100 / 12;
-  const a = (k) => (i > 0 ? (1 - Math.pow(1 + i, -k)) / i : k);
+  const a = (/** @type {number} */ k) => (i > 0 ? (1 - Math.pow(1 + i, -k)) / i : k);
   const Z = Math.max(0, Number(ptz) || 0);
   const d = Math.max(0, Math.round(differeMois)), r = Math.max(0, Math.round(remboursementMois));
   const p = r > 0 ? Z / r : 0;
@@ -73,12 +79,12 @@ export function lisserPTZ({ pretBancaire, tauxAnnuel, dureeMois, ptz, differeMoi
   let M = n > 0 ? (B + p * (a(e2) - a(d))) / a(n) : 0;
   const lissageImpossible = M - p < 0;
   if (lissageImpossible) M = classique;
-  const bancaireParMois = (m) => {
+  const bancaireParMois = (/** @type {number} */ m) => {
     if (m < 1 || m > n) return 0;
     if (lissageImpossible) return classique;
     return m > d && m <= e2 ? M - p : M;
   };
-  const ptzParMois = (m) => (m > d && m <= e ? p : 0);
+  const ptzParMois = (/** @type {number} */ m) => (m > d && m <= e ? p : 0);
   const total = Math.max(n, e);
   const soldeBanque = [B], soldePTZ = [Z];
   for (let m = 1; m <= total; m++) {
@@ -92,13 +98,16 @@ export function lisserPTZ({ pretBancaire, tauxAnnuel, dureeMois, ptz, differeMoi
     for (let m = k * 12 + 1; m <= Math.min(total, k * 12 + 12); m++) s += bancaireParMois(m) + ptzParMois(m) + (m <= n ? assMois : 0);
     mensualitesAnnuelles.push(s / 12);
   }
-  const restantDu = (k) => {
+  const restantDu = (/** @type {number} */ k) => {
     const m = Math.min(total, Math.max(0, Math.round((k + 1) * 12)));
     return (soldeBanque[m] ?? 0) + (soldePTZ[m] ?? 0);
   };
   return { mensualiteLissee: M, mensualitesAnnuelles, bancaireParMois, ptzParMois, restantDu, lissageImpossible };
 }
 
+/** @param {Plan} plan @param {number} prix @param {string} type @param {number} ageAchat @param {number} salaire net avant impôt, par mois
+ * @param {number} [autresCredits] @param {{ zone?: string | null, tranche?: any, typeOperation?: string | null, personnes?: number, travauxPctCout?: number } | null} [ptzSaisie]
+ * @returns {Record<string, any>} */
 export function financement(plan, prix, type, ageAchat, salaire, autresCredits = 0, ptzSaisie = null) {
   const a = plan.achatRP;
   const duree = Math.min(a.dureeMaxAnnees, a.ageMaxFinPret - ageAchat);
@@ -125,7 +134,7 @@ export function financement(plan, prix, type, ageAchat, salaire, autresCredits =
 // Salaire net AVANT impôt du foyer (les banques raisonnent avant impôt), à partir du net après impôt du foyer.
 // Marié ou pacsé : une seule déclaration, avec les parts des enfants. Concubins : chacun sa déclaration
 // (les enfants comptés sur la tienne), chaque salaire remonté séparément.
-export function netAvantFoyer(profil, salaireFoyer = profil.salaireNetMensuel) {
+export function netAvantFoyer(/** @type {ProfilMoteur} */ profil, salaireFoyer = profil.salaireNetMensuel) {
   const ff = foyerFiscal(profil);
   const s = Math.max(0, Number(salaireFoyer) || 0);
   const tot0 = Math.max(0, Number(profil.salaireNetMensuel) || 0);
@@ -137,7 +146,7 @@ export function netAvantFoyer(profil, salaireFoyer = profil.salaireNetMensuel) {
 // Règle bancaire (HCSF, 35 %) pour l'année y : revenus = salaire net avant impôt + 70 % des loyers perçus ;
 // charges = crédits à la consommation + crédit du logement actuel + crédit du projet locatif.
 // sansLogementActuel : le logement actuel est revendu pour l'achat (son crédit disparaît).
-export function banqueDe(plan, profil, { sansLogementActuel = false } = {}) {
+export function banqueDe(/** @type {Plan} */ plan, /** @type {ProfilMoteur} */ profil, { sansLogementActuel = false } = {}) {
   const inflB = (plan.hypotheses?.inflation ?? 0) / 100;
   const LG = profil.proprietaire ? profil.logement ?? {} : {};
   const partLg = (LG.part > 0 ? Math.min(100, LG.part) : 100) / 100;
@@ -147,7 +156,7 @@ export function banqueDe(plan, profil, { sansLogementActuel = false } = {}) {
   const max = plan.achatRP?.tauxEndettementMax ?? 35;
   // avecLocatif : compter le projet locatif une fois acheté. Par défaut, seulement si la banque l'accepte
   // à sa date (sans résidence achetée avant : dans ce cas-là, il ne pèse pas sur l'achat de la résidence).
-  const calc = (y, salaire = (profil.salaireNetMensuel ?? 0) * facteurSalaire(plan, profil, y), { avecLocatif = locatifAccepte } = {}) => {
+  const calc = (/** @type {number} */ y, salaire = (profil.salaireNetMensuel ?? 0) * facteurSalaire(plan, profil, y), { avecLocatif = locatifAccepte } = {}) => {
     const salaireAvant = netAvantFoyer(profil, salaire);
     const credits = mensualitesConsoAn(profil, y); // un crédit terminé ne compte plus
     let loyers70 = 0, mensLogement = 0, mensLocatif = 0;
@@ -167,7 +176,7 @@ export function banqueDe(plan, profil, { sansLogementActuel = false } = {}) {
 }
 
 // Le projet locatif passe-t-il la règle des banques à sa date ? (mensualiteRP : crédit de la résidence déjà acheté)
-export function locatifFinancable(plan, profil, { mensualiteRP = 0, sansLogementActuel = false } = {}) {
+export function locatifFinancable(/** @type {Plan} */ plan, /** @type {ProfilMoteur} */ profil, { mensualiteRP = 0, sansLogementActuel = false } = {}) {
   const PL = projetLocatifDe(plan, profil);
   if (!PL) return null;
   const b = banqueDe(plan, profil, { sansLogementActuel });
@@ -177,11 +186,11 @@ export function locatifFinancable(plan, profil, { mensualiteRP = 0, sansLogement
 }
 
 // Taux d'endettement aujourd'hui, à l'achat du bien locatif et à l'achat de la résidence principale
-export function endettementBancaire(plan, profil) {
+export function endettementBancaire(/** @type {Plan} */ plan, /** @type {ProfilMoteur} */ profil) {
   const max = plan.achatRP?.tauxEndettementMax ?? 35;
   const b = banqueDe(plan, profil);
   const age0 = profil.agePrincipal ?? profil.age ?? 30;
-  const taux = (B) => (B.revenus > 0 ? (100 * B.charges) / B.revenus : null);
+  const taux = (/** @type {any} */ B) => (B.revenus > 0 ? (100 * B.charges) / B.revenus : null);
   const lignes = [];
   const B0 = b(0);
   lignes.push({ cle: "aujourdhui", libelle: "Aujourd'hui", age: age0, ...B0, taux: taux(B0) });
@@ -190,7 +199,7 @@ export function endettementBancaire(plan, profil) {
   try { rp = achatResidence(plan, profil); } catch (e) { rp = null; }
   if (rp) {
     const choix = rp.imperatif && rp.horizon ? rp.horizon : rp.choisi && !rp.choisi.horsLimite ? rp.choisi : rp.ideal;
-    pRP = choix ? rp.serie.find((x) => x.annees === choix.annees) : null;
+    pRP = choix ? rp.serie.find((/** @type {any} */ x) => x.annees === choix.annees) : null;
     if (pRP && pRP.duree >= 1) {
       const B = { revenus: pRP.banqueRevenus, charges: pRP.banqueCharges + pRP.mensualite, salaireAvant: pRP.banqueSalaireAvant, loyers70: pRP.banqueLoyers70, mensRP: pRP.mensualite };
       lignes.push({ cle: "rp", libelle: `Après l'achat de ta résidence (${pRP.age} ans)`, age: pRP.age, ...B, taux: taux(B) });
@@ -198,6 +207,7 @@ export function endettementBancaire(plan, profil) {
   }
   const PL = projetLocatifDe(plan, profil);
   if (PL) {
+    /** @type {Record<string, any>} */
     const B = b(PL.annees, undefined, { avecLocatif: true });
     if (pRP && pRP.annees <= PL.annees && PL.annees - pRP.annees < pRP.duree) { B.mensRP = pRP.mensualite; B.charges += pRP.mensualite; }
     lignes.push({ cle: "locatif", libelle: `Après l'achat du bien locatif (${PL.age} ans)`, age: PL.age, ...B, taux: taux(B) });
@@ -206,6 +216,7 @@ export function endettementBancaire(plan, profil) {
   return { max, lignes };
 }
 
+/** @param {Plan} plan @param {ProfilMoteur} profil @returns {Record<string, any> | null} */
 export function achatResidence(plan, profil) {
   const pr = profil.projetRP;
   if (!pr?.actif || !(pr.prix > 0)) return null;
@@ -213,7 +224,7 @@ export function achatResidence(plan, profil) {
   const ptzSaisie = pr.ptz?.actif ? { zone: pr.ptz.zone, tranche: pr.ptz.tranche, typeOperation: pr.ptz.typeOperation, personnes: pr.ptz.personnes, travauxPctCout: pr.ptz.travauxPctCout } : null;
   const C = capitalDe(profil);
   const securite = montantSecurite(plan, { ...profil, capital: C });
-  const livrets = (a.enveloppesApport ?? []).reduce((s, id) => s + (profil.placements?.[id] ?? 0), 0);
+  const livrets = (a.enveloppesApport ?? []).reduce((/** @type {number} */ s, /** @type {string} */ id) => s + (profil.placements?.[id] ?? 0), 0);
   const surplus = Math.max(0, livrets - securite);
   const r = (h.rendements.securite ?? 0) / 100;
   const epargneApport = (profil.epargneMensuelle * (a.partEpargneVersApport ?? 100)) / 100;
@@ -230,7 +241,7 @@ export function achatResidence(plan, profil) {
   const vendre = !!LG.vendrePourAchat && (LG.usage ?? "rp") === "rp" && Number(LG.valeur) > 0;
   const valeurPart = vendre ? Number(LG.valeur) * (LG.part > 0 ? Math.min(100, LG.part) : 100) / 100 : 0;
   const resteDuEx = capitalRestantLogement(LG, plan.achatRP?.tauxCredit);
-  const venteA = (y) => (vendre ? Math.max(0, valeurPart * Math.pow(1 + (h.valorisationImmobiliere ?? 0) / 100, y) - resteDuEx(y)) : 0);
+  const venteA = (/** @type {number} */ y) => (vendre ? Math.max(0, valeurPart * Math.pow(1 + (h.valorisationImmobiliere ?? 0) / 100, y) - resteDuEx(y)) : 0);
   // Règle bancaire (HCSF, 35 %) : revenus = salaire net avant impôt + 70 % des loyers perçus ; charges = tous les crédits en cours
   const banque = banqueDe(plan, profil, { sansLogementActuel: vendre });
   const serie = [];
@@ -241,6 +252,7 @@ export function achatResidence(plan, profil) {
     const B = banque(y, salaire);
     const f = financement(plan, pr.prix, pr.type, ageEmp + y, B.revenus, B.charges, ptzSaisie);
     const vente = venteA(y);
+    /** @type {Record<string, any>} */
     const point = { annees: y, age: agePers + y, salaire, apport: apport + aide + vente, aide, vente, autresPlacements, ...f,
       banqueRevenus: B.revenus, banqueCharges: B.charges, banqueSalaireAvant: B.salaireAvant, banqueLoyers70: B.loyers70, faisable: apport + aide + vente >= f.apportRequis && f.duree >= 1 && f.pretMax + apport + aide + vente >= f.cout };
     serie.push(point);
@@ -287,7 +299,7 @@ export function achatResidence(plan, profil) {
 }
 
 // Ce qui coince (ou pas) pour un achat à un âge donné
-export function diagnosticAchat(plan, p) {
+export function diagnosticAchat(/** @type {Plan} */ plan, /** @type {ProfilMoteur} */ p) {
   const manqueApport = Math.max(0, p.apportRequis - p.apport);
   const tropTard = !(p.duree >= 1);
   // En vendant aussi les autres placements (valeur d'aujourd'hui, sans compter leur croissance)
@@ -304,7 +316,7 @@ export function diagnosticAchat(plan, p) {
  *  - sinon : âge choisi s'il est dans les limites du plan, à défaut âge idéal (null si aucun âge ne convient).
  * La part vraiment mise à l'abri dépend ensuite du nombre d'années (partApportAProteger, plan.apport).
  */
-export function objectifDepuisProjet(plan, profil, achat) {
+export function objectifDepuisProjet(/** @type {Plan} */ plan, /** @type {ProfilMoteur} */ profil, /** @type {any} */ achat) {
   if (!achat) return null;
   if (achat.imperatif) return achat.horizon ? { montant: achat.horizon.aProtegerMaintenant, horizonAnnees: achat.horizon.annees, imperatif: true } : null;
   const vise = achat.choisi && !achat.choisi.horsLimite ? achat.choisi : achat.ideal;
