@@ -37,12 +37,12 @@ function rendreReversion(p, situation) {
   const prenom = echapper(p.conjoint?.prenom?.trim() || "ton conjoint"), diz = (x) => Math.round(x / 10) * 10;
   const plage = (a, b) => (b - a < 10 ? eur(a) : `${eur(a)} à ${eur(b)}`); // dizaines d'euros : le total est la somme des montants affichés
   const cas = R.cas.map((c) => ({ ...c, retraite: diz(c.retraite), min: diz(c.min), max: diz(c.max) }));
-  const lignes = cas.map((c) => `<tr><td>Si ${c.defunt === "toi" ? "tu décèdes" : `${prenom} décède`}</td><td class="m">${eur(c.retraite)}</td><td class="m">${plage(c.min, c.max)}</td><td class="m"><b>${plage(c.retraite + c.min, c.retraite + c.max)}</b></td></tr>`).join("");
+  const lignes = cas.map((c) => `<tr><td>Si ${c.defunt === "toi" ? "tu décèdes" : `${prenom} décède`}<br><span class="small muted">${c.defunt === "toi" ? "sa" : "ta"} retraite ${eur(c.retraite)} + réversion ${plage(c.min, c.max)}</span></td><td class="m"><b>${plage(c.retraite + c.min, c.retraite + c.max)}</b></td></tr>`).join("");
   const fourchette = cas.some((c) => c.max - c.min >= 10);
   bloc.innerHTML = `<section class="panneau">
     <h2>Pension de réversion</h2>
     <p class="small" style="margin:0 0 8px">Une fois tous les deux à la retraite, voici ce que le survivant toucherait par mois, avant impôt, en euros d'aujourd'hui.</p>
-    <div class="table-wrap"><table><thead><tr><th>Décès</th><th class="m">Sa retraite</th><th class="m">Réversion</th><th class="m">Total</th></tr></thead><tbody>${lignes}</tbody></table></div>
+    <div class="table-wrap"><table><thead><tr><th>Décès</th><th class="m">Total par mois</th></tr></thead><tbody>${lignes}</tbody></table></div>
     ${cas.some((c) => c.reduite) ? `<p class="small" style="margin:8px 0 0">La réversion de la retraite de base est réduite ou supprimée quand le survivant touche plus de ${eur(REVERSION.plafondSeul)} brut par an.</p>` : ""}
     ${fourchette ? '<p class="small" style="margin:8px 0 0">Fourchette : ton profil ne dit pas quelle part de la retraite vient de la complémentaire. Elle figure sur ton relevé de pension.</p>' : ""}
     <details style="margin-top:8px"><summary class="small">Hypothèses</summary><ul class="points"><li>Couple marié, survivant de ${REVERSION.age} ans ou plus, seul et sans autre revenu que sa retraite.</li><li>${enTaux(REVERSION.base)} de la retraite de base et ${enTaux(REVERSION.complementaire)} de la complémentaire. La seconde est perdue en cas de remariage.</li><li>Salariés du privé et indépendants. Pour un fonctionnaire, les règles sont différentes.</li><li>Rien n'est automatique : il faut la demander aux caisses de retraite.</li></ul></details>

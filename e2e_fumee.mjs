@@ -1587,6 +1587,10 @@ try {
       verifier(m.petits === 0, c, `${p} : texte de 14 px au moins (${m.petits} plus petits, « ${m.petit} »)`);
       verifier(m.deborde <= 0, c, `${p} : pas de défilement horizontal`);
       if (p === "suivi" && largeur === 375) verifier(await page.evaluate(() => { const t = document.querySelector(".saisie-releve").closest(".table-wrap"); return t.scrollWidth <= t.clientWidth; }), c, "suivi : le tableau de saisie tient dans l'écran");
+      if (p === "suivi") {
+        const n = await page.evaluate(() => { const e = document.querySelector("#releve-note"), s = getComputedStyle(e), x = document.createElement("canvas").getContext("2d"); x.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`; return { texte: Math.ceil(x.measureText(e.placeholder).width), place: Math.floor(e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)) }; });
+        verifier(n.texte <= n.place, c, `suivi : l'exemple de la note se lit en entier (${n.texte} px pour ${n.place})`);
+      }
       if (p === "retraite") verifier(await page.evaluate(() => { const n = (t) => Number(t.replace(/\D/g, "")), m = /Avec ([\d\s]+)€ par mois.*?dont ([\d\s]+)€ de retraite publique/.exec(document.querySelector("#ret-reponse, #ret-verdict-bloc").innerText); return !m || n(m[2]) < n(m[1]); }), c, "retraite : la retraite publique n'est jamais une « part » plus grande que le revenu");
       verifier(!m.survole, c, `${p} : pas de « survole » (rien à survoler au doigt)`);
       if (p === "epargne-ideale" && largeur === 375) {
@@ -2052,16 +2056,22 @@ try {
   bloc("transmission : profil chargé ensuite, réversion", async () => {
     const c = "transmission : réversion";
     const couple = (salaire, union) => ({ age: 45, ageSaisiLe: new Date().toISOString().slice(0, 7), salaireNetMensuel: salaire, statutPro: "stable", foyer: { actif: true, statut: "marie" }, conjoint: { prenom: "Sam", age: 44, salaireNetMensuel: 1700 }, ...(union ? { succession: { union } } : {}) });
-    const { ctx, page } = await nouvellePage(browser, "intermediaire", c, { width: 375, height: 812 }, { "local-profils": { m: { nom: "Mariés", profil: couple(3800), majLe: "2026-11-01T00:00:00Z" }, s: { nom: "Pacsés", profil: couple(3800, "pacs"), majLe: "2026-11-01T00:00:00Z" } }, "profil-courant": { col: "profils", id: "m" } });
+    const retraites = { ...couple(2100), age: 68, statutPro: "retraite", conjoint: { prenom: "Marie-Christine", age: 67, salaireNetMensuel: 1000 } };
+    const { ctx, page } = await nouvellePage(browser, "intermediaire", c, { width: 375, height: 812 }, { "local-profils": { m: { nom: "Mariés", profil: couple(3800), majLe: "2026-11-01T00:00:00Z" }, s: { nom: "Pacsés", profil: couple(3800, "pacs"), majLe: "2026-11-01T00:00:00Z" }, r: { nom: "Retraités", profil: retraites, majLe: "2026-11-01T00:00:00Z" } }, "profil-courant": { col: "profils", id: "m" } });
     const texte = async () => (await page.innerText("#tm-reversion")).replace(/[\u202f\u00a0]/g, " ");
     await page.goto(`${BASE}/#transmission`, { waitUntil: "load" });
     await attendre(page, () => document.documentElement.dataset.demarre === "1");
     await attendre(page, () => /Marié/.test(document.querySelector("#tm-rappel").innerText), null, { timeout: 5000 });
     verifier(/Marié/.test(await page.innerText("#tm-rappel")), c, "ouverture directe : la situation du profil enregistré");
     const t = await texte();
-    verifier(/Si tu décèdes/.test(t) && /Si Sam décède/.test(t) && /total/i.test(t), c, `les deux cas sont chiffrés (« ${t.slice(0, 160)} »)`);
+    verifier(/Si tu décèdes/.test(t) && /Si Sam décède/.test(t) && /ta retraite/.test(t) && /sa retraite/.test(t), c, `les deux cas sont chiffrés (« ${t.slice(0, 160)} »)`);
     verifier(await page.evaluate(() => document.documentElement.scrollWidth <= 375), c, "rien ne dépasse en 375 px");
+    const coupe = () => page.evaluate(() => [...document.querySelectorAll("#tm-reversion .table-wrap")].map((x) => x.scrollWidth - x.clientWidth).filter((x) => x > 0));
+    verifier((await coupe()).length === 0, c, `aucune colonne coupée en 375 px (${await coupe()} px de trop)`);
     await controlerAxe(page, c);
+    await page.evaluate(async () => { const m = await import(new URL("ui/proches.js", document.baseURI).href); m.choisirProfil({ col: "profils", id: "r" }); });
+    await attendre(page, () => /Marie-Christine/.test(document.querySelector("#tm-reversion").innerText), null, { timeout: 5000 });
+    verifier(/ € à /.test(await texte()) && (await coupe()).length === 0, c, `retraités : une fourchette, sans colonne coupée (${await coupe()} px de trop, « ${(await texte()).slice(0, 200)} »)`);
     await page.evaluate(async () => { const m = await import(new URL("ui/proches.js", document.baseURI).href); m.choisirProfil({ col: "profils", id: "s" }); });
     await attendre(page, () => /Avec un PACS/.test(document.querySelector("#tm-reversion").innerText), null, { timeout: 5000 });
     verifier(/réservée aux couples mariés/.test(await texte()), c, `autre profil choisi : la page suit (« ${(await texte()).slice(0, 120)} »)`);
