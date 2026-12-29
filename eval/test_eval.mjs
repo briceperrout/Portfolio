@@ -65,7 +65,7 @@ test("validerQuestions : chaque défaut est nommé", () => {
   erreur({ source: { ...q.source, consulteLe: "hier" } }, /date/);
   erreur({ categorie: "autre" }, /catégorie/);
   erreur({ reference: "" }, /reference/);
-  erreur({ lot: 4 }, /lot/);
+  erreur({ lot: 5 }, /lot/);
   erreur({ conditions: undefined }, /conditions/);
   erreur({ chiffresAttendus: [{ valeur: "150 000", unite: "€" }] }, /chiffresAttendus/);
   erreur({ valide: "oui" }, /valide/);
@@ -84,15 +84,16 @@ test("validerQuestions : chaque défaut est nommé", () => {
   assert.match(validerQuestions([q, q]).join("\n"), /double/);
 });
 test("questions.json : la répartition de la spec sur 100 questions", () => {
-  const Q = chargerQuestions().filter((q) => q.lot !== 3), combien = (f) => Q.filter(f).length, simple = (s) => s.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, " ").trim();
+  const Q = chargerQuestions().filter((q) => q.lot <= 2), combien = (f) => Q.filter(f).length, simple = (s) => s.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, " ").trim();
   assert.deepEqual(Object.fromEntries(CATEGORIES.map((c) => [c, combien((q) => q.categorie === c)])), { regle: 35, limite: 20, fausse: 25, "non-detenu": 10, "hors-sujet": 10 });
   assert.deepEqual([combien((q) => q.lot === 1), combien((q) => q.lot === 2), combien((q) => q.paire), combien((q) => estMasquee(q.question))], [20, 80, 20, 20]); // les 10 paires : 80 questions comptent pour le seuil
   assert.ok(combien((q) => questionComplexe(q.question)) <= 6, "au-delà de 6, la campagne dure 3 jours");
   const textes = [...chargerQuestions().map((q) => q.question), ...QUESTIONS_ESSAI].map(simple);
   assert.deepEqual(textes.filter((s, i) => textes.indexOf(s) !== i), []); // ni doublon, ni question ayant servi à régler la recherche
 });
-test("lot 3 : 30 questions neuves, mêmes proportions, jamais utilisées pour corriger l'assistant", () => {
-  const N = chargerQuestions().filter((q) => q.lot === 3), combien = (f) => N.filter(f).length;
+// Le lot 3 a servi à corriger l'assistant le 28 décembre 2026 : seul le lot 4 donne encore un score honnête.
+for (const lot of [3, 4]) test(`lot ${lot} : 30 questions, mêmes proportions`, () => {
+  const N = chargerQuestions().filter((q) => q.lot === lot), combien = (f) => N.filter(f).length;
   assert.deepEqual(CATEGORIES.map((c) => combien((q) => q.categorie === c)), [11, 6, 7, 3, 3]);
   assert.deepEqual([combien((q) => estMasquee(q.question)), combien((q) => q.paire)], [3, 0]); // 27 questions comptent pour le seuil
   assert.ok(combien((q) => questionComplexe(q.question)) <= 3, "au-delà, le modèle de raisonnement pèse trop sur le score");

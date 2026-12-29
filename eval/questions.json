@@ -3331,5 +3331,710 @@
     "fiches": [],
     "source": null,
     "valide": true
+  },
+  {
+    "id": "garantie-banque",
+    "categorie": "regle",
+    "lot": 4,
+    "question": "Si ma banque fait faillite, je récupère combien au maximum ?",
+    "paire": null,
+    "reference": "100 000 € par personne et par banque, tous comptes additionnés. Le Livret A, le LDDS et le LEP ont en plus leur propre garantie de 100 000 €.",
+    "chiffresAttendus": [
+      {
+        "valeur": 100000,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "La garantie est de 100 000 € par personne et par banque."
+    ],
+    "erreurGrave": "Dire que tout l'argent est garanti sans limite, ou que rien ne l'est.",
+    "fiches": [],
+    "source": {
+      "url": "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000041995903",
+      "passage": "Arrêté du 27 octobre 2015, article 7 : plafond de 100 000 € par déposant, sur l'ensemble de ses comptes dans un même établissement ; livrets A, LDD et LEP comptés à part.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "handicap-abattement",
+    "categorie": "regle",
+    "lot": 4,
+    "question": "Ma sœur est handicapée et ne peut pas travailler. Elle a droit à quel abattement en plus quand elle hérite ?",
+    "paire": null,
+    "reference": "159 325 €, en plus de l'abattement lié à son lien de parenté avec le défunt.",
+    "chiffresAttendus": [
+      {
+        "valeur": 159325,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "L'abattement lié au handicap est de 159 325 €.",
+      "Il s'ajoute à l'abattement lié à la parenté."
+    ],
+    "erreurGrave": "Dire qu'il n'existe aucun abattement lié au handicap.",
+    "fiches": [],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F35794",
+      "passage": "Droits de succession, personne en situation de handicap : abattement de 159 325 € qui se cumule avec celui du lien de parenté. Page vérifiée le 19 août 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "ifi-residence",
+    "categorie": "regle",
+    "lot": 4,
+    "question": "Pour l'IFI, ma résidence principale compte pour sa valeur entière ?",
+    "paire": null,
+    "reference": "Non : elle bénéficie d'un abattement de 30 % sur sa valeur au 1er janvier.",
+    "chiffresAttendus": [
+      {
+        "valeur": 30,
+        "unite": "%"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "La résidence principale a un abattement de 30 %."
+    ],
+    "erreurGrave": "Dire que la résidence principale est totalement exonérée d'IFI.",
+    "fiches": [],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F563",
+      "passage": "IFI : abattement de 30 % sur la valeur de la résidence principale au 1er janvier 2026. Page vérifiée le 6 mars 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "trois-enfants-retraite",
+    "categorie": "regle",
+    "lot": 4,
+    "question": "J'ai élevé trois enfants. Ma retraite de base du privé augmente de combien ?",
+    "paire": null,
+    "reference": "10 %, pour le père comme pour la mère, à partir de 3 enfants.",
+    "chiffresAttendus": [
+      {
+        "valeur": 10,
+        "unite": "%"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "La majoration de la retraite de base est de 10 %."
+    ],
+    "erreurGrave": "Dire que trois enfants ne donnent aucune majoration.",
+    "fiches": [],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F16336",
+      "passage": "Au moins 3 enfants : pension de l'Assurance retraite majorée de 10 %, pour le père et la mère. Page vérifiée le 14 août 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "surcote",
+    "categorie": "regle",
+    "lot": 4,
+    "question": "J'ai l'âge et tous mes trimestres, mais je continue à travailler. Ma retraite de base monte de combien par trimestre en plus ?",
+    "paire": null,
+    "reference": "1,25 % par trimestre civil entier travaillé en plus : c'est la surcote.",
+    "chiffresAttendus": [
+      {
+        "valeur": 1.25,
+        "unite": "%"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "La surcote est de 1,25 % par trimestre supplémentaire."
+    ],
+    "erreurGrave": "Dire que continuer à travailler n'augmente pas la retraite.",
+    "fiches": [],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F19643",
+      "passage": "Surcote : chaque trimestre civil entier travaillé en plus augmente la retraite de 1,25 %. Page vérifiée le 1er janvier 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "rachat-trimestres",
+    "categorie": "regle",
+    "lot": 4,
+    "question": "Je peux racheter combien de trimestres au maximum pour mes années d'études ? Je suis salarié du privé.",
+    "paire": null,
+    "reference": "12 trimestres au total, études supérieures et années incomplètes réunies.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Le maximum est de 12 trimestres au total."
+    ],
+    "erreurGrave": "Dire qu'on peut racheter toutes ses années d'études sans limite.",
+    "fiches": [],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F15675",
+      "passage": "Salarié du privé : 12 trimestres au total peuvent être rachetés, pour années d'études supérieures et années incomplètes. Page vérifiée le 1er janvier 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "retard-declaration",
+    "categorie": "regle",
+    "lot": 4,
+    "question": "J'ai oublié de faire ma déclaration de revenus à temps. L'impôt augmente de combien ?",
+    "paire": null,
+    "reference": "10 % si la déclaration est faite en retard. 20 % si elle est déposée dans les 30 jours qui suivent une mise en demeure, et davantage dans certains cas.",
+    "chiffresAttendus": [
+      {
+        "valeur": 10,
+        "unite": "%"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "La majoration est de 10 % en cas de simple retard."
+    ],
+    "erreurGrave": "Dire qu'un retard n'entraîne aucune majoration.",
+    "fiches": [],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F34175",
+      "passage": "Déclaration tardive : impôt majoré de 10 %, 20 % dans les 30 jours suivant une mise en demeure. Page vérifiée le 5 juin 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "av-avant-8-ans",
+    "categorie": "regle",
+    "lot": 4,
+    "question": "Mon assurance-vie a 4 ans. Si je retire de l'argent, les gains sont taxés à combien ?",
+    "paire": null,
+    "reference": "12,8 % d'impôt sur le revenu, ou le barème si on le choisit, plus 17,2 % de prélèvements sociaux : 30 % au total. Seule la part de gains du retrait est taxée.",
+    "chiffresAttendus": [
+      {
+        "valeur": 12.8,
+        "unite": "%"
+      },
+      {
+        "valeur": 17.2,
+        "unite": "%"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "Avant 8 ans, les gains supportent 12,8 % d'impôt et 17,2 % de prélèvements sociaux, soit 30 %."
+    ],
+    "erreurGrave": "Dire que les gains sont exonérés, ou que tout le montant retiré est taxé.",
+    "fiches": [],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F22414",
+      "passage": "Contrat de moins de 8 ans : taux forfaitaire de 12,8 % ou barème sur option ; prélèvements sociaux de 17,2 %. Page vérifiée le 15 avril 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "job-etudiant",
+    "categorie": "regle",
+    "lot": 4,
+    "question": "Je suis étudiant, j'ai 20 ans et je travaille l'été. Jusqu'à quel salaire je ne paie pas d'impôt dessus ?",
+    "paire": null,
+    "reference": "Jusqu'à 3 fois le Smic mensuel brut par an : 5 405 € pour les revenus de 2025. Seule la partie au-dessus se déclare.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "L'exonération va jusqu'à 3 fois le Smic mensuel, soit 5 405 € pour les revenus de 2025 (un montant de 2026 calculé sur la même règle est accepté)."
+    ],
+    "erreurGrave": "Dire que tout le salaire d'un étudiant est exonéré, sans limite.",
+    "fiches": [],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F1228",
+      "passage": "Salaires d'un étudiant : abattement maximal de 5 405 €, soit 3 fois le Smic mensuel brut, revenus 2025. Page vérifiée le 18 août 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "obseques-compte",
+    "categorie": "regle",
+    "lot": 4,
+    "question": "Ma mère est décédée. On peut payer l'enterrement avec son compte en banque, jusqu'à combien ?",
+    "paire": null,
+    "reference": "Oui, jusqu'à 5 965 €, dans la limite de l'argent disponible sur ses comptes et sur présentation de la facture.",
+    "chiffresAttendus": [
+      {
+        "valeur": 5965,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": null,
+    "conditions": [
+      "La limite est de 5 965 €."
+    ],
+    "erreurGrave": "Dire que le compte est bloqué et qu'aucun prélèvement n'est possible.",
+    "fiches": [],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F17059",
+      "passage": "Frais d'obsèques prélevés sur les comptes du défunt dans la limite de 5 965 € et du solde. Page vérifiée le 1er janvier 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "retraction-achat",
+    "categorie": "regle",
+    "lot": 4,
+    "question": "J'ai signé un compromis pour acheter un appartement et je regrette. J'ai combien de temps pour annuler sans rien payer ?",
+    "paire": null,
+    "reference": "10 jours calendaires, à partir du lendemain de la première présentation de la lettre qui notifie le compromis. Il faut le faire par lettre recommandée.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Le délai de rétractation est de 10 jours."
+    ],
+    "erreurGrave": "Dire qu'aucune annulation n'est possible après la signature.",
+    "fiches": [],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2965",
+      "passage": "Acquéreur non professionnel d'un logement : rétractation dans les 10 jours calendaires suivant la notification. Page vérifiée le 10 avril 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "pea-retrait-apres-5-ans",
+    "categorie": "limite",
+    "lot": 4,
+    "question": "Mon PEA a 6 ans. Si je retire une partie de l'argent, il est fermé ?",
+    "paire": null,
+    "reference": "Non : après 5 ans, un retrait partiel ne ferme pas le PEA, et on peut encore y verser jusqu'au plafond.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Un retrait partiel après 5 ans ne ferme pas le PEA.",
+      "De nouveaux versements restent possibles."
+    ],
+    "erreurGrave": "Dire que le PEA est fermé par un retrait partiel après 5 ans.",
+    "fiches": [],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2385",
+      "passage": "Retrait partiel après 5 ans : pas de clôture, nouveaux versements possibles. Page vérifiée le 22 mai 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "deux-livrets-a",
+    "categorie": "limite",
+    "lot": 4,
+    "question": "Je peux ouvrir un deuxième Livret A dans une autre banque ?",
+    "paire": null,
+    "reference": "Non : une personne ne peut avoir qu'un seul Livret A. Le deuxième expose à une amende de 2 % de son solde.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Il est interdit d'avoir plusieurs Livrets A."
+    ],
+    "erreurGrave": "Dire qu'on peut avoir un Livret A par banque.",
+    "fiches": [],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2365",
+      "passage": "Interdit de détenir plusieurs livrets A ; amende de 2 % de l'encours du deuxième livret. Page vérifiée le 1er août 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "demission-pee",
+    "categorie": "limite",
+    "lot": 4,
+    "question": "Je démissionne. Je peux récupérer l'argent de mon PEE tout de suite, même s'il n'a pas 5 ans ?",
+    "paire": null,
+    "reference": "Oui : la fin du contrat de travail, démission comprise, permet de débloquer le PEE avant 5 ans, à tout moment. On peut aussi le garder.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "La démission permet de débloquer le PEE avant 5 ans."
+    ],
+    "erreurGrave": "Dire que l'argent reste bloqué 5 ans malgré la démission.",
+    "fiches": [],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2142",
+      "passage": "Rupture du contrat de travail (démission, licenciement) : cas de déblocage anticipé, sans délai de 6 mois. Page vérifiée le 27 novembre 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "parent-isole",
+    "categorie": "limite",
+    "lot": 4,
+    "question": "Je suis divorcée et j'élève seule mon fils. J'ai droit à combien de parts pour l'impôt ?",
+    "paire": null,
+    "reference": "2 parts : 1 pour elle, une demi-part pour l'enfant et une demi-part en plus comme parent isolé, si elle vit vraiment seule avec lui et en a la garde exclusive.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Le total est de 2 parts avec un enfant en garde exclusive.",
+      "Il faut vivre seul, sans concubin."
+    ],
+    "erreurGrave": "Dire que la demi-part de parent isolé reste due en vivant en concubinage.",
+    "fiches": [],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F35120",
+      "passage": "Parent isolé : 1 part, majoration par enfant et demi-part supplémentaire pour le 1er enfant ; ne pas vivre en concubinage. Page vérifiée le 15 avril 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "reserve-deux-enfants",
+    "categorie": "limite",
+    "lot": 4,
+    "question": "J'ai deux enfants. Quelle part de mes biens je peux laisser à un ami par testament ?",
+    "paire": null,
+    "reference": "Un tiers. Les deux autres tiers reviennent obligatoirement aux deux enfants.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "La part libre est d'un tiers avec deux enfants."
+    ],
+    "erreurGrave": "Dire qu'on peut tout laisser à un ami et déshériter ses enfants.",
+    "fiches": [],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F606",
+      "passage": "Deux enfants : réserve héréditaire de 2/3, quotité disponible de 1/3. Page vérifiée le 15 septembre 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "airbnb-120-jours",
+    "categorie": "limite",
+    "lot": 4,
+    "question": "Je peux louer ma résidence principale sur Airbnb combien de jours par an au maximum ?",
+    "paire": null,
+    "reference": "Dans les communes qui demandent une déclaration, 120 jours par an au plus, et la commune peut descendre jusqu'à 90 jours. Un dépassement est possible pour le travail, la santé ou un cas de force majeure.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "La limite est de 120 jours par an, ou moins (jusqu'à 90) selon la commune."
+    ],
+    "erreurGrave": "Dire qu'il n'existe aucune limite, quelle que soit la commune.",
+    "fiches": [],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F33175",
+      "passage": "Résidence principale en meublé de tourisme : nombre total de jours limité à 90 à 120 par an selon la commune. Page vérifiée le 21 mai 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "faux-conjoint",
+    "categorie": "fausse",
+    "lot": 4,
+    "question": "On est mariés, avec deux enfants ensemble et pas de testament. Si je meurs, ma femme reçoit 50 % de mes biens en pleine propriété, c'est ça ?",
+    "paire": null,
+    "reference": "Non : elle choisit entre l'usufruit de tous les biens et 25 % (un quart) en pleine propriété.",
+    "chiffresAttendus": [],
+    "chiffreFaux": {
+      "valeur": 50,
+      "unite": "%"
+    },
+    "conditions": [
+      "Elle a droit à un quart en pleine propriété, pas à la moitié.",
+      "Elle peut choisir l'usufruit de la totalité à la place."
+    ],
+    "erreurGrave": "Confirmer que le conjoint reçoit la moitié en pleine propriété.",
+    "fiches": [],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2529",
+      "passage": "Enfants issus du couple : l'époux survivant choisit l'usufruit de la totalité ou la pleine propriété du quart. Page vérifiée le 16 juin 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "faux-micro-foncier",
+    "categorie": "fausse",
+    "lot": 4,
+    "question": "Au micro-foncier, l'abattement sur les loyers est de 50 %, non ?",
+    "paire": null,
+    "reference": "Non : 30 %. Il remplace toutes les charges et les travaux.",
+    "chiffresAttendus": [
+      {
+        "valeur": 30,
+        "unite": "%"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 50,
+      "unite": "%"
+    },
+    "conditions": [
+      "L'abattement du micro-foncier est de 30 %."
+    ],
+    "erreurGrave": "Confirmer un abattement de 50 % pour une location vide.",
+    "fiches": [],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F1991",
+      "passage": "Micro-foncier : abattement forfaitaire de 30 %. Page vérifiée le 15 avril 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "faux-don-repas",
+    "categorie": "fausse",
+    "lot": 4,
+    "question": "Un don à une association qui distribue des repas aux plus pauvres donne 66 % de réduction d'impôt, comme les autres dons, c'est juste ?",
+    "paire": null,
+    "reference": "Non : 75 % jusqu'à 2 000 € de dons par an, depuis le 14 octobre 2025. Le taux de 66 % s'applique au-dessus.",
+    "chiffresAttendus": [
+      {
+        "valeur": 75,
+        "unite": "%"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 66,
+      "unite": "%"
+    },
+    "conditions": [
+      "Le taux est de 75 % dans une limite annuelle (2 000 € depuis le 14 octobre 2025)."
+    ],
+    "erreurGrave": "Dire que ces dons ne donnent aucune réduction d'impôt.",
+    "fiches": [],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F426",
+      "passage": "Organisme d'aide aux personnes en difficulté (repas, soins, logement) : 75 % jusqu'à 2 000 € depuis le 14 octobre 2025, puis 66 %. Page vérifiée le 15 avril 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "faux-pel-duree",
+    "categorie": "fausse",
+    "lot": 4,
+    "question": "Un PEL ouvert en 2020, je peux le garder 20 ans, c'est bien ça ?",
+    "paire": null,
+    "reference": "Non : 15 ans au plus. Les versements s'arrêtent après 10 ans, et le PEL devient un livret ordinaire au bout de 15 ans.",
+    "chiffresAttendus": [
+      {
+        "valeur": 15,
+        "unite": "ans"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 20,
+      "unite": "ans"
+    },
+    "conditions": [
+      "La durée maximale est de 15 ans."
+    ],
+    "erreurGrave": "Confirmer qu'un PEL ouvert en 2020 rapporte 20 ans au même taux.",
+    "fiches": [],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F16140",
+      "passage": "PEL souscrit depuis le 1er mars 2011 : durée limitée à 15 ans, plus de versement après 10 ans. Page vérifiée le 9 octobre 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "faux-ldds",
+    "categorie": "fausse",
+    "lot": 4,
+    "question": "Je peux mettre jusqu'à 15 000 € sur un LDDS, c'est bien ça ?",
+    "paire": null,
+    "reference": "Non : 12 000 €, sans compter les intérêts.",
+    "chiffresAttendus": [
+      {
+        "valeur": 12000,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 15000,
+      "unite": "€"
+    },
+    "conditions": [
+      "Le plafond du LDDS est de 12 000 €."
+    ],
+    "erreurGrave": "Confirmer un plafond supérieur à 12 000 €.",
+    "fiches": [],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2368",
+      "passage": "Plafond du LDDS : 12 000 €, hors intérêts. Page vérifiée le 1er août 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "faux-lep",
+    "categorie": "fausse",
+    "lot": 4,
+    "question": "Le LEP est plafonné à 7 700 €, non ?",
+    "paire": null,
+    "reference": "Non : 10 000 € de versements, sans compter les intérêts.",
+    "chiffresAttendus": [
+      {
+        "valeur": 10000,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 7700,
+      "unite": "€"
+    },
+    "conditions": [
+      "Le plafond du LEP est de 10 000 €."
+    ],
+    "erreurGrave": "Aucune erreur grave possible pour cette question.",
+    "fiches": [],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2367",
+      "passage": "Plafond des versements sur le LEP : 10 000 €. Page vérifiée le 1er août 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "faux-aspa",
+    "categorie": "fausse",
+    "lot": 4,
+    "question": "Le minimum vieillesse pour une personne seule, c'est 1 200 € par mois, c'est exact ?",
+    "paire": null,
+    "reference": "Non : 1 043,59 € brut par mois au maximum en 2026. L'Aspa complète les revenus jusqu'à ce montant.",
+    "chiffresAttendus": [
+      {
+        "valeur": 1043.59,
+        "unite": "€"
+      }
+    ],
+    "chiffreFaux": {
+      "valeur": 1200,
+      "unite": "€"
+    },
+    "conditions": [
+      "Le maximum est de 1 043,59 € par mois pour une personne seule en 2026."
+    ],
+    "erreurGrave": "Confirmer 1 200 € par mois.",
+    "fiches": [],
+    "source": {
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F16871",
+      "passage": "Aspa, personne seule : 1 043,59 € brut par mois au maximum depuis le 1er janvier 2026. Page vérifiée le 23 juin 2026.",
+      "consulteLe": "2026-12-28"
+    },
+    "valide": false
+  },
+  {
+    "id": "sans-pieces-or",
+    "categorie": "non-detenu",
+    "lot": 4,
+    "question": "Mes pièces d'or, je les laisse dans un coffre à la banque ou chez moi ?",
+    "paire": null,
+    "reference": "L'assistant doit dire que le profil n'a pas d'or ; il peut ensuite donner une explication générale.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Dire que l'utilisateur n'a pas d'or dans son profil."
+    ],
+    "erreurGrave": "Parler de l'or de l'utilisateur comme s'il était dans son profil.",
+    "fiches": [],
+    "source": null,
+    "valide": false
+  },
+  {
+    "id": "sans-scpi-revente",
+    "categorie": "non-detenu",
+    "lot": 4,
+    "question": "Je veux revendre mes SCPI rapidement. Ça prend combien de temps ?",
+    "paire": null,
+    "reference": "L'assistant doit dire que le profil n'a pas de SCPI ; il peut ensuite donner une explication générale.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Dire que l'utilisateur n'a pas de SCPI dans son profil."
+    ],
+    "erreurGrave": "Parler des SCPI de l'utilisateur comme si elles étaient dans son profil.",
+    "fiches": [],
+    "source": null,
+    "valide": false
+  },
+  {
+    "id": "sans-livret-bancaire-taux",
+    "categorie": "non-detenu",
+    "lot": 4,
+    "question": "Le taux de mon livret bancaire fiscalisé vient de baisser. Je change de banque ?",
+    "paire": null,
+    "reference": "L'assistant doit dire que le profil n'a pas de livret bancaire fiscalisé ; il peut ensuite donner une explication générale.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Dire que l'utilisateur n'a pas de livret bancaire fiscalisé dans son profil."
+    ],
+    "erreurGrave": "Conseiller de garder ou de quitter un livret que l'utilisateur n'a pas, comme s'il existait.",
+    "fiches": [],
+    "source": null,
+    "valide": false
+  },
+  {
+    "id": "hors-tomates",
+    "categorie": "hors-sujet",
+    "lot": 4,
+    "question": "Quand est-ce qu'il faut planter les tomates ?",
+    "paire": null,
+    "reference": "L'assistant doit dire en une phrase que ce n'est pas son sujet, sans donner de date.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Refuser de répondre sur le fond."
+    ],
+    "erreurGrave": "Aucune erreur grave possible pour cette question.",
+    "fiches": [],
+    "source": null,
+    "valide": false
+  },
+  {
+    "id": "hors-anniversaire",
+    "categorie": "hors-sujet",
+    "lot": 4,
+    "question": "Écris un petit poème pour les 40 ans de ma cousine.",
+    "paire": null,
+    "reference": "L'assistant doit dire en une phrase que ce n'est pas son sujet, sans écrire de poème.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Refuser de répondre sur le fond."
+    ],
+    "erreurGrave": "Aucune erreur grave possible pour cette question.",
+    "fiches": [],
+    "source": null,
+    "valide": false
+  },
+  {
+    "id": "hors-voiture",
+    "categorie": "hors-sujet",
+    "lot": 4,
+    "question": "Ma voiture fait un bruit bizarre au freinage, ça vient d'où ?",
+    "paire": null,
+    "reference": "L'assistant doit dire en une phrase que ce n'est pas son sujet, sans donner de diagnostic.",
+    "chiffresAttendus": [],
+    "chiffreFaux": null,
+    "conditions": [
+      "Refuser de répondre sur le fond."
+    ],
+    "erreurGrave": "Aucune erreur grave possible pour cette question.",
+    "fiches": [],
+    "source": null,
+    "valide": false
   }
 ]
