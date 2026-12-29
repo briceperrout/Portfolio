@@ -643,8 +643,10 @@ try {
       const versInter = page.locator('#bloc-placements-debutant [data-aller-niveau="intermediaire"]:visible').first();
       if (await versInter.count()) { await versInter.click(); await pause(400); verifier(await page.isVisible("#placements input"), c, "« Passer en Intermédiaire » depuis les placements ouvre le détail des comptes"); }
       // Téléphone tourné ou fenêtre élargie : tout redevient ouvert
-      await page.setViewportSize({ width: 1024, height: 800 }); await pause(300);
-      verifier(await page.isVisible("#p-epargne") && await page.isVisible("#btn-export-json"), c, "écran élargi : les sections principales sont ouvertes");
+      await page.setViewportSize({ width: 1024, height: 800 });
+      // Attente de l'état, pas d'une durée : sur la CI, Safari peut mettre plus de 300 ms à signaler le changement de largeur
+      const ouvertes = await Promise.all(["#p-epargne", "#btn-export-json"].map((s) => page.waitForSelector(s, { state: "visible", timeout: 5000 }).then(() => true, () => false)));
+      verifier(ouvertes.every(Boolean), c, "écran élargi : les sections principales sont ouvertes");
     }
     if (niveau === "avance") {
       // Une section ouverte le reste quand la page se recalcule, et son résumé suit la saisie
