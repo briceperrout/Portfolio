@@ -41,4 +41,17 @@ La recherche et l'IA font leur travail. Ce qui manque, ce sont des règles dans 
 
 ## Après la mesure
 
-Le 28 décembre 2026, les 9 règles manquantes ont été ajoutées aux fiches, avec leur source officielle. La recherche sans IA ramène maintenant le bon passage pour les 9 questions, et pour une autre formulation de chacune. Aucune réponse n'a été redemandée à l'IA : l'effet sur les réponses n'est pas mesuré. **Ce lot a donc servi à corriger : il faudra des questions neuves pour un nouveau score honnête.**
+Le 28 décembre 2026, les 9 règles manquantes ont été ajoutées aux fiches, avec leur source officielle. La recherche sans IA ramène maintenant le bon passage pour les 9 questions, et pour une autre formulation de chacune. **Ce lot a donc servi à corriger : il faudra des questions neuves pour un nouveau score honnête.**
+
+### Les 9 questions reposées
+
+Même jour, commit `d7ac8f6` (version en ligne), mode Normal, 3 passages, 54 envois, 0 €.
+
+| | Avant | Après |
+|---|---|---|
+| Questions justes | 0 sur 9 | **9 sur 9** (8 pour le juge) |
+| Réponses justes | 0 sur 27 | **27 sur 27** (26 pour le juge) |
+| Questions avec une erreur grave | 2 | 0 |
+
+- Claude a relu les 27 réponses avant de voir les notes du juge. Une seule correction : `parent-isole`, passage 3. Le juge refuse « une part entière » pour le premier enfant, alors que service-public (F35120) compte bien « 1 part (dont une demi-part en tant que parent isolé) ». Le total de 2 parts est juste.
+- **Ce n'est pas un nouveau score** : les règles ont été écrites pour ces questions. Cela montre seulement que la correction fonctionne. Les 21 autres questions du lot n'ont pas été reposées.
